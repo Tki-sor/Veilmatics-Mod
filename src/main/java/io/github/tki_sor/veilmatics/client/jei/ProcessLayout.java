@@ -30,6 +30,7 @@ enum ProcessLayout {
     STAMP(PressPlate::background, PressPlate::slots, PressPlate::new),
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
+    TERRAIN_DAM(TerracedGatePlate::paint,TerracedGatePlate::slots,TerracedGatePlate::new),
     COAST(CoastalPlate::paint, CoastalPlate::slots, CoastalPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
     TANK_LINK(LinkPlate::sheet, LinkPlate::slots, LinkPlate::new),
@@ -64,6 +65,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     CASTING(CastingPlate::paint, CastingPlate::slots, CastingPlate::new),
+    PIPE_VISE(JacketPlate::background,JacketPlate::slots,JacketPlate::new),
     ROTARY(RotaryPlate::background,RotaryPlate::slots,RotaryPlate::new),
     PROFILE(ProfilePlate::background,ProfilePlate::slots,ProfilePlate::new),
     BORING(BoringPlate::background,BoringPlate::slots,BoringPlate::new),
@@ -221,6 +223,7 @@ enum ProcessLayout {
         return switch (path) {
             case "gearwork/bore_liner" -> BORING;
             case "gearwork/pump_rotor" -> ROTARY;
+            case "gearwork/foundry_jacket" -> PIPE_VISE;
             case "gearwork/mill_die" -> PROFILE;
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
@@ -283,6 +286,7 @@ enum ProcessLayout {
             case "steam_power/shaft_alternator" -> ALTERNATOR;
             case "steam_power/exhaust" -> EXHAUST;
             case "steam_power/bank" -> TURBINE_BANK;
+            case "pumping/terrain_dam" -> TERRAIN_DAM;
             case "pumping/coast_single","pumping/coast_cascade" -> COAST;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;

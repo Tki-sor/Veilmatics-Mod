@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "FCF",
+    "P P"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "F": "veilmatics:plant_frame",
+    "C": "veilmatics:machine_casing"
+  },
+  "result": {
+    "id": "veilmatics:shaft_collar",
+    "count": 1
+  }
+}

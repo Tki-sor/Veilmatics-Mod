@@ -1,0 +1,581 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "opening": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "opening": "0",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "opening": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "opening": "1",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "opening": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "opening": "2",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "opening": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "opening": "3",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_rack",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "opening": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "opening": "0",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "opening": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "opening": "1",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "opening": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "opening": "2",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "opening": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "opening": "3",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_rack",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "opening": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "opening": "0",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "opening": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "opening": "1",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "opening": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "opening": "2",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "opening": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "opening": "3",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_rack"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "opening": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "opening": "0",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "opening": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "opening": "1",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "opening": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "opening": "2",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "opening": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_loose_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "opening": "3",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_stroke_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reservoir_gate_rack",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    }
+  ]
+}

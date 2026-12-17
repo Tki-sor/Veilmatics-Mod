@@ -116,6 +116,10 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         return spend(level, pos, towardBase, 1, source, null, intent);
     }
 
+    static Drive gearbox(ServerLevel level,BlockPos pos,Direction towardLoad,int teeth,DriveIntent intent){
+        return spend(level,pos,towardLoad,teeth,null,null,intent);
+    }
+
     private static Drive spend(ServerLevel level, BlockPos pos, Direction towardLoad, int cost,
                                @Nullable BlockPos inventoryOwner, @Nullable SlotChange plate, DriveIntent intent) {
         if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2)) return Drive.MOTOR_PAUSED;

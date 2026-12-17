@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FHF",
+    "CPC",
+    " B "
+  ],
+  "key": {
+    "F": "veilmatics:dam_wall",
+    "H": "minecraft:iron_bars",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe",
+    "B": "minecraft:stone_bricks"
+  },
+  "result": {
+    "id": "veilmatics:reservoir_gate",
+    "count": 1
+  }
+}

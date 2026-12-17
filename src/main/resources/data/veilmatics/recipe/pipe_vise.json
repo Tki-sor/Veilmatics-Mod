@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " S ",
+    " B "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "B": "veilmatics:workholding_bed"
+  },
+  "result": {
+    "id": "veilmatics:pipe_vise",
+    "count": 1
+  }
+}

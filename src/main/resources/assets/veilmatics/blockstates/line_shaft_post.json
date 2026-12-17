@@ -1,0 +1,29 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/line_shaft_post_through"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/line_shaft_post_cap",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/line_shaft_post_cap",
+        "x": 270
+      }
+    }
+  ]
+}

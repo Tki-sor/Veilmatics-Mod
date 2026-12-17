@@ -121,7 +121,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
 
     public static boolean hasTerminal(BlockState state) {
         var block = state.getBlock();
-        return block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
+        return block instanceof DamPlant.Intake || block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
                 || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
@@ -135,6 +135,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof FoundryTuyere) return state.getValue(VoxelPlantBlock.FORMED) && !VoxelPlantBlock.joined(state,face);
         if (block instanceof BlastStoveBlock.Jacket) return state.getValue(BlastStoveBlock.FACING) == face;
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
+        if(block instanceof DamPlant.Intake)return state.getValue(DamPlant.Intake.FACING)==face;
         if (block instanceof WaterworksBlock.Port) return state.getValue(WaterworksBlock.Port.FACING)==face;
         if (block instanceof SteamCondenserBlock.Drain) return state.getValue(SteamCondenserBlock.Neck.FACING)==face;
         if (block instanceof BucketDockBlock) return ports.side(Role.WATER) == face;

@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pinion_wheel_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pinion_wheel_seat"
+      }
+    }
+  ]
+}

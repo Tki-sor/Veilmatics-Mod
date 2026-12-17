@@ -22,13 +22,51 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class GravityWashTest {
     private static final Identifier ID=Identifier.fromNamespaceAndPath("veilmatics","descending_wash_floor");
     private static final Identifier WIDE=Identifier.fromNamespaceAndPath("veilmatics","wide_wash_bank");
-    @SubscribeEvent public static void register(RegisterEvent e){e.register(Registries.TEST_FUNCTION,r->{r.register(ID,GravityWashTest::run);r.register(WIDE,GravityWashTest::wide);});}
+    private static final Identifier LAND=Identifier.fromNamespaceAndPath("veilmatics","wash_live_conveyors");
+    @SubscribeEvent public static void register(RegisterEvent e){e.register(Registries.TEST_FUNCTION,r->{r.register(ID,GravityWashTest::run);r.register(WIDE,GravityWashTest::wide);r.register(LAND,GravityWashTest::land);});}
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e){var env=e.registerEnvironment(ID);
         e.registerTest(ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,ID),
                 new TestData<>(env,Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),600,0,true)));
         e.registerTest(WIDE,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,WIDE),
-                new TestData<>(env,Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),500,0,true)));}
+                new TestData<>(env,Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),500,0,true)));
+        e.registerTest(LAND,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,LAND),
+                new TestData<>(env,Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),900,0,true)));}
     private static Container store(GameTestHelper h,BlockPos p){h.setBlock(p,Blocks.BARREL);return (Container)h.getLevel().getBlockEntity(h.absolutePos(p));}
+    private static void belt(GameTestHelper h,BlockPos p,net.minecraft.core.Direction d){
+        h.setBlock(p.below(),Blocks.STONE);h.setBlock(p,BELT.get().defaultBlockState().setValue(TransportBlock.FACING,d));
+    }
+    private static void land(GameTestHelper h){
+        var l=h.getLevel();var a=new BlockPos(4,4,4);var pump=a.west();var front=a.north();var tail=a.below();
+        h.setBlock(pump,WASH_HEADWORKS.get());h.setBlock(a,GRAVITY_SCREEN.get());
+        belt(h,a.south(),net.minecraft.core.Direction.NORTH);belt(h,front,net.minecraft.core.Direction.SOUTH);belt(h,tail,net.minecraft.core.Direction.EAST);
+        var feed=store(h,a.south(2));feed.setItem(0,new ItemStack(CRUSHED_COPPER.get(),2));
+        var tailStore=store(h,tail.east());var core=ProcessBuffer.get(l,h.absolutePos(pump),true);var head=ProcessBuffer.get(l,h.absolutePos(a),true);
+        try(var tx=Transaction.openRoot()){h.assertValueEqual(core.handler(null,false).insert(0,FluidResource.of(Fluids.WATER),500,tx),500,"Two real charges of water");tx.commit();}
+        core.store(4000);VoxelPlant.refresh(l,h.absolutePos(pump));
+        h.startSequence().thenWaitUntil(()->h.assertValueEqual(head.workshop().tray(MachinePorts.Role.FEED).countItem(CRUSHED_COPPER.get()),1,"First real ore entered from rear belt"))
+        .thenExecuteAfter(32,()->{
+            h.assertValueEqual(core.joules(),4000,"Back-fed belt cannot buy screen work");
+            h.assertValueEqual(core.waterMb(),500,"An unfinished discharge cannot consume water");
+            belt(h,front,net.minecraft.core.Direction.NORTH);
+        }).thenWaitUntil(()->h.assertValueEqual(tailStore.countItem(Items.IRON_NUGGET),3,"Falling light fraction uses lower separate belt"))
+        .thenExecute(()->{
+            h.assertValueEqual(core.joules(),2000,"Blocked front belt has paid just the first lot");h.assertValueEqual(core.waterMb(),250,"Only one washing charge consumed");
+            h.assertValueEqual(head.workshop().tray(MachinePorts.Role.PRODUCT).countItem(Items.COPPER_NUGGET),10,"One on the belt, remaining ten in physical front pocket");
+            var reg=l.registryAccess();var tag=head.saveWithoutMetadata(reg);
+            head.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,reg,tag));
+            h.assertValueEqual(head.workshop().tray(MachinePorts.Role.PRODUCT).countItem(Items.COPPER_NUGGET),10,"Paid but blocked fraction survives reload");
+            store(h,front.north());
+        }).thenWaitUntil(()->{
+            var main=(Container)l.getBlockEntity(h.absolutePos(front.north()));
+            h.assertValueEqual(main.countItem(Items.COPPER_NUGGET),22,"Both heavy concentrates left on front conveyor");
+            h.assertValueEqual(tailStore.countItem(Items.IRON_NUGGET),6,"Both tailings left below");
+            h.assertValueEqual(main.countItem(Items.IRON_NUGGET)+tailStore.countItem(Items.COPPER_NUGGET),0,"No cross-delivery");
+        }).thenExecute(()->{
+            h.assertTrue(feed.isEmpty()&&head.workshop().tray(MachinePorts.Role.FEED).isEmpty(),"Real input exhausted");
+            h.assertValueEqual(core.joules(),0,"Exactly 4kJ");h.assertValueEqual(core.waterMb(),0,"Exactly 500mB");
+            System.out.println("VEIL_SCREEN_CUTS: 2 crushed copper physically fed by belt; reverse front refused, blocked front kept 10 through save; 22 copper via front belt and 6 iron via underbelt; 4 kJ paid and 500 mB consumed.");
+        }).thenSucceed();
+    }
     private static void wide(GameTestHelper h){
         var l=h.getLevel();var p=new BlockPos(1,4,3);var a=p.east();var b=a.east();var f=GravityWash.Deck.FACING;
         h.setBlock(p,WASH_HEADWORKS.get());h.setBlock(a,GRAVITY_SCREEN.get());

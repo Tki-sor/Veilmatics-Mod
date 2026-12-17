@@ -49,13 +49,16 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
             registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(MOVING,false));
         }
         @Override public int tankCapacity(){return 0;}
+        @Override protected void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource r){
+            super.tick(s,l,p,r);WashLanding.drain(l,p);
+        }
         @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection().getOpposite());}
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){super.createBlockStateDefinition(b);b.add(FACING,MOVING);}
         @Override protected BlockState rotate(BlockState s,Rotation r){return super.rotate(s,r).setValue(FACING,r.rotate(s.getValue(FACING)));}
         @Override protected BlockState mirror(BlockState s,Mirror m){return super.mirror(s,m).setValue(FACING,m.mirror(s.getValue(FACING)));}
         @Override protected boolean shapeChanged(BlockState a,BlockState b){return a.getValue(FACING)!=b.getValue(FACING);}
         @Override protected BlockState planState(BlockState live){return super.planState(live).setValue(MOVING,false);}
-        @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){if(!s.formed())mark(l,p,false);}
+        @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){if(!s.formed())mark(l,p,false);else WashLanding.wake(l,p);}
         @Override protected @Nullable LayoutPort layoutPort(BlockState s){return new LayoutPort(s.getValue(FACING),Component.translatable("status.veilmatics.gravity_wash.discharge"));}
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
             var u=ProcessBuffer.get(l,p,false);return Component.translatable("status.veilmatics.gravity_wash.deck",u==null?0:u.joules(),
@@ -138,6 +141,7 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
         var u=ProcessBuffer.get(l,p,false);return Component.translatable("status.veilmatics.gravity_wash.head",s.count(SCREEN),s.count(MAGNET),u==null?0:u.waterMb());
     }
     private record Cut(Item feed,int quantity,Item main,int amount,Item tail,int residue,int work,int pulse,int water){}
+    static int feedLimit(BlockState s,Item item){var c=cut(s.getBlock() instanceof Deck d&&d.role().equals(MAGNET),item);return c==null?0:c.quantity();}
     private static @Nullable Cut cut(boolean magnet,Item item){
         if(magnet)return item!=Items.SAND?null:new Cut(item,MagneticSeparatorBlock.GRAINS,Items.REDSTONE,1,Items.CALCITE,1,
                 MagneticSeparatorBlock.WORK_J,MagneticSeparatorBlock.WORK_J/(MagneticSeparatorBlock.CYCLE/PowerWindow.TICKS),MagneticSeparatorBlock.WASH_MB);
@@ -154,17 +158,21 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
     private static @Nullable Trial plan(ServerLevel l,VoxelPlant.Part part,ElectricWorkshopBlock.Batch old,@Nullable Item required){
         var p=part.pos();var b=ProcessBuffer.get(l,p,false);if(b==null||SignalLanes.held(l,p))return null;
         var face=part.state().getValue(Deck.FACING);if(!part.exposed(face))return null;
-        var drop=p.relative(face);var out=box(l,drop);if(out==null)return null;
+        var drop=p.relative(face);var out=box(l,drop);
         var seen=new HashSet<Item>();
+        record Feed(BlockPos at, Container box){}
+        var bins=new ArrayList<Feed>();
+        if(b.hatch!=null){var staged=b.hatch.tray(MachinePorts.Role.FEED);if(!staged.isEmpty())bins.add(new Feed(p,staged));}
         for(var d:Direction.values()){
-            if(d==face||!part.exposed(d))continue;var at=p.relative(d);var in=box(l,at);if(in==null)continue;
+            if(d==face||!part.exposed(d))continue;var at=p.relative(d);var in=box(l,at);if(in!=null)bins.add(new Feed(at,in));
+        }
+        for(var bin:bins){var at=bin.at();var in=bin.box();
             seen.clear();
             for(int i=0;i<in.getContainerSize();i++){
                 var stack=in.getItem(i);if(stack.isEmpty()||required!=null&&!stack.is(required)||!seen.add(stack.getItem()))continue;
                 var c=cut(part.role().equals(MAGNET),stack.getItem());if(c==null)continue;
                 var tx=new ElectricWorkshopBlock.Batch(l,new ArrayList<>(old.changes()));
-                if(tx.sharedReserve(in,at,c.feed(),-c.quantity())&&tx.sharedReserve(out,drop,c.main(),c.amount())
-                        &&tx.sharedReserve(out,drop,c.tail(),c.residue()))return new Trial(new Step(p,b,c),tx);
+                if(tx.sharedReserve(in,at,c.feed(),-c.quantity())&&WashLanding.reserve(l,part,b,out,tx,c.main(),c.amount(),c.tail(),c.residue()))return new Trial(new Step(p,b,c),tx);
             }
         }
         return null;

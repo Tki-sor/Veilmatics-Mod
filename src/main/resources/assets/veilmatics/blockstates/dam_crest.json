@@ -1,0 +1,118 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_weir",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_lip"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_crest_lip",
+        "y": 270
+      }
+    }
+  ]
+}

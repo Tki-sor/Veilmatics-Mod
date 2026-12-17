@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CMC",
+    "BFB",
+    " P "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "M": "veilmatics:moon_lens",
+    "B": "veilmatics:iron_plate",
+    "F": "veilmatics:plant_frame",
+    "P": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:lunar_temper",
+    "count": 1
+  }
+}

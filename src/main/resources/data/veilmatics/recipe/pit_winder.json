@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BMB",
+    "SCS",
+    " P "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:electric_motor",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:machine_casing",
+    "P": "veilmatics:powered_mine"
+  },
+  "result": {
+    "id": "veilmatics:pit_winder",
+    "count": 1
+  }
+}

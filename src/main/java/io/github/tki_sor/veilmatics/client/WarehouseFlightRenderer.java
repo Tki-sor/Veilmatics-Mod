@@ -64,7 +64,7 @@ public final class WarehouseFlightRenderer implements BlockEntityRenderer<Wareho
         var pos=pose.point().add(0,-.10,0);
         var h=pose.heading();
         double distance=pos.distanceToSqr(eye);
-        if(pos.y()>WorkshopCutaway.ceiling()+1||distance>44*44)return;
+        if(pos.y()>WorkshopCutaway.upperEdge()||distance>44*44)return;
         s.draw=true;s.where=pos.subtract(Vec3.atLowerCornerOf(gate.getBlockPos()));
         s.vertical=h.y!=0;
         s.yaw=s.vertical?0:(float)Math.toDegrees(Math.atan2(h.x,h.z))+(route.output()?180:0);

@@ -41,15 +41,17 @@ public class LunariumPart extends VoxelPlantBlock {
             return missing(body).isEmpty();
         }
         private static String missing(VoxelPlant.Snapshot s) {
-            boolean sky=false,in=false,out=false;
+            boolean sky=false,in=false,out=false,temper=false,grid=false;
             for (var p:s.parts().values()) {
                 if(p.role().equals(LIGHT)) sky|=p.exposed(Direction.UP);
+                else if(LunarTemperBlock.reaches(p))temper=true;
+                else if(LunarGridTapBlock.exposed(p))grid=true;
                 else if(p.state().getBlock() instanceof Socket port && p.exposed(p.state().getValue(Socket.FACING))){
                     if(port.inlet) in=true;
                     else out=true;
                 }
             }
-            return !sky?"no_aperture":!in?"no_input":!out?"no_output":"";
+            return !sky?"no_aperture":temper||grid?"":!in?"no_input":!out?"no_output":"";
         }
         @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot shape) {
             var cause=missing(shape);

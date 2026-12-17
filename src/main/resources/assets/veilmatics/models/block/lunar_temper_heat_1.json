@@ -1,0 +1,109 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "case": "veilmatics:block/plant_shell_enamel",
+    "brass": "veilmatics:block/moon_brass",
+    "guide": "veilmatics:block/moon_optic",
+    "charged": "veilmatics:block/moon_lit",
+    "plate": "minecraft:block/iron_block",
+    "particle": "#case"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        4,
+        0.75
+      ],
+      "to": [
+        11,
+        4.45,
+        4.75
+      ],
+      "faces": {
+        "down": {
+          "texture": "#plate"
+        },
+        "up": {
+          "texture": "#plate"
+        },
+        "north": {
+          "texture": "#plate"
+        },
+        "south": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
+        },
+        "east": {
+          "texture": "#plate"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        9,
+        -0.1
+      ],
+      "to": [
+        11,
+        9.8,
+        0.25
+      ],
+      "faces": {
+        "down": {
+          "texture": "#charged"
+        },
+        "up": {
+          "texture": "#charged"
+        },
+        "north": {
+          "texture": "#charged"
+        },
+        "south": {
+          "texture": "#charged"
+        },
+        "west": {
+          "texture": "#charged"
+        },
+        "east": {
+          "texture": "#charged"
+        }
+      }
+    },
+    {
+      "from": [
+        3.6,
+        5,
+        -0.15
+      ],
+      "to": [
+        4,
+        5.35,
+        0.1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#charged"
+        },
+        "up": {
+          "texture": "#charged"
+        },
+        "north": {
+          "texture": "#charged"
+        },
+        "south": {
+          "texture": "#charged"
+        },
+        "west": {
+          "texture": "#charged"
+        },
+        "east": {
+          "texture": "#charged"
+        }
+      }
+    }
+  ]
+}

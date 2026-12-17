@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "WWW"
+  ],
+  "key": {
+    "S": "minecraft:smooth_stone_slab",
+    "W": "veilmatics:dam_wall"
+  },
+  "result": {
+    "id": "veilmatics:dam_crest",
+    "count": 1
+  }
+}

@@ -12,11 +12,17 @@ final class TraverseCar {
     static void draw(VesselRenderer.State s,PoseStack p,SubmitNodeCollector out){
         p.pushPose();
         p.translate(.5f,.5f,.5f);
+        float travel=Math.clamp(s.time/PowerWindow.TICKS,0,1);
+        // A cross-slide may arrive from another axis. Interpolate in world
+        // space before orienting the shoe, never diagonally through the casing.
+        if(s.recipe>=4&&s.recipe<=9){
+            var arrival=Direction.from3DDataValue(s.recipe-4);
+            p.translate((travel-1)*arrival.getStepX(),(travel-1)*arrival.getStepY(),(travel-1)*arrival.getStepZ());
+        }
         if(s.facing.getAxis()==Direction.Axis.Z)p.rotateDegrees(Axis.YP,90);
         if(s.facing.getAxis()==Direction.Axis.Y)p.rotateDegrees(Axis.ZP,90);
         float d=s.recipe==2?-1:s.recipe==3?1:0;
         if(s.facing.getAxis()==Direction.Axis.Z)d=-d;
-        float travel=Math.clamp(s.time/PowerWindow.TICKS,0,1);
         p.translate(d*(1-travel),0,0);p.scale(.0625f,.0625f,.0625f);
         out.submitCustomGeometry(p,RenderTypes.entitySolid(SPRITE),(pose,v)->{
             int l=s.lightCoords;

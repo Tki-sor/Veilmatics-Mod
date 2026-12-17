@@ -519,7 +519,11 @@
         "vessel_chamber",
         "vessel_glass",
         "vessel_impeller",
-        "vessel_port"
+        "vessel_port",
+        "reservoir_gate",
+        "dam_wall",
+        "dam_crest",
+        "dam_intake"
       ]
     },
     {
@@ -800,11 +804,17 @@
         "indexing_head",
         "rotor_takeoff",
         "steel_gear",
+        "gearbox_inlet",
+        "gearbox_takeoff",
+        "pinion_wheel",
+        "bull_wheel",
+        "line_shaft_post",
         "precision_works",
         "boring_slide",
         "profile_spindle",
         "workholding_bed",
         "traverse_way",
+        "traverse_index",
         "machining_port",
         "machining_drive"
       ]
@@ -814,10 +824,20 @@
       "field": "precision",
       "lane": "mechanics",
       "column": 7,
-      "needs": ["gear_hobbing", "plating"],
-      "cost": {"vessel_impeller": 1, "precision_bearing": 2, "steel_gear": 1},
+      "needs": [
+        "gear_hobbing",
+        "plating"
+      ],
+      "cost": {
+        "vessel_impeller": 1,
+        "precision_bearing": 2,
+        "steel_gear": 1
+      },
       "cycles": 1,
-      "unlocks": ["rotary_fixture"]
+      "unlocks": [
+        "rotary_fixture",
+        "pipe_vise"
+      ]
     },
     {
       "id": "lab_array",
@@ -1063,6 +1083,65 @@
         "wash_flume",
         "gravity_screen",
         "magnetic_drum"
+      ]
+    },
+    {
+      "id": "headframe_hoisting",
+      "rank": 2,
+      "field": "materials",
+      "column": 6,
+      "needs": [
+        "deep_mining",
+        "rolling"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "steel_plate": 1,
+        "load_specimen": 1
+      },
+      "cycles": 8,
+      "unlocks": [
+        "pit_winder",
+        "shaft_collar",
+        "skip_guide",
+        "head_sheave",
+        "ore_tippler"
+      ]
+    },
+    {
+      "id": "lunar_tempering",
+      "field": "lunar",
+      "lane": "lunar",
+      "column": 6,
+      "needs": [
+        "lunar_concentration"
+      ],
+      "cost": {
+        "moon_steel": 2,
+        "precision_bearing": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "lunar_temper"
+      ]
+    },
+    {
+      "id": "lunar_grid",
+      "field": "lunar",
+      "lane": "lunar",
+      "column": 7,
+      "needs": [
+        "lunar_concentration",
+        "wire_drawing"
+      ],
+      "cost": {
+        "moon_steel": 2,
+        "moon_lens": 1,
+        "motor_coil": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "lunar_grid_tap"
       ]
     }
   ]

@@ -123,6 +123,12 @@ final class RunnerWheel {
                 0xFFFFBB6D,0xFFB9643D,0xFF552820);
         pad(pose,sink,s,face,-throat,-throat,7.51f,throat,throat,7.98f,
                 0xFF8499A1,0xFF2D4554,0xFF192C38);
+        if (power && s.directHead) {
+            // A copper gland, steel square drive and one locking key replace the exposed brush.
+            pad(pose,sink,s,face,-2.05f,-2.05f,7.50f,2.05f,2.05f,7.88f,0xffbd7948,0xff805039,0xff49332b);
+            pad(pose,sink,s,face,-1.4f,-1.4f,7.86f,1.4f,1.4f,8.13f,0xffaab8af,0xff61747a,0xff2c444a);
+            if(!s.far) pad(pose,sink,s,face,.25f,1.26f,7.85f,.88f,1.69f,8.08f,0xffda9b5a,0xff875937,0xff453126);
+        }
         if (s.far) return;
         float border = throat+.2f;
         // One continuous blue witness line for admission; two pale green
@@ -133,14 +139,14 @@ final class RunnerWheel {
                 pad(pose,sink,s,face,x-.86f,border,7.48f,x+.86f,flange,7.84f,rim,side,side);
             }
         } else pad(pose,sink,s,face,-throat,border,7.48f,throat,flange,7.84f,rim,side,side);
-        if (power) {
+        if (power && !s.directHead) {
             // A copper pair can also identify a shared electrical position.
             for (int sign = -1; sign<=1; sign+=2) {
                 float x = sign * .72f;
                 pad(pose,sink,s,face,x-.26f,water?-flange:-1.09f,water?7.49f:7.96f,
                         x+.26f,water?-border:1.08f,7.995f,0xFFFFD88F,0xFFDE8045,0xFF6D3C21);
             }
-        } else if (s.close) {
+        } else if (!power && s.close) {
             int ink = s.releaseMb > 0 ? 0xFF36B7BD : 0xFF0D222F;
             pad(pose,sink,s,face,-1.48f,-1.48f,7.97f,1.48f,1.48f,7.995f,ink,ink,ink);
         }

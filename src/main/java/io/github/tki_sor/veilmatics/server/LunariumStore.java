@@ -27,10 +27,10 @@ import org.jspecify.annotations.Nullable;
 /// can keep the production hall running after sunrise.
 public final class LunariumStore extends BlockEntity {
     private static final int CELL=MoonCycle.CAPACITY, BANK_CAPACITY=CELL*4, MAX=VoxelPlant.PART_LIMIT*BANK_CAPACITY;
-    private int reserve, offset, roofCapacity;
+    private int reserve, offset, roofCapacity, bayCursor, lineCredit;
     private boolean busy;
     private VoxelPlant.@Nullable Snapshot last;
-    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of();
+    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of(), bays=List.of();
     private final SnapshotJournal<Integer> ledger=new SnapshotJournal<>() {
         @Override protected Integer createSnapshot(){return reserve;}
         @Override protected void revertToSnapshot(Integer n){reserve=n;}
@@ -50,6 +50,8 @@ public final class LunariumStore extends BlockEntity {
         outlet=s.parts().values().stream().filter(p->p.role().equals(OUT)).sorted(sort).toList();
         roofCapacity=(int)aperture.stream().filter(p->p.exposed(Direction.UP)).count()*CELL;
         banks=s.parts().values().stream().filter(p->p.role().equals(STORAGE)).sorted(sort).toList();
+        bays=s.parts().values().stream().filter(LunarTemperBlock::reaches).sorted(sort).toList();
+        if(!bays.isEmpty())bayCursor%=bays.size();
         last=s;
     }
     private int capacity(){return roofCapacity+banks.size()*BANK_CAPACITY;}
@@ -84,6 +86,18 @@ public final class LunariumStore extends BlockEntity {
         boolean paused=SignalLanes.held(l,worldPosition);
         int admitted=gather(l,!paused && night(l) && reserve<capacity(),true);
         if(admitted>0){reserve=Math.min(capacity(),reserve+admitted);setChanged();}
+        int pending=0;
+        if(!paused && !bays.isEmpty()){
+            int count=Math.min(bays.size(),8);
+            for(int i=0;i<count;i++){
+                var bay=bays.get((bayCursor+i)%bays.size());
+                if(TransportBlockEntity.present(l,bay.pos()) instanceof LunarTemperWork work){
+                    work.step(l,s,this,bay);
+                    if(work.progress()>0)pending++;
+                }
+            }
+            bayCursor=(bayCursor+count)%bays.size();
+        }
         if(!paused && reserve>=CELL && !intake.isEmpty() && !outlet.isEmpty()){
             busy=true;
             try {
@@ -98,7 +112,24 @@ public final class LunariumStore extends BlockEntity {
             } finally {busy=false;}
         }
         paintBanks(l);
-        return paused || !night(l) && reserve<CELL?40:MoonCycle.STEP;
+        return paused || !night(l) && pending==0 && (bays.isEmpty()?reserve<CELL:reserve==0)?40:MoonCycle.STEP;
+    }
+    boolean spend(ServerLevel l,VoxelPlant.Snapshot expected,int amount,Transaction tx){
+        if(amount<1 || reserve<amount || isRemoved() || VoxelPlant.read(l,worldPosition)!=expected)return false;
+        ledger.updateSnapshots(tx);reserve-=amount;return true;
+    }
+    public int electricAvailable(){return reserve*LunarGridTapBlock.STEP_J+lineCredit;}
+    int electrical(ServerLevel l,VoxelPlant.Snapshot expected,int joules,int reserved,boolean exact,boolean commit){
+        if(joules<1 || isRemoved() || busy || VoxelPlant.read(l,worldPosition)!=expected)return 0;
+        int granted=Math.min(joules,Math.max(0,electricAvailable()-reserved));
+        if(granted==0||exact&&granted!=joules)return 0;
+        if(commit){
+            int steps=Math.ceilDiv(Math.max(0,granted-lineCredit),LunarGridTapBlock.STEP_J);
+            reserve-=steps;
+            lineCredit+=steps*LunarGridTapBlock.STEP_J-granted;
+            setChanged();
+        }
+        return granted;
     }
     private @Nullable ResourceHandler<ItemResource> handler(ServerLevel l,VoxelPlant.Part p) {
         var side=p.state().getValue(Socket.FACING);
@@ -147,6 +178,6 @@ public final class LunariumStore extends BlockEntity {
         refresh(s);
         return Component.translatable(STATUS+"running",reserve,capacity(),gather(l,night(l),false),aperture.size());
     }
-    @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);o.putInt("stored_light",reserve);}
-    @Override protected void loadAdditional(ValueInput i){super.loadAdditional(i);reserve=Math.clamp(i.getIntOr("stored_light",0),0,MAX);last=null;}
+    @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);o.putInt("stored_light",reserve);o.putInt("line_credit",lineCredit);}
+    @Override protected void loadAdditional(ValueInput i){super.loadAdditional(i);reserve=Math.clamp(i.getIntOr("stored_light",0),0,MAX);lineCredit=Math.clamp(i.getIntOr("line_credit",0),0,LunarGridTapBlock.STEP_J-1);last=null;}
 }

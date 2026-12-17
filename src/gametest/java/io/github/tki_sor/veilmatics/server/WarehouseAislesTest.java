@@ -62,6 +62,8 @@ public final class WarehouseAislesTest {
             h.assertTrue(a.journey().since()==b.journey().since(),"Two tracks share a service window, not a single global transfer");
         }).thenExecute(()->{
             h.setBlock(ia.south(),Blocks.AIR);VoxelPlant.refresh(l,h.absolutePos(core));
+            h.assertTrue(WarehouseDispatch.strandedGate(l,h.absolutePos(ia)),"Broken physical route diagnoses the disconnected gate");
+            h.assertTrue(!WarehouseDispatch.strandedGate(l,h.absolutePos(ib)),"Busy parallel route does not report a broken aisle");
         }).thenExecuteAfter(100,()->{
             h.assertValueEqual(binA.countItem(Items.COPPER_INGOT),0,"A gap is a real break");
             h.assertValueEqual(rawA.countItem(Items.COPPER_INGOT),1,"Do not start another job on the cut route");
@@ -69,6 +71,7 @@ public final class WarehouseAislesTest {
             h.assertValueEqual(binB.countItem(IRON_PLATE.get()),2,"Other aisle still delivers both plates");
             h.assertValueEqual(EnergyBuffer.storedJ(l,h.absolutePos(battery),h.getBlockState(battery)),3800,"Only one held and four completed legs were paid");
             h.setBlock(ia.south(),rail);VoxelPlant.refresh(l,h.absolutePos(core));
+            h.assertTrue(!WarehouseDispatch.strandedGate(l,h.absolutePos(ia)),"Connecting the real rail clears the warning");
         }).thenWaitUntil(()->h.assertValueEqual(binA.countItem(Items.COPPER_INGOT),2,"Both copper parcels arrive when the track is real again"))
           .thenExecute(()->{
             h.assertTrue(a.journey()==null&&b.journey()==null&&rawA.isEmpty()&&rawB.isEmpty()

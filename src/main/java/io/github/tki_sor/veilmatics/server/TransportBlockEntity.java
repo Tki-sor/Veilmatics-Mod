@@ -765,6 +765,18 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         return true;
     }
 
+    boolean receiveWashCut(ServerLevel l,BlockPos bed,Direction exit,ItemStack one,boolean commit){
+        if(one.getCount()!=1||!bed.relative(exit).equals(worldPosition))return false;
+        var part=WashLanding.part(l,bed);
+        if(part==null||!part.exposed(exit))return false;
+        if(exit==part.state().getValue(GravityWash.Deck.FACING))return receivePick(l,bed,exit,one,commit);
+        if(exit!=Direction.DOWN||!flatBelt()||!cargo.isEmpty()||l!=getLevel()||isRemoved()
+                ||!available(l,worldPosition)||present(l,worldPosition)!=this||loadStatus(l)!=Handoff.ACCEPTED
+                ||!ComparatorOutput.canNotify(l,worldPosition))return false;
+        if(commit){cargo=one;entrySide=Direction.UP;publish(l);}
+        return true;
+    }
+
     boolean receiveWarehouse(ServerLevel level,WarehouseGate gate,Direction output,ItemStack one,boolean commit){
         var mouth=gate.getBlockPos();
         if(one.getCount()!=1 || !mouth.relative(output).equals(worldPosition)
@@ -775,6 +787,15 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                 || loadStatus(level)!=Handoff.ACCEPTED || !ComparatorOutput.canNotify(level,worldPosition))return false;
         if(commit){cargo=one;entrySide=Direction.UP;publish(level);}
         return true;
+    }
+
+    /// The high tipper feeds a same-height horizontal belt through its
+    /// actual formed mouth. This is the commit point for one raw ore unit.
+    boolean receivePitOre(ServerLevel level,BlockPos mouth,Direction out,ItemStack piece,boolean commit){
+        if(!flatBelt()||!mouth.relative(out).equals(worldPosition)
+                ||!(piece.is(Items.RAW_COPPER)||piece.is(Items.RAW_IRON))
+                ||!PitWorks.openTip(level,mouth,out))return false;
+        return receivePick(level,mouth,out,piece,commit);
     }
 
     boolean receivePick(ServerLevel level, BlockPos arm, Direction output, ItemStack one, boolean commit) {
@@ -953,13 +974,14 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                 || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof InductionHearth.Mouth
+                || tank.getBlockState().getBlock() instanceof GravityWash.Deck
                 || tank.getBlockState().getBlock() instanceof FoundryRegenerator
                 || tank.getBlockState().getBlock() instanceof LunariumPart.Socket
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
-            return (tank.getBlockState().getBlock() instanceof InductionHearth.Mouth || tank.getBlockState().getBlock() instanceof FoundryRegenerator) && sealedCargo()
+            return (tank.getBlockState().getBlock() instanceof InductionHearth.Mouth || tank.getBlockState().getBlock() instanceof GravityWash.Deck || tank.getBlockState().getBlock() instanceof FoundryRegenerator) && sealedCargo()
                     ? WorkshopHatch.Admission.CUSTOM.phase
                     : WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if(endpoint instanceof WarehouseGate gate)
@@ -1759,6 +1781,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (endpoint instanceof ProcessBuffer buffer) {
             if (descending || cargo.getCount() != 1
                     || sealedCargo() && (buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth
+                            || buffer.getBlockState().getBlock() instanceof GravityWash.Deck
                             || buffer.getBlockState().getBlock() instanceof FoundryRegenerator
                             || buffer.getBlockState().getBlock() instanceof MachiningPortBlock
                             || buffer.getBlockState().getBlock() instanceof LunariumPart.Socket)

@@ -4,6 +4,8 @@ import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
 import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
 import io.github.tki_sor.veilmatics.server.LunariumLayouts;
 import io.github.tki_sor.veilmatics.server.LunariumPart;
+import io.github.tki_sor.veilmatics.server.LunarTemperBlock;
+import io.github.tki_sor.veilmatics.server.LunarGridTapBlock;
 import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,15 +23,17 @@ final class LunariumExhibit {
     private final List<Piece> shapes;
     private final boolean high;
 
-    LunariumExhibit(boolean high) {
+    LunariumExhibit(boolean high){this(high,false);}
+    LunariumExhibit(boolean high,boolean forging) {this(high,forging,false);}
+    LunariumExhibit(boolean high,boolean forging,boolean electrical) {
         this.high=high;
-        var cells=LunariumLayouts.cells(high,high);
+        var cells=LunariumLayouts.cells(high,high,forging,electrical);
         var view=new ArrayList<Piece>();
         cells.forEach((p,state)-> {
             var body=state.setValue(VoxelPlantBlock.FORMED,true);
             for (var dir : Direction.values())
                 body=body.setValue(SIDES[dir.get3DDataValue()],cells.containsKey(p.relative(dir)));
-            view.add(new Piece(p,body));
+            view.add(new Piece(p,io.github.tki_sor.veilmatics.server.MillGantryFrame.dressed(body,"lunarium")));
         });
         shapes=List.copyOf(view);
     }
@@ -46,6 +50,10 @@ final class LunariumExhibit {
             var state=p.block;
             if (state.getBlock() instanceof LunariumPart.Aperture)
                 state=state.setValue(LunariumPart.Aperture.EXPOSED,(tick%90)<60);
+            if(state.getBlock() instanceof LunarTemperBlock)
+                state=state.setValue(LunarTemperBlock.HEAT,Math.min(4,(int)(tick%100)/14));
+            if(state.getBlock() instanceof LunarGridTapBlock)
+                state=state.setValue(LunarGridTapBlock.LIT,tick%80<45);
             canvas.block(state,p.pos.getX()+x,p.pos.getY()+y+.5,p.pos.getZ()-(high?1.5:.5),1);
         }
     }

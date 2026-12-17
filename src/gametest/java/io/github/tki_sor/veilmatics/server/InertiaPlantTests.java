@@ -21,14 +21,63 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class InertiaPlantTests {
     private static final Identifier ID=Identifier.fromNamespaceAndPath("veilmatics","industrial_flywheel");
     private static final Identifier WATER=Identifier.fromNamespaceAndPath("veilmatics","water_wound_flywheel");
-    @SubscribeEvent static void fn(RegisterEvent e){e.register(Registries.TEST_FUNCTION,r->{r.register(ID,InertiaPlantTests::cycle);r.register(WATER,InertiaPlantTests::water);});}
+    private static final Identifier HEAD=Identifier.fromNamespaceAndPath("veilmatics","penstock_direct_drive");
+    @SubscribeEvent static void fn(RegisterEvent e){e.register(Registries.TEST_FUNCTION,r->{r.register(ID,InertiaPlantTests::cycle);r.register(WATER,InertiaPlantTests::water);r.register(HEAD,InertiaPlantTests::penstock);});}
     @SubscribeEvent static void cases(RegisterGameTestsEvent e){e.registerTest(ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,ID),
             new TestData<>(e.registerEnvironment(ID),Identifier.fromNamespaceAndPath("veilmatics","press_test"),680,0,true)));
+        e.registerTest(HEAD,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,HEAD),
+            new TestData<>(e.registerEnvironment(HEAD),Identifier.fromNamespaceAndPath("veilmatics","press_test"),360,0,true)));
         e.registerTest(WATER,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,WATER),
             new TestData<>(e.registerEnvironment(WATER),Identifier.fromNamespaceAndPath("veilmatics","press_test"),690,0,true)));}
     private static Container barrel(ServerLevel l,BlockPos p,ItemStack stack){
         l.setBlockAndUpdate(p,Blocks.BARREL.defaultBlockState());var b=(Container)l.getBlockEntity(p);b.setItem(0,stack);return b;
     }
+    private static void fill(GameTestHelper t,BlockPos at,net.minecraft.core.Direction face,int mb){
+        var cap=t.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,at,face);
+        t.assertTrue(cap!=null,"real water transfer port");
+        try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+            t.assertValueEqual(cap.insert(0,net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER),mb,tx),mb,"seed only the water tanks");
+            tx.commit();
+        }
+    }
+
+    private static void penstock(GameTestHelper t){
+        var l=t.getLevel();var p=t.absolutePos(new BlockPos(5,2,5)).above(10);
+        var head=HEAD_RUNNER.get();var hs=head.defaultBlockState();l.setBlockAndUpdate(p,hs);
+        var tank=p.above();var cell=p.east(2);
+        l.setBlockAndUpdate(tank,SURGE_TANK.get().defaultBlockState());
+        for(int i=1;i<=4;i++)l.setBlockAndUpdate(tank.above(i),RISER_GLASS.get().defaultBlockState());
+        l.setBlockAndUpdate(cell,ELECTROLYSIS_CELL.get().defaultBlockState());
+        var cs=l.getBlockState(cell);MachinePorts.resolve(l,cell,cs).with(MachinePorts.Role.MEDIUM,WEST).write(l,cell,cs);
+        l.setBlockAndUpdate(p.east(),FLUID_PIPE.get().defaultBlockState());fill(t,tank,DOWN,48000);fill(t,cell,WEST,3000);
+        var open=SHAFT.get().defaultBlockState();var axis=net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+        l.setBlockAndUpdate(p.north(),open.setValue(axis,net.minecraft.core.Direction.Axis.Z));
+        var mill=p.north(2);var ms=WIRE_MILL.get().defaultBlockState();
+        l.setBlockAndUpdate(mill,ms);MachinePorts.resolve(l,mill,ms).with(MachinePorts.Role.SHAFT,SOUTH)
+                .with(MachinePorts.Role.POWER,SOUTH).with(MachinePorts.Role.FEED,WEST).with(MachinePorts.Role.PRODUCT,EAST).write(l,mill,ms);
+        var feed=barrel(l,mill.west(),ItemStack.EMPTY);var product=barrel(l,mill.east(),ItemStack.EMPTY);
+        var b=(HeadRunnerBlock.Spindle)l.getBlockEntity(p);
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(b.joules(),1000,"actual downstream admits exactly one elevated water bucket"))
+            .thenExecute(()->{
+                t.assertValueEqual(ProcessBuffer.water(l,cell),4000,"water reached the process tank");
+                t.assertValueEqual(head.installedW(l,p,hs),0,"the pickup is disconnected");
+                t.assertValueEqual(head.generate(l,p,hs,NORTH,200,true,true),0,"cannot also withdraw on the electrical side");
+                t.assertTrue(HeadRunnerBlock.turn(l,p,NORTH,2,MechanicalPressBlock.DriveIntent.PREVIEW)==MechanicalPressBlock.Drive.CRANK_READY,"sample real shaft load");
+                t.assertValueEqual(b.joules(),1000,"inspecting the shaft never debits water work");
+                feed.setItem(0,new ItemStack(COPPER_STRIP.get()));feed.setChanged();
+            }).thenWaitUntil(()->t.assertValueEqual(product.countItem(COPPER_WIRE.get()),2,"hydraulic shaft draws the actual copper strip"))
+            .thenExecuteAfter(21,()->{
+                t.assertValueEqual(b.joules(),400,"one copper strip drew only three 200 J teeth");
+                t.assertValueEqual(EnergyBuffer.storedJ(l,mill,ms),100,"work left in the actual mill");
+                l.setBlockAndUpdate(p.north(),open.setValue(axis,net.minecraft.core.Direction.Axis.X));
+                t.assertTrue(HeadRunnerBlock.turn(l,p,NORTH,1,MechanicalPressBlock.DriveIntent.RUN)!=MechanicalPressBlock.Drive.CRANK_READY,"a transverse shaft cannot take torque");
+                l.setBlockAndUpdate(p.north(),POWER_CABLE.get().defaultBlockState());
+                t.assertValueEqual(head.serve(l,p,hs,NORTH,400,true,true),400,"reseating cable draws the shared remaining 400 J");
+                t.assertValueEqual(b.joules(),0,"no duplicated work when switching drives");
+                System.out.println("HEAD_COUPLING_PASS water=1000mB, work=1000J, shaft=600J, wire=2, millCarry=100J, returnedElectrical=400J, residual=0J");
+            }).thenSucceed();
+    }
+
     private static void cycle(GameTestHelper t){
         var l=t.getLevel();var p=t.absolutePos(new BlockPos(5,2,5)).above(12);
         var tap=p.east();var press=p.east(2);var source=p.west(4);var cable=p.west();var left=p.above().west();var right=p.above().east();

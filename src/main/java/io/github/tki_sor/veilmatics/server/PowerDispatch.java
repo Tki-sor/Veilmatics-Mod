@@ -27,7 +27,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int rating;
     private final int priority;
     private final boolean windOnly, steamOnly, surplusOnly, yardCharging, winding;
-    private @Nullable Long2IntOpenHashMap yardPreview;
+    private @Nullable Long2IntOpenHashMap yardPreview, lunarPreview;
     final int coilMask;
     private final boolean charging;
     private final boolean commit;
@@ -184,6 +184,17 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                     int reserved=yardPreview==null?0:yardPreview.get(shared);
                     supplied=Switchyard.send(level,pos,source,output,available,false,commit,reserved);
                     if(!commit&&supplied>0){if(yardPreview==null)yardPreview=new Long2IntOpenHashMap();yardPreview.addTo(shared,supplied);}
+                }
+            } else if (!commit && source.getBlock() instanceof LunarGridTapBlock tap) {
+                var rack=LunarGridTapBlock.rack(level,pos,output);
+                if(rack!=null && tap.canServe(level,pos,source,output)){
+                    long shared=rack.shape().core().asLong();
+                    int reserved=lunarPreview==null?0:lunarPreview.get(shared);
+                    supplied=rack.store().electrical(level,rack.shape(),available,reserved,false,false);
+                    if(supplied>0 && supplied+received<demand){
+                        if(lunarPreview==null)lunarPreview=new Long2IntOpenHashMap();
+                        lunarPreview.addTo(shared,supplied);
+                    }
                 }
             } else if (source.getBlock() instanceof PowerPlant plant) {
                 supplied = plant.serve(level, pos, source, output, available, false, commit);

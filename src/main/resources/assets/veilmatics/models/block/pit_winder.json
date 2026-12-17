@@ -1,0 +1,1132 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bearing": "veilmatics:block/magnet_pole",
+    "cast": "veilmatics:block/riffle_frame",
+    "dial": "veilmatics:block/induction_index",
+    "frame": "veilmatics:block/plant_shell_metal",
+    "rim": "veilmatics:block/induction_winding",
+    "steel": "veilmatics:block/induction_frame",
+    "particle": "#frame"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Machine skid",
+      "from": [
+        0.6,
+        0,
+        1
+      ],
+      "to": [
+        15.4,
+        2.05,
+        15
+      ],
+      "faces": {
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            0.6,
+            1,
+            15.4,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#frame",
+          "uv": [
+            0.6,
+            1,
+            15.4,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            0.6,
+            13.95,
+            15.4,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            0.6,
+            13.95,
+            15.4,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            1,
+            13.95,
+            15,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            1,
+            13.95,
+            15,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Compound motor",
+      "from": [
+        1.1,
+        2,
+        10.4
+      ],
+      "to": [
+        14.9,
+        6.4,
+        14.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            10.4,
+            14.9,
+            14.8
+          ]
+        },
+        "down": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            10.4,
+            14.9,
+            14.8
+          ]
+        },
+        "north": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            9.6,
+            14.9,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            9.6,
+            14.9,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#cast",
+          "uv": [
+            10.4,
+            9.6,
+            14.8,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#cast",
+          "uv": [
+            10.4,
+            9.6,
+            14.8,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "Drum axle",
+      "from": [
+        0.95,
+        6.55,
+        4.85
+      ],
+      "to": [
+        15.05,
+        8.4,
+        6.7
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            0.95,
+            4.85,
+            15.05,
+            6.7
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            0.95,
+            4.85,
+            15.05,
+            6.7
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            0.95,
+            7.6,
+            15.05,
+            9.45
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            0.95,
+            7.6,
+            15.05,
+            9.45
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            4.85,
+            7.6,
+            6.7,
+            9.45
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            4.85,
+            7.6,
+            6.7,
+            9.45
+          ]
+        }
+      }
+    },
+    {
+      "name": "Foot bearing",
+      "from": [
+        1.55,
+        2.05,
+        2.7
+      ],
+      "to": [
+        3.7,
+        8.65,
+        8.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1.55,
+            2.7,
+            3.7,
+            8.8
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1.55,
+            2.7,
+            3.7,
+            8.8
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1.55,
+            7.35,
+            3.7,
+            13.95
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1.55,
+            7.35,
+            3.7,
+            13.95
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2.7,
+            7.35,
+            8.8,
+            13.95
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2.7,
+            7.35,
+            8.8,
+            13.95
+          ]
+        }
+      }
+    },
+    {
+      "name": "Foot bearing",
+      "from": [
+        12.26,
+        2.05,
+        2.7
+      ],
+      "to": [
+        14.41,
+        8.65,
+        8.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            12.26,
+            2.7,
+            14.41,
+            8.8
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            12.26,
+            2.7,
+            14.41,
+            8.8
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            12.26,
+            7.35,
+            14.41,
+            13.95
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            12.26,
+            7.35,
+            14.41,
+            13.95
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2.7,
+            7.35,
+            8.8,
+            13.95
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2.7,
+            7.35,
+            8.8,
+            13.95
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        3.9
+      ],
+      "to": [
+        11.86,
+        8.75,
+        4.36
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            3.9,
+            11.86,
+            4.36
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            3.9,
+            11.86,
+            4.36
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            3.9,
+            7.25,
+            4.36,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            3.9,
+            7.25,
+            4.36,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        4.41
+      ],
+      "to": [
+        11.86,
+        8.75,
+        4.87
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            4.41,
+            11.86,
+            4.87
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            4.41,
+            11.86,
+            4.87
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            4.41,
+            7.25,
+            4.87,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            4.41,
+            7.25,
+            4.87,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        4.92
+      ],
+      "to": [
+        11.86,
+        8.75,
+        5.380000000000001
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            4.92,
+            11.86,
+            5.38
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            4.92,
+            11.86,
+            5.38
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            4.92,
+            7.25,
+            5.38,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            4.92,
+            7.25,
+            5.38,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        5.43
+      ],
+      "to": [
+        11.86,
+        8.75,
+        5.890000000000001
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            5.43,
+            11.86,
+            5.89
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            5.43,
+            11.86,
+            5.89
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            5.43,
+            7.25,
+            5.89,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            5.43,
+            7.25,
+            5.89,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        5.9399999999999995
+      ],
+      "to": [
+        11.86,
+        8.75,
+        6.4
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            5.94,
+            11.86,
+            6.4
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            5.94,
+            11.86,
+            6.4
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            5.94,
+            7.25,
+            6.4,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            5.94,
+            7.25,
+            6.4,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        6.449999999999999
+      ],
+      "to": [
+        11.86,
+        8.75,
+        6.91
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            6.45,
+            11.86,
+            6.91
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            6.45,
+            11.86,
+            6.91
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            6.45,
+            7.25,
+            6.91,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            6.45,
+            7.25,
+            6.91,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        6.96
+      ],
+      "to": [
+        11.86,
+        8.75,
+        7.42
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            6.96,
+            11.86,
+            7.42
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            6.96,
+            11.86,
+            7.42
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            6.96,
+            7.25,
+            7.42,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            6.96,
+            7.25,
+            7.42,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Wound cable",
+      "from": [
+        4.0,
+        6.25,
+        7.470000000000001
+      ],
+      "to": [
+        11.86,
+        8.75,
+        7.930000000000001
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.47,
+            11.86,
+            7.93
+          ]
+        },
+        "down": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.47,
+            11.86,
+            7.93
+          ]
+        },
+        "north": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "south": {
+          "texture": "#bearing",
+          "uv": [
+            4.0,
+            7.25,
+            11.86,
+            9.75
+          ]
+        },
+        "east": {
+          "texture": "#bearing",
+          "uv": [
+            7.47,
+            7.25,
+            7.93,
+            9.75
+          ]
+        },
+        "west": {
+          "texture": "#bearing",
+          "uv": [
+            7.47,
+            7.25,
+            7.93,
+            9.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "Brake rim",
+      "from": [
+        3.4,
+        4.58,
+        3.0
+      ],
+      "to": [
+        4.4,
+        9.92,
+        8.58
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            3.4,
+            3.0,
+            4.4,
+            8.58
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            3.4,
+            3.0,
+            4.4,
+            8.58
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            3.4,
+            6.08,
+            4.4,
+            11.42
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            3.4,
+            6.08,
+            4.4,
+            11.42
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            3.0,
+            6.08,
+            8.58,
+            11.42
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            3.0,
+            6.08,
+            8.58,
+            11.42
+          ]
+        }
+      }
+    },
+    {
+      "name": "Drum rim",
+      "from": [
+        11.58,
+        4.58,
+        3.0
+      ],
+      "to": [
+        12.58,
+        9.92,
+        8.58
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            11.58,
+            3.0,
+            12.58,
+            8.58
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            11.58,
+            3.0,
+            12.58,
+            8.58
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            11.58,
+            6.08,
+            12.58,
+            11.42
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            11.58,
+            6.08,
+            12.58,
+            11.42
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            3.0,
+            6.08,
+            8.58,
+            11.42
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            3.0,
+            6.08,
+            8.58,
+            11.42
+          ]
+        }
+      }
+    },
+    {
+      "name": "Brake gage",
+      "from": [
+        12.6,
+        6.45,
+        10.65
+      ],
+      "to": [
+        14.38,
+        8.12,
+        13.45
+      ],
+      "faces": {
+        "up": {
+          "texture": "#dial",
+          "uv": [
+            12.6,
+            10.65,
+            14.38,
+            13.45
+          ]
+        },
+        "down": {
+          "texture": "#dial",
+          "uv": [
+            12.6,
+            10.65,
+            14.38,
+            13.45
+          ]
+        },
+        "north": {
+          "texture": "#dial",
+          "uv": [
+            12.6,
+            7.88,
+            14.38,
+            9.55
+          ]
+        },
+        "south": {
+          "texture": "#dial",
+          "uv": [
+            12.6,
+            7.88,
+            14.38,
+            9.55
+          ]
+        },
+        "east": {
+          "texture": "#dial",
+          "uv": [
+            10.65,
+            7.88,
+            13.45,
+            9.55
+          ]
+        },
+        "west": {
+          "texture": "#dial",
+          "uv": [
+            10.65,
+            7.88,
+            13.45,
+            9.55
+          ]
+        }
+      }
+    }
+  ]
+}

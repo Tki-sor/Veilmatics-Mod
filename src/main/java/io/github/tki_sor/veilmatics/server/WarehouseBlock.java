@@ -181,6 +181,7 @@ public class WarehouseBlock extends VoxelPlantBlock {
             }
             var phase=s.getValue(OUTLET)?"output":"input";
             if(!s.getValue(FORMED)||joined(s,s.getValue(FACING)))phase="buried";
+            else if(WarehouseDispatch.strandedGate(l,p))phase="no_aisle";
             return Component.translatable(STATUS+phase,sample,tab==null||tab.empty()?Component.translatable(STATUS+"empty"):tab.offer().getHoverName());
         }
     }

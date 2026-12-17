@@ -18,14 +18,15 @@ public final class FormedBoring {
     public static final int WORK_J=12000, CYCLE=120, RATE_J=WORK_J*PowerWindow.TICKS/CYCLE, BORE_J=8000;
     public static final int MILL_J=16_000,MILL_TICKS=160,ROUGH_J=8_000;
     public static final int PUMP_J=20_000,PUMP_TICKS=200;
-    static final int BEARING=0,DIE=1,PUMP=2;
-    static int cost(int job){return job==PUMP?PUMP_J:job==DIE?MILL_J:WORK_J;}
+    public static final int JACKET_J=14_000,JACKET_TICKS=140,JACKET_BORE_J=8_000;
+    static final int BEARING=0,DIE=1,PUMP=2,JACKET=3;
+    static int cost(int job){return job==JACKET?JACKET_J:job==PUMP?PUMP_J:job==DIE?MILL_J:WORK_J;}
     private static final int NO_LINING=-12;
     private record Dock(BlockPos pos,Container box,Item only) {}
     private record Pair(BlockPos seat,BlockPos drive,List<BlockPos> inlet,List<BlockPos> outlet,int job,ToolTraverse guide) {
         int budget(){return cost(job);}
-        int firstCut(){return job==PUMP?PUMP_J/2:job==DIE?ROUGH_J:BORE_J;}
-        Item product(){return job==PUMP?VESSEL_IMPELLER_ITEM.get():job==DIE?FORMING_DIE_ITEM.get():PRECISION_BEARING.get();}
+        int firstCut(){return job==JACKET?JACKET_BORE_J:job==PUMP?PUMP_J/2:job==DIE?ROUGH_J:BORE_J;}
+        Item product(){return job==JACKET?FOUNDRY_TUYERE_ITEM.get():job==PUMP?VESSEL_IMPELLER_ITEM.get():job==DIE?FORMING_DIE_ITEM.get():PRECISION_BEARING.get();}
     }
     private static final class Line {
         final VoxelPlant.Snapshot shape;
@@ -47,7 +48,7 @@ public final class FormedBoring {
             shellDocks=List.copyOf(access);
             for(var q:s.parts().values()){
                 if(access.isEmpty() && ports(q).isEmpty()) continue;
-                if(q.role().equals("fixture") || q.role().equals("rotary_fixture")) stock.add(q.pos());
+                if(q.role().equals("fixture") || q.role().equals("rotary_fixture") || q.role().equals("pipe_vise")) stock.add(q.pos());
                 if(q.role().equals("spindle") || q.role().equals("profile_spindle")) tools.add(q.pos());
             }
             stock.sort(BlockPos::compareTo); tools.sort(BlockPos::compareTo);
@@ -69,7 +70,7 @@ public final class FormedBoring {
                     // section. Neither side may rematerialize a second cutter.
                     parked.add(current);continue;
                 }
-                guide.restore(level);parked.add(guide.rails.get(guide.car));
+                guide.restore(level);if(guide.car>=0)parked.add(guide.rails.get(guide.car));
                 for(var seat:guide.docks.keySet())guides.put(seat,guide);
             }
             for(var saved:addresses.entrySet())if(s.parts().containsKey(saved.getKey())
@@ -89,7 +90,7 @@ public final class FormedBoring {
                 tools.remove(nearest);
                 var drivenBy=territory.get(bed);reg.computeIfAbsent(drivenBy,k->new HashSet<>()).add(nearest);
                 boolean profiled=s.parts().get(nearest).role().equals("profile_spindle");
-                int process=profiled?(s.parts().get(bed).role().equals("rotary_fixture")?PUMP:DIE):BEARING;
+                int process=s.parts().get(bed).role().equals("pipe_vise")?JACKET:profiled?(s.parts().get(bed).role().equals("rotary_fixture")?PUMP:DIE):BEARING;
                 plan.add(new Pair(bed,drivenBy,ports(s.parts().get(bed)),ports(s.parts().get(nearest)),process,traverse));
             }
             reg.forEach((zone,spindles)->areas.put(zone,spindles.size()));
@@ -155,6 +156,7 @@ public final class FormedBoring {
                     live.add(new Dock(p,h.machiningTray(PRODUCT),PRECISION_BEARING.get()));
                     live.add(new Dock(p,h.machiningTray(PRODUCT),FORMING_DIE_ITEM.get()));
                     live.add(new Dock(p,h.machiningTray(PRODUCT),VESSEL_IMPELLER_ITEM.get()));
+                    live.add(new Dock(p,h.machiningTray(PRODUCT),FOUNDRY_TUYERE_ITEM.get()));
                 }
             }
             return live;
@@ -175,6 +177,17 @@ public final class FormedBoring {
     static int installed(ServerLevel level,BlockPos core,VoxelPlant.Snapshot s){
         var controller=ProcessBuffer.get(level,core,false);
         return controller==null?0:line(controller,s).pairs.size();
+    }
+    static net.minecraft.network.chat.Component guideStatus(ServerLevel l,BlockPos rail,net.minecraft.network.chat.Component local){
+        var s=VoxelPlant.read(l,rail);if(!s.formed()||s.core()==null)return local;
+        var c=ProcessBuffer.get(l,s.core(),false);if(c==null)return local;
+        for(var pair:line(c,s).pairs){
+            var g=pair.guide;
+            if(g!=null&&g.owns(rail))
+                return local.copy().append("\n").append(net.minecraft.network.chat.Component.translatable("status.veilmatics.traverse_way.district",
+                        l.getBlockState(g.tool).getBlock().getName(),g.docks.size()));
+        }
+        return local;
     }
     static int baysOn(ServerLevel level,BlockPos drive,VoxelPlant.Snapshot s){
         if(!s.formed()||s.core()==null)return 0;
@@ -219,7 +232,11 @@ public final class FormedBoring {
     }
     private static int bill(Batch draft,Pair pair,List<Dock> shared,boolean lining){
         var probe=new Batch(draft.level(),new ArrayList<>(draft.changes()));
-        if(pair.job==PUMP){
+        if(pair.job==JACKET){
+            if(!move(probe,pair.inlet,shared,IRON_BLANK.get(),-1) ||
+                    !move(probe,pair.inlet,shared,FLUID_PIPE_ITEM.get(),-2))return NO_STOCK;
+            if(lining && !move(probe,pair.inlet,shared,COPPER_STRIP.get(),-2))return NO_LINING;
+        }else if(pair.job==PUMP){
             if(!move(probe,pair.inlet,shared,net.minecraft.world.item.Items.COPPER_INGOT,-2)
                     || !move(probe,pair.inlet,shared,SHAFT_ITEM.get(),-1))return NO_STOCK;
             if(lining && (!move(probe,pair.inlet,shared,FLUID_PIPE_ITEM.get(),-1)
@@ -292,7 +309,7 @@ public final class FormedBoring {
                 int moved=pair.guide.advance(l,pair.drive,pair.seat,nameplate,s);
                 if(!pair.drive.equals(core) && moved>0)delivered.merge(pair.drive,moved,Integer::sum);
                 if(controller.isRemoved()||VoxelPlant.read(l,core)!=s)return;
-                feedback(l,pair,moved>0?IDLE:UNPOWERED,paid,stage);continue;
+                feedback(l,pair,moved>0?IDLE:pair.guide.trackOccupied()?PAUSED:UNPOWERED,paid,stage);continue;
             }
             int add=due<=0?0:PowerCableBlock.transfer(l,pair.drive,null,due,nameplate,true);
             if(bed.isRemoved())return;

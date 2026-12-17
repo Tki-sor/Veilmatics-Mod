@@ -99,6 +99,9 @@ public final class CameraControllerTest {
                 check(source.maxY() == start + 17 && source.minY() == start - 2, "光照与下一任务必须保留原切片");
             }
             check(source == WorkshopCutaway.visibleVolume(source, Integer.MAX_VALUE), "跟随模式不创建额外切片");
+            check(WorkshopCutaway.blockTop(Integer.MAX_VALUE) == 2147483648.0,
+                    "跟随模式的无裁剪高度不能向下溢出");
+            check(WorkshopCutaway.blockTop(-57) == -56.0, "负高度保留最后一格的顶面");
         }
     }
 

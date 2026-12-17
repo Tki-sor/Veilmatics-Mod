@@ -30,6 +30,9 @@ public final class MachiningPortBlock extends VoxelPlantBlock implements Process
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState st){
         var b=ProcessBuffer.get(l,p,false);
         int blanks=qty(b,FEED,IRON_BLANK.get()),strips=qty(b,REAGENT,COPPER_STRIP.get()),finished=qty(b,PRODUCT,PRECISION_BEARING.get());
+        if(st.getValue(FORMED) && (qty(b,PRODUCT,FOUNDRY_TUYERE_ITEM.get())>0 ||
+                (VoxelPlant.read(l,p).count("pipe_vise")>0 && qty(b,REAGENT,FLUID_PIPE_ITEM.get())>0 && (strips>0||blanks>0))))
+            return Component.translatable("status.veilmatics.machining_port.jacket",blanks,qty(b,REAGENT,FLUID_PIPE_ITEM.get()),strips,qty(b,PRODUCT,FOUNDRY_TUYERE_ITEM.get()));
         if(st.getValue(FORMED) && qty(b,REAGENT,net.minecraft.world.item.Items.COPPER_INGOT)+qty(b,REAGENT,FLUID_PIPE_ITEM.get())+qty(b,REAGENT,CONTROL_CIRCUIT.get())+qty(b,PRODUCT,VESSEL_IMPELLER_ITEM.get())>0)
             return Component.translatable("status.veilmatics.machining_port.pump",qty(b,REAGENT,net.minecraft.world.item.Items.COPPER_INGOT),qty(b,REAGENT,FLUID_PIPE_ITEM.get()),qty(b,REAGENT,CONTROL_CIRCUIT.get()),qty(b,PRODUCT,VESSEL_IMPELLER_ITEM.get()));
         if(st.getValue(FORMED) && (qty(b,REAGENT,STEEL_PLATE.get())+qty(b,REAGENT,IRON_PLATE.get())+qty(b,REAGENT,SHAFT_ITEM.get())+qty(b,PRODUCT,FORMING_DIE_ITEM.get())>0))

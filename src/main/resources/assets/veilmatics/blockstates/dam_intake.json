@@ -1,0 +1,453 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_union",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_foot",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_walking",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_wall_exposed",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "AGP",
+    " I "
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:steel_gear",
+    "I": "minecraft:iron_ingot",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:gearbox_inlet",
+    "count": 1
+  }
+}

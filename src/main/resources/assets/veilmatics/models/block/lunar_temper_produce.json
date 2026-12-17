@@ -1,0 +1,141 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "case": "veilmatics:block/plant_shell_enamel",
+    "brass": "veilmatics:block/moon_brass",
+    "guide": "veilmatics:block/moon_optic",
+    "charged": "veilmatics:block/moon_lit",
+    "plate": "minecraft:block/iron_block",
+    "particle": "#case"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        3,
+        0
+      ],
+      "to": [
+        4,
+        11,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#case"
+        },
+        "up": {
+          "texture": "#case"
+        },
+        "north": {
+          "texture": "#case"
+        },
+        "south": {
+          "texture": "#case"
+        },
+        "west": {
+          "texture": "#case"
+        },
+        "east": {
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        3,
+        0
+      ],
+      "to": [
+        14,
+        11,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#case"
+        },
+        "up": {
+          "texture": "#case"
+        },
+        "north": {
+          "texture": "#case"
+        },
+        "south": {
+          "texture": "#case"
+        },
+        "west": {
+          "texture": "#case"
+        },
+        "east": {
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        3,
+        -2
+      ],
+      "to": [
+        12,
+        4,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#brass"
+        },
+        "up": {
+          "texture": "#brass"
+        },
+        "north": {
+          "texture": "#brass"
+        },
+        "south": {
+          "texture": "#brass"
+        },
+        "west": {
+          "texture": "#brass"
+        },
+        "east": {
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        8,
+        0
+      ],
+      "to": [
+        12,
+        10,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#guide"
+        },
+        "up": {
+          "texture": "#guide"
+        },
+        "north": {
+          "texture": "#guide"
+        },
+        "south": {
+          "texture": "#guide"
+        },
+        "west": {
+          "texture": "#guide"
+        },
+        "east": {
+          "texture": "#guide"
+        }
+      }
+    }
+  ]
+}

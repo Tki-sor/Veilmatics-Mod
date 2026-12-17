@@ -71,6 +71,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
+        boolean directHead,gearing; int[] gearWheels=new int[0]; double gearTurns;
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean wide, jaw, reflux;
         boolean builtSail, flywheelPit;
@@ -101,6 +102,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public AABB getRenderBoundingBox(EnergyBuffer entity) {
         var cell = new AABB(entity.getBlockPos());
+        if(entity instanceof io.github.tki_sor.veilmatics.server.GearHead h)return h.extent();
         if(entity instanceof io.github.tki_sor.veilmatics.server.KineticStore)return cell.inflate(6,0,6).expandTowards(0,12,0);
         if (entity instanceof AmethystCollectorBlock.Jaw) {
             var tip = entity.getBlockState().getValue(AmethystCollectorBlock.INTAKE);
@@ -116,7 +118,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof io.github.tki_sor.veilmatics.server.KineticStore || entity instanceof AlternatorBlock.CoilBuffer || entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+        return (entity instanceof io.github.tki_sor.veilmatics.server.GearHead || entity instanceof io.github.tki_sor.veilmatics.server.KineticStore || entity instanceof AlternatorBlock.CoilBuffer || entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
                 || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume || entity instanceof RefluxDrive
                 || entity instanceof AmethystCollectorBlock.Jaw
                 || entity instanceof ResonatorSlide && camera.y > entity.getBlockPos().getY() + 1
@@ -142,6 +144,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         long now = world.getGameTime();
         state.alternator = entity instanceof AlternatorBlock.CoilBuffer;
         state.wind = entity instanceof RidgeDrive;
+        state.gearing=entity instanceof io.github.tki_sor.veilmatics.server.GearHead;
         state.flywheelPit=entity instanceof io.github.tki_sor.veilmatics.server.KineticStore;
         state.runner = entity instanceof HeadRunnerBlock.Spindle;
         state.weir = entity instanceof WeirBlock.Flume;
@@ -153,6 +156,12 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.rolls = entity instanceof RollStandBlock.Spindle;
         state.resonator = entity instanceof ResonatorSlide;
         state.reflux = entity instanceof RefluxDrive;
+        if(entity instanceof io.github.tki_sor.veilmatics.server.GearHead drive){
+            state.gearWheels=drive.scene();state.show=state.gearWheels.length>0;
+            state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.gearTurns=WorkshopMotion.reduced()?0:drive.turns(now,partial);
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
         if(entity instanceof io.github.tki_sor.veilmatics.server.KineticStore store){
             state.show=store.visible()&&store.rotor().size()>0;state.inertia=store.rotor();
             state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),0,12);
@@ -217,7 +226,12 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             int pins = runner.pins();
             state.inlet = CellEnvelope.port(front, Direction.from3DDataValue(pins & 7));
             state.outlet = CellEnvelope.port(front, Direction.from3DDataValue(pins >>> 3 & 7));
-            state.brush = CellEnvelope.port(front, Direction.from3DDataValue(pins >>> 6 & 7));
+            Direction pickup = Direction.from3DDataValue(pins >>> 6 & 7);
+            state.brush = CellEnvelope.port(front,pickup);
+            var neighbor = pos.relative(pickup);
+            var connected = world.hasChunkAt(neighbor) ? world.getBlockState(neighbor) : null;
+            state.directHead = connected != null && connected.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SHAFT.get())
+                    && connected.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS) == pickup.getAxis();
             state.lamp = runner.stage().ordinal();
             state.gear = runner.notches();
             state.turns = runner.turns(now, partial);
@@ -385,7 +399,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if(state.flywheelPit){
+        if(state.gearing){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(GearExhibit.SHEET),(p,sink)->GearExhibit.draw(p,sink,state));
+        }else if(state.flywheelPit){
             poses.last().rotateDegrees(Axis.YP,360*state.turns);
             out.submitCustomGeometry(poses,RenderTypes.entitySolid(InertiaWorks.SHEET),(p,sink)->InertiaWorks.draw(p,sink,state));
         }else if (state.alternator) {

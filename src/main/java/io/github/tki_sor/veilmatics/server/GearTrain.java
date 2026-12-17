@@ -1,0 +1,89 @@
+package io.github.tki_sor.veilmatics.server;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+
+/// Trace actual pitch circles. There is no fluid/energy path down a supporting frame.
+/// Ratios use signed powers of three rather than accumulating rounding errors along a loop.
+final class GearTrain {
+    static final String FAMILY="gear_train", PIN="pinion", LARGE="bull", COLUMN="upright", IN="inlet", OUT="takeoff";
+    static final int OK=0, NO_WHEELS=1, NO_OUTPUT=2, INTERFERENCE=3, LOCKED=4;
+    private static final Direction[] LATERAL={Direction.NORTH,Direction.SOUTH,Direction.EAST,Direction.WEST};
+    record Rotation(int exponent,boolean reverse) {
+        Rotation mesh(int here,int there){return new Rotation(exponent+(here==3?1:0)-(there==3?1:0),!reverse);}
+        // A faster arbor trades tooth force for speed. Existing shop loads take whole 200 J strokes.
+        int maxTeeth(){return exponent>=2?0:exponent==1?1:exponent==0?3:5;}
+    }
+    record Wheel(BlockPos pos,int pitch,Rotation motion){}
+    record Layout(int fault,Map<BlockPos,Rotation> driven,List<Wheel> wheels,Set<BlockPos> sweep) {
+        boolean runs(){return fault==OK;}
+    }
+    static int pitch(String role){return PIN.equals(role)?1:LARGE.equals(role)?3:0;}
+    static boolean arbor(String role){return pitch(role)!=0||IN.equals(role)||OUT.equals(role)||COLUMN.equals(role);}
+    static Layout inspect(VoxelPlant.Snapshot shell){
+        var seen=new HashMap<BlockPos,Rotation>();var wheels=new ArrayList<Wheel>();var sweep=new HashSet<BlockPos>();
+        var q=new ArrayDeque<BlockPos>();var pieces=shell.parts();var core=shell.core();
+        if(core==null)return new Layout(NO_WHEELS,Map.of(),List.of(),Set.of());
+        q.add(core);seen.put(core,new Rotation(0,false));int problem=OK, outputs=0;
+        while(!q.isEmpty()){
+            var pos=q.removeFirst();var part=pieces.get(pos);var motion=seen.get(pos);
+            var role=part.role();var teeth=pitch(role);if(role.equals(OUT))outputs++;
+            for(var d:new Direction[]{Direction.UP,Direction.DOWN}){
+                var next=pos.relative(d);var p=pieces.get(next);if(p==null||!arbor(p.role()))continue;
+                if(!visit(q,seen,next,motion))problem=LOCKED;
+            }
+            if(teeth==0)continue;
+            wheels.add(new Wheel(pos,teeth,motion));
+            if(teeth==3){
+                for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)if(dx!=0||dz!=0){
+                    var p=pos.offset(dx,0,dz);sweep.add(p);
+                    if(pieces.containsKey(p))problem=INTERFERENCE;
+                }
+            }
+            for(var face:LATERAL)for(int dist=1;dist<=3;dist++){
+                var dst=pos.relative(face,dist);var to=pieces.get(dst);if(to==null)continue;
+                int other=pitch(to.role());if(other==0||2*dist!=teeth+other)continue;
+                if(!visit(q,seen,dst,motion.mesh(teeth,other)))problem=LOCKED;
+            }
+        }
+        // Common framing may also carry a parked spare/change wheel. Its actual mesh still
+        // belongs on the machine, but there is no phantom arbor transmitting a rotation to it.
+        boolean hasDriveWheels=!wheels.isEmpty();
+        for(var part:pieces.values()) {
+            int size=pitch(part.role());
+            if(size>0&&!seen.containsKey(part.pos()))wheels.add(new Wheel(part.pos(),size,new Rotation(0,false)));
+        }
+        // Two diagonally offset large wheels may overlap without sharing either arbor cell.
+        // Only a few nearby candidates are possible; no pairwise scan over the factory.
+        for(var wheel:wheels)if(wheel.pitch==3){
+            for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
+                if((x==0&&z==0)||x*x+z*z>=9)continue;
+                var at=pieces.get(wheel.pos.offset(x,0,z));if(at==null)continue;int d=pitch(at.role());
+                if(d!=0&&4*(x*x+z*z)<(d+3)*(d+3))problem=INTERFERENCE;
+            }
+        }
+        if(problem==OK&&!hasDriveWheels)problem=NO_WHEELS;
+        if(problem==OK&&outputs==0)problem=NO_OUTPUT;
+        wheels.sort(java.util.Comparator.comparing(Wheel::pos));
+        return new Layout(problem,Map.copyOf(seen),List.copyOf(wheels),Set.copyOf(sweep));
+    }
+    private static boolean visit(ArrayDeque<BlockPos> queue,HashMap<BlockPos,Rotation> seen,BlockPos next,Rotation requested){
+        var prev=seen.putIfAbsent(next,requested);if(prev==null){queue.add(next);return true;}return requested.equals(prev);
+    }
+    static int[] pose(Layout layout,BlockPos origin){
+        int[] newScene=new int[layout.wheels().size()*5];int i=0;
+        for(var gear:layout.wheels()){
+            var d=gear.pos().subtract(origin);newScene[i++]=d.getX();newScene[i++]=d.getY();newScene[i++]=d.getZ();
+            newScene[i++]=gear.pitch();newScene[i++]=layout.driven().containsKey(gear.pos())?(gear.motion().exponent()*2)+(gear.motion().reverse()?1:0):GearHead.STILL_WHEEL;
+        }
+        return newScene;
+    }
+    private GearTrain(){}
+}

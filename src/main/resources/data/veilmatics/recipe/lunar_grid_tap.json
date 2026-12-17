@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CMC",
+    "BFB",
+    " W "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "M": "veilmatics:moon_lens",
+    "B": "veilmatics:moon_steel",
+    "F": "veilmatics:plant_frame",
+    "W": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:lunar_grid_tap",
+    "count": 1
+  }
+}

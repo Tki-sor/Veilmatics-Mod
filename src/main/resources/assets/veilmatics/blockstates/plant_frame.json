@@ -12,7 +12,8 @@
       "when": {
         "formed": "true",
         "down": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel_floor",
@@ -23,7 +24,8 @@
       "when": {
         "formed": "true",
         "up": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel_roof",
@@ -34,7 +36,8 @@
       "when": {
         "formed": "true",
         "north": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel"
@@ -44,7 +47,8 @@
       "when": {
         "formed": "true",
         "south": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -55,7 +59,8 @@
       "when": {
         "formed": "true",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -66,7 +71,8 @@
       "when": {
         "formed": "true",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -78,7 +84,8 @@
         "formed": "true",
         "down": "false",
         "north": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_north"
@@ -89,7 +96,8 @@
         "formed": "true",
         "down": "false",
         "south": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_south"
@@ -100,7 +108,8 @@
         "formed": "true",
         "down": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_west"
@@ -111,7 +120,8 @@
         "formed": "true",
         "down": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_east"
@@ -122,7 +132,8 @@
         "formed": "true",
         "up": "false",
         "north": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_north"
@@ -133,7 +144,8 @@
         "formed": "true",
         "up": "false",
         "south": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_south"
@@ -144,7 +156,8 @@
         "formed": "true",
         "up": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_west"
@@ -155,7 +168,8 @@
         "formed": "true",
         "up": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_east"
@@ -166,7 +180,8 @@
         "formed": "true",
         "north": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_north_west"
@@ -177,7 +192,8 @@
         "formed": "true",
         "north": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_north_east"
@@ -188,7 +204,8 @@
         "formed": "true",
         "south": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_south_west"
@@ -199,7 +216,8 @@
         "formed": "true",
         "south": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_south_east"
@@ -211,7 +229,8 @@
         "down": "false",
         "north": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_north_west"
@@ -223,7 +242,8 @@
         "down": "false",
         "north": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_north_east"
@@ -235,7 +255,8 @@
         "down": "false",
         "south": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_south_west"
@@ -247,7 +268,8 @@
         "down": "false",
         "south": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_south_east"
@@ -259,7 +281,8 @@
         "up": "false",
         "north": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_north_west"
@@ -271,7 +294,8 @@
         "up": "false",
         "north": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_north_east"
@@ -283,7 +307,8 @@
         "up": "false",
         "south": "false",
         "west": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_south_west"
@@ -295,7 +320,8 @@
         "up": "false",
         "south": "false",
         "east": "false",
-        "girder": "false"
+        "girder": "false",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_south_east"
@@ -304,7 +330,8 @@
     {
       "when": {
         "formed": "true",
-        "girder": "true"
+        "girder": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_splice"
@@ -314,7 +341,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "down": "true"
+        "down": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_down"
@@ -324,7 +352,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "up": "true"
+        "up": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_up"
@@ -334,7 +363,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "north": "true"
+        "north": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_north"
@@ -344,7 +374,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "south": "true"
+        "south": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_south"
@@ -354,7 +385,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "west": "true"
+        "west": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_west"
@@ -364,10 +396,85 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "east": "true"
+        "east": "true",
+        "optic": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "x": 90
       }
     }
   ]

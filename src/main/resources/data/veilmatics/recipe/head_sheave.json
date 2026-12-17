@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    " A ",
+    " F "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "A": "veilmatics:shaft",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:head_sheave",
+    "count": 1
+  }
+}

@@ -82,7 +82,8 @@ final class WorkshopHatch {
             lastWait = OutletWait.QUEUED;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved()){
                 level.blockEntityChanged(owner.getBlockPos());
-                if(owner.getBlockState().getBlock() instanceof MachiningPortBlock port)
+                if(owner.getBlockState().getBlock() instanceof GravityWash.Deck deck && (this==main||this==side))level.scheduleTick(owner.getBlockPos(),deck,1);
+                else if(owner.getBlockState().getBlock() instanceof MachiningPortBlock port)
                     level.scheduleTick(owner.getBlockPos(),port,1);
                 else if(owner.getBlockState().getBlock() instanceof LunariumPart.Socket socket && !socket.inlet)
                     level.scheduleTick(owner.getBlockPos(),socket,1);
@@ -263,6 +264,7 @@ final class WorkshopHatch {
         if (SignalLanes.held(level, pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
+        if(state.getBlock() instanceof GravityWash.Deck)return WashLanding.admit(level,target,face,stack,commit);
         if(state.getBlock() instanceof FoundryRegenerator)
             return FoundryRegenerator.admit(level,target,face,stack,commit);
         if(state.getBlock() instanceof LunariumPart.Socket socket)return socket.admit(level,target,face,stack,commit);
@@ -801,6 +803,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)
+                && !(owner.getBlockState().getBlock() instanceof GravityWash.Deck)
                 && !(owner.getBlockState().getBlock() instanceof FoundryRegenerator)
                 && !(owner.getBlockState().getBlock() instanceof InductionHearth.Mouth)) return null;
         var hatch = new WorkshopHatch(owner);

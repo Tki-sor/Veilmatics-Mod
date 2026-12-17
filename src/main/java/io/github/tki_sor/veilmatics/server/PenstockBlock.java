@@ -90,6 +90,7 @@ public final class PenstockBlock extends PipeBlock implements PowerProbeItem.Loc
         if (state.getBlock() instanceof PenstockBlock) return side.getAxis().isVertical();
         if (Conduits.is(state)) return side.getAxis().isHorizontal()
                 && LoomLinks.entry(Conduits.at(level,neighbour),LoomPart.Kind.WATER,side.getOpposite()) > 0;
+        if (state.getBlock() instanceof DamPlant.Gate) return side.getAxis().isHorizontal() && state.getValue(DamPlant.Gate.FACING)==side.getOpposite();
         if (side == Direction.UP) {
             if (!(state.getBlock() instanceof SurgeTankBlock)) return false;
         } else if (!(state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof WeirBlock)) return false;

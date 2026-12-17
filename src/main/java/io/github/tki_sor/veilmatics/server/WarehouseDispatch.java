@@ -388,6 +388,18 @@ final class WarehouseDispatch {
         return new StockReading(r.balances.getOrDefault(item,0),r.summary.size()==r.bays.size(),true);
     }
 
+    /// Diagnostics follow the same route planner as dispatch. An occupied lane
+    /// does not count as a structural break, and compact warehouses need no rail.
+    static boolean strandedGate(ServerLevel level,BlockPos gate){
+        var shape=VoxelPlant.read(level,gate);
+        if(!shape.formed()||!owns(shape)||shape.core()==null
+                ||!(TransportBlockEntity.present(level,shape.core()) instanceof EnergyBuffer core))return false;
+        var run=cached(level,core,shape);
+        if(!run.rails.installed||!run.gates.contains(gate))return false;
+        for(var rack:run.bays)if(run.rails.reachable(gate,rack,Set.of()))return false;
+        return true;
+    }
+
     static Component status(ServerLevel l,BlockPos p){
         var shape=VoxelPlant.read(l,p);
         if(!shape.formed()||!owns(shape)||shape.core()==null

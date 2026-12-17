@@ -232,7 +232,7 @@ final class FluidLine {
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
                         || next.getBlock() instanceof FoundryTuyere || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
-                        || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
+                        || next.getBlock() instanceof DamPlant.Intake || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
@@ -317,6 +317,11 @@ final class FluidLine {
             sinks.add(new Sink(owner,side,tube,false,true,0,drain.owner().clean(),drain.owner().clean(),
                     CondenserBody.capacity(VoxelPlant.read(level,pos)),pos));
             return;
+        }
+        if(state.getBlock() instanceof DamPlant.Intake){waterRoot=true;
+            var h=intake?null:ReservoirEntity.intake(level,pos,side);if(h==null)return;
+            var owner=h.body().getBlockPos();for(var s:sinks)if(s.pos.equals(owner))return;
+            shared=true;sinks.add(new Sink(owner,side,tube,false,true,h.room(),0,h.body().volume(),h.room()+h.body().volume(),pos));return;
         }
         if (state.getBlock() instanceof WaterworksBlock.Port) {
             waterRoot=true;
@@ -411,13 +416,31 @@ final class FluidLine {
             // The registered inventory can sit high above a volumetric inlet. The real
             // water path ends at its socket, not at the machine controller's height.
             var valve = sink.valve == null ? null : level.getBlockState(sink.valve).getBlock();
-            if (!(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain) && !(valve instanceof FoundryTuyere))
+            if (!(valve instanceof DamPlant.Intake) && !(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain) && !(valve instanceof FoundryTuyere))
                 top = Math.max(top, 16 * sink.pos.getY() + 8);
             if (sink.valve != null) top = Math.max(top, 16 * sink.valve.getY() + 8);
         }
         return top;
     }
 
+    /// Static pipe crest plus true receiving waterline. A single foreign
+    /// terrain reservoir is a finite tailrace; block an unidentified buffer
+    /// or a pipe branch returning to the source rather than inventing head.
+    int receivingHead16(BlockPos rotor,BlockPos source,int maximumStroke,boolean hydro){
+        int high=crest16(rotor);
+        for(var sink:sinks){
+            if(sink.pos.equals(source))return Integer.MAX_VALUE;
+            if(!sink.reserve)continue;
+            if(sink.valve==null){if(hydro)return Integer.MAX_VALUE;continue;}
+            var port=PowerCableBlock.loaded(level,sink.valve);
+            if(port==null||!(port.getBlock() instanceof DamPlant.Intake)){if(hydro)return Integer.MAX_VALUE;continue;}
+            var tap=ReservoirEntity.intake(level,sink.valve,sink.face);
+            if(tap==null)return Integer.MAX_VALUE;
+            var dst=tap.body();var chart=dst.chart(level,VoxelPlant.read(level,sink.valve));
+            high=Math.max(high,(int)Math.ceil(chart.surfaceY(dst.volume()+Math.min(maximumStroke,tap.room()))*16));
+        }
+        return high;
+    }
     int length() { return tubes.size(); }
     boolean hot() { return hot; }
     int machines() { return sinks.size(); }
@@ -585,6 +608,8 @@ final class FluidLine {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;
                 return drain!=null && sink.pos.equals(drain.owner().getBlockPos()) ? drain : null;
             }
+            if(shell!=null && shell.getBlock() instanceof DamPlant.Intake){var h=intake?null:ReservoirEntity.intake(level,sink.valve,sink.face);
+                return h!=null&&sink.pos.equals(h.body().getBlockPos())?h:null;}
             if(shell!=null && shell.getBlock() instanceof FoundryTuyere) {
                 var tap=intake?null:FoundryTuyere.port(level,sink.valve,sink.face);
                 return tap!=null && tap.core().equals(sink.pos)?tap:null;

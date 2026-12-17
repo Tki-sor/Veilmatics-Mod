@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " W ",
+    " B "
+  ],
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "W": "veilmatics:traverse_way",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:traverse_index",
+    "count": 1
+  }
+}

@@ -17,6 +17,16 @@ public final class WorkshopCutaway {
         return ceiling;
     }
 
+    /// End of the last visible block. Widen before adding so the full-view
+    /// sentinel cannot wrap to a negative height and hide whole machines.
+    static double upperEdge() {
+        return blockTop(ceiling);
+    }
+
+    static double blockTop(int lastVisibleBlock) {
+        return lastVisibleBlock + 1.0;
+    }
+
     public static void reset() {
         ceiling = Integer.MAX_VALUE;
     }

@@ -16,16 +16,19 @@ import org.jspecify.annotations.Nullable;
 /// Its profile joins the occupied faces of this cell, not the machine's bounding box.
 public final class MillGantryFrame extends VoxelPlantBlock {
     public static final BooleanProperty GIRDER = BooleanProperty.create("girder");
+    public static final BooleanProperty OPTIC = BooleanProperty.create("optic");
     private static final Direction[] FACES=Direction.values();
     private static final VoxelShape[] SECTIONS=profiles();
+    private static final VoxelShape[] OPTICAL=opticProfiles();
 
     public MillGantryFrame(Properties p) { super(p,null,"frame",false); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
-        super.createBlockStateDefinition(builder); builder.add(GIRDER);
+        super.createBlockStateDefinition(builder); builder.add(GIRDER,OPTIC);
     }
     public static BlockState dressed(BlockState state, @Nullable String family) {
         return state.getBlock() instanceof MillGantryFrame
-                ? state.setValue(GIRDER,state.getValue(FORMED) && "precision".equals(family)) : state;
+                ? state.setValue(GIRDER,state.getValue(FORMED) && "precision".equals(family))
+                       .setValue(OPTIC,state.getValue(FORMED) && "lunarium".equals(family)) : state;
     }
 
     private static VoxelShape[] profiles() {
@@ -49,10 +52,26 @@ public final class MillGantryFrame extends VoxelPlantBlock {
         return sections;
     }
 
+    /// Open silver-and-copper links connect actual neighbours only. A branch
+    /// added later gains a solder collar; nothing is filled through empty air.
+    private static VoxelShape[] opticProfiles(){
+        var shapes=new VoxelShape[64];
+        var hub=Shapes.or(box(4,4,4,12,12,12),box(3.6,6.6,3.6,12.4,9.4,12.4));
+        var links=Shapes.rotateAll(Shapes.or(box(5,5,0,6.5,11,4.5),box(9.5,5,0,11,11,4.5),
+                box(6.5,5,0,9.5,6.5,4.5),box(6.5,9.5,0,9.5,11,4.5),box(7.25,7.25,0,8.75,8.75,5),
+                box(4.5,4.5,0,11.5,11.5,1)));
+        for(int mask=0;mask<64;mask++){
+            var shape=hub;
+            for(var f:FACES)if((mask & 1<<f.get3DDataValue())!=0)shape=Shapes.or(shape,links.get(f));
+            shapes[mask]=shape.optimize();
+        }
+        return shapes;
+    }
+
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        if(!state.getValue(GIRDER)) return super.getShape(state,level,pos,ctx);
+        if(!state.getValue(GIRDER) && !state.getValue(OPTIC)) return super.getShape(state,level,pos,ctx);
         int mask=0;
         for(var f:FACES) if(joined(state,f)) mask|=1<<f.get3DDataValue();
-        return SECTIONS[mask];
+        return state.getValue(OPTIC)?OPTICAL[mask]:SECTIONS[mask];
     }
 }

@@ -88,6 +88,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91, BORING_FIXTURE = 96, ZONE_DRIVE = 97, STOCK_PORT = 98, TRAVERSE_CAR = 103;
         static final int FOUNDRY_HEAT = 95;
+        static final int MINE_SKIP = 117;
         List<BlockPos> beds = List.of();
         int kind;
         @Nullable BlockPos formingEnd;
@@ -117,6 +118,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        var cable=entity.pitLift();if(cable!=null)return bounds.expandTowards(0,cable.rise()+1,0);
         if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.InductionHearth.Winding){
             var dir=io.github.tki_sor.veilmatics.server.InductionHearth.coupledBath(entity.recipe());
             return dir==null ? bounds : bounds.expandTowards(dir.getStepX(),dir.getStepY(),dir.getStepZ());
@@ -188,6 +190,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.level = state.mark = state.phase = 0;
         state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
+        if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.PitWorks.Collar){
+            var cable=entity.pitLift();var world=entity.getLevel();if(cable==null||world==null)return;
+            double dx=camera.x-state.blockPos.getX()-.5,dz=camera.z-state.blockPos.getZ()-.5;
+            if(dx*dx+dz*dz>48*48)return;
+            state.kind=State.MINE_SKIP;state.towerLinks=cable.rise();state.phase=cable.phase(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
+            state.vent=cable.copper();state.mark=(WorkshopCutaway.ceiling()-(float)state.blockPos.getY()+1)*16;
+            state.crownLight=net.minecraft.util.LightCoordsUtil.getLightCoords(world,state.blockPos.above((int)(cable.rise()*state.phase)));
+            return;
+        }
         if (entity.getBlockState().is(ContentRegistry.CISTERN.get())) {
             if (entity.waterMb() > 0 && CisternShell.exposed(entity,camera)) {
                 state.kind = State.CISTERN;
@@ -229,12 +240,12 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             WireWorks.sample(entity, state, world, range < 28 * 28);
             return;
         }
-        if(block.is(ContentRegistry.TRAVERSE_WAY.get())){
+        if(block.getBlock() instanceof io.github.tki_sor.veilmatics.server.TraverseTrack){
             if(!block.getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED)
                     || entity.recipe()==0 || state.blockPos.distToCenterSqr(camera)>40*40)return;
             state.kind=State.TRAVERSE_CAR;state.recipe=entity.recipe();
             state.time=WorkshopMotion.reduced()?PowerWindow.TICKS:Math.max(0,world.getGameTime()-entity.sampleTick()+partial);
-            state.facing=Direction.fromAxisAndDirection(block.getValue(io.github.tki_sor.veilmatics.server.TraverseWayBlock.AXIS),Direction.AxisDirection.POSITIVE);
+            state.facing=block.hasProperty(io.github.tki_sor.veilmatics.server.TraverseWayBlock.AXIS)?Direction.fromAxisAndDirection(block.getValue(io.github.tki_sor.veilmatics.server.TraverseWayBlock.AXIS),Direction.AxisDirection.POSITIVE):state.recipe>=4&&state.recipe<=9?Direction.from3DDataValue(state.recipe-4):Direction.EAST;
             return;
         }
         if (block.is(ContentRegistry.MACHINING_PORT.get())) {
@@ -661,6 +672,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BlastWorks.submit(state, poses, out, camera);
             return;
         }
+        if(state.kind==State.MINE_SKIP){PitSkipView.submit(state,poses,out,camera);return;}
         if (state.kind == State.HOIST) {
             HoistWorks.submit(state, poses, out, camera);
             return;

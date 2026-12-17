@@ -1,0 +1,536 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cast": "veilmatics:block/riffle_frame",
+    "frame": "veilmatics:block/plant_shell_metal",
+    "rim": "veilmatics:block/induction_winding",
+    "steel": "veilmatics:block/induction_frame",
+    "particle": "#frame"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Pivot frame",
+      "from": [
+        0.65,
+        0.2,
+        1
+      ],
+      "to": [
+        15.35,
+        2.3,
+        15.12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            0.65,
+            1,
+            15.35,
+            15.12
+          ]
+        },
+        "down": {
+          "texture": "#frame",
+          "uv": [
+            0.65,
+            1,
+            15.35,
+            15.12
+          ]
+        },
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            0.65,
+            13.7,
+            15.35,
+            15.8
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            0.65,
+            13.7,
+            15.35,
+            15.8
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            1,
+            13.7,
+            15.12,
+            15.8
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            1,
+            13.7,
+            15.12,
+            15.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Left bearing",
+      "from": [
+        1.1,
+        2.2,
+        8.8
+      ],
+      "to": [
+        3.15,
+        8.6,
+        13.7
+      ],
+      "faces": {
+        "up": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            8.8,
+            3.15,
+            13.7
+          ]
+        },
+        "down": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            8.8,
+            3.15,
+            13.7
+          ]
+        },
+        "north": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            7.4,
+            3.15,
+            13.8
+          ]
+        },
+        "south": {
+          "texture": "#cast",
+          "uv": [
+            1.1,
+            7.4,
+            3.15,
+            13.8
+          ]
+        },
+        "east": {
+          "texture": "#cast",
+          "uv": [
+            8.8,
+            7.4,
+            13.7,
+            13.8
+          ]
+        },
+        "west": {
+          "texture": "#cast",
+          "uv": [
+            8.8,
+            7.4,
+            13.7,
+            13.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Right bearing",
+      "from": [
+        12.85,
+        2.2,
+        8.8
+      ],
+      "to": [
+        14.9,
+        8.6,
+        13.7
+      ],
+      "faces": {
+        "up": {
+          "texture": "#cast",
+          "uv": [
+            12.85,
+            8.8,
+            14.9,
+            13.7
+          ]
+        },
+        "down": {
+          "texture": "#cast",
+          "uv": [
+            12.85,
+            8.8,
+            14.9,
+            13.7
+          ]
+        },
+        "north": {
+          "texture": "#cast",
+          "uv": [
+            12.85,
+            7.4,
+            14.9,
+            13.8
+          ]
+        },
+        "south": {
+          "texture": "#cast",
+          "uv": [
+            12.85,
+            7.4,
+            14.9,
+            13.8
+          ]
+        },
+        "east": {
+          "texture": "#cast",
+          "uv": [
+            8.8,
+            7.4,
+            13.7,
+            13.8
+          ]
+        },
+        "west": {
+          "texture": "#cast",
+          "uv": [
+            8.8,
+            7.4,
+            13.7,
+            13.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tip axle",
+      "from": [
+        1.5,
+        7.6,
+        9.7
+      ],
+      "to": [
+        14.5,
+        8.65,
+        10.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            1.5,
+            9.7,
+            14.5,
+            10.8
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            1.5,
+            9.7,
+            14.5,
+            10.8
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            1.5,
+            7.35,
+            14.5,
+            8.4
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            1.5,
+            7.35,
+            14.5,
+            8.4
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            9.7,
+            7.35,
+            10.8,
+            8.4
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            9.7,
+            7.35,
+            10.8,
+            8.4
+          ]
+        }
+      }
+    },
+    {
+      "name": "Sloping tray",
+      "from": [
+        3.15,
+        5.88,
+        1.3
+      ],
+      "to": [
+        12.85,
+        6.9,
+        13.6
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            3.15,
+            1.3,
+            12.85,
+            13.6
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            3.15,
+            1.3,
+            12.85,
+            13.6
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            3.15,
+            9.1,
+            12.85,
+            10.12
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            3.15,
+            9.1,
+            12.85,
+            10.12
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1.3,
+            9.1,
+            13.6,
+            10.12
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1.3,
+            9.1,
+            13.6,
+            10.12
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          6.4,
+          7.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "Left lip",
+      "from": [
+        3.15,
+        6.85,
+        1.8
+      ],
+      "to": [
+        4,
+        8.8,
+        13.6
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            3.15,
+            1.8,
+            4,
+            13.6
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            3.15,
+            1.8,
+            4,
+            13.6
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            3.15,
+            7.2,
+            4,
+            9.15
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            3.15,
+            7.2,
+            4,
+            9.15
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            1.8,
+            7.2,
+            13.6,
+            9.15
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            1.8,
+            7.2,
+            13.6,
+            9.15
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          6.4,
+          7.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "Right lip",
+      "from": [
+        12.0,
+        6.85,
+        1.8
+      ],
+      "to": [
+        12.85,
+        8.8,
+        13.6
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            12.0,
+            1.8,
+            12.85,
+            13.6
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            12.0,
+            1.8,
+            12.85,
+            13.6
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            12.0,
+            7.2,
+            12.85,
+            9.15
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            12.0,
+            7.2,
+            12.85,
+            9.15
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            1.8,
+            7.2,
+            13.6,
+            9.15
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            1.8,
+            7.2,
+            13.6,
+            9.15
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          6.4,
+          7.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    }
+  ]
+}

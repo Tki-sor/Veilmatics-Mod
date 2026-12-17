@@ -13,7 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class LunariumLayouts {
     private LunariumLayouts(){}
     public static Map<BlockPos,BlockState> cells(boolean wide){return cells(wide,false);}
-    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank) {
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank){return cells(wide,bank,false);}
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging) {return cells(wide,bank,forging,false);}
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging,boolean electrical) {
         var cells=new LinkedHashMap<BlockPos,BlockState>();
         var steel=PLANT_FRAME.get().defaultBlockState();
         var skylight=LUNAR_APERTURE.get().defaultBlockState();
@@ -34,6 +36,13 @@ public final class LunariumLayouts {
             cells.put(new BlockPos(3,3,3),skylight);
         }
         if(bank)cells.put(new BlockPos(0,1,1),LUNAR_BANK.get().defaultBlockState());
+        if(forging)cells.put(new BlockPos(2,0,0),LUNAR_TEMPER.get().defaultBlockState().setValue(LunarTemperBlock.FACING,NORTH));
+        if(forging)cells.put(new BlockPos(2,0,1),steel);
+        if(electrical){
+            cells.put(new BlockPos(2,0,1),steel);
+            cells.put(new BlockPos(2,0,0),LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,NORTH));
+            if(wide)cells.put(new BlockPos(3,1,3),LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,SOUTH));
+        }
         return Collections.unmodifiableMap(cells);
     }
 }

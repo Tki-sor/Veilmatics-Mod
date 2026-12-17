@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CP",
+    "GBA",
+    " I "
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "G": "veilmatics:steel_gear",
+    "I": "minecraft:iron_ingot",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:gearbox_takeoff",
+    "count": 1
+  }
+}

@@ -26,6 +26,8 @@ public final class LunariumTest {
     private static final Identifier HAUL=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_hall_haul");
     private static final Identifier RELAY=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_hall_prism");
     private static final Identifier BANK=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_day_vault");
+    private static final Identifier TEMPER=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_moonsteel_plant");
+    private static final Identifier GRID=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_grid_factory");
     private static final BlockPos CORE=new BlockPos(5,4,5);
     @SubscribeEvent public static void functions(RegisterEvent e) {
         e.register(Registries.TEST_FUNCTION,r->{
@@ -33,9 +35,15 @@ public final class LunariumTest {
             r.register(HAUL,LunariumTest::haul);
             r.register(RELAY,LunariumTest::inside);
             r.register(BANK,LunariumTest::dayVault);
+            r.register(TEMPER,LunariumTest::moonsteel);
+            r.register(GRID,LunariumTest::solarGrid);
         });
     }
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e) {
+        e.registerTest(GRID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,GRID),
+                new TestData<>(e.registerEnvironment(GRID),Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"workshop_test"),460,0,true)));
+        e.registerTest(TEMPER,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,TEMPER),
+                new TestData<>(e.registerEnvironment(TEMPER),Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"workshop_test"),560,0,true)));
         e.registerTest(BANK,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,BANK),
                 new TestData<>(e.registerEnvironment(BANK),Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"workshop_test"),790,0,true)));
         e.registerTest(RELAY,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,RELAY),
@@ -216,4 +224,108 @@ public final class LunariumTest {
           }).thenSucceed();
     }
 
+    private static void moonsteel(GameTestHelper t) {
+        var l=t.getLevel();long clock=l.getOverworldClockTime();t.setTime(15000);
+        shape(t,false);
+        var bed=CORE.west();
+        var supply=bed.south();var output=bed.north();
+        var strut=CORE.offset(1,1,1);
+        t.setBlock(CORE.north(),Blocks.AIR);
+        t.setBlock(bed,LUNAR_TEMPER.get().defaultBlockState().setValue(LunarTemperBlock.FACING,NORTH));
+        t.setBlock(supply,Blocks.BARREL);t.setBlock(output,Blocks.STONE);
+        var plate=t.getBlockEntity(supply,BarrelBlockEntity.class);
+        plate.setItem(0,new ItemStack(IRON_PLATE.get(),3));
+        var work=t.getBlockEntity(bed,LunarTemperWork.class);
+        var light=t.getBlockEntity(CORE,LunariumStore.class);
+        t.assertTrue(VoxelPlant.refresh(l,t.absolutePos(CORE)).formed(),"real metal-only configuration without dummy cell ports");
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(light.reserve(),8,"one real roof fills the initial reserve"))
+          .thenExecute(()->{
+              t.assertTrue(work.progress()==0 && plate.countItem(IRON_PLATE.get())==3,"blocked outlet neither consumes a plate nor light");
+              t.setTime(6000);t.setBlock(output,Blocks.BARREL);
+          }).thenWaitUntil(()->t.assertValueEqual(work.progress(),1,"one real fixture takes the plate"))
+          .thenExecute(()->{
+              t.assertValueEqual(light.reserve(),7,"one normal lunar step, not an entire cell");
+              t.setBlock(strut,Blocks.AIR);VoxelPlant.refresh(l,t.absolutePos(CORE));
+          }).thenExecuteAfter(31,()->{
+              t.assertTrue(work.progress()==1 && light.reserve()==7 && plate.countItem(IRON_PLATE.get())==2,
+                    "detach the roof branch and keep the committed plate without further payment");
+              t.setBlock(strut,PLANT_FRAME.get());VoxelPlant.refresh(l,t.absolutePos(CORE));
+          }).thenWaitUntil(()->t.assertValueEqual(t.getBlockEntity(output,BarrelBlockEntity.class).countItem(MOON_STEEL.get()),1,"paid plate finishes on repair"))
+          .thenExecute(()->{
+              // Preserve the already active west-facing tempering bed while
+              // extending the footprint and adding a different, upper bed.
+              LunariumLayouts.cells(true).forEach((off,state)->{
+                  var target=CORE.offset(off);
+                  if(!target.equals(bed)&&!target.equals(CORE.north())&& t.getBlockState(target).getBlock()!=state.getBlock())
+                      t.setBlock(target,state);
+              });
+              t.setBlock(CORE.north(),PLANT_FRAME.get()); // actual north overhang makes the rebuilt span five
+              var upper=CORE.offset(3,1,3);
+              t.setBlock(upper,LUNAR_TEMPER.get().defaultBlockState().setValue(LunarTemperBlock.FACING,EAST));
+              t.setBlock(upper.west(),Blocks.BARREL);t.setBlock(upper.east(),Blocks.BARREL);
+              t.getBlockEntity(upper.west(),BarrelBlockEntity.class).setItem(0,new ItemStack(IRON_PLATE.get(),2));
+              var body=VoxelPlant.refresh(l,t.absolutePos(CORE));
+              t.assertTrue(body.formed()&&body.bounds().x()==5&&body.bounds().y()==5&&body.bounds().z()==5
+                    &&body.count(LunarTemperBlock.ROLE)==2,"5³ asymmetric foundry shares a real reserve across two sides and heights");
+          }).thenWaitUntil(()->{
+              t.assertValueEqual(t.getBlockEntity(output,BarrelBlockEntity.class).countItem(MOON_STEEL.get()),3,"original lower outlet");
+              t.assertValueEqual(t.getBlockEntity(CORE.offset(4,1,3),BarrelBlockEntity.class).countItem(MOON_STEEL.get()),2,"upper output");
+          }).thenExecute(()->{
+              t.assertValueEqual(light.reserve(),3,"five matching completed pieces cost exactly five real steps");
+              t.setTime(clock);
+              System.out.println("LUNAR_MOONSTEEL_PASS metal-only 3³→5³, two movable valid machining positions, 5 plates→5 moonsteel, 5 stored steps, no extra pay on detach");
+          }).thenSucceed();
+    }
+
+    private static void solarGrid(GameTestHelper t){
+        var l=t.getLevel();long clock=l.getOverworldClockTime();t.setTime(15000);
+        shape(t,false);
+        t.setBlock(CORE.north(),Blocks.AIR);
+        var west=CORE.west();var east=CORE.east();
+        t.setBlock(west,LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,WEST));
+        t.setBlock(east,LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,EAST));
+        var store=t.getBlockEntity(CORE,LunariumStore.class);
+        var s=VoxelPlant.refresh(l,t.absolutePos(CORE));
+        t.assertTrue(s.formed()&&s.count(LunarGridTapBlock.ROLE)==2,"open 3d frame supports two real outlets without cell sockets");
+        var path=CORE.south();var at=t.absolutePos(path);
+        var frame=l.getBlockState(at);
+        t.assertTrue(frame.getValue(MillGantryFrame.OPTIC)
+                && frame.getShape(l,at).bounds().maxZ<1,"no connection means no collision arm across the hollow");
+        t.setBlock(path.south(),PLANT_FRAME.get());VoxelPlant.refresh(l,t.absolutePos(CORE));
+        var elbow=l.getBlockState(at);
+        t.assertTrue(elbow.getShape(l,at).bounds().maxZ==1,"a built third branch adds a real collision member");
+        t.setBlock(path.south(),Blocks.AIR);VoxelPlant.refresh(l,t.absolutePos(CORE));
+        t.assertTrue(l.getBlockState(at).getShape(l,at).bounds().maxZ<1,"removing the branch restores the actual opening");
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(store.reserve(),8,"one actual aperture fills an empty hall"))
+          .thenExecute(()->{
+              t.setTime(6000);
+              for(var lead:java.util.List.of(west.west(),east.east()))t.setBlock(lead,POWER_CABLE.get());
+              for(var mill:java.util.List.of(west.west().above(),east.east().above())){
+                  t.setBlock(mill,WIRE_MILL.get().defaultBlockState().setValue(WireMillBlock.FACING,NORTH));
+                  t.setBlock(mill.north(),Blocks.BARREL);
+                  t.setBlock(mill.south(),Blocks.BARREL);
+                  t.getBlockEntity(mill.south(),BarrelBlockEntity.class).setItem(0,new ItemStack(COPPER_STRIP.get(),2));
+              }
+          })
+          .thenWaitUntil(()->{
+              for(var mill:java.util.List.of(west.west().above(),east.east().above()))
+                  t.assertValueEqual(t.getBlockEntity(mill.north(),BarrelBlockEntity.class).countItem(COPPER_WIRE.get()),4,"separate real wire mill output");
+          })
+          .thenExecute(()->{
+              t.assertValueEqual(store.electricAvailable(),18_000,"4 draws of 500 J deducted once from common 20 kJ ledger");
+              var outside=t.absolutePos(west);
+              var state=PowerCableBlock.loaded(l,outside);
+              t.assertValueEqual(LUNAR_GRID_TAP.get().serve(l,outside,state,EAST,1,false,true),0,"actual case cannot supply from wrong side");
+              t.assertValueEqual(LUNAR_GRID_TAP.get().serve(l,outside,state,WEST,1000,true,false),1000,"meter can quote a live wire");
+              t.assertValueEqual(store.electricAvailable(),18_000,"quote does not convert any light");
+              var branch=CORE.offset(1,1,1);
+              t.setBlock(branch,Blocks.AIR);VoxelPlant.refresh(l,t.absolutePos(CORE));
+              var current=l.getBlockState(outside);
+              t.assertValueEqual(LUNAR_GRID_TAP.get().serve(l,outside,current,WEST,1,false,true),0,"unformed roof connection cannot spend paid charge");
+              t.setBlock(branch,PLANT_FRAME.get());VoxelPlant.refresh(l,t.absolutePos(CORE));
+              t.assertValueEqual(store.electricAvailable(),18_000,"retained charge after reconnect");
+              t.setTime(clock);
+              System.out.println("LUNAR_GRID_PASS two physical copper circuits made eight wires after sunrise; exact light-equivalent 18 kJ remains");
+          }).thenSucceed();
+    }
 }

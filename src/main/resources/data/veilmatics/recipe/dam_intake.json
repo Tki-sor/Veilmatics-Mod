@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "WPW",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:fluid_pipe",
+    "W": "veilmatics:dam_wall"
+  },
+  "result": {
+    "id": "veilmatics:dam_intake",
+    "count": 1
+  }
+}

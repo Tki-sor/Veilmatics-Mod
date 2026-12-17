@@ -1,0 +1,163 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "frame": "veilmatics:block/plant_shell_metal",
+    "rim": "veilmatics:block/induction_winding",
+    "steel": "veilmatics:block/induction_frame",
+    "particle": "#frame"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Bolted truss lug",
+      "from": [
+        6.7,
+        1.2,
+        0.02
+      ],
+      "to": [
+        9.3,
+        2.65,
+        2.1
+      ],
+      "faces": {
+        "up": {
+          "texture": "#rim",
+          "uv": [
+            6.7,
+            0.02,
+            9.3,
+            2.1
+          ]
+        },
+        "down": {
+          "texture": "#rim",
+          "uv": [
+            6.7,
+            0.02,
+            9.3,
+            2.1
+          ]
+        },
+        "north": {
+          "texture": "#rim",
+          "uv": [
+            6.7,
+            13.35,
+            9.3,
+            14.8
+          ]
+        },
+        "south": {
+          "texture": "#rim",
+          "uv": [
+            6.7,
+            13.35,
+            9.3,
+            14.8
+          ]
+        },
+        "east": {
+          "texture": "#rim",
+          "uv": [
+            0.02,
+            13.35,
+            2.1,
+            14.8
+          ]
+        },
+        "west": {
+          "texture": "#rim",
+          "uv": [
+            0.02,
+            13.35,
+            2.1,
+            14.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tie plate",
+      "from": [
+        6.98,
+        2.64,
+        0.51
+      ],
+      "to": [
+        9.01,
+        3.02,
+        1.58
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            6.98,
+            0.51,
+            9.01,
+            1.58
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            6.98,
+            0.51,
+            9.01,
+            1.58
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            6.98,
+            12.98,
+            9.01,
+            13.36
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            6.98,
+            12.98,
+            9.01,
+            13.36
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0.51,
+            12.98,
+            1.58,
+            13.36
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            0.51,
+            12.98,
+            1.58,
+            13.36
+          ]
+        }
+      }
+    }
+  ]
+}

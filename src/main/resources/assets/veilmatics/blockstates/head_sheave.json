@@ -1,0 +1,82 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "hoisting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "hoisting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave_run"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "hoisting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "hoisting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hoisting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hoisting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hoisting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hoisting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/head_sheave_run",
+        "y": 270
+      }
+    }
+  ]
+}

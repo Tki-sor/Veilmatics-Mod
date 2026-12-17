@@ -16,14 +16,15 @@ final class BoringCut {
     static void read(ProcessBuffer bed,VesselRenderer.State s){
         float end=Math.clamp(bed.assemblyTicks()*.01f,0,1);
         s.recipe=bed.recipe();
-        s.ejecting=s.active && (s.recipe==3 || s.recipe==7 || s.recipe==11);
-        s.quartet=(end>0 || s.active) && (s.recipe!=3 && s.recipe!=7 && s.recipe!=11 || s.ejecting)
+        s.ejecting=s.active && (s.recipe==3 || s.recipe==7 || s.recipe==11 || s.recipe==15);
+        s.quartet=(end>0 || s.active) && (s.recipe!=3 && s.recipe!=7 && s.recipe!=11 && s.recipe!=15 || s.ejecting)
                 && (s.mode!=ProcessBuffer.NO_STOCK || bed.faultPort()==MachinePorts.Role.REAGENT);
         float a=s.active&&!WorkshopMotion.reduced()?Math.clamp(s.time/PowerWindow.TICKS,0,1):1;
-        s.phase=Math.max(0,end-(1-a)*PowerWindow.TICKS/(float)(s.recipe>=9?FormedBoring.PUMP_TICKS:s.recipe>=5?FormedBoring.MILL_TICKS:FormedBoring.CYCLE));
+        s.phase=Math.max(0,end-(1-a)*PowerWindow.TICKS/(float)(s.recipe>=13?FormedBoring.JACKET_TICKS:s.recipe>=9?FormedBoring.PUMP_TICKS:s.recipe>=5?FormedBoring.MILL_TICKS:FormedBoring.CYCLE));
         s.arrival=s.ejecting?a:0;
     }
     static void submit(VesselRenderer.State s,PoseStack p,SubmitNodeCollector out,CameraRenderState camera){
+        if(s.recipe>=13){JacketCut.draw(s,p,out,camera);return;}
         if(s.recipe>=9){RotaryCut.draw(s,p,out,camera);return;}
         var eye=SolidView.facing(camera.pos.x-s.blockPos.getX()-.5,camera.pos.y-s.blockPos.getY()-.5,camera.pos.z-s.blockPos.getZ()-.5,0,-1);
         boolean fine=s.blockPos.distToCenterSqr(camera.pos)<22*22;

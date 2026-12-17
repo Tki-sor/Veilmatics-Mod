@@ -47,6 +47,7 @@ final class UtilityMachineRecipes {
         var drive = new ProcessStats(Power.FLOW, ProcessWater.PUMP_MB, ProcessWater.PUMP_TICKS, 0);
         var outlet = new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, ProcessWater.PUMP_MB);
         return List.of(
+                TerracedGatePlate.recipe(),
                 CoastalPlate.recipe(1), CoastalPlate.recipe(2),
                 card(Machine.PUMPING, "pipe_water", "pump.pipe", List.of(),
                         List.of(drivers.getFirst(), drivers.getLast(), pipe()), List.of(), drive,

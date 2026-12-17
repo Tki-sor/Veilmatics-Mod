@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "spillway": "veilmatics:block/dam_spillway",
+    "reservoir": "veilmatics:block/dam_reservoir",
+    "crest": "veilmatics:block/dam_crest",
+    "foundation": "veilmatics:block/dam_foundation",
+    "tool": "veilmatics:block/dam_hardware",
+    "particle": "veilmatics:block/dam_spillway"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[0,0,0.25],"to":[16,16,2.02],"faces":{"north":{"texture":"#spillway","uv":[0,0,16,16]},"west":{"texture":"#tool","uv":[0,0,4,4]},"east":{"texture":"#tool","uv":[0,0,4,4]},"up":{"texture":"#spillway","uv":[0,0,16,16]},"down":{"texture":"#tool","uv":[0,0,4,4]}}},
+    {"from":[0,0.2,0.105],"to":[16,1.22,2.19],"faces":{"north":{"texture":"#foundation","uv":[0,0,16,16]},"up":{"texture":"#foundation","uv":[0,0,16,16]},"down":{"texture":"#tool","uv":[0,0,4,4]}}},
+    {"from":[0,13.38,0.045],"to":[16,15.77,2.08],"faces":{"down":{"texture":"#tool","uv":[0,0,4,4]},"up":{"texture":"#tool","uv":[12,0,16,4]},"north":{"texture":"#tool","uv":[8,0,12,4]},"south":{"texture":"#tool","uv":[0,0,4,4]},"west":{"texture":"#tool","uv":[0,0,4,4]},"east":{"texture":"#tool","uv":[0,0,4,4]}}},
+    {"from":[0,15.05,0.025],"to":[16,15.76,0.89],"faces":{"down":{"texture":"#tool","uv":[8,0,12,4]},"up":{"texture":"#tool","uv":[12,0,16,4]},"north":{"texture":"#tool","uv":[12,0,16,4]},"south":{"texture":"#tool","uv":[8,0,12,4]},"west":{"texture":"#tool","uv":[8,0,12,4]},"east":{"texture":"#tool","uv":[8,0,12,4]}}}
+  ]
+}

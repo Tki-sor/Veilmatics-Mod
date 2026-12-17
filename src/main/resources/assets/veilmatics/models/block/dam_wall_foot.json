@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "spillway": "veilmatics:block/dam_spillway",
+    "reservoir": "veilmatics:block/dam_reservoir",
+    "crest": "veilmatics:block/dam_crest",
+    "foundation": "veilmatics:block/dam_foundation",
+    "tool": "veilmatics:block/dam_hardware",
+    "particle": "veilmatics:block/dam_spillway"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[0,0,0.16],"to":[16,16,1.62],"faces":{"north":{"texture":"#foundation","uv":[0,0,16,16]},"west":{"texture":"#tool","uv":[0,0,4,4]},"east":{"texture":"#tool","uv":[0,0,4,4]},"up":{"texture":"#foundation","uv":[0,0,16,16]},"down":{"texture":"#tool","uv":[0,0,4,4]}}}
+  ]
+}

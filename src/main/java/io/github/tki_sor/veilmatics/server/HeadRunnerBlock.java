@@ -1,6 +1,10 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
+import io.github.tki_sor.veilmatics.simulation.CrankTravel;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
 import io.github.tki_sor.veilmatics.simulation.StrokeRotor;
@@ -68,12 +72,43 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
     @Override public Spindle newBlockEntity(BlockPos pos, BlockState state) { return new Spindle(pos, state); }
     @Override public int ratedW() { return HeadDrop.RATED_W; }
 
+    static Direction outlet(ServerLevel level, BlockPos pos, BlockState state) {
+        return MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING));
+    }
+
+    /// A shaft seats over the electrical pickup; a crosswise shaft cannot engage the runner.
+    static boolean shafted(ServerLevel level, BlockPos pos, BlockState state) {
+        Direction face = outlet(level, pos, state);
+        var shaft = PowerCableBlock.loaded(level, pos.relative(face));
+        return shaft != null && shaft.is(ContentRegistry.SHAFT.get())
+                && shaft.getValue(BlockStateProperties.AXIS) == face.getAxis();
+    }
+
+    @Override public int installedW(ServerLevel level, BlockPos pos, BlockState state) {
+        return shafted(level, pos, state) ? 0 : ratedW();
+    }
+
+    static Drive turn(ServerLevel level, BlockPos pos, Direction face, int teeth, DriveIntent intent) {
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !PowerCableBlock.activePosition(level, pos)) return Drive.UNLOADED;
+        if (!(state.getBlock() instanceof HeadRunnerBlock) || outlet(level,pos,state) != face || !shafted(level,pos,state))
+            return Drive.CRANK_AXIS;
+        if (!PowerDispatch.terminalOpen(level, pos)) return Drive.MOTOR_PAUSED;
+        if (!(TransportBlockEntity.present(level,pos) instanceof Spindle spindle) || teeth < 1
+                || teeth > HeadDrop.RATED_W / CrankTravel.TOOTH_J) return Drive.CRANK_STANDBY;
+        int cost = teeth * CrankTravel.TOOTH_J;
+        if (!spindle.withdraw(level.getGameTime(), cost, intent == DriveIntent.RUN || intent == DriveIntent.RUN_STORED))
+            return intent == DriveIntent.LOCAL || intent == DriveIntent.RUN_STORED ? Drive.CRANK_STANDBY : Drive.CRANK_DRY;
+        return Drive.CRANK_READY;
+    }
+
     @Override public int generate(ServerLevel level, BlockPos pos, BlockState state, Direction output,
                                   int joules, boolean exact, boolean commit) {
-        if (!(TransportBlockEntity.present(level, pos) instanceof Spindle spindle)) return 0;
-        int amount = Math.min(joules, spindle.joules());
+        if (shafted(level,pos,state) || !(TransportBlockEntity.present(level,pos) instanceof Spindle spindle)) return 0;
+        long now = level.getGameTime();
+        int amount = Math.min(joules, Math.min(spindle.joules(), spindle.freelyDeliverable(now)));
         if (amount <= 0 || exact && amount != joules) return 0;
-        if (commit) spindle.store(spindle.joules() - amount);
+        if (!spindle.withdraw(now,amount,commit)) return 0;
         return amount;
     }
 
@@ -120,6 +155,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         var ports = MachinePorts.resolve(level, pos, state);
         Direction feed = ports.side(Role.WATER), spout = ports.side(Role.PRODUCT);
         if (feed == spout) return Stage.LOOP;
+        var dam=DamRunner.feed(level,pos,state,feed,spout,spindle);if(dam!=null)return dam;
         var lift = FluidLine.gravity(level,pos.relative(feed),feed.getOpposite());
         if (lift == null) return Stage.SEAT;
         if (lift.closed()) return Stage.HOLD;
@@ -159,7 +195,8 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         return TransportBlockEntity.present(level, pos) instanceof Spindle spindle
-                ? spindle.reading(level.getGameTime()) : Stage.IDLE.label();
+                ? (shafted(level,pos,state) ? Component.translatable("status.veilmatics.head_runner.direct",spindle.reading(level.getGameTime()))
+                    : spindle.reading(level.getGameTime())) : Stage.IDLE.label();
     }
 
     /// Mechanical meter, not a fluid tank. Only the work and the fractional
@@ -171,6 +208,26 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         int sourceMb = -1, reserveMb, delta16 = 8;
         private int rest, rim, last, steps, earned;
         private int clientPins = -1;
+        // A one-second clutch can deliver an integer number of 200 J teeth, without turning four
+        // consumers into four turbines. Both drives draw on the same stock and rate allowance.
+        private long debitAt = Long.MIN_VALUE;
+        private int leftJ = HeadDrop.RATED_W;
+
+        private int freelyDeliverable(long now) {
+            if (debitAt == Long.MIN_VALUE || now < debitAt || now - debitAt >= 20) return HeadDrop.RATED_W;
+            return Math.min(HeadDrop.RATED_W, leftJ + (int)(now-debitAt) * HeadDrop.RATED_W / 20);
+        }
+
+        private boolean withdraw(long now,int amount,boolean commit) {
+            int headroom=freelyDeliverable(now);
+            if (amount < 1 || amount > joules() || amount > headroom) return false;
+            if (commit) {
+                debitAt=now; leftJ=headroom-amount;
+                store(joules()-amount);
+            }
+            return true;
+        }
+
 
         public int pins() {
             if (level instanceof ServerLevel server) {
@@ -195,7 +252,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
             }
         }
 
-        private Stage record(HeadDrop.Stroke bill, long now) {
+        Stage record(HeadDrop.Stroke bill, long now) {
             int stored = bill.store(joules(), rest);
             int captured = stored - joules() * HeadDrop.MAX_STEPS - rest;
             stage = captured < bill.sixteenths() ? Stage.SPILL : Stage.FLOW;
@@ -247,6 +304,10 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         @Override protected void saveAdditional(ValueOutput output) {
             super.saveAdditional(output);
             if (rest > 0) output.putInt("head_remainder", rest);
+            if (debitAt != Long.MIN_VALUE && leftJ < HeadDrop.RATED_W) {
+                output.putLong("coupling_paid_at",debitAt);
+                output.putInt("coupling_room",leftJ);
+            }
         }
 
         @Override protected void loadAdditional(ValueInput input) {
@@ -254,6 +315,8 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
             if (joules() > HeadDrop.CAPACITY_J) super.store(HeadDrop.CAPACITY_J);
             rest = joules() == HeadDrop.CAPACITY_J ? 0
                     : Math.clamp(input.getIntOr("head_remainder", 0), 0, HeadDrop.MAX_STEPS - 1);
+            debitAt = input.getLongOr("coupling_paid_at",Long.MIN_VALUE);
+            leftJ = Math.clamp(input.getIntOr("coupling_room",HeadDrop.RATED_W),0,HeadDrop.RATED_W);
             clientPins = input.getIntOr("runner_pins", -1);
             rim = Math.clamp(input.getIntOr("rim", 0), 0, 999);
             last = Math.clamp(input.getIntOr("stroke", 0), 0, HeadDrop.STROKE_MB);

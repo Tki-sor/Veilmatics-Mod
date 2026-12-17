@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    " I ",
+    "S S"
+  ],
+  "key": {
+    "S": "minecraft:iron_ingot",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:skip_guide",
+    "count": 1
+  }
+}

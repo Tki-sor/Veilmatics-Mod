@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "PPP",
+    " A "
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "P": "veilmatics:iron_plate",
+    "A": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:ore_tippler",
+    "count": 1
+  }
+}

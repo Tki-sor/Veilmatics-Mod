@@ -11,9 +11,11 @@ import org.jspecify.annotations.Nullable;
 final class ToolTraverse {
     static final int TRAVEL_J=200;
     final BlockPos tool;final List<BlockPos> rails;final Map<BlockPos,Integer> docks;
+    private final int[][] neighbors;private final int[] nextToward;private int cachedDock=-1;
+    private final int[] districts;private final int district;private boolean trackOccupied;
     final int home;int car;@Nullable BlockPos target,lastFinished;
-    ToolTraverse(BlockPos tool,List<BlockPos> rails,int home,Map<BlockPos,Integer> docks){
-        this.tool=tool;this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;
+    ToolTraverse(BlockPos tool,List<BlockPos> rails,int home,Map<BlockPos,Integer> docks,int[][] neighbors,int[] districts,int district){
+        this.tool=tool;this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;this.neighbors=neighbors;this.districts=districts;this.district=district;nextToward=new int[rails.size()];
     }
     static boolean touchesWay(VoxelPlant.Snapshot s,BlockPos p){
         var part=s.parts().get(p);
@@ -28,45 +30,138 @@ final class ToolTraverse {
         var free=new TreeSet<BlockPos>();for(var part:s.parts().values())if(part.role().equals("traverse"))free.add(part.pos());
         var result=new ArrayList<ToolTraverse>();var assigned=new HashSet<BlockPos>();var assignedBeds=new HashSet<BlockPos>();
         while(!free.isEmpty()){
-            var seed=free.first();var st=s.parts().get(seed).state();var axis=st.getValue(TraverseWayBlock.AXIS);
-            var positive=Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);var front=seed;
-            while(free.contains(front.relative(positive.getOpposite()))&&s.parts().get(front.relative(positive.getOpposite())).state().getValue(TraverseWayBlock.AXIS)==axis)front=front.relative(positive.getOpposite());
-            var rails=new ArrayList<BlockPos>();
-            for(var p=front;free.contains(p)&&s.parts().get(p).state().getValue(TraverseWayBlock.AXIS)==axis;p=p.relative(positive)){free.remove(p);rails.add(p);}
-            BlockPos motor=null;int home=-1;
-            for(var tool:tools)if(!assigned.contains(tool)){
-                int n=contact(s,rails,tool);if(n>=0){motor=tool;home=n;break;}
+            // Capture each physical track exactly once per topology change. There
+            // is no scan of the surrounding footprint or route search per tick.
+            var cells=new TreeSet<BlockPos>();var scan=new ArrayDeque<BlockPos>();
+            var seed=free.pollFirst();scan.add(seed);cells.add(seed);
+            while(!scan.isEmpty()){
+                var p=scan.removeFirst();var st=s.parts().get(p).state();
+                for(var d:Direction.values()){
+                    var q=p.relative(d);
+                    if(free.contains(q)&&TraverseTrack.joins(st,d,s.parts().get(q).state())){
+                        free.remove(q);cells.add(q);scan.addLast(q);
+                    }
+                }
             }
-            if(motor==null)continue;
-            var seats=new TreeMap<BlockPos,Integer>();for(var bed:beds)if(!assignedBeds.contains(bed)){int n=contact(s,rails,bed);if(n>=0)seats.put(bed,n);}
-            if(seats.isEmpty())continue;assigned.add(motor);assignedBeds.addAll(seats.keySet());result.add(new ToolTraverse(motor,rails,home,seats));
+            var rails=List.copyOf(cells);var index=new HashMap<BlockPos,Integer>();
+            for(int k=0;k<rails.size();k++)index.put(rails.get(k),k);
+            var neighbors=new int[rails.size()][];
+            for(int k=0;k<rails.size();k++){
+                var p=rails.get(k);var st=s.parts().get(p).state();var exits=new int[6];int n=0;
+                for(var d:Direction.values()){
+                    var q=p.relative(d);var other=index.get(q);
+                    if(other!=null&&TraverseTrack.joins(st,d,s.parts().get(q).state()))exits[n++]=other;
+                }
+                neighbors[k]=Arrays.copyOf(exits,n);
+            }
+            // Each installed spindle occupies its own home saddle. A multi-
+            // source flood over real track edges splits the connected works into
+            // work districts; adding a head can now increase productive capacity.
+            // Stable source order also resolves equidistant bays after a reload.
+            var motors=new ArrayList<BlockPos>();var homes=new ArrayList<Integer>();
+            var usedHome=new HashSet<Integer>();var frontier=new ArrayDeque<Integer>();
+            int[] owner=new int[rails.size()],distance=new int[rails.size()];Arrays.fill(owner,-1);
+            for(var motor:tools)if(!assigned.contains(motor)){
+                int h=contact(s,index,motor,usedHome);
+                if(h<0)continue;int id=motors.size();motors.add(motor);homes.add(h);
+                usedHome.add(h);owner[h]=id;distance[h]=0;frontier.addLast(h);
+            }
+            if(motors.isEmpty())continue;
+            while(!frontier.isEmpty()){
+                int at=frontier.removeFirst();for(int near:neighbors[at])if(owner[near]<0){
+                    owner[near]=owner[at];distance[near]=distance[at]+1;frontier.addLast(near);
+                }
+            }
+            var assignments=new ArrayList<Map<BlockPos,Integer>>();
+            for(int i=0;i<motors.size();i++)assignments.add(new TreeMap<>());
+            for(var bed:beds)if(!assignedBeds.contains(bed)){
+                var part=s.parts().get(bed);int dock=-1;
+                for(var face:Direction.values()){
+                    var q=bed.relative(face);var option=index.get(q);
+                    if(option==null||!VoxelPlantBlock.structuralJoint(part.state(),face,s.parts().get(q).state()))continue;
+                    if(dock<0||distance[option]<distance[dock]||distance[option]==distance[dock]&&option<dock)dock=option;
+                }
+                if(dock>=0){assignments.get(owner[dock]).put(bed,dock);assignedBeds.add(bed);}
+            }
+            for(int id=0;id<motors.size();id++)if(!assignments.get(id).isEmpty()){
+                assigned.add(motors.get(id));
+                result.add(new ToolTraverse(motors.get(id),rails,homes.get(id),assignments.get(id),neighbors,owner,id));
+            }
         }
         return result;
     }
-    private static int contact(VoxelPlant.Snapshot s,List<BlockPos> rails,BlockPos p){
-        var part=s.parts().get(p);
-        for(int i=0;i<rails.size();i++)for(var d:Direction.values()){
-            if(!p.relative(d).equals(rails.get(i)))continue;
-            if(VoxelPlantBlock.structuralJoint(part.state(),d,s.parts().get(rails.get(i)).state()))return i;
+    private static int contact(VoxelPlant.Snapshot s,Map<BlockPos,Integer> index,BlockPos p,Set<Integer> unavailable){
+        var part=s.parts().get(p);int first=Integer.MAX_VALUE;
+        for(var d:Direction.values()){
+            var q=p.relative(d);var dock=index.get(q);
+            if(dock!=null&&!unavailable.contains(dock)&&VoxelPlantBlock.structuralJoint(part.state(),d,s.parts().get(q).state()))first=Math.min(first,dock);
         }
-        return -1;
+        return first==Integer.MAX_VALUE?-1:first;
+    }
+    private int nextCell(int dock){
+        if(cachedDock!=dock){
+            cachedDock=dock;Arrays.fill(nextToward,-1);nextToward[dock]=dock;
+            var frontier=new ArrayDeque<Integer>();frontier.add(dock);
+            while(!frontier.isEmpty()){
+                int at=frontier.removeFirst();
+                for(int n:neighbors[at])if(districts[n]==district&&nextToward[n]<0){
+                    nextToward[n]=at;frontier.addLast(n);
+                }
+            }
+        }
+        return car<0?-1:nextToward[car];
     }
     void restore(ServerLevel l){
         for(int i=0;i<rails.size();i++){var b=ProcessBuffer.get(l,rails.get(i),false);if(b!=null&&tool.equals(b.toolCar)){car=i;return;}}
-        car=home;park(l,rails.get(car),tool,1);
+        car=-1;land(l);
     }
+    private boolean land(ServerLevel l){
+        if(car>=0)return true;
+        var saddle=ProcessBuffer.get(l,rails.get(home),false);
+        if(saddle==null||saddle.toolCar!=null){trackOccupied=true;return false;}
+        car=home;park(l,rails.get(car),tool,1);return true;
+    }
+    /// A layout change may place a parked car outside its new district. It must
+    /// travel back through genuinely unoccupied cells; never teleport it, move
+    /// another carriage or debit the drive while no physical route exists.
+    private int reentry(ServerLevel l,int dock){
+        int[] back=new int[rails.size()];Arrays.fill(back,-1);var queue=new ArrayDeque<Integer>();
+        if(!clear(l,dock))return -1;
+        queue.add(dock);back[dock]=dock;
+        while(!queue.isEmpty()){
+            int at=queue.removeFirst();
+            for(int n:neighbors[at]){
+                if(n==car)return at;
+                if(back[n]<0&&clear(l,n)){back[n]=at;queue.addLast(n);}
+            }
+        }
+        return -1;
+    }
+    private boolean clear(ServerLevel l,int i){
+        var b=ProcessBuffer.get(l,rails.get(i),false);return b!=null&&(b.toolCar==null||tool.equals(b.toolCar));
+    }
+    boolean owns(BlockPos p){
+        int at=rails.indexOf(p);return at>=0&&districts[at]==district;
+    }
+    boolean trackOccupied(){return trackOccupied;}
     static void park(ServerLevel l,BlockPos p,@Nullable BlockPos head,int sign){
         var b=ProcessBuffer.get(l,p,false);if(b==null)return;b.toolCar=head;b.setChanged();
         ProcessBuffer.signal(l,p,ProcessBuffer.IDLE,head==null?0:Math.max(1,sign),false);
     }
     boolean docked(BlockPos seat){return Objects.equals(docks.get(seat),car);}
     int advance(ServerLevel l,BlockPos drive,BlockPos seat,int peak,VoxelPlant.Snapshot shape){
-        var to=docks.get(seat);if(to==null||to==car)return 0;int dir=Integer.compare(to,car),next=car+dir;
+        trackOccupied=false;var to=docks.get(seat);if(to==null||!land(l)||to==car)return 0;
+        int next=nextCell(to);
+        if(next<0 || !clear(l,next)){
+            next=reentry(l,to);
+            if(next<0){trackOccupied=true;return 0;}
+        }
+        var step=rails.get(next).subtract(rails.get(car));var direction=Direction.getNearest(step.getX(),step.getY(),step.getZ(),Direction.EAST);
         var a=ProcessBuffer.get(l,rails.get(car),false);var b=ProcessBuffer.get(l,rails.get(next),false);
         if(a==null||b==null||!tool.equals(a.toolCar)||b.toolCar!=null)return 0;
         if(PowerCableBlock.transfer(l,drive,null,TRAVEL_J,peak,false)<TRAVEL_J)return 0;
         int paid=PowerCableBlock.transfer(l,drive,null,TRAVEL_J,peak,true);
         if(paid<TRAVEL_J||a.isRemoved()||b.isRemoved()||VoxelPlant.read(l,drive)!=shape)return paid;
-        park(l,rails.get(car),null,0);car=next;park(l,rails.get(car),tool,dir>0?2:3);return paid;
+        park(l,rails.get(car),null,0);car=next;park(l,rails.get(car),tool,4+direction.get3DDataValue());return paid;
     }
 }

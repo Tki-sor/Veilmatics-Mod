@@ -90,7 +90,9 @@ final class ResearchScene {
     private final SwitchyardPreview switchyard;
     private final CrystalHousePreview crystalHouse;
     private final InertiaExhibit inertia;
+    private final io.github.tki_sor.veilmatics.client.processscene.TerraceExhibit valley;
     private final CoastalStillExhibit coast;
+    private final GearWorkshopPreview gears;
     private final GlassworksExhibit glassPlant;
     private final WarehouseExhibit warehouse;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
@@ -106,7 +108,7 @@ final class ResearchScene {
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
             case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
-            case "boring_slide", "profile_spindle", "rotary_fixture", "traverse_way", "workholding_bed", "machining_port", "machining_drive" -> "precision_works";
+            case "boring_slide", "profile_spindle", "pipe_vise", "rotary_fixture", "traverse_way", "traverse_index", "workholding_bed", "machining_port", "machining_drive" -> "precision_works";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "rotor_bed", "field_coil", "rotor_takeoff" -> "shaft_alternator";
@@ -117,12 +119,18 @@ final class ResearchScene {
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
+            case "shaft_collar","skip_guide","head_sheave","ore_tippler" -> "pit_winder";
             case "hoist_frame", "return_tray", "hoist_balance" -> "hydro_hoist";
             case "blast_section", "blast_stove", "induction_coil" -> "blast_foundry";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
             case "rope_loader" -> "ropeway_station";
             case "freight_gallery", "freight_gate" -> "freight_hub";
             default -> name;
+        };
+        gears=switch(name){
+            case "gearbox_inlet","pinion_wheel" -> new GearWorkshopPreview(false);
+            case "gearbox_takeoff","bull_wheel","line_shaft_post" -> new GearWorkshopPreview(true);
+            default -> null;
         };
         inertia=switch(name){
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new InertiaExhibit(false);
@@ -137,6 +145,7 @@ final class ResearchScene {
         crystalHouse = switch(name){
             case "brine_works","brine_vat","growth_rack","brine_header"->new CrystalHousePreview(name);
             default->null;};
+        valley = switch(name){case "reservoir_gate","dam_wall","dam_crest","dam_intake" -> new io.github.tki_sor.veilmatics.client.processscene.TerraceExhibit();default -> null;};
         coast = switch(name){case "coastal_still","desal_port","flash_vessel","distiller_bundle" -> new CoastalStillExhibit();default -> null;};
         glassPlant = switch(name) {
             case "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth" -> new GlassworksExhibit(name);
@@ -179,6 +188,8 @@ final class ResearchScene {
         lunarium = switch (name) {
             case "lunarium", "lunar_aperture", "lunar_bank" -> new LunariumExhibit(true);
             case "lunar_feed", "lunar_discharge" -> new LunariumExhibit(false);
+            case "lunar_temper" -> new LunariumExhibit(true,true);
+            case "lunar_grid_tap" -> new LunariumExhibit(true,false,true);
             default -> null;
         };
         condenser = switch (name) {
@@ -191,7 +202,7 @@ final class ResearchScene {
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+        layout = valley != null ? new Layout(136,36,5,4,7,.04f) : gears != null ? gears.layout() : coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
             case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
@@ -241,8 +252,9 @@ final class ResearchScene {
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "continuous_caster", "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
+            case "traverse_index" -> new Layout(-24,34,4.2f,3.2f,3.3f,.02f);
             case "traverse_way" -> new Layout(-26,36,4.2f,1.75f,2.4f,.02f);
-            case "precision_works", "boring_slide", "profile_spindle", "rotary_fixture", "workholding_bed", "machining_port", "machining_drive" -> new Layout(-28,28,3,3,3,.0f);
+            case "precision_works", "boring_slide", "profile_spindle", "pipe_vise", "rotary_fixture", "workholding_bed", "machining_port", "machining_drive" -> new Layout(-28,28,3,3,3,.0f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
@@ -267,6 +279,7 @@ final class ResearchScene {
             case "blast_section" -> new Layout(39, 18, 1, 3, 1);
             case "induction_coil" -> new Layout(32, 29, 3, 2, 1);
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
+            case "pit_winder" -> new Layout(-27,22,4,4.5f,3,.03f);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
             case "draft_stack" -> new Layout(18, 28, 2, 3, 1, .14f);
@@ -287,7 +300,7 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = valley != null ? new BenchStand(5,7,-1.43) : gears != null ? gears.stand() : coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new BenchStand(3,3,-1.5);
             case "flywheel_rim","flywheel_spoke" -> new BenchStand(5,5,-2.5);
             case "switchboard","incoming_feeder","outgoing_feeder" -> new BenchStand(5,5,-2.5);
@@ -295,7 +308,7 @@ final class ResearchScene {
             case "rotor_weight", "sail_bearing","canvas_vane","copper_vane" -> new BenchStand(5,5,-2.5);
             case "wind_foot" -> new BenchStand(5,5,-2.5);
             case "wind_mast" -> new BenchStand(3,3,-1.5);
-            case "precision_works" -> name.equals("traverse_way")?new BenchStand(4,2,-.95):new BenchStand(3,3,-1.5);
+            case "precision_works" -> name.equals("traverse_index")?new BenchStand(4,3,-1.5):name.equals("traverse_way")?new BenchStand(4,2,-.95):new BenchStand(3,3,-1.5);
             case "continuous_caster" -> new BenchStand(2, 2, -.78);
             case "gear_lathe", "forming_die" -> new BenchStand(2, 2, -.5);
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
@@ -324,6 +337,7 @@ final class ResearchScene {
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
             case "capacitor_bank" -> new BenchStand(2, 2, -1);
             case "capacitor_tap" -> new BenchStand(3, 2, -1);
+            case "pit_winder" -> new BenchStand(4,3,-2);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "draft_stack" -> new BenchStand(2, 1, -1.5f);
@@ -411,10 +425,12 @@ final class ResearchScene {
             condenser.draw(canvas,tick);
             return;
         }
+        if (gears != null) {gears.draw(canvas,tick); return;}
         if (inertia != null) { inertia.draw(canvas,tick); return; }
         if (switchyard != null) { switchyard.render(canvas); return; }
         if(crystalHouse!=null){crystalHouse.draw(canvas,tick);return;}
         if (washFloor != null) { washFloor.draw(canvas,tick); return; }
+        if (valley != null) {valley.draw(canvas,tick);return;}
         if (coast != null) {coast.draw(canvas,tick);return;}
         if (glassPlant != null) { glassPlant.draw(canvas,tick); return; }
         if (ridge != null) { ridge.draw(canvas,tick); return; }
@@ -436,6 +452,7 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "pit_winder" -> headframe(canvas,tick);
             case "forming_die" -> {
                 // True default ports: iron goes north and copper goes east; both beds face the ram.
                 var block = ContentRegistry.FORMING_DIE.get().defaultBlockState();
@@ -548,6 +565,7 @@ final class ResearchScene {
                 machine(canvas, ContentRegistry.CONTINUOUS_CASTER.get().defaultBlockState(), -.5f, -.28f, .5f, tick);
             }
             case "precision_works" -> {
+                if(name.equals("traverse_index")){foldedSpindle(canvas,tick);break;}
                 boolean rail=name.equals("traverse_way");
                 // One carriage, one active fixture. The example mirrors a
                 // 160-tick die cut, two ten-tick cells, a 200-tick rotor cut
@@ -761,6 +779,27 @@ final class ResearchScene {
         pose.popPose();
     }
 
+    private static void headframe(BenchRenderer.Canvas c,float tick) {
+        var foot = ContentRegistry.SHAFT_COLLAR.get().defaultBlockState();
+        var guide = ContentRegistry.SKIP_GUIDE.get().defaultBlockState();
+        var wheel = ContentRegistry.HEAD_SHEAVE.get().defaultBlockState();
+        var tip = ContentRegistry.ORE_TIPPLER.get().defaultBlockState()
+                .setValue(io.github.tki_sor.veilmatics.server.PitWorks.Tippler.FACE,Direction.NORTH);
+        double base=-1.55;
+        c.block(ContentRegistry.PIT_WINDER.get().defaultBlockState(),.35,base,-.7,1);
+        // Two real guide stacks around a shared winding house, not two independent mock towers.
+        for(int i=0;i<2;i++){
+            double x=.35+(i==0?-1:1);int rise=i==0?2:3;
+            c.block(foot,x,base,-.7,1);
+            for(int h=1;h<rise;h++)c.block(guide,x,base+h,-.7,1);
+            var turn=wheel.setValue(io.github.tki_sor.veilmatics.server.PitWorks.Sheave.ROLLING,!WorkshopMotion.reduced());
+            c.block(turn,x,base+rise,-.7,1);c.block(tip,x,base+rise,.3,1);
+            c.block(ContentRegistry.WORKS_CRATE.get().defaultBlockState().setValue(BlockStateProperties.FACING,Direction.UP),x,base+rise,1.3,1);
+            // The elevated discharge floor rests on physical piers, not floating boxes.
+            for(int h=0;h<rise;h++)c.block(ContentRegistry.PIER_COLUMN.get().defaultBlockState(),x,base+h,1.3,1);
+        }
+    }
+
     private void sluice(BenchRenderer.Canvas c,float tick) {
         // A legal corner: the first chute faces the upstream table and its
         // left outlet leads east into a second chute with a capture bin below.
@@ -797,6 +836,23 @@ final class ResearchScene {
         machine(c, drum, 1, 0, 0, tick);
     }
 
+    private void foldedSpindle(BenchRenderer.Canvas canvas,float tick){
+        float cycle=tick%440,position=cycle<160?0:cycle<200?(cycle-160)/10:cycle<400?4:(440-cycle)/10;
+        for(var piece:PrecisionExhibit.FOLDED){
+            var pos=piece.pos();float x=pos.getX()-1.5f,y=pos.getY()-1,z=pos.getZ()-1;
+            boolean lower=piece.state().is(ContentRegistry.WORKHOLDING_BED.get())&&cycle<160;
+            boolean upper=piece.state().is(ContentRegistry.ROTARY_FIXTURE.get())&&cycle>=200&&cycle<400;
+            if(lower||upper)machine(canvas,piece.state(),x,y,z,upper?cycle-200:cycle);
+            else canvas.block(piece.state(),-x,y,-z,1);
+        }
+        int i=Math.min((int)position,3);float fraction=position-i;
+        var a=PrecisionExhibit.FOLDED_PATH.get(i);var b=PrecisionExhibit.FOLDED_PATH.get(i+1);
+        var d=b.subtract(a);var pose=canvas.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);
+        pose.translate(a.getX()+d.getX()*fraction-2,a.getY()+d.getY()*fraction-1.5f,a.getZ()+d.getZ()*fraction-1.5f);
+        var state=new VesselRenderer.State();state.recipe=1;state.time=10;state.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+        state.facing=Direction.getNearest(d.getX(),d.getY(),d.getZ(),Direction.EAST);
+        TraverseCar.draw(state,pose,canvas.out());pose.popPose();
+    }
     private void machine(BenchRenderer.Canvas canvas, BlockState state, float x, float y, float z, float tick) {
         machine(canvas, state, x, y, z, tick, false);
     }
@@ -960,13 +1016,18 @@ final class ResearchScene {
             case "machining_drive" -> {
                 s.phase=(tick%80)*4.5f; FeedMotorWheel.submit(s,poses,out,camera);
             }
+            case "pipe_vise" -> {
+                int cycle=io.github.tki_sor.veilmatics.server.FormedBoring.JACKET_TICKS;
+                s.phase=tick%cycle/cycle;s.recipe=13;s.quartet=true;s.ejecting=false;s.arrival=0;
+                BoringCut.submit(s,poses,out,camera);
+            }
             case "rotary_fixture" -> {
                 s.phase=tick%io.github.tki_sor.veilmatics.server.FormedBoring.PUMP_TICKS/io.github.tki_sor.veilmatics.server.FormedBoring.PUMP_TICKS;
                 s.recipe=9;s.quartet=true;s.ejecting=false;s.arrival=0;
                 BoringCut.submit(s,poses,out,camera);
             }
             case "workholding_bed" -> {
-                boolean mill=name.equals("traverse_way")||name.equals("profile_spindle");
+                boolean mill=name.equals("traverse_way")||name.equals("traverse_index")||name.equals("profile_spindle");
                 int cycle=mill?io.github.tki_sor.veilmatics.server.FormedBoring.MILL_TICKS:io.github.tki_sor.veilmatics.server.FormedBoring.CYCLE;
                 s.recipe=mill?5:1;s.phase=tick%cycle/cycle;
                 s.quartet=true;s.ejecting=false;s.arrival=0;

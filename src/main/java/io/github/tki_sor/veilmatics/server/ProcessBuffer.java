@@ -50,6 +50,8 @@ import org.jspecify.annotations.Nullable;
 
 /// A finite, transaction-aware tank at the machine. Pipe blocks keep neither stock nor a ticker.
 public final class ProcessBuffer extends EnergyBuffer {
+    @Nullable PitLift pitLift;
+    public @Nullable PitLift pitLift(){return pitLift;}
     PressureBank pressure =
             PressureBank.EMPTY;
     public interface Host extends EntityBlock {
@@ -342,6 +344,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     public static void capabilities(RegisterCapabilitiesEvent registry) {
         registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?DistillationBody.tap(server,p,f):null,ContentRegistry.DESAL_PORT.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(level,pos,state,be,face)->level instanceof ServerLevel l?ReservoirEntity.intake(l,pos,face):null,ContentRegistry.DAM_INTAKE.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
                 level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
@@ -890,11 +893,12 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        if(getBlockState().getBlock() instanceof PitWorks.Collar)pitLift=PitLift.read(input);
         hatch = WorkshopHatch.restore(this, input);
-        toolCar=getBlockState().getBlock() instanceof TraverseWayBlock && input.getBooleanOr("has_tool_car",false)
+        toolCar=getBlockState().getBlock() instanceof TraverseTrack && input.getBooleanOr("has_tool_car",false)
                 ?BlockPos.of(input.getLongOr("tool_car",0L)):null;
         machiningJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock
-                ? Math.clamp(input.getIntOr("machining_job",input.getBooleanOr("profile_job",false)?1:0),0,FormedBoring.PUMP) : 0;
+                ? Math.clamp(input.getIntOr("machining_job",input.getBooleanOr("profile_job",false)?1:0),0,FormedBoring.JACKET) : 0;
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
                 ? Math.max(0L, input.getLongOr("cast_bank", 0L))
@@ -945,7 +949,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
-        if (toolCar!=null && getBlockState().getBlock() instanceof TraverseWayBlock){
+        if (toolCar!=null && getBlockState().getBlock() instanceof TraverseTrack){
             output.putBoolean("has_tool_car",true);output.putLong("tool_car",toolCar.asLong());
         }
         if (machiningJob!=0 && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putInt("machining_job",machiningJob);
@@ -999,6 +1003,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("process_water", waterMb());
+        if(pitLift!=null)pitLift.write(tag);
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock) {
             var stack = column(server);
             if (stack != null) tag.putInt("head_mb", stack.overhead());
@@ -1024,7 +1029,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (boosted) tag.putBoolean("boost", true);
         if (assemblyTicks > 0 && (visible == RUNNING || visible == JAMMED))
             tag.putByte("assembly_t", (byte) assemblyTicks);
-        if (visible==IDLE && getBlockState().getBlock() instanceof TraverseWayBlock && (program==2||program==3))
+        if (visible==IDLE && getBlockState().getBlock() instanceof TraverseTrack && program>=2 && program<=9)
             tag.putLong("sample_tick",sampleTick);
         if (visible == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
