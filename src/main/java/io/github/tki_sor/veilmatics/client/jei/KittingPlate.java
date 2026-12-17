@@ -49,6 +49,7 @@ final class KittingPlate extends ProcessPlate {
                 case "cable_from_wire" -> "wire";
                 default -> "standard";
             }, name);
+            else if (bill.product() == CELL_DOCK_ITEM.get()) name = label("coils", name);
             return new MachineRecipe(KITTING.recipeId(bill.page()), name,
                     bill.slots().stream().map(cell -> new Stack(LEFT, cell, cell.isEmpty() ? 0 : 1)).toList(),
                     stations, List.of(new Stack(FRONT, bill.product(), bill.units())),

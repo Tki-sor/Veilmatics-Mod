@@ -93,19 +93,23 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
         boolean night = sky && level.isDarkOutside();
         // Even after dark an open inspection map distinguishes a roof from a
         // clear bed waiting for dawn. Closed machines skip the entire scan.
-        if (map == null && (!sky || night))
+        var mill = grove.owner();
+        boolean receiver = mill != null && CanopyOpticBlock.linked(level, mill.above());
+        if (map == null && !receiver && (!sky || night))
             return Coppice.pack(count, 0, night ? Coppice.NIGHT : Coppice.ROOF);
-        int exposed = 0, index = 0;
+        int exposed = 0, optics = 0, index = 0;
         for (var bed : grove.parts()) {
             // With translucent leaf models two beds in one sun column still
             // share one crown. The shape is bounded; no search for trees.
             boolean top = uppermost(grove, bed);
             boolean clear = sky && top && SkyExposure.above(level, bed);
+            boolean served = receiver && (!clear || night) && CanopyOpticBlock.fitted(level, bed.above(), false);
             if (clear && !night) exposed++;
+            else if (served) optics++;
             if (map != null) map.set(index++, Coppice.crown(bed.getX() - pos.getX(), bed.getY() - pos.getY(),
-                    bed.getZ() - pos.getZ(), top, clear));
+                    bed.getZ() - pos.getZ(), top, clear) | (served ? Coppice.HOOD : 0));
         }
-        return Coppice.pack(count, exposed, night ? Coppice.NIGHT : exposed == 0 ? Coppice.ROOF : Coppice.CLEAR);
+        return Coppice.profile(count, exposed, optics, night);
     }
 
     /// A module quote assumes full daylight, never two crowns in one shaft.
@@ -125,6 +129,9 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
     public static Component detail(int program) {
         int lit = Coppice.lit(program);
         if (lit == 0) return Component.translatable(KEY + "fault." + Coppice.fault(program));
+        if (Coppice.lenses(program) > 0)
+            return Component.translatable(KEY + "optic.read", Coppice.sun(program), Coppice.lenses(program),
+                    Coppice.watts(lit), Coppice.cycle(lit) / 20.0);
         return Component.translatable(KEY + "read", lit, Coppice.beds(program), Coppice.watts(lit),
                 Coppice.cycle(lit) / 20.0, Coppice.WATER_MB);
     }
@@ -176,12 +183,24 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
         }
 
         int before = tank.joules();
-        var stage = GridWork.pulse(level, pos, state, Coppice.JOULES, lit * Coppice.WINDOW_J);
+        int sunlight = Coppice.sun(program), hoods = Coppice.lenses(program);
+        if (sunlight > 0)
+            GridWork.pulse(level, pos, state, Coppice.JOULES, sunlight * Coppice.WINDOW_J);
         if (!ports.holds(level, pos, state) || tank.isRemoved()) return;
-        if (stage != GridWork.READY) {
+        int optical = 0;
+        if (hoods > 0 && tank.joules() < Coppice.JOULES && !level.hasNeighborSignal(pos)) {
+            // A transfer may trigger a redstone change. Never pre-buy the
+            // next log and never write payment into a replacement machine.
+            optical = CanopyOpticBlock.draw(level, pos.above(), hoods, Coppice.JOULES - tank.joules());
+            if (tank.isRemoved() || level.getBlockState(pos) != state) return;
+            if (optical > 0) tank.store(tank.joules() + optical);
+            if (!ports.holds(level, pos, state)) return;
+        }
+        int receipt = optical > 0 ? program | Coppice.LENS_ACTIVE : program;
+        if (tank.joules() < Coppice.JOULES) {
             boolean wet = tank.joules() > before;
             if (wet) WorkshopMeter.observe(tank, level.getGameTime(), log, 0, true);
-            report(level, pos, ports, wet ? RUNNING : UNPOWERED, program | (tank.joules() - before) << Coppice.DRAW,
+            report(level, pos, ports, wet ? RUNNING : UNPOWERED, receipt | (tank.joules() - before) << Coppice.DRAW,
                     tank.joules() * 100 / Coppice.JOULES, wet ? null : POWER);
             return;
         }
@@ -200,7 +219,7 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), log, 1, true);
         int lastDraw = Math.max(0, Coppice.JOULES - before);
-        report(level, pos, ports, RUNNING, program | Coppice.CUT | lastDraw << Coppice.DRAW, 100, null);
+        report(level, pos, ports, RUNNING, receipt | Coppice.CUT | lastDraw << Coppice.DRAW, 100, null);
     }
 
     private static void report(ServerLevel level, BlockPos pos, MachinePorts ports, int mode,

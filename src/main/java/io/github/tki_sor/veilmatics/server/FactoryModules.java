@@ -26,6 +26,7 @@ final class FactoryModules implements ModuleRule {
         var b = live.getBlock();
         return b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
                 || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
+                || b instanceof CanopyOpticBlock
                 || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
@@ -70,6 +71,7 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
         if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock) return b.defaultBlockState();
+        if (b instanceof CanopyOpticBlock) return keep(live, CanopyOpticBlock.HUB);
         if (b instanceof CellDockBlock || b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
         if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock)
@@ -262,7 +264,8 @@ final class FactoryModules implements ModuleRule {
     @Override public int sockets(BlockState shell, Note note) {
         var b = shell.getBlock();
         if (b instanceof SteamDuctBlock) return note.number(0);
-        if (b instanceof SpurArmBlock || b instanceof MergeGateBlock || b instanceof PhaseLensBlock)
+        if (b instanceof SpurArmBlock || b instanceof MergeGateBlock || b instanceof PhaseLensBlock
+                || b instanceof CanopyOpticBlock)
             return bit(Direction.DOWN);
         if (b instanceof RollStandBlock) {
             var front = shell.getValue(HORIZONTAL_FACING);
@@ -307,6 +310,14 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
+        if (site.state().getBlock() instanceof CanopyOpticBlock) {
+            var seat = site.pos().below();
+            var support = site.planned(seat);
+            if (support == null) support = PowerCableBlock.loaded(site.level(), seat);
+            return support != null && (site.state().getValue(CanopyOpticBlock.HUB)
+                    ? support.getBlock() instanceof CoppiceMillBlock
+                    : support.getBlock() instanceof CoppiceBedBlock);
+        }
         if (ConveyorRoute.overhead(site.state())) {
             var bed = site.pos().below();
             var support = site.planned(bed);

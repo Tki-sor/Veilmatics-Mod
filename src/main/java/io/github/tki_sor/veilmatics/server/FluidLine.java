@@ -32,6 +32,7 @@ final class FluidLine {
     private final ArrayList<Sink> sinks = new ArrayList<>();
     private boolean hot, waterRoot, exhausted;
     private int room, capacity, available;
+    private int mark = 4;
     private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {}
     private static int mask(BlockState state, @Nullable Direction from) {
         if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.passage(from);
@@ -77,6 +78,26 @@ final class FluidLine {
         return build(level, outlet, supplySide, true);
     }
 
+    /// Only fresh supplies have a set point. The return line, buckets, level
+    /// probes and gravity draws must continue to see the actual free volume.
+    static FluidLine makeup(ServerLevel level, BlockPos outlet, Direction side) {
+        var line = fromPump(level, outlet, side);
+        if (line.mark == 4 || line.hot || line.exhausted) return line;
+        line.room = 0;
+        for (int i = 0; i < line.sinks.size(); i++) {
+            var sink = line.sinks.get(i);
+            int gap = Math.max(0, sink.capacity * line.mark / 4 - sink.volume);
+            line.sinks.set(i, new Sink(sink.pos, sink.face, sink.pipe, sink.core, sink.reserve,
+                    gap, sink.available, sink.volume, sink.capacity));
+            line.room += gap;
+        }
+        if (line.sinks.size() > 1) line.sinks.sort(DISPATCH);
+        return line;
+    }
+
+    int mark() { return mark; }
+    boolean holding() { return mark < 4 && room == 0 && capacity > 0; }
+
     /// The ladle references its real feed face for branch animation, without
     /// claiming the graph for water. Other water sources still veto hot fills.
     static FluidLine fromLadle(ServerLevel level, BlockPos outlet, Direction supplySide) {
@@ -111,12 +132,22 @@ final class FluidLine {
             var chunk = level.getChunkSource().getChunkNow(cx, cz);
             if (chunk == null) continue;
             for (Direction side : FluidPipeBlock.SIDES) {
-                if (side == tube.from || (tube.mask & (1 << side.ordinal())) == 0) continue;
+                if (side == tube.from) continue;
+                boolean open = (tube.mask & (1 << side.ordinal())) != 0;
+                // A clamp senses its own pipe even if its flank is capped.
+                if (!open && !(tube.block instanceof FluidPipeBlock)) continue;
                 cursor.setWithOffset(tube.pos, side);
                 if (seen == null ? alreadySeen(cursor, side) : seen.contains(cursor.asLong())) continue;
                 boolean local = cursor.getX() >> 4 == cx && cursor.getZ() >> 4 == cz;
                 var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
+                if (next.getBlock() instanceof MakeupValveBlock) {
+                    if (tube.block instanceof FluidPipeBlock && next.getValue(MakeupValveBlock.FACING) == side.getOpposite()
+                            && !next.getValue(MakeupValveBlock.POWERED) && PowerCableBlock.activePosition(level, cursor))
+                        mark = Math.min(mark, next.getValue(MakeupValveBlock.MARK));
+                    continue;
+                }
+                if (!open) continue;
                 boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host

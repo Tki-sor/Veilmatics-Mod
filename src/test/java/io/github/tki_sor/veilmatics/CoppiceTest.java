@@ -16,6 +16,10 @@ public final class CoppiceTest {
                 for (int z = -Coppice.REACH; z <= Coppice.REACH; ++z)
                     for (int exposure = 0; exposure < 3; exposure++) {
                         int word = (short) Coppice.crown(x, y, z, exposure != 0, exposure == 2);
+                        int shaded = (short) (word | Coppice.HOOD);
+                        assert shaded < 0 && Coppice.hood(shaded) && !Coppice.hood(word);
+                        assert Coppice.east(shaded) == x && Coppice.south(shaded) == z && Coppice.rise(shaded) == y;
+                        assert Coppice.open(shaded) == Coppice.open(word) && Coppice.top(shaded) == Coppice.top(word);
                         assert word > 0 && Coppice.east(word) == x && Coppice.south(word) == z;
                         assert Coppice.rise(word) == y && Coppice.top(word) == (exposure != 0);
                         assert Coppice.open(word) == (exposure == 2);
@@ -41,6 +45,28 @@ public final class CoppiceTest {
                 ticks += PowerWindow.TICKS;
             }
             assert ticks == Coppice.cycle(lit) && energy == 2400;
+        }
+        for (int n = 1; n <= Coppice.LIMIT; n++) {
+            for (int sun = 0; sun <= n; sun++) {
+                int hoods = n - sun, daytime = Coppice.profile(n, sun, hoods, false);
+                int night = Coppice.profile(n, 0, n, true);
+                int stamp = daytime | (n * Coppice.WINDOW_J << Coppice.DRAW) | Coppice.CUT | Coppice.LENS_ACTIVE;
+                assert Coppice.recentJ(stamp) == n * Coppice.WINDOW_J;
+                assert Coppice.lenses(stamp) == hoods && Coppice.sun(stamp) == sun;
+                assert Coppice.lit(stamp) == n && Coppice.beds(stamp) == n && (stamp & Coppice.DARK) == 0;
+                assert Coppice.lenses(night) == n && (night & Coppice.DARK) != 0 && Coppice.fault(night) == Coppice.CLEAR;
+                int remaining = Coppice.JOULES, paid = 0, moon = 0;
+                while (remaining > 0) {
+                    int grid = Math.min(remaining, sun * Coppice.WINDOW_J);
+                    remaining -= grid;
+                    paid += grid;
+                    int lunar = Math.min(remaining, hoods * Coppice.WINDOW_J);
+                    remaining -= lunar;
+                    moon += lunar;
+                }
+                assert paid + moon == Coppice.JOULES;
+                assert (moon == 0) == (hoods == 0) && (paid == 0) == (sun == 0);
+            }
         }
         assert Coppice.cycle(16) == 60 && Coppice.watts(16) == 800;
         assert Coppice.WATER_MB * 20 == 5000;

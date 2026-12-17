@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "attached=false": {
+      "model": "veilmatics:block/canopy_optic"
+    },
+    "attached=true": {
+      "model": "veilmatics:block/canopy_optic_root"
+    }
+  }
+}

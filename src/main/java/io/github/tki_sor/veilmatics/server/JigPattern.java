@@ -56,7 +56,8 @@ final class JigPattern {
             new Form("moon_lens", "moon_lens_from_substrates"),
             new Form("electric_motor", "motor_from_windings"),
             new Form("electric_motor", "motor_from_coil"),
-            new Form("power_cable", "cable_from_wire"));
+            new Form("power_cable", "cable_from_wire"),
+            new Form("cell_dock", "cell_dock_from_coil"));
 
     private static final Map<Identifier, Identifier> PRODUCTS;
     private static final Map<Identifier, List<Identifier>> ROUTES;

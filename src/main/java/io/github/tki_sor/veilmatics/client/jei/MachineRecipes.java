@@ -40,7 +40,7 @@ final class MachineRecipes {
             case CELL_POWER -> UtilityMachineRecipes.cellPower();
             case STEAM_POWER -> UtilityMachineRecipes.steamPower();
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
-            case FORESTRY -> List.of(CoppicePlate.card());
+            case FORESTRY -> List.of(CoppicePlate.card(), CoppicePlate.moon());
             case PLATING -> List.of(PlatingPlate.card());
             case REFLUX -> RefluxPlate.cards();
             case CONDENSING -> UtilityMachineRecipes.condensing();

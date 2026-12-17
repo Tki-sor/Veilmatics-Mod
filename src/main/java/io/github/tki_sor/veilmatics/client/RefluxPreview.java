@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
+import io.github.tki_sor.veilmatics.server.MakeupValveBlock;
+import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -21,13 +23,17 @@ final class RefluxPreview {
     private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
     private RefluxPreview() {}
 
-    static void draw(Canvas c, float tick, int stages, float base) {
+    static void draw(Canvas c, float tick, int stages, float base, boolean regulated) {
         // World X runs west to east, from the pump toward the bath. The
         // preview canvas views block states from the other side.
         c.block(ContentRegistry.REFLUX_STILL.get().defaultBlockState().setValue(RefluxStillBlock.FACING, Direction.EAST),
                 1, base, .5, 1);
         c.block(joined(ContentRegistry.FLUID_PIPE.get().defaultBlockState(), Direction.WEST, Direction.EAST),
                 0, base, .5, 1);
+        if (regulated) {
+            c.block(ContentRegistry.MAKEUP_VALVE.get().defaultBlockState()
+                    .setValue(MakeupValveBlock.SEAT, PipeStandBlock.Seat.SPAN), 0, base + 1, .5, 1);
+        }
         var drum = ContentRegistry.WASH_GALLERY.get().defaultBlockState();
         c.block(joined(drum, Direction.NORTH, Direction.EAST), 1, base, -.5, 1);
         c.block(joined(drum, Direction.NORTH, Direction.WEST), -1, base, -.5, 1);

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "veilmatics:block/makeup_valve",
+    "case": "veilmatics:block/makeup_valve"
+  },
+  "elements": [
+    {"from":[3.25,10.75,7],"to":[12.75,11.75,8],"faces":{"up":{"texture":"#case","uv":[10,12,16,16]},"down":{"texture":"#case","uv":[10,8,16,12]},"north":{"texture":"#case","uv":[10,8,16,12]},"south":{"texture":"#case","uv":[10,12,16,16]},"east":{"texture":"#case","uv":[10,8,16,12]},"west":{"texture":"#case","uv":[10,8,16,12]}}},
+    {"from":[2.75,10.25,7],"to":[4,12.25,8.5],"faces":{"up":{"texture":"#case","uv":[10,12,16,16]},"down":{"texture":"#case","uv":[10,12,16,16]},"north":{"texture":"#case","uv":[10,12,16,16]},"south":{"texture":"#case","uv":[10,12,16,16]},"east":{"texture":"#case","uv":[10,12,16,16]},"west":{"texture":"#case","uv":[10,12,16,16]}}}
+  ]
+}

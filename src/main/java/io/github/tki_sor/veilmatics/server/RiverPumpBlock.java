@@ -113,7 +113,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, INPUT, BUCKET, INPUT_WATER,
         OUTLET, FULL, OUTPUT_WATER, SHARED_BUCKET, SHARED_WATER, QUENCH_BUCKET, QUENCH_WATER,
         TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED,
-        LIFTING, PIPE_FULL, PIPE_LIMIT, PIPE_DRY, PIPE_READY;
+        LIFTING, PIPE_FULL, PIPE_LIMIT, PIPE_DRY, PIPE_READY, SETPOINT;
 
         Component message(ServerLevel level) {
             String phase = name().toLowerCase(Locale.ROOT);
@@ -201,11 +201,11 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     private static Phase supplyLine(ServerLevel level, BlockPos pos, BlockState pump, Intent intent,
                                      MachinePorts ports, BlockPos intake, BlockPos outlet) {
         Direction face = ports.side(Role.PRODUCT).getOpposite();
-        var line = FluidLine.fromPump(level, outlet, face);
+        var line = FluidLine.makeup(level, outlet, face);
         if (line.exhausted()) return Phase.PIPE_LIMIT;
         if (line.capacity() == 0) return Phase.PIPE_DRY;
         var target = PumpStroke.into(line.room());
-        if (target.waterMb() == 0) return Phase.PIPE_FULL;
+        if (target.waterMb() == 0) return line.holding() ? Phase.SETPOINT : Phase.PIPE_FULL;
         if (intent == Intent.LOCAL) return Phase.PIPE_READY;
         var stage = drive(level, pos, pump, intent, target.joules());
         if (intent != Intent.FILL) return stage == Phase.READY ? Phase.PIPE_READY : stage;
@@ -214,9 +214,9 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (held < Electrical.PUMP_J_PER_MB || !ports.holds(level, pos, pump)
                 || obstruction(level, pos, intake, outlet) != null) return Phase.POWER;
         // Taking power can light the attached boiler and change which tank needs water.
-        line = FluidLine.fromPump(level, outlet, face);
+        line = FluidLine.makeup(level, outlet, face);
         int delivered = line.supply(target.lifted(held), null);
-        if (delivered <= 0) return Phase.PIPE_FULL;
+        if (delivered <= 0) return line.holding() ? Phase.SETPOINT : Phase.PIPE_FULL;
         GridWork.spend(level, pos, pump, delivered * Electrical.PUMP_J_PER_MB);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;

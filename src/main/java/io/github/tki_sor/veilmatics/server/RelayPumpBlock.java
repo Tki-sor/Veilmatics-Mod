@@ -69,7 +69,8 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         WAIT(ProcessBuffer.IDLE), FLOW(ProcessBuffer.RUNNING), HOLD(ProcessBuffer.PAUSED),
         INLET(ProcessBuffer.DRY), FILL(ProcessBuffer.DRY), RESERVE(ProcessBuffer.DRY),
         RETURN(ProcessBuffer.JAMMED), OUTLET(ProcessBuffer.JAMMED), FULL(ProcessBuffer.JAMMED),
-        RANGE(ProcessBuffer.JAMMED), VOLTAGE(ProcessBuffer.UNPOWERED), RANGE_IN(ProcessBuffer.JAMMED);
+        RANGE(ProcessBuffer.JAMMED), VOLTAGE(ProcessBuffer.UNPOWERED), RANGE_IN(ProcessBuffer.JAMMED),
+        SETPOINT(ProcessBuffer.IDLE);
 
         final int mode;
         Phase(int mode) { this.mode = mode; }
@@ -124,12 +125,12 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         if (gauge != null) gauge.drawBudget = supply.available();
         if (!supply.hasReserve()) return Phase.INLET;
         if (supply.available() == 0) return supply.hasReserveWater() ? Phase.RESERVE : Phase.FILL;
-        var delivery = FluidLine.fromPump(level,pos.relative(outlet),outlet.getOpposite());
+        var delivery = FluidLine.makeup(level,pos.relative(outlet),outlet.getOpposite());
         if (delivery.exhausted()) return Phase.RANGE;
         if (supply.sharesCircuit(delivery)) return Phase.RETURN;
         if (delivery.capacity() == 0 || delivery.hot()) return Phase.OUTLET;
         if (gauge != null) gauge.receivingSpace = delivery.room();
-        if (delivery.room() == 0) return Phase.FULL;
+        if (delivery.room() == 0) return delivery.holding() ? Phase.SETPOINT : Phase.FULL;
 
         RelayGear gear = RelayGear.at(state.getValue(GEAR));
         int target = gear.demandMb(delivery.room(),supply.available());

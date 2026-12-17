@@ -702,6 +702,24 @@ final class WaterDies {
             "542bbbb243dccc21",
             "5433223343ccbb21",
             "4333333332abbb11");
+        // Stepped pressure scale, folded case and the sliding set point.
+        plate("makeup_valve",
+            "4555555554666776",
+            "3000000002445544",
+            "3011111ut2344443",
+            "3011ts1sr2333333",
+            "3sr1rq1rq2233332",
+            "3000000002122221",
+            "3dcbddbcd2111111",
+            "1111111111000000",
+            "5666666665deeeec",
+            "3444554443cddddb",
+            "3333443333bcccca",
+            "1222222222abbbba",
+            "5666666665fyyyye",
+            "3344444433ewwwwd",
+            "2223333222dccccc",
+            "1111111111baaaaa");
     }
 
     public static void main(String[] args) throws IOException {

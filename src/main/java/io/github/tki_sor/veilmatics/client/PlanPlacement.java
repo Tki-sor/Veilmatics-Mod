@@ -309,6 +309,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
+                || held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get())
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
@@ -326,6 +327,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get())
+                || held.is(ContentRegistry.MAKEUP_VALVE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
                 || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
@@ -348,6 +350,9 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get()))
+            return face == Direction.UP && (base.is(ContentRegistry.COPPICE_MILL.get())
+                    || base.is(ContentRegistry.COPPICE_BED.get()));
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
         if (held.is(ContentRegistry.CELL_DOCK_ITEM.get())) return base.is(ContentRegistry.CELL_RACK.get());
@@ -447,7 +452,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
-        if (held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get())) return base.is(ContentRegistry.FLUID_PIPE.get());
+        if (held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get()) || held.is(ContentRegistry.MAKEUP_VALVE_ITEM.get()))
+            return base.is(ContentRegistry.FLUID_PIPE.get());
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
                 || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()))

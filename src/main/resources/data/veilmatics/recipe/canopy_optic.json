@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "veilmatics:etched_crystal",
+    "S": "veilmatics:silica_plate",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "ACA",
+    "SPS"
+  ],
+  "result": {
+    "id": "veilmatics:canopy_optic",
+    "count": 4
+  }
+}

@@ -459,7 +459,8 @@
       "unlocks": [
         "plating_bath",
         "reflux_still",
-        "wash_gallery"
+        "wash_gallery",
+        "makeup_valve"
       ]
     },
     {
@@ -560,6 +561,25 @@
         "winding_head",
         "copper_wire",
         "motor_coil"
+      ]
+    },
+    {
+      "id": "arbor_light",
+      "field": "lunar",
+      "lane": "power",
+      "column": 5,
+      "needs": [
+        "phase_analysis",
+        "coppice"
+      ],
+      "cost": {
+        "silica_plate": 1,
+        "etched_crystal": 1,
+        "control_circuit": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "canopy_optic"
       ]
     }
   ]

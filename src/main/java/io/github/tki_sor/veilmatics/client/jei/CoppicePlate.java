@@ -27,7 +27,10 @@ import net.minecraft.world.item.Items;
 final class CoppicePlate extends ProcessPlate {
     private static final String BED = "coppice.beds";
     private static final Component WATER_DRAW = Component.literal(EngineeringUnits.volume(WATER_MB));
-    private int crowns, shown;
+    private static final String HOODS = "coppice.prisms";
+    private final boolean prism;
+    private int crowns, shown, hoodCount;
+    private boolean night;
     private Component name = Component.empty(), power = Component.empty(), time = Component.empty();
 
     static MachineRecipe card() {
@@ -40,8 +43,29 @@ final class CoppicePlate extends ProcessPlate {
                 text("coppice.light"), text("coppice.water", EngineeringUnits.volume(WATER_MB)));
     }
 
+    static MachineRecipe moon() {
+        return MachineRecipes.card(Machine.FORESTRY, "canopy", "coppice.moon", List.of(),
+                List.of(stack(Port.TOP, ContentRegistry.CANOPY_OPTIC_ITEM.get(), LIMIT + 1),
+                        stack(Port.REAR, ContentRegistry.COPPICE_MILL_ITEM.get(), 1),
+                        stack(Port.LEFT, ContentRegistry.MOON_CELL_GENERATOR_ITEM.get(), 1),
+                        stack(Port.RIGHT, ContentRegistry.COPPICE_BED_ITEM.get(), LIMIT)),
+                List.of(stack(Port.FRONT, Items.OAK_LOG, 1)),
+                new ProcessStats(ProcessStats.Power.GRID_IN, JOULES, cycle(LIMIT), 0),
+                List.of(MachineRecipes.waterInput(WATER_MB)),
+                text("coppice.socket"), text("coppice.night"));
+    }
+
+    private static boolean prism(MachineRecipe recipe) {
+        return recipe.id().getPath().equals("forestry/canopy");
+    }
+
     static void slots(IRecipeLayoutBuilder b, MachineRecipe recipe, long bucket) {
-        ProcessIndicators.retained(b, recipe.kept().getFirst(), 45, 31, text("coppice.attach"));
+        if (prism(recipe)) {
+            ProcessIndicators.stack(b, RecipeIngredientRole.CRAFTING_STATION, recipe.kept().getFirst(),
+                    45, 50, text("coppice.socket")).setSlotName(HOODS);
+            ProcessIndicators.retained(b, recipe.kept().get(2), 27, 50, text("coppice.night"));
+        }
+        ProcessIndicators.retained(b, recipe.kept().get(prism(recipe) ? 1 : 0), 45, 31, text("coppice.attach"));
         ProcessIndicators.stack(b, RecipeIngredientRole.CRAFTING_STATION, recipe.kept().getLast(), 45, 70,
                 text("coppice.size")).setSlotName(BED);
         ProcessIndicators.stack(b, RecipeIngredientRole.OUTPUT, recipe.outputs().getFirst(), 171, 51);
@@ -51,33 +75,55 @@ final class CoppicePlate extends ProcessPlate {
 
     CoppicePlate(MachineRecipe recipe) {
         super(recipe, null, new Track(66, 109, 126));
+        prism = prism(recipe);
     }
 
     private void sync() {
         int n = Math.clamp(preview().setting(0, LIMIT), 1, LIMIT);
-        if (crowns == n) return;
+        boolean dark = prism && preview().setting(1, 0) == 0;
+        if (crowns == n && night == dark) return;
+        night = dark;
         crowns = n;
-        name = text("coppice.count", n);
+        name = text(prism ? night ? "coppice.mooncount" : "coppice.suncount" : "coppice.count", n);
         power = Component.literal(EngineeringUnits.power(watts(n)));
         time = Component.literal(EngineeringUnits.duration(cycle(n) / 20d));
         preview().cycleTicks(cycle(n), now());
     }
 
     @Override boolean adjustable(IRecipeSlotDrawable slot) {
-        return BED.equals(slot.getSlotName().orElse(""));
+        String key = slot.getSlotName().orElse("");
+        return BED.equals(key) || HOODS.equals(key);
     }
 
     @Override void displayOrder(IRecipeSlotDrawable slot) {
         sync();
+        if (HOODS.equals(slot.getSlotName().orElse(""))) {
+            if (hoodCount == crowns + 1) return;
+            hoodCount = crowns + 1;
+            slot.clearDisplayOverrides();
+            slot.createDisplayOverrides().add(new ItemStack(ContentRegistry.CANOPY_OPTIC_ITEM.get(), hoodCount));
+            return;
+        }
         if (shown == crowns) return;
         shown = crowns;
         slot.clearDisplayOverrides();
         slot.createDisplayOverrides().add(new ItemStack(ContentRegistry.COPPICE_BED_ITEM.get(), crowns));
     }
 
-    @Override boolean regulator(double x, double y) { return inside(x, y, 73, 28, 60, 60); }
+    private boolean clock(double x, double y) {
+        return prism && inside(x, y, 63, 90, 80, 15);
+    }
+
+    @Override boolean regulator(double x, double y) {
+        return inside(x, y, 73, 28, 60, 60) || clock(x, y);
+    }
 
     @Override void adjust(double x, double y) {
+        if (clock(x, y)) {
+            preview().settingAt(1, 1 - preview().setting(1, 0));
+            sync();
+            return;
+        }
         int col = Math.clamp((int) (x - 73) / 15, 0, 3);
         int row = Math.clamp((int) (y - 28) / 15, 0, 3);
         preview().settingAt(0, row * 4 + col + 1);
@@ -95,6 +141,10 @@ final class CoppicePlate extends ProcessPlate {
         g.fill(72, 27, 133, 88, INK);
         g.fill(133, 55, 177, 63, INK);
         g.fill(133, 58, 177, 60, 0xff4f686b);
+        if (prism(recipe)) {
+            CrusherGauge.socket(g, 27, 50, 0xffa4a2fe);
+            CrusherGauge.socket(g, 45, 50, 0xffa4a2fe);
+        }
         CrusherGauge.socket(g, 45, 31, GOLD);
         CrusherGauge.socket(g, 45, 70, SILVER);
         CrusherGauge.socket(g, 171, 51, MINT);
@@ -111,13 +161,21 @@ final class CoppicePlate extends ProcessPlate {
             g.fill(x, y, x + 14, y + 14, i < crowns ? 0xff344a42 : 0xff23373d);
             g.fill(x + 2, y + 11, x + 12, y + 13, i < crowns ? 0xffb98855 : 0xff475659);
             if (i >= crowns) continue;
+            if (prism) {
+                g.fill(x + 1, y, x + 13, y + 1, night ? 0xffb7aafa : GOLD);
+                if (night) g.fill(x + 2, y + 1, x + 12, y + 10, 0x66876cd5);
+            }
             int crown = 6 - Math.round(4 * Math.min(1, t * 1.4f));
             g.fill(x + 6, y + crown, x + 8, y + 11, 0xffd59b67);
             g.fill(x + 2, y + crown + 1, x + 7, y + crown + 4, 0xff639255);
             g.fill(x + 6, y + crown, x + 12, y + crown + 3, 0xffa3c969);
             if (i == crowns - 1) g.fill(x, y + 13, x + 14, y + 14, GOLD);
         }
-        ProcessArt.text(g, name, 103, 92, 79, PAPER);
+        if (prism) {
+            g.fill(63, 90, 143, 105, night ? 0xff504875 : 0xff725935);
+            g.fill(63, 104, 143, 105, night ? 0xffac9afe : GOLD);
+        }
+        ProcessArt.text(g, name, 103, prism ? 93 : 92, 77, PAPER);
         ProcessArt.text(g, WATER_DRAW, 30, 105, 55, WATER);
         ProcessIndicators.electric(g, 140, 32, 56, power, false);
         ProcessArt.text(g, time, 168, 80, 50, SILVER);
@@ -129,9 +187,12 @@ final class CoppicePlate extends ProcessPlate {
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
-        if (regulator(x,y)) {
+        if (clock(x, y)) {
+            tip.add(text("coppice.switch"));
+            tip.add(text("coppice.night"));
+        } else if (regulator(x, y)) {
             tip.add(text("coppice.size"));
-            tip.add(text("coppice.light"));
+            tip.add(text(prism ? "coppice.socket" : "coppice.light"));
         } else if (inside(x, y, 26, 53, 45, 12)) tip.add(text("coppice.water", EngineeringUnits.volume(WATER_MB)));
     }
 }

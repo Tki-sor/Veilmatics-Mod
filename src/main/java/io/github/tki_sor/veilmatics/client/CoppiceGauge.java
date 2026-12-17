@@ -38,7 +38,10 @@ final class CoppiceGauge {
         g.fill(8, 28, 30, 82, INK);
         glass(g, m.waterMb(), WATER_MB);
         var hovered = plot(g, m.canopy(), profile, mx, my);
-        text(g, Component.translatable(CoppiceMillBlock.KEY + "canopy", sunny, size), 83, 86, 79, sunny > 0 ? MINT : SILVER);
+        if (lenses(profile) == 0)
+            text(g, Component.translatable(CoppiceMillBlock.KEY + "canopy", sunny, size), 83, 86, 79, sunny > 0 ? MINT : SILVER);
+        else
+            text(g, Component.translatable(CoppiceMillBlock.KEY + "mixed", sun(profile), lenses(profile)), 83, 86, 74, 0xffabcedf);
         g.fill(121, 51, 169, 53, 0xff557a77);
         gate(g, 142, 52, jam, run && !WorkshopMotion.reduced(), now);
         socket(g, m, Role.PRODUCT, LOG, 162, 43);
@@ -74,7 +77,7 @@ final class CoppiceGauge {
         int pitch = Math.min(14, Math.min(61 / w, 53 / h));
         int x0 = 85 - w * pitch / 2, y0 = 53 - h * pitch / 2;
         int millX = x0 - west * pitch, millY = y0 - north * pitch;
-        boolean night = fault(profile) == NIGHT;
+        boolean night = (profile & DARK) != 0 || fault(profile) == NIGHT;
         g.fill(46, 24, 119, 82, INK);
         // A small compass and a brass hub anchor the cutter even in an
         // asymmetric orchard. Never rotate the map with the machine.
@@ -93,7 +96,7 @@ final class CoppiceGauge {
             g.fill(millX + 2, millY + mid, millX + pitch - 1, millY + mid + 1, INK);
         }
         if (map == null) return null;
-        int hovered = 0, layers = 0;
+        int hovered = 0, layers = 0, fitted = 0;
         for (int i = 0; i < LIMIT; i++) {
             int bed = map.get(i);
             if (bed == 0) break;
@@ -101,16 +104,20 @@ final class CoppiceGauge {
             boolean selected = mx >= x && mx < x + pitch && my >= y && my < y + pitch;
             if (selected) {
                 layers++;
+                if (hood(bed)) fitted++;
                 if (top(bed)) hovered = bed;
             }
             if (!top(bed)) continue;
             if (selected) g.fill(x, y, x + pitch + 1, y + pitch + 1, 0xfffaedbe);
-            int rim = !open(bed) ? 0xff8c523a : night ? 0xff43677b : 0xff3c7659;
-            int leaf = !open(bed) ? 0xffe5a35d : night ? 0xff91b1c8 : 0xffbfde72;
+            int rim = hood(bed) ? 0xff5a5ca4 : !open(bed) ? 0xff8c523a : night ? 0xff43677b : 0xff3c7659;
+            int leaf = hood(bed) ? 0xffbeabfd : !open(bed) ? 0xffe5a35d : night ? 0xff91b1c8 : 0xffbfde72;
             g.fill(x + 1, y + 1, x + pitch, y + pitch, rim);
             int s = Math.max(1, pitch / 4);
             g.fill(x + s, y + s, x + pitch - s + 1, y + pitch - s + 1, leaf);
-            if (!open(bed)) {
+            if (hood(bed)) {
+                int mid = pitch / 2;
+                g.fill(x + mid, y + 1, x + mid + 1, y + pitch, 0xffede3ff);
+            } else if (!open(bed)) {
                 int mid = pitch / 2;
                 g.fill(x + 1, y + mid, x + pitch, y + mid + 1, INK);
             } else if (pitch >= 9) {
@@ -120,8 +127,10 @@ final class CoppiceGauge {
         }
         if (hovered == 0) return null;
         var site = Component.translatable(CoppiceMillBlock.KEY + "plot", east(hovered), rise(hovered), south(hovered));
-        String status = !open(hovered) ? "shaded" : night ? "dawn" : "clear";
+        String status = hood(hovered) ? "optic.bed" : !open(hovered) ? "shaded" : night ? "dawn" : "clear";
         var detail = Component.translatable(CoppiceMillBlock.KEY + status);
+        if (layers > 1 && fitted > 0) return List.of(site, detail,
+                Component.translatable(CoppiceMillBlock.KEY + "optic.stack", fitted, layers));
         return layers > 1 ? List.of(site, detail, Component.translatable(CoppiceMillBlock.KEY + "stack", layers - 1))
                 : List.of(site, detail);
     }

@@ -177,8 +177,15 @@ final class ModuleLinks {
                 || terminal(ports, Role.FEED, side) && MoonInfuserBlock.inlet(machine, MoonCarouselBlock.cartridge(false)) == Role.FEED;
     }
 
-    /// The objective sits on the bench. Its side socket accepts the actual lunar
-    /// output, never a copper lead, spent-cell outlet or neighboring fuel slot.
+    /// The same fitting on a bed is passive; only the cutter seat accepts power.
+    private static boolean canopy(BlockState hood, Direction side, BlockState other, @Nullable MachinePorts ports) {
+        if (!hood.getValue(CanopyOpticBlock.HUB))
+            return side == Direction.DOWN && other.getBlock() instanceof CoppiceBedBlock;
+        return side == Direction.DOWN ? other.getBlock() instanceof CoppiceMillBlock
+                : side.getAxis().isHorizontal() && other.getBlock() instanceof MoonCellGeneratorBlock
+                && terminal(ports, Role.POWER_OUT, side.getOpposite());
+    }
+
     private static boolean optics(Direction side, BlockState neighbor, @Nullable MachinePorts ports) {
         return side == Direction.DOWN ? neighbor.getBlock() instanceof IndustrialAnalyzerBlock
                 : side.getAxis().isHorizontal() && neighbor.getBlock() instanceof MoonCellGeneratorBlock
@@ -211,6 +218,8 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof CanopyOpticBlock) return canopy(a, side, b, bPorts);
+        if (b.getBlock() instanceof CanopyOpticBlock) return canopy(b, back, a, aPorts);
         if (a.getBlock() instanceof PhaseLensBlock) return optics(side, b, bPorts);
         if (b.getBlock() instanceof PhaseLensBlock) return optics(back, a, aPorts);
         if (a.getBlock() instanceof CellRackBlock || b.getBlock() instanceof CellRackBlock)
@@ -292,7 +301,7 @@ final class ModuleLinks {
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
-                || state.getBlock() instanceof PhaseLensBlock
+                || state.getBlock() instanceof PhaseLensBlock || state.getBlock() instanceof CanopyOpticBlock
                 || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
                 || state.getBlock() instanceof CellRackBlock || state.getBlock() instanceof MoonCarouselBlock
                 || state.getBlock() instanceof MoonResonatorBlock || warehouse(state) || source.ports() != null)) return 0;

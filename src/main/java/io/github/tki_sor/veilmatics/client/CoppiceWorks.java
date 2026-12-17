@@ -19,7 +19,7 @@ final class CoppiceWorks {
     static float phase(ProcessBuffer tank, VesselRenderer.State s) {
         float end = s.ejecting ? 1 : Math.clamp((float) tank.joules() / Coppice.JOULES, 0f, 1f);
         if (!s.active || WorkshopMotion.reduced()) return end;
-        float slice = (float) (s.recipe >>> Coppice.DRAW) / Coppice.JOULES;
+        float slice = (float) Coppice.recentJ(s.recipe) / Coppice.JOULES;
         return Math.max(0, end - slice * (1 - s.time / PowerWindow.TICKS));
     }
 
@@ -51,6 +51,12 @@ final class CoppiceWorks {
         p.translate(-8, 0, -8);
         out.submitCustomGeometry(p, layer, (pose, sink) -> {
             LiquidMesh.solid(eye, pose, sink, light, 1.07f, 8.61f, 1.31f, 2.93f, 9.08f, 2.69f, s.pilot);
+            if (s.active && (s.recipe & Coppice.LENS_ACTIVE) != 0) {
+                // One paid glow on the common glass, not a renderer per bed.
+                float span = moving ? 1.2f + 1.9f * eased(s.time / PowerWindow.TICKS, 0f, 1f) : 2.75f;
+                LiquidMesh.solid(eye, pose, sink, 0x00f000f0, 8 - span, 21.35f, 8 - span,
+                        8 + span, 23.62f, 8 + span, 0xffe2e6ff, 0xffbba0ff, 0xff7669b4);
+            }
             // Sled width follows the paid stroke, not time since the model became visible.
             if (s.phase > 0 && (!s.ejecting || moving)) {
                 LiquidMesh.solid(eye, pose, sink, light, 5.33f, 4.26f, nose, 10.67f, 8.47f, tail,

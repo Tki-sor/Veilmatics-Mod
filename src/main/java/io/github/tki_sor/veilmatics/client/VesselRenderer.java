@@ -251,6 +251,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             state.recipe = entity.recipe();
+            if ((state.recipe & Coppice.LENS_ACTIVE) != 0
+                    && !world.getBlockState(state.blockPos.above()).is(ContentRegistry.CANOPY_OPTIC.get()))
+                state.recipe &= ~Coppice.LENS_ACTIVE;
             state.ejecting = state.active && (state.recipe & Coppice.CUT) != 0;
             state.phase = CoppiceWorks.phase(entity, state);
             return;

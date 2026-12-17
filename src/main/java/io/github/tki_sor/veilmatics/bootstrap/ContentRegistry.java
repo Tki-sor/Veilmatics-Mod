@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
+import io.github.tki_sor.veilmatics.server.MakeupValveBlock;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
@@ -202,6 +203,7 @@ import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
+import io.github.tki_sor.veilmatics.server.CanopyOpticBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceBedBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
@@ -858,6 +860,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CrystalRetortBlock> CRYSTAL_RETORT = BLOCKS.registerBlock(
             "crystal_retort", CrystalRetortBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_RETORT_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_RETORT);
+    public static final DeferredBlock<CanopyOpticBlock> CANOPY_OPTIC = BLOCKS.registerBlock(
+            "canopy_optic", CanopyOpticBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CANOPY_OPTIC_ITEM = ITEMS.registerSimpleBlockItem(CANOPY_OPTIC);
     public static final DeferredBlock<CoppiceMillBlock> COPPICE_MILL = BLOCKS.registerBlock(
             "coppice_mill", CoppiceMillBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> COPPICE_MILL_ITEM = ITEMS.registerSimpleBlockItem(COPPICE_MILL);
@@ -1048,6 +1053,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> FLOAT_SWITCH_ITEM = ITEMS.registerSimpleBlockItem(FLOAT_SWITCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FloatSwitch>> FLOAT_CONTACT =
             ENTITIES.register("float_switch", () -> new BlockEntityType<>(FloatSwitch::new, FLOAT_SWITCH.get()));
+    public static final DeferredBlock<MakeupValveBlock> MAKEUP_VALVE = BLOCKS.registerBlock(
+            "makeup_valve", MakeupValveBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MAKEUP_VALVE_ITEM = ITEMS.registerSimpleBlockItem(MAKEUP_VALVE);
     public static final DeferredBlock<EqualizingValveBlock> EQUALIZING_VALVE = BLOCKS.registerBlock(
             "equalizing_valve", EqualizingValveBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> EQUALIZING_VALVE_ITEM = ITEMS.registerSimpleBlockItem(EQUALIZING_VALVE);

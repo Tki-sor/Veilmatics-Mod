@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -424,8 +425,15 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
             if (state.getBlock() instanceof CoppiceMillBlock) {
                 if (canopy != null && !editable()) canopy.clear();
-                data.set(PROGRAM, canopy != null && editable() ? canopy.read(level, site)
-                        : CoppiceMillBlock.exposure(level, site));
+                int orchard = canopy != null && editable() ? canopy.read(level, site)
+                        : CoppiceMillBlock.exposure(level, site);
+                data.set(PROGRAM, orchard & 0x1fff);
+                data.set(SIGNAL, (data.get(SIGNAL) & 1) | (orchard >>> Coppice.LIGHT) << 1);
+                var hub = site.above();
+                if (CanopyOpticBlock.fitted(level, hub, true)) {
+                    put(LOAD, PowerCircuit.actualW(level, site) + PowerCircuit.actualW(level, hub));
+                    put(DEMAND, PowerCircuit.requestedW(level, site) + PowerCircuit.requestedW(level, hub));
+                }
             }
             if (state.getBlock() instanceof RiffleBlock)
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
@@ -717,6 +725,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int stationW() { return machine() == PortStencil.EXHAUST ? read(INTAKE) : 0; }
     public int stationDemandW() { return machine() == PortStencil.EXHAUST ? read(DELIVERY) : 0; }
     public int programCode() {
+        if (machine() == PortStencil.COPPICE)
+            return data.get(PROGRAM) | (data.get(SIGNAL) >>> 1) << Coppice.LIGHT;
         if (machine() == PortStencil.BLAST)
             return data.get(PROGRAM) & 0xffff | (data.get(SIGNAL) >>> 1 & 0xfff) << HotBlast.BANK_SHIFT;
         return data.get(PROGRAM);

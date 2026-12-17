@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "C",
+    "S",
+    "F"
+  ],
+  "result": {
+    "id": "veilmatics:makeup_valve",
+    "count": 1
+  }
+}
