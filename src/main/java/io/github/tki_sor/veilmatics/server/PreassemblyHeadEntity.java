@@ -106,7 +106,7 @@ public final class PreassemblyHeadEntity extends BlockEntity {
     }
 
     // One electrical inlet, one ten-tick meter. An idle post has no load.
-    private static final int LANES = Electrical.CABLE_W * STEP / Electrical.TICKS_PER_SECOND / STEP_J;
+    static final int LANES = Electrical.CABLE_W * STEP / Electrical.TICKS_PER_SECOND / STEP_J;
     private record Stroke(PreassemblyHeadEntity head, Container end, JigPattern die, int due) {}
 
     private static final Comparator<PreassemblyHeadEntity> PAID_FIRST =

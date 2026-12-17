@@ -208,6 +208,21 @@ public final class DieTicketTest {
         var other = bay.north();
         t.setBlock(other, WORKS_CRATE.get());
         t.setBlock(other.above(), PREASSEMBLY_HEAD.get());
+        if (!sag) {
+            var fitter = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "bridge-rating"));
+            fitter.setPos(Vec3.atBottomCenterOf(t.absolutePos(bed.south())));
+            WorkshopReach.update(fitter.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
+            var sheet = ModuleDrawing.capture(fitter, t.absolutePos(other), t.absolutePos(jig.above()));
+            var single = ModuleDrawing.capture(fitter, t.absolutePos(bay), t.absolutePos(jig.above()));
+            t.assertValueEqual(single.drawWatts, 2000, "A single tool alternates with its locator");
+            t.assertValueEqual(sheet.drawWatts, 3000, "Two paid tools plus the finishing press");
+            var hung = new ModuleDrawing(sheet.span, sheet.parts.stream()
+                    .filter(p -> !p.offset().equals(BlockPos.ZERO)).toList());
+            t.assertValueEqual(hung.drawWatts, 2000, "A suspended tool without its warehouse costs no extra watts");
+            var loose = new ModuleDrawing(sheet.span, sheet.parts.stream()
+                    .filter(p -> !p.shape().is(KITTING_RAIL.get())).toList());
+            t.assertValueEqual(loose.drawWatts, 2000, "A cropped or disconnected truss has no controller");
+        }
         var spare = t.getBlockEntity(other, BarrelBlockEntity.class);
         var one = t.getBlockEntity(bay.above(), PreassemblyHeadEntity.class);
         var two = t.getBlockEntity(other.above(), PreassemblyHeadEntity.class);

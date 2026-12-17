@@ -259,7 +259,7 @@
     {
       "id": "milling",
       "field": "materials",
-      "column": 3,
+      "column": 2,
       "needs": [
         "rolling"
       ],
@@ -272,7 +272,8 @@
       "unlocks": [
         "ore_crusher"
       ],
-      "milestone": "CRUSHED"
+      "milestone": "CRUSHED",
+      "lane": "mechanics"
     },
     {
       "id": "bearings",
@@ -583,7 +584,7 @@
       "id": "wire_drawing",
       "field": "mechanics",
       "lane": "power",
-      "column": 3,
+      "column": 2,
       "needs": [
         "steamworks"
       ],
@@ -598,6 +599,27 @@
         "winding_head",
         "copper_wire",
         "motor_coil"
+      ]
+    },
+    {
+      "id": "capacitor_storage",
+      "rank": 0,
+      "field": "power",
+      "lane": "power",
+      "column": 4,
+      "needs": [
+        "storage",
+        "wire_drawing",
+        "circuits"
+      ],
+      "cost": {
+        "induction_specimen": 1,
+        "silica_plate": 1,
+        "copper_wire": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "capacitor_bank"
       ]
     },
     {
@@ -624,7 +646,7 @@
       "rank": 1,
       "field": "materials",
       "lane": "power",
-      "column": 4,
+      "column": 3,
       "needs": [
         "milling",
         "wire_drawing"

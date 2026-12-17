@@ -1,0 +1,91 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.ModuleDrawing.Refused;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import io.github.tki_sor.veilmatics.simulation.GlassRun;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
+import static io.github.tki_sor.veilmatics.server.ModuleIssue.*;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+
+/// Do not promise eight substrates on the blueprint and silently deliver
+/// four glass blocks after pasting it, or steal another line's last roller.
+final class WetBlueprint {
+    private WetBlueprint() {}
+
+    static Note rolls(Source source) {
+        var ports = source.ports();
+        if (crossings(source.level(), source.pos(), source.live(), ports, source::inside) != 0)
+            throw new Refused(ROLL_CUT, source.pos());
+        if (!(source.live().getBlock() instanceof GlassKilnBlock) || ports == null) return Note.EMPTY;
+        var train = GlassTrain.survey(source.level(), source.pos(), ports.side(PRODUCT), null);
+        var fault = issue(train);
+        if (fault != CLEAR) throw new Refused(fault, train.end());
+        int count = GlassRun.rollers(train.program());
+        return count == 0 ? Note.EMPTY : Note.of(count);
+    }
+
+    private static ModuleIssue issue(GlassTrain train) {
+        return switch (train.issue()) {
+            case NONE -> CLEAR;
+            case OFFLINE -> UNLOADED;
+            case LONG -> ROLL_LIMIT;
+            default -> ROLL_PATH;
+        };
+    }
+
+    static int crossings(ServerLevel level, BlockPos pos, BlockState state,
+                         @Nullable MachinePorts ports, Predicate<BlockPos> included) {
+        boolean roll = state.getBlock() instanceof AnnealingRollBlock;
+        if (!roll && ports == null) return 0;
+        var out = roll ? state.getValue(AnnealingRollBlock.FACING) : ports.side(PRODUCT);
+        int result = 0;
+        for (var side : FluidPipeBlock.SIDES) {
+            if (side != out && (!roll || !side.getAxis().isHorizontal())) continue;
+            var next = pos.relative(side);
+            if (included.test(next) || level.isOutsideBuildHeight(next)) continue;
+            var old = PowerCableBlock.loaded(level, next);
+            if (old == null || side == out && old.getBlock() instanceof AnnealingRollBlock
+                    || roll && GlassTrain.feeds(level, next, old, side.getOpposite(), null))
+                result |= bit(side);
+        }
+        return result;
+    }
+
+    static ModuleIssue readiness(Site site) {
+        var block = site.state().getBlock();
+        if (block instanceof GlassKilnBlock) {
+            var ports = site.ports();
+            if (ports == null) return UNKNOWN;
+            var train = GlassTrain.survey(site.level(), site.pos(), ports.side(PRODUCT), site.drawing());
+            var fault = issue(train);
+            if (fault != CLEAR) return fault;
+            if (GlassRun.rollers(train.program()) != site.note().number(0)) return ROLL_CUT;
+        }
+        if (block instanceof CrystalRetortBlock)
+            return bank(site, CrystalBedBlock.GARDEN, site.note().number(0));
+        if (block instanceof SurgeTankBlock)
+            return bank(site, CisternBlock.BANK, site.note().number(1));
+        if (block instanceof RefluxStillBlock)
+            return bank(site, RefluxStillBlock.TOWER, -1);
+        return CLEAR;
+    }
+
+    /// One bounded walk per controller, not per attached tile. The draft
+    /// contains all rotated parts; never include neighbours from the old yard.
+    private static ModuleIssue bank(Site site, PlantShape shape, int expected) {
+        var view = shape.plan(site.pos(), site::planned);
+        if (view.status() == PlantShape.Status.TOO_LARGE) return SIZE;
+        if (view.status() == PlantShape.Status.CONFLICT) return CROSSED;
+        if (!site.pos().equals(view.owner()) || expected >= 0 && expected != view.parts().size()) return SPLIT;
+        return CLEAR;
+    }
+}

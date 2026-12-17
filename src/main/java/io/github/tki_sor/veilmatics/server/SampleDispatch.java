@@ -191,11 +191,9 @@ final class SampleDispatch {
     /// its original deadline, even if a player repeatedly reloads the belt.
     @Nullable Trip resume(ServerLevel level, BlockPos belt, Trip saved) {
         long now = level.getServer().overworld().getGameTime();
-        // A supply belt may end at the same hub as a cable car. Either
-        // can be followed by a 24-part gallery and a second graded spur.
-        int behind = saved.batch > 0 ? RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST
-                : 2 * DemandFeederEntity.REACH;
-        int reach = behind + 27 + 2 * DemandFeederEntity.REACH;
+        // A tray between two independently driven cables must not
+        // shorten a basket's valid range or renew its reservation.
+        int reach = saved.batch > 0 ? RopeDispatch.REACH : 4 * DemandFeederEntity.REACH + 27;
         if (saved.target.dimension() != level.dimension() || now < saved.sentAt || now > saved.deadline()
                 || !saved.target.pos().closerThan(belt, reach)) return null;
         return register(saved);

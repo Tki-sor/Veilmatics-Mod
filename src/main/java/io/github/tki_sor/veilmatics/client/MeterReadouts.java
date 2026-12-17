@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Detail;
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
+import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -49,6 +50,27 @@ final class MeterReadouts {
         return new Row(ProcessBuffer.IDLE, label, details ? Component.translatable(DIAL + "target",
                 EngineeringUnits.energy(target * Electrical.STORAGE_STEP_J),
                 EngineeringUnits.energy(Electrical.STORAGE_STEP_J)) : null);
+    }
+
+    static Row capacitor(int bars, CapacitorBankBlock.Reading stack, boolean details) {
+        String action = stack.partial() ? "open" : stack.connected() ? "linked" : "isolated";
+        return new Row(ProcessBuffer.IDLE,
+                Component.translatable(DIAL + "card", EngineeringUnits.energy(bars * Electrical.STORAGE_STEP_J)),
+                details ? Component.translatable(DIAL + action, stack.groups(),
+                        EngineeringUnits.energy(stack.joules())) : null);
+    }
+
+    static Row bank(int bars, int target, CapacitorBankBlock.Reading stack, boolean details) {
+        int units = stack.groups() + 1;
+        int available = stack.joules() + bars * Electrical.STORAGE_STEP_J;
+        int capacity = Electrical.ACCUMULATOR_J * units;
+        var head = Component.translatable(DIAL + "bank", EngineeringUnits.energy(available),
+                EngineeringUnits.energy(capacity));
+        if (!details) return new Row(ProcessBuffer.IDLE, head, null);
+        var detail = stack.partial() ? Component.translatable(DIAL + "open", stack.groups(),
+                EngineeringUnits.energy(stack.joules())) : Component.translatable(DIAL + "set",
+                stack.groups(), EngineeringUnits.energy(target * units * Electrical.STORAGE_STEP_J));
+        return new Row(ProcessBuffer.IDLE, head, detail);
     }
 
     static Row research(AnalyzerEntity lab, long tick, boolean details) {

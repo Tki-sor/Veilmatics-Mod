@@ -71,10 +71,14 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
     }
 
     static int ducts(ServerLevel level, BlockPos pos, Direction inward) {
+        return ducts(pos, inward, p -> open(level, p));
+    }
+
+    static int ducts(BlockPos pos, Direction inward, java.util.function.Predicate<BlockPos> clear) {
         int open = 0;
         for (var d : AXES) {
-            if (d.getAxis() != inward.getAxis() && open(level, pos.relative(d))
-                    && open(level, pos.relative(d.getOpposite()))) open++;
+            if (d.getAxis() != inward.getAxis() && clear.test(pos.relative(d))
+                    && clear.test(pos.relative(d.getOpposite()))) open++;
         }
         return open;
     }

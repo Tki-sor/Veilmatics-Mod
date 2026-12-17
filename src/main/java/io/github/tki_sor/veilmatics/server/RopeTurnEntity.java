@@ -31,6 +31,8 @@ public final class RopeTurnEntity extends RopePortEntity {
     public static final int TICKS = 20;
     private static final String LABEL = "status.veilmatics.rope_turn.";
     private ItemStack stock = ItemStack.EMPTY;
+    private @Nullable RopeDispatch note;
+    private DispatchSlip slip = DispatchSlip.NONE;
     private long landed;
     private int displayed;
     private int lane;
@@ -48,6 +50,8 @@ public final class RopeTurnEntity extends RopePortEntity {
     public Item article() { return silhouette; }
     public int displayed() { return displayed; }
     public int lane() { return lane; }
+    public DispatchSlip slip() { return slip; }
+    @Nullable RopeDispatch note() { return note; }
 
     public float lowering(long now, float partial) {
         return lane == 0 || displayed == 0 ? 1 : CableFeed.slide(now - landed, partial);
@@ -85,10 +89,26 @@ public final class RopeTurnEntity extends RopePortEntity {
 
     @Override boolean connected(ServerLevel level) { return paired(level) != null; }
 
+    /// At most one bend. Both rope pairs must still agree on their own
+    /// geometry. Never follow a second junction or load a distant chunk.
+    @Nullable FreightHubEntity terminal(ServerLevel level) {
+        var next = paired(level);
+        if (next == null || !(TransportBlockEntity.present(level, next.worldPosition.above())
+                instanceof RopewayStationEntity send) || send.isRemoved()) return null;
+        var end = send.mate(level);
+        if (end == null || !FreightBay.online(level, send.getBlockPos())
+                || !FreightBay.online(level, end.getBlockPos())) return null;
+        return FreightHubEntity.at(level, end.getBlockPos().below());
+    }
+
+    boolean receiving(ServerLevel level) {
+        return empty() && !level.hasNeighborSignal(worldPosition);
+    }
+
     /// The redstone clutch holds this direction only. A received parcel
     /// always completes its gravity stroke before the departure clutch.
     @Override int room(ServerLevel level, ItemStack incoming) {
-        return empty() && !level.hasNeighborSignal(worldPosition) && CraneManifest.direct(incoming) != null
+        return receiving(level) && CraneManifest.direct(incoming) != null
                 ? Math.min(RopeSpan.BATCH, incoming.getMaxStackSize()) : 0;
     }
 
@@ -100,10 +120,23 @@ public final class RopeTurnEntity extends RopePortEntity {
     /// Called only after the carrier has vacated its basket. Nothing below
     /// this point can observe the stack in two places via a comparator.
     @Override void land(ServerLevel level, ItemStack cargo) {
+        land(level, cargo, null);
+    }
+
+    void land(ServerLevel level, ItemStack cargo, @Nullable RopeDispatch stamp) {
         stock = cargo;
+        note = stamp;
         lane = arrivalLane(level, face());
         landed = level.getGameTime();
         level.scheduleTick(worldPosition, getBlockState().getBlock(), TICKS);
+        publish(level);
+    }
+
+    /// A booked stack moves whole. The next post has already accepted
+    /// the same stack and the same address before this comparator fires.
+    void lift(ServerLevel level) {
+        note = null;
+        stock = ItemStack.EMPTY;
         publish(level);
     }
 
@@ -117,6 +150,8 @@ public final class RopeTurnEntity extends RopePortEntity {
         if (stock.isEmpty() || !player.getMainHandItem().isEmpty()) return;
         var saved = stock;
         stock = ItemStack.EMPTY;
+        if (note != null) note.suspend(level);
+        note = null;
         player.setItemInHand(InteractionHand.MAIN_HAND, saved);
         publish(level);
     }
@@ -161,10 +196,22 @@ public final class RopeTurnEntity extends RopePortEntity {
         ComparatorOutput.updateTransport(level, worldPosition, state.getBlock());
     }
 
+    @Override public void onLoad() {
+        super.onLoad();
+        if (note != null && level instanceof ServerLevel server) note.resume(server, worldPosition);
+    }
+
+    @Override public void setRemoved() {
+        if (note != null && level instanceof ServerLevel server) note.suspend(server);
+        super.setRemoved();
+    }
+
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel server && !stock.isEmpty()) {
             var saved = stock;
             stock = ItemStack.EMPTY;
+            if (note != null) note.suspend(server);
+            note = null;
             Block.popResource(server, pos, saved);
         }
         super.preRemoveSideEffects(pos, state);
@@ -178,6 +225,7 @@ public final class RopeTurnEntity extends RopePortEntity {
         var tag = new CompoundTag();
         tag.putInt("on_deck", stock.getCount());
         if (!stock.isEmpty()) {
+            if (note != null) note.stamp(tag, stock);
             tag.putLong("landed", landed);
             if (level != null && level.getGameTime() - landed < CableFeed.FEED_TICKS)
                 tag.putInt("drop_lane", lane);
@@ -190,6 +238,7 @@ public final class RopeTurnEntity extends RopePortEntity {
         super.saveAdditional(output);
         output.store("stock", ItemStack.OPTIONAL_CODEC, stock);
         if (!stock.isEmpty()) output.putLong("landed", landed);
+        if (note != null) note.save(output, stock);
     }
 
     @Override protected void loadAdditional(ValueInput input) {
@@ -203,6 +252,7 @@ public final class RopeTurnEntity extends RopePortEntity {
             landed = entered;
             lane = Math.clamp(input.getIntOr("drop_lane", 0), 0, 4);
             displayed = Math.min(view, RopeSpan.BATCH);
+            slip = DispatchSlip.read(input);
             silhouette = view == 0 ? Items.AIR : input.read("article", Identifier.CODEC)
                     .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
             return;
@@ -210,5 +260,6 @@ public final class RopeTurnEntity extends RopePortEntity {
         super.loadAdditional(input);
         landed = entered;
         stock = input.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        note = RopeDispatch.read(input, worldPosition, stock);
     }
 }

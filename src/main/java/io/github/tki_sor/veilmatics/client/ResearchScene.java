@@ -141,6 +141,7 @@ final class ResearchScene {
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
             case "cell_dock" -> new Layout(-20, 42, 3, 1, 3, .08f);
+            case "capacitor_bank" -> new Layout(29, 30, 2, 2, 2, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
@@ -186,6 +187,7 @@ final class ResearchScene {
             case "freight_dispatcher" -> new BenchStand(7, 2, -1);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
+            case "capacitor_bank" -> new BenchStand(2, 2, -1);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "assembly_gantry" -> new BenchStand(3, 2, -.85);
@@ -332,6 +334,7 @@ final class ResearchScene {
                 machine(canvas, bench, .5f, -.42f, 0, tick, true);
             }
             case "steam_duct", "steam_drum" -> pressure(canvas, tick);
+            case "capacitor_bank" -> CapacitorPreview.draw(canvas, tick);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
             case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator" ->
                     DrivePreview.shaft(canvas, name, tick, icons);

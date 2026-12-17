@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.simulation.RelayGrip;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -47,6 +48,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         boolean active, loaded, near, upright;
         RunLight.Lens pawl = RunLight.OFF.still();
         int lines;
+        DispatchSlip slip = DispatchSlip.NONE;
         float turn, stroke;
     }
 
@@ -88,6 +90,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         if (paired && !still && drop < 1 && pos.getY() < WorkshopCutaway.ceiling())
             s.grip = RelayGrip.lower(table.lane(), drop);
         s.lines = Math.min(4, (table.displayed() + 3) / 4);
+        s.slip = table.slip();
         if (s.loaded && table.article() != Items.AIR) {
             s.icon = deck.icon(table.article(), level);
             if (s.icon != null) s.upright = CarriedPart.upright(table.article(), s.icon.getModelBoundingBox());
@@ -149,6 +152,18 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
                     LiquidMesh.solid(eye,p,m,light,2.56F,3.03F,axle-.52F,7.07F,y,axle+.52F,body,body,dark);
                     LiquidMesh.solid(eye,p,m,light,2.12F,2.7F,axle-.76F,3.25F,3.91F,axle+.76F,brass,cu,umber);
                     LiquidMesh.solid(eye,p,m,light,6.45F,2.7F,axle-.76F,7.55F,3.91F,axle+.76F,brass,cu,umber);
+                }
+                // Carry the winch's stamp over the outer lip while the
+                // tray rolls across. Leave its quantity notches visible.
+                if (loaded && state.slip == DispatchSlip.SAMPLE) {
+                    LiquidMesh.solid(eye,p,m,light,2.09F,y+1.26F,z-1.96F,2.66F,y+1.62F,z+1.96F,
+                            0xff8debdb,0xff3eada2,0xff275e64);
+                } else if (loaded && state.slip == DispatchSlip.KIT) {
+                    for (int sign = -1; sign <= 1; sign += 2) {
+                        float centre = z + sign * 1.46F;
+                        LiquidMesh.solid(eye,p,m,light,2.09F,y+1.26F,centre-.56F,2.66F,y+1.62F,centre+.56F,
+                                0xffffcb8c,0xffbe6e37,umber);
+                    }
                 }
                 for (int i = 0; i < rows; i++) {
                     float notch = z - 2.45F + i * 1.35F;

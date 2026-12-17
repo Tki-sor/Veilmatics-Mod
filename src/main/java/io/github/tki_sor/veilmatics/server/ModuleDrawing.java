@@ -56,7 +56,7 @@ final class ModuleDrawing {
         rollers = ModuleForecast.rollers(this.parts);
         var stock = new LinkedHashMap<Item, Integer>();
         var products = new LinkedHashMap<Integer, Integer>();
-        int draw = 0, generation = 0;
+        int draw = ModuleLoad.extraWatts(this.parts), generation = ModuleSteam.recovered(this.parts);
         for (int slot = 0; slot < parts.size(); slot++) {
             var part = parts.get(slot);
             var material = part.rule.material(part.shape, part.note);

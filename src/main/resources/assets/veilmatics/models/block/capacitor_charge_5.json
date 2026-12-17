@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "enamel": "veilmatics:block/works_enamel",
+    "particle": "veilmatics:block/apron_fold"
+  },
+  "elements": [
+    {"from":[11.46,14.71,10.1],"to":[13.35,14.91,13.8],"faces":{"up":{"texture":"#enamel","uv":[8.35,12.35,11.65,15.65]},"north":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]},"east":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]},"south":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]},"west":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]}}},
+    {"from":[11.55,10.7,14.52],"to":[13.26,12.25,14.71],"faces":{"up":{"texture":"#enamel","uv":[8.35,12.35,11.65,15.65]},"east":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]},"south":{"texture":"#enamel","uv":[8.35,12.35,11.65,15.65]},"west":{"texture":"#enamel","uv":[4.35,12.35,7.65,15.65]}}}
+  ]
+}

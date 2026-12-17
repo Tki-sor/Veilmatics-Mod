@@ -269,6 +269,7 @@ public final class WorkshopItemTooltips {
                 about(STEEL_GEAR, "drive"),
                 about(SWAGE_MILL_ITEM, "setup", "cycle", "casing"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
+                about(CAPACITOR_BANK_ITEM, "stack"),
                 about(STOCK_SENSOR_ITEM, "threshold", "casing"),
                 about(STOCK_GATE_ITEM, "amount", "casing"),
                 about(TALLY_COUNTER_ITEM, "batch", "sample", "zero"),

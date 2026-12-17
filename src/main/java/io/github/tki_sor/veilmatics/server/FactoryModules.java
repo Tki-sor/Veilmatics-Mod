@@ -227,22 +227,7 @@ final class FactoryModules implements ModuleRule {
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
                     ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
         }
-        if (b instanceof GlassKilnBlock) {
-            var pos = source.pos();
-            var exit = MachinePorts.resolve(source.level(), pos, live).side(MachinePorts.Role.PRODUCT);
-            int count = 0;
-            while (count < io.github.tki_sor.veilmatics.simulation.GlassRun.LIMIT && exit.getAxis().isHorizontal()) {
-                pos = pos.relative(exit);
-                if (!source.inside(pos)) break;
-                var next = PowerCableBlock.loaded(source.level(), pos);
-                if (next == null || !(next.getBlock() instanceof AnnealingRollBlock)) break;
-                var direction = next.getValue(AnnealingRollBlock.FACING);
-                if (exit == direction.getOpposite()) break;
-                exit = direction;
-                count++;
-            }
-            return count == 0 ? Note.EMPTY : Note.of(count);
-        }
+        if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock) return WetBlueprint.rolls(source);
         if (b instanceof GearLatheBlock) {
             int rack = IndexingHeadBlock.rack(source.level(), source.pos(), source::inside);
             return Note.of(IndexingHeadBlock.size(rack));
@@ -354,6 +339,10 @@ final class FactoryModules implements ModuleRule {
         return state;
     }
 
+    @Override public ModuleIssue readiness(Site site) {
+        return valid(site) ? WetBlueprint.readiness(site) : ModuleIssue.SUPPORT;
+    }
+
     @Override public boolean valid(Site site) {
         if (site.state().getBlock() instanceof CanopyOpticBlock) {
             var seat = site.pos().below();
@@ -374,6 +363,8 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
+        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock)
+            return WetBlueprint.crossings(site.level(), site.pos(), site.state(), site.ports(), site::inside);
         if (block instanceof PulpScreenBlock || block instanceof TimberMillBlock) {
             int blocked = 0;
             for (var side : Direction.values()) {

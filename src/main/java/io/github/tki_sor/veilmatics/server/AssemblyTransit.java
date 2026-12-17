@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 /// ordinary belt survey picks it up. No warehouse balance or material credit.
 final class AssemblyTransit {
     static final String KEY = "assembly_destination", LAST = "assembly_final";
-    private static final int REACH = 4 * DemandFeederEntity.REACH + 27;
+    private static final int REACH = RopeDispatch.REACH;
 
     // Server thread only. No level, entity, stack or ticket in the values.
     // Nothing to scan each tick, and nothing for a save to reconcile twice.

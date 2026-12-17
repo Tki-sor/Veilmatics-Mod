@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MoonArmature;
 import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.PhaseLensBlock;
@@ -48,6 +49,8 @@ final class FactoryInspection {
     private long time;
     private WeakReference<ClientLevel> world = new WeakReference<>(null);
     private PressWatch press = new PressWatch();
+    private CapacitorBankBlock.@Nullable Reading storage;
+    private @Nullable BlockState storageState;
 
     static boolean announces(PortStencil type) {
         return switch (type) {
@@ -144,10 +147,22 @@ final class FactoryInspection {
             var phase = press.observe(state.getValue(MechanicalPressBlock.PROGRESS), tick, PressWorks.stoppedAt(level, pos) != null);
             return new Row(phase.mode, phase.label, null);
         }
+        if (type == PortStencil.ACCUMULATOR || state.getBlock() instanceof CapacitorBankBlock) {
+            if (storage == null || state != storageState || !pos.equals(observed)
+                    || !world.refersTo(level) || tick < time || tick - time >= 5) {
+                storage = CapacitorBankBlock.readCards(level, pos);
+                storageState = state;
+                world = new WeakReference<>(level);
+                observed = pos.immutable();
+                time = tick;
+            }
+            int bars = state.getValue(PowerAccumulatorBlock.CHARGE);
+            if (type != PortStencil.ACCUMULATOR) return MeterReadouts.capacitor(bars, storage, details);
+            int target = PowerAccumulatorBlock.target(state);
+            return storage.groups() == 0 ? MeterReadouts.battery(bars, target, details)
+                    : MeterReadouts.bank(bars, target, storage, details);
+        }
         observed = null;
-        if (type == PortStencil.ACCUMULATOR)
-            return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
-                    PowerAccumulatorBlock.target(state), details);
         if (state.getBlock() instanceof PhaseLensBlock) {
             var optic = PhaseLensBlock.inspect(level, pos);
             return new Row(optic.mode(), optic.head(), optic.branches());

@@ -17,6 +17,7 @@ import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
 import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
+import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagEntity;
@@ -574,6 +575,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TallyCounterEntity>> TALLY_MOVEMENT =
             ENTITIES.register("tally_movement", () -> new BlockEntityType<>(TallyCounterEntity::new, TALLY_COUNTER.get()));
 
+    public static final DeferredBlock<CapacitorBankBlock> CAPACITOR_BANK = BLOCKS.registerBlock(
+            "capacitor_bank", CapacitorBankBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CAPACITOR_BANK_ITEM = ITEMS.registerSimpleBlockItem(CAPACITOR_BANK);
     public static final DeferredBlock<PowerAccumulatorBlock> POWER_ACCUMULATOR = BLOCKS.registerBlock(
             "power_accumulator", PowerAccumulatorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> POWER_ACCUMULATOR_ITEM = ITEMS.registerSimpleBlockItem(POWER_ACCUMULATOR);

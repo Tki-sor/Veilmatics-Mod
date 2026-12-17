@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "W": "veilmatics:copper_wire",
+    "Q": "veilmatics:silica_plate",
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:control_circuit"
+  },
+  "pattern": [
+    "WQW",
+    "SCS",
+    "WQW"
+  ],
+  "result": {
+    "id": "veilmatics:capacitor_bank",
+    "count": 2
+  }
+}

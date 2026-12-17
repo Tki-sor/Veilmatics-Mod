@@ -63,13 +63,38 @@ final class ExhaustBank {
         return null;
     }
 
+    /// The dry survey sees empty space outside the plan. A live survey
+    /// must still stop at unloaded chunks and respect redstone cutoffs.
+    @FunctionalInterface
+    interface Site {
+        @Nullable BlockState read(BlockPos pos);
+        default boolean active(BlockPos pos) { return true; }
+        default boolean open(BlockPos terminal) { return true; }
+        default boolean air(BlockPos pos) {
+            var state = read(pos);
+            return state != null && state.isAir();
+        }
+    }
+
+    private record Live(ServerLevel level) implements Site {
+        @Override public @Nullable BlockState read(BlockPos pos) { return PowerCableBlock.loaded(level, pos); }
+        @Override public boolean active(BlockPos pos) { return PowerCableBlock.activePosition(level, pos); }
+        @Override public boolean open(BlockPos pos) { return PowerDispatch.terminalOpen(level, pos); }
+    }
+
     static ExhaustBank inspect(ServerLevel level, BlockPos start) {
+        return survey(new Live(level), start);
+    }
+
+    static ExhaustBank survey(Site site, BlockPos start) {
         var bank = new ExhaustBank();
-        bank.stage = bank.trace(level, start);
+        bank.stage = bank.trace(site, start);
         return bank;
     }
 
-    private Stage trace(ServerLevel level, BlockPos start) {
+    java.util.List<BlockPos> rotors() { return java.util.List.copyOf(heads); }
+
+    private Stage trace(Site site, BlockPos start) {
         var queue = new ArrayList<BlockPos>(8);
         var seen = new LongOpenHashSet(8);
         queue.add(start.immutable());
@@ -77,8 +102,8 @@ final class ExhaustBank {
         boolean skew = false;
         for (int i = 0; i < queue.size(); i++) {
             var pos = queue.get(i);
-            var part = PowerCableBlock.loaded(level, pos);
-            if (part == null || !PowerCableBlock.activePosition(level, pos)) return Stage.COLD;
+            var part = site.read(pos);
+            if (part == null || !site.active(pos)) return Stage.COLD;
             boolean wheel = part.getBlock() instanceof ImpulseTurbineBlock;
             boolean core = part.getBlock() instanceof ExhaustTurbineBlock;
             if (core) {
@@ -91,7 +116,7 @@ final class ExhaustBank {
             for (var face : FACES) {
                 var p = pos.relative(face);
                 if (seen.contains(p.asLong())) continue;
-                var other = PowerCableBlock.loaded(level, p);
+                var other = site.read(p);
                 if (other == null) return Stage.COLD;
                 if (other.getBlock() instanceof ImpulseTurbineBlock) {
                     if (wheel) continue;
@@ -102,7 +127,7 @@ final class ExhaustBank {
                 } else if (other.getBlock() instanceof ExhaustTurbineBlock) {
                     if (core || wheel && !direct(part, other, face)) continue;
                 } else if (!(other.getBlock() instanceof ReturnCasingBlock)) {
-                    if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(level, p, face))
+                    if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(site, p, face))
                         return Stage.LONG;
                     continue;
                 }
@@ -111,21 +136,21 @@ final class ExhaustBank {
             }
         }
         if (hub == null) return Stage.CORE;
-        if (!PowerDispatch.terminalOpen(level, hub)) return Stage.HELD;
+        if (!site.open(hub)) return Stage.HELD;
         if (heads.isEmpty()) return skew ? Stage.ALIGN : Stage.LEFT;
         if (fins.isEmpty()) return Stage.CAP;
         if (vents == 0) return Stage.BLOCKED;
         return vents < heads.size() ? Stage.HALF : Stage.READY;
     }
 
-    private boolean radiator(ServerLevel level, BlockPos p, Direction out) {
+    private boolean radiator(Site site, BlockPos p, Direction out) {
         var inward = out.getOpposite();
         for (int j = 0; j < CondensingJacket.MAX_FINS; ++j) {
             if (fins.size() == PART_LIMIT) return false;
             fins.add(p);
-            vents += FinBankBlock.ducts(level, p, inward);
+            vents += FinBankBlock.ducts(p, inward, site::air);
             p = p.relative(out);
-            if (!FinBankBlock.seated(PowerCableBlock.loaded(level, p), inward)) break;
+            if (!FinBankBlock.seated(site.read(p), inward)) break;
         }
         return true;
     }

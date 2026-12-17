@@ -244,9 +244,14 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
             if (block instanceof PowerAccumulatorBlock || block instanceof GravityWinchBlock || SpanMastBlock.supplies(state)) {
                 support += (readings.actualJ() - before) * 2;
                 if (mast == null && SpanMastBlock.supplies(state)) mast = pos.immutable();
-                if (block instanceof PowerAccumulatorBlock)
+                if (block instanceof PowerAccumulatorBlock) {
                     reserve = Math.max(reserve, 0) + EnergyBuffer.storedJ(level, pos, state);
-                else if (block instanceof GravityWinchBlock) {
+                    var bank = CapacitorBus.attached(level, pos);
+                    if (bank != null) {
+                        reserve += bank.uniqueJ(level, counted);
+                        partial |= bank.partial();
+                    }
+                } else if (block instanceof GravityWinchBlock) {
                     var mass = GravityWinchBlock.at(level, pos);
                     reserve = Math.max(reserve, 0) + (mass == null ? 0 : mass.joules());
                 }

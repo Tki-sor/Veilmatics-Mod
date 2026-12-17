@@ -1,0 +1,126 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/capacitor_bank"
+      }
+    },
+    {
+      "when": {
+        "charge": "1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_1"
+      }
+    },
+    {
+      "when": {
+        "charge": "2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_2"
+      }
+    },
+    {
+      "when": {
+        "charge": "3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_3"
+      }
+    },
+    {
+      "when": {
+        "charge": "4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_4"
+      }
+    },
+    {
+      "when": {
+        "charge": "5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_5"
+      }
+    },
+    {
+      "when": {
+        "charge": "6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_6"
+      }
+    },
+    {
+      "when": {
+        "charge": "7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_7"
+      }
+    },
+    {
+      "when": {
+        "charge": "8"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_charge_8"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_strap",
+        "x": 90
+      }
+    }
+  ]
+}

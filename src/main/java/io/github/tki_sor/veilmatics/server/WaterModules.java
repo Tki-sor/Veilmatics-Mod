@@ -96,6 +96,10 @@ final class WaterModules implements ModuleRule {
         return PipeCut.isolated(source);
     }
 
+    @Override public ModuleIssue readiness(Site site) {
+        return valid(site) ? WetBlueprint.readiness(site) : ModuleIssue.SUPPORT;
+    }
+
     @Override public boolean valid(Site s) {
         return supported(s.state(), s.pos(), s::planned);
     }

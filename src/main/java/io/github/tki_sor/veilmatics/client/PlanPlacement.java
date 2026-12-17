@@ -130,6 +130,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
+        } else if (state.is(ContentRegistry.CAPACITOR_BANK.get())) {
+            return io.github.tki_sor.veilmatics.server.CapacitorBankBlock.fit(player.level(), pos, state);
         } else if (state.getBlock() instanceof KitTrussBlock) {
             return KitTrussBlock.frame(player.level(), pos, state);
         } else if (state.is(ContentRegistry.ASSEMBLY_GANTRY.get())) {
@@ -319,6 +321,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
+                || held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get())
                 || held.is(ContentRegistry.CELL_DOCK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
@@ -366,6 +369,8 @@ public final class PlanPlacement {
                     && (base.is(ContentRegistry.FREIGHT_HUB.get())
                     || (base.is(ContentRegistry.FREIGHT_GATE.get()) || base.is(ContentRegistry.ROPE_LOADER.get()))
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
+        if (held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()))
+            return base.is(ContentRegistry.CAPACITOR_BANK.get()) || base.is(ContentRegistry.POWER_ACCUMULATOR.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
             return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get())
                     || base.is(ContentRegistry.CELL_DOCK.get());

@@ -30,6 +30,7 @@ final class PowerModules implements ModuleRule {
                 || live.is(ContentRegistry.WATER_WHEEL.get()) || block instanceof ShaftClutchBlock
                 || block instanceof ShaftElbowBlock || block instanceof ShaftForkBlock
                 || block instanceof ElectricMotorBlock || block instanceof PowerAccumulatorBlock
+                || block instanceof CapacitorBankBlock
                 || block instanceof DemandWatchBlock || block instanceof FlywheelStarterBlock
                 || block instanceof MoonCellGeneratorBlock;
     }
@@ -50,6 +51,7 @@ final class PowerModules implements ModuleRule {
         if (block instanceof WireBridgeBlock)
             return state.getValue(WireBridgeBlock.OVER) == 0 && state.getValue(WireBridgeBlock.UNDER) == 0;
         if (block instanceof FeederGovernorBlock) return state.getValue(FeederGovernorBlock.LOAD) == 0;
+        if (block instanceof CapacitorBankBlock) return state.getValue(CapacitorBankBlock.CHARGE) == 0;
         if (block instanceof PowerAccumulatorBlock) {
             return state.getValue(PowerAccumulatorBlock.CHARGE) == 0
                     && TransportBlockEntity.present(level, pos) instanceof PowerAccumulatorBlock.OutputClock clock
@@ -74,6 +76,7 @@ final class PowerModules implements ModuleRule {
         if (block instanceof SupplyYokeBlock)
             return keep(live, HORIZONTAL_FACING, SupplyYokeBlock.SECOND);
         if (block instanceof ShaftForkBlock) return keep(live, HORIZONTAL_FACING, ShaftForkBlock.PAWL);
+        if (block instanceof CapacitorBankBlock) return block.defaultBlockState();
         if (block instanceof PowerAccumulatorBlock) return PowerAccumulatorBlock.layout(live);
         if (block instanceof DemandWatchBlock) return keep(live, DemandWatchBlock.OUTPUT);
         return keep(live, AXIS, HORIZONTAL_FACING);
@@ -196,6 +199,16 @@ final class PowerModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        if (state.getBlock() instanceof CapacitorBankBlock) {
+            for (var side : FACES) {
+                var other = site.pos().relative(side);
+                var planned = site.planned(other);
+                var neighbor = planned == null ? PowerCableBlock.loaded(site.level(), other) : planned;
+                state = state.setValue(net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(side),
+                        CapacitorBankBlock.joins(neighbor));
+            }
+            return state;
+        }
         if (!(state.getBlock() instanceof PowerCableBlock)) return state;
         for (var side : FACES) {
             var other = site.pos().relative(side);

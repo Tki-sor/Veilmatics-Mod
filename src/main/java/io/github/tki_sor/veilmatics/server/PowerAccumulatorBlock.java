@@ -134,6 +134,7 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        CapacitorBankBlock.seat(level, pos, CapacitorBankBlock.joins(level.getBlockState(pos)));
         MachinePorts.removed(level, pos);
         if (state.getValue(CHARGE) != 0) ComparatorOutput.update(level, pos, this);
     }
@@ -157,15 +158,18 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         return state.getValue(TARGET).pulses;
     }
 
-    private static void requestCharge(ServerLevel level, BlockPos pos, BlockState state) {
-        if (state.getValue(CHARGE) < target(state)) {
+    static void requestCharge(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(CHARGE) < target(state) || CapacitorBus.adjacent(level, pos)) {
             level.scheduleTick(pos, state.getBlock(), CHARGE_INTERVAL, TickPriority.VERY_LOW);
         }
     }
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) requestCharge(server, pos, state);
+        if (level instanceof ServerLevel server && !old.is(this)) {
+            CapacitorBankBlock.seat(server, pos, true);
+            requestCharge(server, pos, state);
+        }
     }
 
     @Override
@@ -176,30 +180,60 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        /// 已排队的补电也服从新目标，调低档位不扣存电。
-        if (state.getValue(CHARGE) >= target(state)) return;
-        Direction rear = MachinePorts.resolved(level, pos, Role.POWER, state.getValue(FACING).getOpposite());
-        BlockPos inlet = pos.relative(rear);
+        /// A detached, ordinary accumulator retains its original cadence.
+        int goal = target(state) * Electrical.STORAGE_STEP_J;
+        var bank = CapacitorBus.attached(level, pos);
+        if (bank == null && state.getValue(CHARGE) >= target(state)) return;
         var clock = clock(level, pos, true);
-        if (clock == null || !PowerCableBlock.activePosition(level, inlet)) {
+        if (clock == null) {
             requestCharge(level, pos, state);
             return;
         }
-
-        /// 断线或红石锁定后等邻块更新；已接入的线路仍需等远端补充燃料或合闸。
-        var neighbor = level.getBlockState(inlet);
-        if (level.hasNeighborSignal(pos) || !PowerCableBlock.supplyPort(level, inlet, neighbor, rear)) return;
-        int room = target(state) * Electrical.STORAGE_STEP_J - clock.joules();
-        if (room <= 0) return;
+        if (level.hasNeighborSignal(pos)) return;
+        int local = clock.joules();
+        /// Newly connected charged cabinets can prime even a dead head
+        /// without a live incoming wire. After that a paid draw tops it up.
+        if (bank != null && local + Electrical.STORAGE_STEP_J <= goal && bank.chargeJ() > 0) {
+            bank.move(level, local, false, j -> update(level, pos, state, clock, j));
+            return;
+        }
+        int room = goal - local;
+        if (bank != null) room += bank.size() * goal - bank.chargeJ();
+        if (room <= 0) {
+            if (bank != null && bank.partial()) level.scheduleTick(pos, this, 80, TickPriority.VERY_LOW);
+            return;
+        }
+        Direction rear = MachinePorts.resolved(level, pos, Role.POWER, state.getValue(FACING).getOpposite());
+        BlockPos inlet = pos.relative(rear);
+        if (!PowerCableBlock.activePosition(level, inlet)) {
+            requestCharge(level, pos, state);
+            return;
+        }
+        /// A broken wire sleeps until a neighbour wakes it. A connected
+        /// line can be waiting on a remote fuel delivery or switch.
+        if (!PowerCableBlock.supplyPort(level, inlet, level.getBlockState(inlet), rear)) return;
         int nominal = Electrical.CHARGE_W / 2;
         int amount = PowerCableBlock.transfer(level, pos, rear, Math.min(room, nominal), nominal, true);
         if (amount <= 0) {
             level.scheduleTick(pos, this, BUSY_RETRY, TickPriority.VERY_LOW);
             return;
         }
-        state = level.getBlockState(pos);
-        if (clock.isRemoved() || !state.is(this)) return;
-        update(level, pos, state, clock, clock.joules() + amount);
+        var live = level.getBlockState(pos);
+        if (clock.isRemoved() || !live.is(this)) return;
+        int paid = clock.joules() + amount;
+        if (paid > goal && bank != null
+                && bank.move(level, paid, true, j -> update(level, pos, live, clock, j))) return;
+        update(level, pos, live, clock, paid);
+    }
+
+    /// The accumulator keeps the fractional tail. A single burst is at
+    /// most one card; only an actual discharge can move that card.
+    private static boolean discharge(ServerLevel level, BlockPos pos, BlockState state, OutputClock clock, int left) {
+        if (left + Electrical.STORAGE_STEP_J <= target(state) * Electrical.STORAGE_STEP_J) {
+            var bank = CapacitorBus.attached(level, pos);
+            if (bank != null && bank.move(level, left, false, j -> update(level, pos, state, clock, j))) return true;
+        }
+        return update(level, pos, state, clock, left);
     }
 
     private static boolean update(ServerLevel level, BlockPos pos, BlockState state, OutputClock clock, int energy) {
@@ -219,7 +253,7 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         int available = clock.joules();
         int delivered = Math.min(requestJ, available);
         if (!commit || delivered <= 0) return delivered;
-        return update(level, pos, state, clock, available - delivered) ? delivered : 0;
+        return discharge(level, pos, state, clock, available - delivered) ? delivered : 0;
     }
 
     public static boolean canDraw(ServerLevel level, BlockPos pos, Direction output) {
@@ -249,45 +283,51 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
 
         long previous = clock.lastOutput;
         clock.lastOutput = level.getGameTime();
-        if (update(level, pos, state, clock, clock.joules() - Electrical.STORAGE_STEP_J)) return true;
+        if (discharge(level, pos, state, clock, clock.joules() - Electrical.STORAGE_STEP_J)) return true;
         clock.lastOutput = previous;
         return false;
     }
 
-    private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean traceInput) {
+    private record Reserve(int held, int goal, int limit) {
+        String refill() { return EngineeringUnits.energy(goal); }
+    }
+
+    private static Reserve reserve(ServerLevel level, BlockPos pos, BlockState state) {
+        var bank = CapacitorBus.attached(level, pos);
+        int units = 1 + (bank == null ? 0 : bank.size());
+        return new Reserve(EnergyBuffer.storedJ(level, pos, state) + (bank == null ? 0 : bank.chargeJ()),
+                units * target(state) * Electrical.STORAGE_STEP_J, Electrical.ACCUMULATOR_J * units);
+    }
+
+    private static String phase(ServerLevel level, BlockPos pos, BlockState state, Reserve reserve, boolean traceInput) {
         var clock = clock(level, pos, false);
         if (clock == null) return "unloaded";
         if (level.hasNeighborSignal(pos)) return "paused";
-        int charge = clock.joules();
-        if (charge > 0 && !clock.ready(level.getGameTime())) return "cooling";
-        int goal = target(state) * Electrical.STORAGE_STEP_J;
-        if (charge > goal) return "above_target";
-        if (charge == Electrical.ACCUMULATOR_J) return "full";
-        if (charge == goal) return "target";
-        if (!traceInput) return charge == 0 ? "local_empty" : "local_ready";
+        if (clock.joules() > 0 && !clock.ready(level.getGameTime())) return "cooling";
+        if (reserve.held > reserve.goal) return "above_target";
+        if (reserve.held == reserve.limit) return "full";
+        if (reserve.held == reserve.goal) return "target";
+        if (!traceInput) return reserve.held == 0 ? "local_empty" : "local_ready";
         Direction rear = MachinePorts.resolved(level, pos, Role.POWER, state.getValue(FACING).getOpposite());
-        if (!PowerCableBlock.activePosition(level, pos.relative(rear))) return charge == 0 ? "unloaded" : "ready";
+        if (!PowerCableBlock.activePosition(level, pos.relative(rear))) return reserve.held == 0 ? "unloaded" : "ready";
         if (PowerCableBlock.transfer(level, pos, rear, 1, Electrical.CHARGE_W / 2, false) > 0) return "charging";
-        return charge == 0 ? "empty" : "ready";
-    }
-
-    private static String refill(BlockState state) {
-        return EngineeringUnits.energy(target(state) * Electrical.STORAGE_STEP_J);
+        return reserve.held == 0 ? "empty" : "ready";
     }
 
     static Component inletStatus(ServerLevel level, BlockPos pos, BlockState state, Component reading) {
-        int joules = EnergyBuffer.storedJ(level, pos, state);
-        return joules < target(state) * Electrical.STORAGE_STEP_J ? reading
-                : Component.translatable(STATUS + "inlet", EngineeringUnits.energy(joules), refill(state), reading);
+        var reserve = reserve(level, pos, state);
+        return reserve.held < reserve.goal ? reading
+                : Component.translatable(STATUS + "inlet", EngineeringUnits.energy(reserve.held), reserve.refill(), reading);
     }
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        var status = Component.translatable(STATUS + phase(level, pos, state, false));
+        var reserve = reserve(level, pos, state);
+        var status = Component.translatable(STATUS + phase(level, pos, state, reserve, false));
         var outlet = MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING));
         var direction = Component.translatable("hud.veilmatics." + outlet.getSerializedName());
-        return Component.translatable(STATUS + "summary", status, EngineeringUnits.energy(EnergyBuffer.storedJ(level, pos, state)),
-                EngineeringUnits.energy(Electrical.ACCUMULATOR_J), direction, refill(state));
+        return Component.translatable(STATUS + "summary", status, EngineeringUnits.energy(reserve.held),
+                EngineeringUnits.energy(reserve.limit), direction, reserve.refill());
     }
 
     @Override
@@ -312,13 +352,13 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
                 var next = current.cycle(TARGET);
                 if (!server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
                 if (target(next) > target(current)) requestCharge(server, pos, next);
-                player.sendOverlayMessage(Component.translatable(STATUS + "action_target_set", refill(next)));
+                player.sendOverlayMessage(Component.translatable(STATUS + "action_target_set", reserve(server, pos, next).refill()));
             }
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer viewer && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) {
-            String phase = phase(server, pos, state, true);
+            String phase = phase(server, pos, state, reserve(server, pos, state), true);
             String key = switch (phase) {
                 case "paused" -> "action_paused";
                 case "empty" -> "action_empty";

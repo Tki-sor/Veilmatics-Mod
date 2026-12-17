@@ -162,6 +162,9 @@ final class ModuleCaption {
             case CROSSED -> "crossed";
             case SUPPORT -> "support";
             case OPTICAL -> "light";
+            case ROLL_CUT -> "roll_cut";
+            case ROLL_LIMIT -> "roll_limit";
+            case ROLL_PATH -> "roll_path";
             case RANGE -> "reach";
             case UNLOADED -> "chunk";
             case PROTECTED -> "protected";

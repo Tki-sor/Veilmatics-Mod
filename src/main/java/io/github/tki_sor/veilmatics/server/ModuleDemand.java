@@ -112,7 +112,8 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof PickerArmBlock)
             return power(AssemblyClock.armWatts(AssemblyModules.fastGrip(note)));
         if (block instanceof SunwellBlock) return power(-SolarModules.rating(note));
-        if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
+        if (block instanceof SteamGeneratorBlock)
+            return SteamGeneratorBlock.maintenance(shell) ? NONE : power(-Electrical.STEAM_W);
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
         if (block instanceof CrystalPanBlock) return power(CrystalPanBlock.WATTS);

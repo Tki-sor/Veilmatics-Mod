@@ -4,7 +4,9 @@ import io.github.tki_sor.veilmatics.simulation.GlassRun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
 
@@ -16,15 +18,21 @@ record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
 
     int water() { return GlassRun.water(GlassRun.rollers(program)); }
 
-    private static boolean loaded(ServerLevel level, BlockPos pos) {
-        return PowerCableBlock.activePosition(level, pos);
+    private static @Nullable BlockState cell(ServerLevel level, BlockPos pos, ModuleRule.@Nullable Draft plan, boolean live) {
+        if (plan != null) {
+            var state = plan.planned(pos);
+            return state == null ? Blocks.AIR.defaultBlockState() : state;
+        }
+        if (!live) return PowerCableBlock.loaded(level, pos);
+        return PowerCableBlock.activePosition(level, pos) ? level.getBlockState(pos) : null;
     }
 
-    private static boolean feeds(ServerLevel level, BlockPos pos, BlockState state, Direction toward) {
+    static boolean feeds(ServerLevel level, BlockPos pos, BlockState state, Direction toward, ModuleRule.@Nullable Draft plan) {
         if (state.getBlock() instanceof AnnealingRollBlock)
             return state.getValue(AnnealingRollBlock.FACING) == toward;
-        return state.getBlock() instanceof GlassKilnBlock
-                && MachinePorts.resolve(level, pos, state).side(PRODUCT) == toward;
+        if (!(state.getBlock() instanceof GlassKilnBlock)) return false;
+        var ports = plan == null ? MachinePorts.resolve(level, pos, state) : plan.plannedPorts(pos);
+        return ports != null && ports.side(PRODUCT) == toward;
     }
 
     private static GlassTrain trouble(BlockPos at, Problem problem) {
@@ -32,13 +40,25 @@ record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
     }
 
     static GlassTrain read(ServerLevel level, BlockPos kiln, Direction exit) {
+        return trace(level, kiln, exit, null, true);
+    }
+
+    /// A blueprint includes the rollers and their direction, not a stopped
+    /// brake or a plate waiting in a hatch. Source and destination take the
+    /// very same bends as an actual paid pour.
+    static GlassTrain survey(ServerLevel level, BlockPos kiln, Direction exit, ModuleRule.@Nullable Draft plan) {
+        return trace(level, kiln, exit, plan, false);
+    }
+
+    private static GlassTrain trace(ServerLevel level, BlockPos kiln, Direction exit,
+                                    ModuleRule.@Nullable Draft plan, boolean live) {
         BlockPos end = kiln;
         int length = 0, path = 0;
         Direction outlet = exit;
         while (true) {
             var next = end.relative(outlet);
-            if (!loaded(level, next)) return trouble(next, Problem.OFFLINE);
-            var state = level.getBlockState(next);
+            var state = cell(level, next, plan, live);
+            if (state == null) return trouble(next, Problem.OFFLINE);
             if (next.equals(kiln)) return trouble(next, Problem.BACK);
             if (outlet.getAxis().isHorizontal()) path |= outlet.get2DDataValue() << (2 * length);
             if (!(state.getBlock() instanceof AnnealingRollBlock))
@@ -50,14 +70,17 @@ record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
             for (var side : Direction.Plane.HORIZONTAL) {
                 if (side == outlet.getOpposite()) continue;
                 var adjacent = next.relative(side);
-                if (!loaded(level, adjacent)) return trouble(next, Problem.OFFLINE);
-                if (feeds(level, adjacent, level.getBlockState(adjacent), side.getOpposite()))
+                var beside = cell(level, adjacent, plan, live);
+                if (beside == null) return trouble(next, Problem.OFFLINE);
+                if (feeds(level, adjacent, beside, side.getOpposite(), plan))
                     return trouble(next, Problem.JOIN);
             }
-            if (level.hasNeighborSignal(next)) return trouble(next, Problem.BRAKE);
-            var roll = ProcessBuffer.get(level, next, false);
-            if (roll == null) return trouble(next, Problem.OFFLINE);
-            if (roll.hatch != null && roll.hatch.loadedProduct()) return trouble(next, Problem.HELD);
+            if (live) {
+                if (level.hasNeighborSignal(next)) return trouble(next, Problem.BRAKE);
+                var roll = ProcessBuffer.get(level, next, false);
+                if (roll == null) return trouble(next, Problem.OFFLINE);
+                if (roll.hatch != null && roll.hatch.loadedProduct()) return trouble(next, Problem.HELD);
+            }
             length++;
             end = next;
             outlet = facing;

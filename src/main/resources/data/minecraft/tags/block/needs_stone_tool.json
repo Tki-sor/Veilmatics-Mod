@@ -39,6 +39,7 @@
     "veilmatics:riffle_table",
     "veilmatics:swage_mill",
     "veilmatics:power_accumulator",
+    "veilmatics:capacitor_bank",
     "veilmatics:tally_counter",
     "veilmatics:route_flag",
     "veilmatics:line_semaphore",
