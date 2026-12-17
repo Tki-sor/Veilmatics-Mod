@@ -71,13 +71,19 @@ final class WaterModules implements ModuleRule {
     /// A loose piece of roof can be kept for extension. A tower course or
     /// funnel cannot be bought and installed on air or on someone else's tank.
     private static boolean supported(BlockState state, BlockPos here,
-                                     Function<BlockPos, @Nullable BlockState> included) {
+                                     Function<BlockPos, @Nullable BlockState> included,
+                                     Function<BlockPos, List<LoomPart>> lanes) {
         if (state.getBlock() instanceof CisternValveBlock)
             return CisternValveBlock.wall(included.apply(here.relative(state.getValue(CisternValveBlock.FACING).getOpposite())));
         boolean crown = state.getBlock() instanceof RainCrownBlock;
         if (state.getBlock() instanceof EqualizingValveBlock || state.getBlock() instanceof MakeupValveBlock) {
-            var backing = included.apply(here.relative(state.getValue(BlockStateProperties.FACING)));
-            return backing != null && backing.getBlock() instanceof FluidPipeBlock;
+            var direction = state.getValue(BlockStateProperties.FACING);
+            var mount = here.relative(direction);
+            var backing = included.apply(mount);
+            return backing != null && (backing.getBlock() instanceof FluidPipeBlock
+                    || state.getBlock() instanceof MakeupValveBlock && Conduits.is(backing)
+                    && LoomGauge.exposed(backing, direction.getOpposite())
+                    && LoomGauge.pick(lanes.apply(mount), direction.getOpposite()) >= 0);
         }
         if (!crown && !(state.getBlock() instanceof RiserGlassBlock)) return true;
         for (int i = 1; i <= TowerHead.COURSES + (crown ? 1 : 0); i++) {
@@ -97,7 +103,8 @@ final class WaterModules implements ModuleRule {
             if (!bank.active() || bank.owner() == null || !s.inside(bank.owner())) return false;
             return !bank.owner().equals(s.pos()) || bank.parts().stream().allMatch(s::inside);
         }
-        return supported(s.live(), s.pos(), p -> s.inside(p) ? PowerCableBlock.loaded(s.level(), p) : null);
+        return supported(s.live(), s.pos(), p -> s.inside(p) ? PowerCableBlock.loaded(s.level(), p) : null,
+                p -> Conduits.at(s.level(), p));
     }
 
     @Override public boolean removable(Source source) {
@@ -109,7 +116,8 @@ final class WaterModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site s) {
-        return supported(s.state(), s.pos(), s::planned);
+        return supported(s.state(), s.pos(), s::planned,
+                p -> ConduitModules.preview(s.plannedNote(p), s.rotation()));
     }
 
     /// Positive demand and negative supply remain separate. The runner's

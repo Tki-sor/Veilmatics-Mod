@@ -92,6 +92,10 @@ public final class LoomDraft {
         return true;
     }
 
+    static boolean imprint(Focus part, @Nullable Direction face) {
+        return send(LoomOrder.imprint(++next,part.pos(),part.part().id(),part.rack(),face),false,0);
+    }
+
     static boolean read(Focus part) {
         return send(LoomOrder.read(++next, part.pos(), part.part().id(), part.rack()), false, 0);
     }
@@ -160,6 +164,9 @@ public final class LoomDraft {
 
     private static boolean lay(Minecraft mc, LoomSketch plan, boolean run) {
         if (!plan.ready() || plan.world() != mc.level || LoomSketch.kind(mc.player.getMainHandItem()) != plan.kind()) return false;
+        if (plan.bundle() != null)
+            return io.github.tki_sor.veilmatics.server.LoomHarness.equipped(mc.player)
+                    && send(LoomOrder.bundle(++next,plan.path(),plan.kind(),plan.survey()),run,plan.need());
         return send(LoomOrder.lay(++next, plan.path(), plan.kind(), plan.along(),
                 plan.snap(), plan.survey()), run, plan.need());
     }

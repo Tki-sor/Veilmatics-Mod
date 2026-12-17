@@ -7,7 +7,12 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.DemandWatchBlock;
 import io.github.tki_sor.veilmatics.server.DemandDial;
+import io.github.tki_sor.veilmatics.server.ConduitHost;
+import io.github.tki_sor.veilmatics.server.LoomContents;
 import io.github.tki_sor.veilmatics.server.LoomGeometry;
+import io.github.tki_sor.veilmatics.server.LoomPart;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import java.util.WeakHashMap;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -32,8 +37,32 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
                 () -> (BlockEntityRendererProvider<DemandDial, State>) context -> new DemandWatchRenderer());
     }
 
+    /// An insulating shoe needs a physical landing, even when a different
+    /// pipe crosses above the selected cable. Cache in the renderer (not
+    /// the save); a remade elbow or a different pickup invalidates the fit.
+    private record Bracket(LoomContents.Geometry layout, LoomPart wire, float foot) {}
+    private final WeakHashMap<DemandDial, Bracket> mounts = new WeakHashMap<>();
+
+    private float landing(DemandDial dial, LoomContents.Geometry layout, LoomPart wire, Vec3 centre) {
+        var previous = mounts.get(dial);
+        if (previous != null && previous.layout == layout && previous.wire == wire) return previous.foot;
+        double x = Math.clamp(centre.x, 4, 12), z = Math.clamp(centre.z, 4, 12);
+        double height = centre.y + 1.76;
+        for (var form : layout.forms()) {
+            for (var b : form.boxes()) {
+                if (b.maxY > height && b.minX < x + .98 && b.maxX > x - .98
+                        && b.minZ < z + .98 && b.maxZ > z - .98) height = b.maxY;
+            }
+        }
+        // The collision envelope includes a 3/8 px collar on plain spans.
+        float bottom = (float) (height - 16.40);
+        mounts.put(dial, new Bracket(layout, wire, bottom));
+        return bottom;
+    }
+
     public static final class State extends BlockEntityRenderState {
-        float yaw, needle, tapX, tapY, tapZ;
+        float yaw, needle, tapX, tapY, tapZ, foot;
+        boolean overBelt;
         int held, set, strip;
         boolean alarm, near, mounted, sleeve, storage;
         SolidView eye = SolidView.RELATIVE;
@@ -69,6 +98,9 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
             state.tapX = 8 + dz * face.getStepX() - dx * face.getStepZ();
             state.tapZ = 8 - dx * face.getStepX() - dz * face.getStepZ();
             state.tapY = (float) centre.y - 16;
+            state.overBelt = below != null && below.getValueOrElse(TransportBlock.UNDER, false);
+            state.foot = !state.overBelt && level != null && level.getBlockEntity(pos.below()) instanceof ConduitHost host
+                    ? landing(dial, host.conduits().geometry(), tap, centre) : 0;
         }
         state.storage = DemandDial.storage(below);
         state.mounted = state.storage ? watch.reserve() && !watch.incomplete()
@@ -97,8 +129,25 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
     private static void draw(PoseStack.Pose pose, VertexConsumer out, State s) {
         int light = s.lightCoords;
         if (s.mounted && s.tapY < 0) {
-            // A split-core pickup clips around only the watched wire. No rod
-            // through another conductor or a glass water main above it.
+            if (s.overBelt) {
+                // Keep the full center and all four side inlets clear. Two
+                // opposite corner feet and a cantilever over the belt bed.
+                for (int i = 0; i < 2; ++i) {
+                    float edge = i == 0 ? 1.15f : 14.85f;
+                    float lo = i == 0 ? .54f : 10.55f;
+                    LiquidMesh.solid(s.eye,pose,out,light,edge-.59f,-9.44f,edge-.59f,edge+.59f,-.80f,edge+.59f,
+                            0xFF608188,0xFF38545B,0xFF152731);
+                    LiquidMesh.solid(s.eye,pose,out,light,lo,-.97f,lo,lo+4.91f,.08f,lo+4.91f,
+                            0xFF658389,0xFF39505B,0xFF172632);
+                }
+            } else if (s.foot < -.45f) {
+                float x = Math.clamp(s.tapX, 4, 12), z = Math.clamp(s.tapZ, 4, 12);
+                LiquidMesh.solid(s.eye,pose,out,light,x-.95f,s.foot,z-.95f,x+.95f,.08f,z+.95f,
+                        0xFF899C99,0xFF415B62,0xFF1A3037);
+                if (s.near && s.foot < -3) LiquidMesh.solid(s.eye,pose,out,light,x-1.25f,-1.28f,z-1.25f,x+1.25f,.04f,z+1.25f,
+                        0xFF9BA9A3,0xFF344A55,0xFF132431);
+            }
+            // Only the actual current transformer is copper.
             if (s.near) {
                 float x = s.tapX, y = s.tapY, z = s.tapZ;
                 LiquidMesh.solid(s.eye,pose,out,light,x-1.81f,y-1.81f,z-1.81f,x+1.81f,y+1.81f,z+1.81f,

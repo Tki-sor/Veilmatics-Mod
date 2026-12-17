@@ -627,7 +627,7 @@ public final class WorkshopHud {
         } else if (PlanPlacement.readsStock(state)) {
             facing = hud("stock_reads", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
         } else if (block == ContentRegistry.MECHANICAL_LIFT.get()) {
-            facing = label("upward");
+            facing = label(state.getValue(TransportBlock.Lift.GEARED) ? "relay_up" : "upward");
         } else if (block == ContentRegistry.CHUTE.get() || block == ContentRegistry.SLUICE.get()) {
             facing = label("downward");
         } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.SHAFT_CLUTCH.get()

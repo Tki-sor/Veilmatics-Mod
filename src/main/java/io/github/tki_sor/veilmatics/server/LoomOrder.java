@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 public final class LoomOrder {
     private LoomOrder() {}
 
-    private static final int LAY = -2, LIMIT = 128;
+    private static final int LAY = -2, BUNDLE = -3, LIMIT = 128;
     private static final Kind[] KINDS = Kind.values();
     private static final Direction[] FACES = Direction.values();
     private static final Map<ServerPlayer, Integer> PULSES = new WeakHashMap<>();
@@ -69,8 +69,16 @@ public final class LoomOrder {
         return new Ask(serial, List.copyOf(path), LAY, order, survey);
     }
 
+    public static Ask bundle(int serial, List<BlockPos> path, Kind kind, long stamp) {
+        return new Ask(serial,List.copyOf(path),BUNDLE,kind.ordinal(),stamp);
+    }
+
     public static Ask edit(int serial, BlockPos pos, int id, @Nullable LoomPart next, List<LoomPart> before) {
         return new Ask(serial, List.of(pos.immutable()), id, next == null ? 0 : layout(next), cellStamp(before));
+    }
+
+    public static Ask imprint(int serial, BlockPos pos, int id, List<LoomPart> before, @Nullable Direction face) {
+        return new Ask(serial,List.of(pos.immutable()),id,face == null ? -7 : -8 - face.ordinal(),cellStamp(before));
     }
 
     public static Ask read(int serial, BlockPos pos, int id, List<LoomPart> before) {
@@ -141,6 +149,8 @@ public final class LoomOrder {
             if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || PowerCableBlock.loaded(level, pos) == null) return false;
         long value = ask.change;
+        if (ask.id == BUNDLE)
+            return value >= 0 && value < KINDS.length && LoomRoute.pull(player,ask.path,KINDS[(int) value],ask.stamp);
         if (ask.id == LAY) {
             if (value < 0 || value > 0x9ff) return false;
             int k = (int) value & 15, face = (int) (value >>> 4) & 15, snap = (int) (value >>> 8) - 1;
@@ -155,6 +165,8 @@ public final class LoomOrder {
         var pos = ask.path.getFirst();
         var before = Conduits.preview(level, pos);
         if (before.isEmpty() || cellStamp(before) != ask.stamp) return false;
+        if (value <= -7 && value >= -13)
+            return RackGauge.imprint(player,pos,before,ask.id,value==-7 ? null : FACES[-8-(int)value]);
         if (value <= -2 && value >= -4) {
             if (ask.id <= 0 || value != bucketAction(player.getMainHandItem())) return false;
             return PipeTap.use(level, pos, ask.id, player, InteractionHand.MAIN_HAND).consumesAction();

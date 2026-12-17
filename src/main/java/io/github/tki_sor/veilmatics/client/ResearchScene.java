@@ -152,6 +152,7 @@ final class ResearchScene {
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
             case "cell_dock" -> new Layout(-20, 42, 3, 1, 3, .08f);
             case "capacitor_bank" -> new Layout(29, 30, 2, 2, 2, .08f);
+            case "capacitor_tap" -> new Layout(36, 24, 3, 2, 2, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "continuous_caster", "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
@@ -212,6 +213,7 @@ final class ResearchScene {
             case "ropeway_station" -> new BenchStand(5, 1, -1);
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
             case "capacitor_bank" -> new BenchStand(2, 2, -1);
+            case "capacitor_tap" -> new BenchStand(3, 2, -1);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "assembly_gantry" -> new BenchStand(3, 2, -.85);
@@ -390,7 +392,7 @@ final class ResearchScene {
                 machine(canvas, bench, .5f, -.42f, 0, tick, true);
             }
             case "steam_duct", "steam_drum" -> pressure(canvas, tick);
-            case "capacitor_bank" -> CapacitorPreview.draw(canvas, tick);
+            case "capacitor_bank", "capacitor_tap" -> CapacitorPreview.draw(canvas, tick, exhibit.equals("capacitor_tap"));
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
             case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator", "surplus_coil" ->
                     DrivePreview.shaft(canvas, name, tick, icons);

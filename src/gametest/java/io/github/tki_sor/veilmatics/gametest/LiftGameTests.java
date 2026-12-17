@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
@@ -7,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -32,6 +34,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -42,6 +45,7 @@ public final class LiftGameTests {
     private static final Identifier OPPOSED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_opposed");
     private static final Identifier CELL_LOOP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_cell_loop");
     private static final Identifier HOPPER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_hopper_turn");
+    private static final Identifier RELAY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_relay");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
 
     private LiftGameTests() {}
@@ -54,13 +58,14 @@ public final class LiftGameTests {
             registry.register(OPPOSED, LiftGameTests::opposed);
             registry.register(CELL_LOOP, LiftGameTests::cellLoop);
             registry.register(HOPPER, LiftGameTests::hopperTurn);
+            registry.register(RELAY, LiftGameTests::relay);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(POWER);
-        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP, HOPPER}) {
+        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP, HOPPER, RELAY}) {
             var data = new TestData<>(environment, TEMPLATE, id.equals(CELL_LOOP) ? 4000 : 600, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -190,6 +195,65 @@ public final class LiftGameTests {
                 .thenWaitUntil(() -> {
                     var output = test.getBlockEntity(foot.above(4), BarrelBlockEntity.class);
                     test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 8, "四节提升机向同一列顶桶交货");
+                })
+                .thenSucceed();
+    }
+
+    private static void relay(GameTestHelper test) {
+        var foot = new BlockPos(5, 0, 5);
+        var relay = foot.above(2);
+        var lower = foot.east(2);
+        var upper = relay.west(2);
+        var output = barrel(test, foot.above(4));
+        var input = barrel(test, foot.north(2));
+        for (int i = 0; i < 4; i++) test.setBlock(foot.above(i), ContentRegistry.MECHANICAL_LIFT.get());
+        test.setBlock(foot.north(), ContentRegistry.BELT.get().defaultBlockState()
+                .setValue(TransportBlock.FACING, Direction.SOUTH));
+        test.setBlock(foot.east(), shaft(Direction.Axis.X));
+        test.setBlock(relay.west(), shaft(Direction.Axis.X));
+        var motor = ContentRegistry.ELECTRIC_MOTOR.get().defaultBlockState();
+        test.setBlock(lower, motor.setValue(ElectricMotorBlock.FACING, Direction.WEST)
+                .setValue(ElectricMotorBlock.WORK, 7));
+        test.setBlock(upper, motor.setValue(ElectricMotorBlock.FACING, Direction.EAST));
+
+        var player = new FakePlayer(test.getLevel(), new GameProfile(UUID.randomUUID(), "lift-relay"));
+        var absolute = test.absolutePos(relay);
+        player.setPos(Vec3.atBottomCenterOf(absolute.south(2)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ContentRegistry.STEEL_GEAR.get(), 2));
+        var hit = new BlockHitResult(Vec3.atCenterOf(absolute), Direction.SOUTH, absolute, false);
+        Runnable use = () -> player.gameMode.useItemOn(player, test.getLevel(),
+                player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        use.run();
+        use.run();
+        test.assertBlockProperty(relay, TransportBlock.Lift.GEARED, true);
+        test.assertValueEqual(player.getMainHandItem().getCount(), 1, "接力节只扣一个钢齿轮");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHEARS));
+        player.setShiftKeyDown(true);
+        input.setItem(0, new ItemStack(Items.COPPER_INGOT, 3));
+
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(foot.above(), TransportBlock.OCCUPIED, true))
+                .thenExecuteAfter(40, () -> {
+                    test.assertBlockProperty(relay, TransportBlock.OCCUPIED, false);
+                    test.assertBlockProperty(lower, ElectricMotorBlock.WORK, 6);
+                    test.setBlock(upper, motor.setValue(ElectricMotorBlock.FACING, Direction.EAST)
+                            .setValue(ElectricMotorBlock.WORK, 7));
+                })
+                .thenWaitUntil(() -> test.assertBlockProperty(relay, TransportBlock.OCCUPIED, true))
+                .thenExecute(() -> {
+                    use.run();
+                    test.assertBlockProperty(relay, TransportBlock.Lift.GEARED, true);
+                    test.assertTrue(player.getMainHandItem().isEmpty(), "接力节载货时不允许抽走齿轮");
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 3, "全部交到顶仓"))
+                .thenExecute(() -> {
+                    test.assertBlockProperty(lower, ElectricMotorBlock.WORK, 1);
+                    test.assertBlockProperty(upper, ElectricMotorBlock.WORK, 1);
+                    use.run();
+                    test.assertBlockProperty(relay, TransportBlock.Lift.GEARED, false);
+                    test.assertTrue(player.getMainHandItem().is(ContentRegistry.STEEL_GEAR.get()),
+                            "空载拆下后返还钢齿轮");
                 })
                 .thenSucceed();
     }

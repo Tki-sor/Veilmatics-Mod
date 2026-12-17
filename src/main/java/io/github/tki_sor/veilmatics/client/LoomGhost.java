@@ -11,6 +11,8 @@ import io.github.tki_sor.veilmatics.server.LoomGeometry.Form;
 import java.util.ArrayList;
 import net.minecraft.world.phys.Vec3;
 import io.github.tki_sor.veilmatics.server.LoomPart;
+import io.github.tki_sor.veilmatics.server.RackGauge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -37,6 +39,9 @@ final class LoomGhost {
     private static final GizmoStyle NEED = GizmoStyle.strokeAndFill(GOLD,1.4f,0x5fdc9653);
     private static final GizmoStyle OK = GizmoStyle.strokeAndFill(0xe980e8d7,1.15f,0x5949ae9d);
     private static final GizmoStyle HOLD = GizmoStyle.strokeAndFill(0x737ab7bb,1f,0x10346e77);
+    private static final GizmoStyle LIVE_WIRE = GizmoStyle.strokeAndFill(0xf1ffbb86,1.15f,0x64bb7a45);
+    private static final GizmoStyle LIVE_GLASS = GizmoStyle.strokeAndFill(0xf18adcf6,1.15f,0x64559acf);
+    private static final GizmoStyle LIVE_STEAM = GizmoStyle.strokeAndFill(0xf1fff4d3,1.15f,0x64cabf95);
     private static LoomSketch cached;
     private record Ribbon(AABB box, GizmoStyle style, Direction.Axis axis) {}
     private static List<Ribbon> routes = List.of();
@@ -101,6 +106,22 @@ final class LoomGhost {
         };
     }
 
+    @SubscribeEvent static void template(ItemTooltipEvent event) {
+        if (event.getEntity() == null) return;
+        var pattern = RackGauge.read(event.getItemStack());
+        if (pattern == null) return;
+        var row = Component.empty();
+        for (var k : LoomPart.Kind.values()) {
+            int index = k.ordinal();
+            long total = pattern.marks().stream().filter(v -> (v>>>6 & 3)==index).count();
+            if (total == 0) continue;
+            if (!row.getSiblings().isEmpty()) row.append("   ");
+            row.append(word("batch."+index,total));
+        }
+        event.getToolTip().add(word("memorized",row).copy().withColor(MINT));
+        event.getToolTip().add(word("wear").copy().withColor(SOFT));
+    }
+
     @SubscribeEvent static void outline(ExtractBlockOutlineRenderStateEvent event) {
         if (LoomDraft.selected(event.getBlockPos()) >= 0 && LoomDraft.enabled(Minecraft.getInstance()))
             event.setCanceled(true);
@@ -146,11 +167,26 @@ final class LoomGhost {
         }
         var frustum = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum;
         if (cached != sketch) {
-            var forms = sketch.clear() ? Conduits.forms(mc.level,sketch.path(),sketch.parts())
-                    : sketch.parts().stream().map(LoomGeometry::form).toList();
             var drawn = new ArrayList<Ribbon>();
-            for (int i=0; i<sketch.path().size(); ++i)
-                add(drawn,sketch.path().get(i),sketch.parts().get(i),forms.get(i),style(sketch.cells().get(i)));
+            if (sketch.bundle() == null) {
+                var forms = sketch.clear() ? Conduits.forms(mc.level,sketch.path(),sketch.parts())
+                        : sketch.parts().stream().map(LoomGeometry::form).toList();
+                for (int i=0; i<sketch.path().size(); ++i)
+                    add(drawn,sketch.path().get(i),sketch.parts().get(i),forms.get(i),style(sketch.cells().get(i)));
+            } else {
+                var rows = sketch.bundle().rows();
+                for (int lane=0; lane<rows.getFirst().size(); ++lane)
+                    for (int i=0; i<rows.size(); ++i) {
+                        var part = rows.get(i).get(lane);
+                        var brush = style(sketch.cells().get(i));
+                        if (brush == OK) brush = part.id()>0 ? HOLD : switch (part.kind()) {
+                            case CABLE -> LIVE_WIRE;
+                            case WATER -> LIVE_GLASS;
+                            case STEAM -> LIVE_STEAM;
+                        };
+                        add(drawn,sketch.path().get(i),part,LoomGeometry.form(part),brush);
+                    }
+            }
             routes = drawn;
             cached = sketch;
         }
@@ -171,6 +207,9 @@ final class LoomGhost {
                 if (style == CLASH) {
                     Gizmos.line(center.add(-.12,0,-.12), center.add(.12,0,.12), WARN, 2.6f).setAlwaysOnTop();
                     Gizmos.line(center.add(.12,0,-.12), center.add(-.12,0,.12), WARN, 2.6f).setAlwaysOnTop();
+                } else if (sketch.bundle() != null) {
+                    for (var edge : sketch.bundle().rows().get(i))
+                        Gizmos.point(LoomSketch.center(pos,edge),color(edge),6).setAlwaysOnTop();
                 } else Gizmos.point(center,color(p),6).setAlwaysOnTop();
             }
         }
@@ -207,7 +246,8 @@ final class LoomGhost {
 
     private static void line(GuiGraphicsExtractor g, Component text, int x, int y, int room, int color) {
         var f = Minecraft.getInstance().font;
-        g.text(f, f.plainSubstrByWidth(text.getString(),room),x,y,color,false);
+        if (f.width(text) <= room) g.text(f,text,x,y,color,false);
+        else g.text(f,f.plainSubstrByWidth(text.getString(),room),x,y,color,false);
     }
 
     @SubscribeEvent static void hud(RenderHudEvent.Post event) {
@@ -236,11 +276,29 @@ final class LoomGhost {
         var second = !sketching ? probe ? word("inspect",ClientEntry.REVERSE.getTranslatedKeyMessage()) : word("choose",key)
                 : pegs ? word(LoomDraft.locked()?"unlock":"lock", sketch.along().getAxis().getName().toUpperCase(java.util.Locale.ROOT),
                         ClientEntry.REVERSE.getTranslatedKeyMessage()) : word("precise",key);
+        if (sketching && sketch.bundle() != null) {
+            if (sketch.clear() && sketch.inReach()) first = sketch.need() == 0 ? word("occupied")
+                    : word(sketch.bundle().fromGauge() ? "replay" : "bundle",sketch.bundle().rows().getFirst().size(),sketch.need());
+            var bill = Component.empty();
+            for (var type : LoomPart.Kind.values()) {
+                int k = type.ordinal();
+                int need = sketch.demand().get(k), available = sketch.stock().get(k);
+                if (need == 0) continue;
+                if (!bill.getSiblings().isEmpty()) bill.append("   ");
+                bill.append(word("batch."+k,available < need ? available + "/" + need : String.valueOf(need))
+                        .copy().withColor(available < need ? WARN : SOFT));
+            }
+            if (sketch.need() > 0) second = bill;
+        } else if (sketching && !pegs && sketch.path().size() == 1
+                && Conduits.preview(mc.level,sketch.path().getFirst()).size() >= 2) {
+            second = word(io.github.tki_sor.veilmatics.server.LoomHarness.equipped(mc.player)
+                    ? "bundle.drag" : "bundle.hint");
+        }
         int gutter = pegs ? 34 : 7;
         int width = Math.min(gx-8,gutter+9+Math.max(live == null ? 0 : mc.font.width(live),Math.max(mc.font.width(first),mc.font.width(second))));
         int x = px+width+17 < gx ? px+14 : Math.max(4,px-width-14);
         int y = py+height+39 < gy ? py+10 : Math.max(4,py-height-9);
-        int ink = sketching && (!sketch.clear() || !sketch.inReach()) ? WARN : MINT;
+        int ink = sketching && (!sketch.clear() || !sketch.inReach() || sketch.need()>sketch.available()) ? WARN : MINT;
         g.nextStratum();
         g.fill(x,y,x+width,y+height,0xea10222b);
         g.fill(x,y,x+2,y+height,color(part));

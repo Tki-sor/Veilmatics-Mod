@@ -36,7 +36,7 @@ public final class HydraulicLoomTests {
     private static final int E = LoomPart.bit(EAST), W = LoomPart.bit(WEST);
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
-            BANK = id("loom_bank_mouths");
+            BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -49,13 +49,14 @@ public final class HydraulicLoomTests {
             r.register(STEAM, HydraulicLoomTests::steam);
             r.register(LID, HydraulicLoomTests::grate);
             r.register(BANK, HydraulicLoomTests::bank);
+            r.register(GAUGES, HydraulicLoomTests::gauges);
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
     }
@@ -283,6 +284,47 @@ public final class HydraulicLoomTests {
         t.assertTrue(Conduits.set(level, pos, List.of(), true) && level.getBlockState(pos) == plate
                 && level.getBlockState(pos.above()).is(Blocks.RAIL), "last line out leaves the aligned rail support");
         t.succeed();
+    }
+
+
+    private static void gauges(GameTestHelper t) {
+        var level = t.getLevel();
+        var target = t.absolutePos(B);
+        t.setBlock(B, ROCK_CONDENSER.get());
+        var state = level.getBlockState(target);
+        t.assertTrue(MachinePorts.resolve(level, target, state).with(WATER, WEST).with(MEDIUM, WEST)
+                .write(level, target, state), "dual intake");
+        for (int i = 1; i <= 4; i++)
+            fit(t, A.east(i), lane(100+i, Kind.WATER, 3), lane(20+i, Kind.CABLE, 13), lane(30+i, Kind.WATER, 8));
+        var root = t.absolutePos(A.east());
+        var station = A.east(2);
+        var seat = t.absolutePos(station);
+        var counter = DOSE_METER.get().defaultBlockState();
+        t.setBlock(station.below(), counter.setValue(DoseMeterBlock.FACING, UP));
+        t.setBlock(station.south(), counter.setValue(DoseMeterBlock.FACING, NORTH));
+        t.setBlock(station.north(), MAKEUP_VALVE.get().defaultBlockState()
+                .setValue(MakeupValveBlock.FACING, SOUTH).setValue(MakeupValveBlock.MARK, 3));
+        // Visual contact geometry is intentionally cached for the current tick.
+        t.runAfterDelay(1, () -> {
+            var a = (DoseMeter) level.getBlockEntity(seat.south());
+            var b = (DoseMeter) level.getBlockEntity(seat.below());
+            var tank = new PipeTap(level, root, null, 31);
+            var melt = new PipeTap(level, root, null, 101);
+            t.assertTrue(Conduits.get(level, seat).geometry().gauges() == 5, "two independent gauge rings");
+            t.assertTrue(FluidLine.tapped(level, root, 31, false).mark() == 3
+                    && FluidLine.tapped(level, root, 101, false).mark() == 4, "headroom is local to one lane");
+            t.assertTrue(fill(tank, false, 125, false) == 125 && fill(melt, true, 500, false) == 500
+                    && a.total(false) == 0 && b.total(true) == 0, "simulation does not turn a counter");
+            t.assertTrue(fill(tank, false, 125, true) == 125 && fill(melt, true, 500, true) == 500, "both paid");
+            t.assertTrue(a.total(false) == 125 && a.total(true) == 0 && b.total(false) == 0 && b.total(true) == 500,
+                    "no crossed readings");
+            t.setBlock(station.below(), net.minecraft.world.level.block.Blocks.AIR);
+            t.assertTrue(fill(melt, true, 100, true) == 100 && a.total(true) == 0, "no stray heat");
+            t.runAfterDelay(2, () -> {
+                t.assertTrue(Conduits.get(level, seat).geometry().gauges() == 4, "remove only the hot clip");
+                t.succeed();
+            });
+        });
     }
 
     private HydraulicLoomTests() {}

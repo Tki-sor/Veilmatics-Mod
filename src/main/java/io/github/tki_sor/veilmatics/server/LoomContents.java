@@ -35,7 +35,7 @@ public final class LoomContents {
     /// Derived, immutable geometry is re-used by the renderer, picks, collision
     /// and the inset conveyor. Only re-evaluate a bend after a neighbour's
     /// layout changes. At most six loaded neighbours, no graph walk.
-    public record Geometry(List<LoomGeometry.Form> forms, List<Integer> joints, VoxelShape outline) {}
+    public record Geometry(List<LoomGeometry.Form> forms, List<Integer> joints, VoxelShape outline, int gauges) {}
     private Geometry geometry;
     private final BlockState[] shell = new BlockState[6];
     private final ArrayList<List<LoomPart>> peers = new ArrayList<>(java.util.Collections.nCopies(6, List.of()));
@@ -43,7 +43,7 @@ public final class LoomContents {
 
     public Geometry geometry() {
         var level = owner.getLevel();
-        if (level == null || layout.isEmpty()) return new Geometry(List.of(),List.of(),outline);
+        if (level == null || layout.isEmpty()) return new Geometry(List.of(),List.of(),outline,0);
         long now = level.getGameTime();
         if (geometry != null && surveyed == now) return geometry;
         surveyed = now;
@@ -78,7 +78,8 @@ public final class LoomContents {
             forms.add(form);
             union = Shapes.or(union,form.outline());
         }
-        return geometry = new Geometry(List.copyOf(forms),List.copyOf(ends),union);
+        return geometry = new Geometry(List.copyOf(forms),List.copyOf(ends),union,
+                LoomGauge.bands(owner.getBlockState(), layout, shell));
     }
     int next() { return next; }
 

@@ -84,7 +84,7 @@ public final class SplitYokeBlock extends PipePickupBlock {
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return TransportBlockEntity.present(level, pos) instanceof SplitYoke meter
-                ? meter.reading(level) : text("absent","1:1");
+        return LoomGauge.label(level, pos, state, TransportBlockEntity.present(level, pos) instanceof SplitYoke meter
+                ? meter.reading(level) : text("absent","1:1"));
     }
 }

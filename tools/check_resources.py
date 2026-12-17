@@ -661,10 +661,11 @@ def check_blockstates():
         return [name, *([name + "_cargo"] if occupied else []), *([name + "_drive"] if upgraded else [])]
 
     compare("chute", lambda occupied: [rotation(model) for model in cargo("chute", occupied)], occupied=boolean)
-    compare("mechanical_lift", lambda occupied, landings: [
+    compare("mechanical_lift", lambda occupied, landings, relay: [
         *[rotation(model) for model in cargo("mechanical_lift", occupied)],
+        *[rotation("mechanical_lift_relay", y=90 * i) for i in range(4) if relay],
         *[rotation("mechanical_lift_bay", y=90 * i) for i in range(4) if landings & (1 << i)],
-    ], occupied=boolean, landings=range(16))
+    ], occupied=boolean, landings=range(16), relay=boolean)
     horizontal("landing_head", lambda occupied, powered, keyed: [
         *cargo("landing_head", occupied), *(["landing_head_bypass"] if powered else []),
         *(["landing_head_key"] if keyed else []),
@@ -1941,12 +1942,14 @@ def check_loot(client_files):
         checked += 1
 
     for name in BLOCKS:
-        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace", "picker_arm",
+        if name not in ("belt", "splitter", "mechanical_lift", "mechanical_press", "moon_infuser", "alloy_furnace", "picker_arm",
                         "power_cable", "fluid_pipe"):
             verify(name, {})
     for line in ("power_cable", "fluid_pipe"):
         verify(line, {"sleeper": "false"})
         verify(line, {"sleeper": "true"}, "veilmatics:mill_floor")
+    verify("mechanical_lift", {"relay": "false"})
+    verify("mechanical_lift", {"relay": "true"}, "veilmatics:steel_gear")
     verify("picker_arm", {"rotary": "false"})
     verify("picker_arm", {"rotary": "true"}, "veilmatics:rotary_gripper")
     for progress, upgraded in product(range(10), ("true", "false")):

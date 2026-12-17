@@ -15,6 +15,7 @@ abstract class PipePickup extends BlockEntity {
     private static final InstrumentMounts SITES = new InstrumentMounts();
     private final InstrumentMounts.Token clip = new InstrumentMounts.Token();
     @Nullable Direction mounted;
+    private int sensed = -1;
 
     PipePickup(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
 
@@ -26,6 +27,7 @@ abstract class PipePickup extends BlockEntity {
         if (!(level instanceof ServerLevel server) || mounted == next) return;
         SITES.remount(server, worldPosition, clip, mounted, next);
         mounted = next;
+        sensed = -1;
         onMove();
     }
 
@@ -63,12 +65,17 @@ abstract class PipePickup extends BlockEntity {
 
     /// Both endpoints of each real edge are observed separately. The head
     /// decides whether to retain a single mouth or the entire junction.
-    static void cross(ServerLevel level, BlockPos pipe, Direction face, boolean outward, boolean hot, int mb) {
+    static void cross(ServerLevel level, BlockPos pipe, int lane, Direction face, boolean outward, boolean hot, int mb) {
         for (int mask = SITES.faces(level, pipe); mask != 0; mask &= mask - 1) {
             var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
+            if (lane > 0 && LoomGauge.id(level, pipe, side) != lane) continue;
             var pos = pipe.relative(side);
             if (!(TransportBlockEntity.present(level, pos) instanceof PipePickup unit)
                     || unit.isRemoved() || unit.mounted != side.getOpposite()) continue;
+            if (unit.sensed != lane) {
+                if (unit.sensed >= 0) unit.onMove();
+                unit.sensed = lane;
+            }
             unit.receive(level, face, outward, hot, mb);
         }
     }

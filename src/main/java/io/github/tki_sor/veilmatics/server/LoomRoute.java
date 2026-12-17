@@ -153,7 +153,7 @@ final class LoomRoute {
 
     /// Check both sides of a boundary. In particular creating a straighter
     /// contact may not silently steal an active offset channel from a peer.
-    private static boolean neighborhood(net.minecraft.world.level.Level level, BlockPos pos,
+    static boolean neighborhood(net.minecraft.world.level.Level level, BlockPos pos,
                                         Function<BlockPos,List<LoomPart>> before,
                                         Function<BlockPos,List<LoomPart>> after) {
         var state = PowerCableBlock.loaded(level,pos);
@@ -244,7 +244,58 @@ final class LoomRoute {
             var host = shell(existing,false,deck(existing),ConduitBlock.tread(existing));
             changes.add(new Placement(pos,existing,host,row,substitute(row,line.id(),line)));
         }
+        var costs = new int[Kind.values().length];
+        costs[kind.ordinal()] = cost;
+        return install(player,path,kind,changes,costs,null,null);
+    }
+
+    static boolean pull(ServerPlayer player, List<BlockPos> path, Kind kind, long stamp) {
+        var level = player.level();
+        if (kind == null || !player.isAlive() || player.isSpectator() || !player.mayBuild()
+                || !player.getMainHandItem().is(kind.item()) || !LoomHarness.equipped(player)
+                || !LoomOrder.continuous(path) || level.captureBlockSnapshots || level.restoringBlockSnapshots
+                || !level.getServer().isSameThread()) return false;
+        var datum = new ModuleDatum(player);
+        for (var p : path) if (!datum.permitted(p)) return false;
+        var plan = LoomHarness.quote(level,path,kind,RackGauge.read(player.getOffhandItem()));
+        if (plan == null || plan.stamp() != stamp || plan.clash() >= 0) return false;
+        var changes = new ArrayList<Placement>();
+        var costs = new int[Kind.values().length];
+        var anchors = new HashMap<BlockPos,List<LoomPart>>();
+        for (int i = 0; i < path.size(); ++i) {
+            var pos = path.get(i);
+            var next = plan.layouts().get(i);
+            var row = preview(level,pos);
+            if (row.equals(next)) {
+                anchors.put(pos,row);
+                continue;
+            }
+            for (var line : next) if (line.id() == 0) {
+                if (!player.mayUseItemAt(pos,Direction.UP,line.kind().item().getDefaultInstance())) return false;
+                ++costs[line.kind().ordinal()];
+            }
+            var existing = level.getBlockState(pos);
+            var host = shell(existing,false,deck(existing),ConduitBlock.tread(existing));
+            changes.add(new Placement(pos,existing,host,row,next));
+        }
+        if (!pay(player,costs,false)) return false;
+        return install(player,path,kind,changes,costs,anchors,plan.gauge());
+    }
+
+    private static boolean pay(ServerPlayer player, int[] costs, boolean take) {
+        for (var kind : Kind.values()) {
+            int n = costs[kind.ordinal()];
+            if (n > 0 && obtain(player,kind,n,take) != 0) return false;
+        }
+        return true;
+    }
+
+    private static boolean install(ServerPlayer player, List<BlockPos> path, Kind kind,
+                                   List<Placement> changes, int[] costs,
+                                   @Nullable Map<BlockPos,List<LoomPart>> anchors, @Nullable RackGauge gauge) {
         if (changes.isEmpty()) return false;
+        var level = player.level();
+        var hand = kind.item().getDefaultInstance();
         var shells = new ArrayList<BlockSnapshot>();
         var events = new ArrayList<BlockSnapshot>();
         boolean paid = false;
@@ -262,18 +313,27 @@ final class LoomRoute {
             if (events.size() == 1 ? EventHooks.onBlockPlace(player,events.getFirst(),Direction.UP)
                     : EventHooks.onMultiBlockPlace(player,List.copyOf(events),Direction.UP)) return false;
             if (!player.isAlive() || player.isSpectator() || !player.mayBuild() || player.level() != level
-                    || !player.isHolding(kind.item()) || obtain(player,kind,cost,false) != 0) return false;
+                    || !player.isHolding(kind.item()) || !pay(player,costs,false)) return false;
             var check = new ModuleDatum(player);
+            if (anchors != null) {
+                if (!LoomHarness.equipped(player) || !player.getMainHandItem().is(kind.item())
+                        || !java.util.Objects.equals(gauge,RackGauge.read(player.getOffhandItem()))) return false;
+                for (var entry : anchors.entrySet())
+                    if (!check.permitted(entry.getKey()) || !preview(level,entry.getKey()).equals(entry.getValue())) return false;
+            }
             for (var change : changes) {
                 if (PowerCableBlock.loaded(level,change.pos) != change.after || !check.permitted(change.pos)
                         || !player.mayUseItemAt(change.pos,Direction.UP,hand)) return false;
+                if (anchors != null) for (var line : change.next)
+                    if (line.id() == 0 && !player.mayUseItemAt(change.pos,Direction.UP,
+                            line.kind().item().getDefaultInstance())) return false;
                 var tray = get(level,change.pos);
                 if (tray == null || !(is(change.before) ? tray.parts().equals(change.old) : tray.parts().isEmpty()))
                     return false;
             }
             // No trip through a live network or observer before the last
             // shell and all hooks succeeded. stage() has no side effects.
-            obtain(player,kind,cost,true);
+            pay(player,costs,true);
             paid = true;
             for (var change : changes) get(level,change.pos).stage(change.next);
         } finally {

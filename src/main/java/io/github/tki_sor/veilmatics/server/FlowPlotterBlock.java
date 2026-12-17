@@ -55,8 +55,8 @@ public final class FlowPlotterBlock extends PipePickupBlock {
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return TransportBlockEntity.present(level, pos) instanceof FlowPlotter plotter
-                ? plotter.status(level) : text("none");
+        return LoomGauge.label(level, pos, state, TransportBlockEntity.present(level, pos) instanceof FlowPlotter plotter
+                ? plotter.status(level) : text("none"));
     }
 
     private static @Nullable FlowPlotter local(ServerPlayer actor, ServerLevel level, BlockPos pos,

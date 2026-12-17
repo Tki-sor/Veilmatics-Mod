@@ -120,6 +120,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
             boolean lava = (stamp & 16384) != 0;
             boolean surge = (stamp & 32768) != 0;
             var form = view.geometry.forms().get(i);
+            boolean gauge = tube && !glass && (view.geometry.gauges() & 1 << i) != 0;
             float r = (float)part.kind().radius();
             boolean manifold = Integer.bitCount(part.sides()) != 2 ||
                     ((part.sides() & 3) != 3 && (part.sides() & 12) != 12 && (part.sides() & 48) != 48);
@@ -138,6 +139,16 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                 if (forward == entry) offset = -offset;
                 float head = offset - 16*(float)Math.floor(offset / 16f);
                 float lo = pen.lo, hi = pen.hi;
+                if (gauge && hi-lo >= 4.25f) {
+                    // One copper pickup ring, even on a manifold with six arms.
+                    float at = forward ? lo+2.66f : hi-2.66f;
+                    pen.shaft(at-.46f,at+.46f,r+.22f,BRASS,COPPER);
+                    if (view.fine) {
+                        int pick = !active ? IRON : lava ? 0xFFFFBC70 : 0xFF7DE4DF;
+                        pen.shaft(at-.14f,at+.14f,r+.27f,pick,active ? pick : SHADE);
+                    }
+                    gauge = false;
+                }
                 if (glass) {
                     pen.shaft(lo,hi,r,0x498FD9DC,0x3260BCC8);
                     continue;

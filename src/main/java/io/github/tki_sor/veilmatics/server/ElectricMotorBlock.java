@@ -128,7 +128,10 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         if (work < cost) {
             if (intent == DriveIntent.LOCAL || intent == DriveIntent.RUN_STORED) return Drive.MOTOR_STANDBY;
             Finding outcome = pulse(level, pos, inventoryOwner, plate, run);
-            if (outcome == Finding.WINDING) return Drive.MOTOR_WINDING;
+            /// An empty starter winds only when the first load reaches this motor.
+            /// Let that load enter the upper cage, but never claim a free stroke.
+            if (outcome == Finding.WINDING || intent == DriveIntent.RELAY && outcome == Finding.STARTER_WAIT)
+                return Drive.MOTOR_WINDING;
             if (outcome == Finding.STARTER_LOCKED) return Drive.MOTOR_PAUSED;
             if (outcome == Finding.STARTER_WAIT) return Drive.MOTOR_POWER;
             if (outcome != Finding.READY) {
@@ -200,7 +203,7 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
             boolean press = part.is(ContentRegistry.MECHANICAL_PRESS.get())
                     && part.getValue(MechanicalPressBlock.FACING).getAxis() != front.getAxis();
             boolean lift = part.is(ContentRegistry.MECHANICAL_LIFT.get())
-                    && (!level.isInWorldBounds(target.below())
+                    && (part.getValue(TransportBlock.Lift.GEARED) || !level.isInWorldBounds(target.below())
                     || !level.getBlockState(target.below()).is(ContentRegistry.MECHANICAL_LIFT.get()));
             if ((fork != 0 || distance > turn + 1) && (press || lift)) {
                 if (!level.isAreaLoaded(target, 2)) return "unloaded";

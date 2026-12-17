@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 
+import io.github.tki_sor.veilmatics.simulation.CapacitorRun;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ThermalStrip;
 import io.github.tki_sor.veilmatics.simulation.YardBeam;
@@ -577,7 +578,35 @@ public final class ElectricalRuleTest {
         }
     }
 
+    private static void bankFeeders() {
+        for (int layout : new int[] {0, 0x10, 0x110, 0x230, 0x31, 0x4a14, 0x7eb, 0xffff}) {
+            for (int col = -1; col < 4; col++) for (int load : new int[] {2000, Electrical.DISCHARGE_W}) {
+                var run = new CapacitorRun(layout, col, load);
+                int j = 0;
+                for (int t = -run.fillSeconds * 2; t <= 2 * (run.seconds - run.fillSeconds); t++) {
+                    int accounted = run.boxJ(t) + run.heldJ(t);
+                    for (int i = 0; i < 16; i++) {
+                        int cell = run.bankJ(i, t);
+                        check(cell >= 0 && cell <= Electrical.ACCUMULATOR_J && cell % Electrical.STORAGE_STEP_J == 0);
+                        check(cell == 0 || (layout & 1 << i) != 0);
+                        accounted += cell;
+                    }
+                    check(accounted == j && run.storedJ(t) == j);
+                    if (t < 0) j += Electrical.CHARGE_W / 2;
+                    else if (j > 0) j -= run.feeding(t) ? load : load / 2;
+                }
+                check(j == 0);
+            }
+        }
+        var split = new CapacitorRun(0x230, 1, Electrical.DISCHARGE_W);
+        check(split.dualSeconds == 6 && split.seconds == 42);
+        check(split.bankJ(5, 1) == 28_000 && split.bankJ(9, 1) == 28_000);
+        check(split.boxJ(12) == 32_000 && !split.feeding(12));
+        check(new CapacitorRun(0x210, 1, 2000).dualSeconds == 0);
+    }
+
     public static void main(String[] args) {
+        bankFeeders();
         rollingOnOneBelt();
         twinWinding();
         thermalStrip();

@@ -5,6 +5,8 @@ import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.LoomGeometry;
 import io.github.tki_sor.veilmatics.server.LoomOrder;
+import io.github.tki_sor.veilmatics.server.LoomHarness;
+import io.github.tki_sor.veilmatics.server.RackGauge;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
 import java.util.ArrayList;
@@ -22,7 +24,8 @@ import org.jspecify.annotations.Nullable;
 /// points are a picking guide, not nine abstract networks or storage slots.
 record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
                   int snap, int choices, int need, int available, List<LoomPart> parts,
-                  List<Cell> cells, long sample, long survey, boolean clear, boolean inReach) {
+                  List<Cell> cells, long sample, long survey, boolean clear, boolean inReach,
+                  LoomHarness.@Nullable Plan bundle, List<Integer> demand, List<Integer> stock) {
     private static final Kind[] KINDS = Kind.values();
 
     static @Nullable Kind kind(ItemStack stack) {
@@ -95,7 +98,13 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         long now = level.getGameTime();
         boolean unchanged = prior != null && level == prior.world && kind == prior.kind && along == prior.along
                 && prior.path.equals(run) && now >= prior.sample && now - prior.sample < 4;
-        if (unchanged && prior.available == count && prior.snap == snap) return prior;
+        boolean pull = snap < 0 && run.size() > 1 && LoomHarness.equipped(mc.player);
+        var gauge = pull ? RackGauge.read(mc.player.getOffhandItem()) : null;
+        if (unchanged && prior.snap == snap) {
+            if (!pull && prior.bundle == null && prior.available == count) return prior;
+            if (pull && prior.bundle != null && prior.stock.equals(balance(mc))
+                    && java.util.Objects.equals(prior.bundle.gauge(),gauge)) return prior;
+        }
         var path = List.copyOf(run);
         boolean connected = LoomOrder.continuous(path);
         for (var p : path)
@@ -103,6 +112,10 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
                 connected = false;
                 break;
             }
+        if (connected && pull) {
+            var plan = LoomHarness.quote(level,path,kind,gauge);
+            if (plan != null) return surveyRack(mc,path,kind,along,now,plan);
+        }
         var parts = connected ? Conduits.route(level, path, kind, along, snap) : List.<LoomPart>of();
         boolean legal = !parts.isEmpty() && parts.size() == path.size();
         int choices = 0;
@@ -137,13 +150,50 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
             preview.set(i, new Cell(path.get(i), state, Status.BLOCKED));
         return new LoomSketch(level, path, kind, along, snap, choices, need, count,
                 List.copyOf(pieces), List.copyOf(preview), unchanged ? prior.sample : now,
-                legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal, inReach);
+                legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal, inReach,null,List.of(),List.of());
+    }
+
+    private static List<Integer> balance(Minecraft mc) {
+        return List.of(supply(mc,Kind.CABLE),supply(mc,Kind.WATER),supply(mc,Kind.STEAM));
+    }
+
+    private static LoomSketch surveyRack(Minecraft mc, List<BlockPos> path, Kind kind, Direction along,
+                                          long now, LoomHarness.Plan plan) {
+        var stock = balance(mc);
+        var counts = new int[KINDS.length];
+        var preview = new ArrayList<Cell>();
+        var lead = new ArrayList<LoomPart>();
+        var reach = LoomOrder.previewReach(mc.player);
+        var state = ((BlockItem) kind.item()).getBlock().defaultBlockState();
+        boolean inReach = true;
+        int need = 0;
+        for (int i = 0; i < path.size(); ++i) {
+            var pos = path.get(i);
+            var row = plan.rows().get(i);
+            int old = need;
+            boolean available = true;
+            for (var line : row) if (line.id() == 0) {
+                int k = line.kind().ordinal();
+                if (++counts[k] > stock.get(k)) available = false;
+                ++need;
+            }
+            var status = i == plan.clash() ? Status.BLOCKED : !reach.test(pos) ? Status.FAR
+                    : old == need ? Status.BUILT : !available ? Status.MISSING : Status.READY;
+            inReach &= status != Status.FAR;
+            preview.add(new Cell(pos,state,status));
+            lead.add(row.getFirst());
+        }
+        int bought = 0;
+        for (int k=0; k<counts.length; ++k) bought += Math.min(stock.get(k),counts[k]);
+        return new LoomSketch(mc.level,path,kind,along,-1,0,need,bought,List.copyOf(lead),
+                List.copyOf(preview),now,plan.stamp(),plan.clash()<0,inReach,plan,
+                List.of(counts[0],counts[1],counts[2]),stock);
     }
 
     boolean ready() { return clear && inReach && need > 0 && need <= available; }
 
     boolean same(@Nullable LoomSketch other) {
         return other != null && kind == other.kind && snap == other.snap && along == other.along
-                && survey == other.survey && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
+                && (bundle == null) == (other.bundle == null) && survey == other.survey && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
     }
 }

@@ -90,7 +90,7 @@ public final class FlowVaneBlock extends PipePickupBlock {
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return TransportBlockEntity.present(level, pos) instanceof FlowVane meter
-                ? meter.reading(level) : text("absent");
+        return LoomGauge.label(level, pos, state, TransportBlockEntity.present(level, pos) instanceof FlowVane meter
+                ? meter.reading(level) : text("absent"));
     }
 }

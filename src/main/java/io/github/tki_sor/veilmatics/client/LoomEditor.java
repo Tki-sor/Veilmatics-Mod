@@ -14,6 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.Direction;
+import io.github.tki_sor.veilmatics.server.RackGauge;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
@@ -33,9 +34,8 @@ final class LoomEditor extends Screen {
     private LoomDraft.Focus base;
     private LoomPart piece;
     private int pending, expires;
-    private boolean fits;
-    private int hiddenAxis;
-    private final int[] live = new int[6];
+    private int hiddenAxis, hovered = -1;
+    private Survey proposal, potential;
     private int inlet, outlet;
     private java.util.List<java.util.List<AABB>> sections = java.util.List.of();
 
@@ -60,20 +60,73 @@ final class LoomEditor extends Screen {
                 && Conduits.at(mc.level, base.pos()).equals(base.rack());
     }
 
+    /// A survey describes the proposed geometry, not just its pin. The same
+    /// shape includes offset elbows entering another line's clearance.
+    private record Survey(boolean fits, int connected, int diverted, int detached,
+                          java.util.List<AABB> shape) {}
+
+    private Survey survey(LoomPart candidate) {
+        var level = Minecraft.getInstance().level;
+        var was = base.rack();
+        var members = new java.util.ArrayList<>(was);
+        members.set(was.indexOf(base.part()), candidate);
+        boolean original = candidate.equals(base.part());
+        boolean valid = original || Conduits.valid(level, base.pos(), candidate.id(), candidate);
+        int connected = 0, diverted = 0, detached = 0;
+        for (var side : DIR) {
+            var other = Conduits.preview(level,base.pos().relative(side));
+            if (!other.isEmpty() && LoomLinks.mate(members,other,candidate,side) > 0) connected |= bit(side);
+            if (original) continue;
+            // Account for the adjacent line that owns a displaced elbow too.
+            // Empty neighbors may reserve a single machine socket; in that
+            // case warn of a contested port, not an imaginary connected pipe.
+            for (int i = 0; i < was.size(); i++) {
+                var old = was.get(i);
+                if (!old.open(side)) continue;
+                var next = members.get(i);
+                if (other.isEmpty()) {
+                    if (!valid && next.open(side) && LoomLinks.entry(was,old.kind(),side) == old.id()
+                            && LoomLinks.entry(members,old.kind(),side) != old.id()) diverted |= bit(side);
+                    continue;
+                }
+                int prior = LoomLinks.mate(was,other,old,side);
+                if (prior <= 0 || prior == LoomLinks.mate(members,other,next,side)) continue;
+                if (next.open(side)) diverted |= bit(side);
+                else detached |= bit(side);
+            }
+        }
+        var shape = Conduits.form(members,candidate,d -> Conduits.preview(level,base.pos().relative(d)));
+        return new Survey(valid,connected,diverted,detached,shape.outline().toAabbs());
+    }
+
+    private LoomPart moved(int slot) {
+        int u = 3 + 5 * (slot % 3), v = 3 + 5 * (slot / 3);
+        var moved = switch (hiddenAxis) {
+            case 0 -> piece.move(piece.x(), v, u);
+            case 1 -> piece.move(u, piece.y(), v);
+            default -> piece.move(u, v, piece.z());
+        };
+        return new LoomPart(moved.id(),moved.kind(),moved.x(),moved.y(),moved.z(),
+                moved.sides(),moved.blocked(),moved.input(),moved.output(),true);
+    }
+
+    private Survey glimpse(int over) {
+        if (pending != 0 || over < PEG || over >= PEG + 9) return proposal;
+        if (hovered != over) {
+            hovered = over;
+            potential = survey(moved(over - PEG));
+        }
+        return potential;
+    }
+
     private void review() {
         var level = Minecraft.getInstance().level;
-        fits = piece.sides() != 0 && (piece.equals(base.part()) || Conduits.valid(level, base.pos(), piece.id(), piece));
+        proposal = survey(piece);
+        hovered = -1;
         var receipt = LoomGhost.transfer(Minecraft.getInstance(),base);
         inlet = receipt == null ? 0 : receipt.in();
         outlet = receipt == null ? 0 : receipt.out();
-        var members = new java.util.ArrayList<>(base.rack());
-        members.set(members.indexOf(base.part()),piece);
-        sections = members.stream().map(p -> Conduits.shape(level,base.pos(),p).toAabbs()).toList();
-        for (int k = 0; k < DIR.length; k++) {
-            var neighbor = Conduits.preview(level,base.pos().relative(DIR[k]));
-            live[k] = neighbor.isEmpty() ? -1
-                    : LoomLinks.mate(members,neighbor,piece,DIR[k]);
-        }
+        sections = base.rack().stream().map(p -> Conduits.shape(level,base.pos(),p).toAabbs()).toList();
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -145,14 +198,7 @@ final class LoomEditor extends Screen {
             select(new LoomDraft.Focus(base.pos(), list.get(i), list));
         } else if (op >= FACE && op < FACE + 6) port(DIR[op - FACE], step);
         else if (op >= PEG && op < PEG + 9) {
-            int slot = op - PEG;
-            int u = 3 + 5 * (slot % 3), v = 3 + 5 * (slot / 3);
-            piece = switch (hiddenAxis) {
-                case 0 -> piece.move(piece.x(), v, u);
-                case 1 -> piece.move(u, piece.y(), v);
-                default -> piece.move(u, v, piece.z());
-            };
-            config(piece.blocked(), true);
+            piece = moved(op - PEG);
         } else if (op == ZOOM) hiddenAxis = Math.floorMod(hiddenAxis + step, 3);
         else if (op == ROTATE) piece = piece.rotate(step > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90);
         else if (op == LOCK) config(piece.blocked(), !piece.fixed());
@@ -169,7 +215,7 @@ final class LoomEditor extends Screen {
             return;
         } else if (op == COMMIT) {
             if (piece.equals(base.part())) onClose();
-            else if (fits && LoomDraft.edit(base, piece.id(), piece)) onClose();
+            else if (proposal.fits() && LoomDraft.edit(base, piece.id(), piece)) onClose();
             return;
         }
         review();
@@ -178,6 +224,13 @@ final class LoomEditor extends Screen {
     @Override public boolean mouseClicked(MouseButtonEvent evt, boolean twice) {
         int op = hit(evt.x(), evt.y());
         if (op == 0 || !(evt.isLeftMouse() || evt.isRightMouse())) return super.mouseClicked(evt, twice);
+        if (op >= FACE && op < FACE+6 && evt.hasShiftDown()) {
+            if (!fresh()) { onClose(); return true; }
+            var side = DIR[op-FACE];
+            if (piece.equals(base.part()) && !twice && (evt.isRightMouse() || RackGauge.copy(base.rack(),side) != null)
+                    && LoomDraft.imprint(base,evt.isRightMouse() ? null : side)) onClose();
+            return true;
+        }
         if (!twice || op != EMPTY && op != DROP) act(op, evt.isLeftMouse() ? 1 : -1);
         return true;
     }
@@ -207,8 +260,8 @@ final class LoomEditor extends Screen {
 
     private void button(GuiGraphicsExtractor g, int op, int over, int x, int y, int w, int h, Component label, int ink) {
         g.fill(x,y,x+w,y+h,op == over ? HI : BASE);
-        if (op == over || op == pending || op == COMMIT)
-            g.fill(x,y+h-1,x+w,y+h,ink);
+        if (op == pending) g.fill(x,y+h-2,x+(w*expires+59)/60,y+h,ink);
+        else if (op == over || op == COMMIT) g.fill(x,y+h-1,x+w,y+h,ink);
         label(g,label,x+w/2,y+(h-8)/2,w-3,ink);
     }
 
@@ -219,7 +272,17 @@ final class LoomEditor extends Screen {
         return (int) Math.round(d * 82);
     }
 
-    private void section(GuiGraphicsExtractor g, int x, int y, int over) {
+    private static Component face(Direction side) {
+        return Component.translatable("machine_ports.veilmatics.world."+side.getName());
+    }
+
+    private static Component firstFace(int sides) {
+        for (var d : DIR) if ((sides & bit(d)) != 0) return face(d);
+        return Component.empty();
+    }
+
+    private void section(GuiGraphicsExtractor g, int x, int y, int over, Survey shown) {
+        boolean fits = shown.fits();
         g.fill(x,y,x+82,y+82,0xff07151d);
         for (int i = 0; i < 9; i++) {
             int cx = x + 15 + i % 3 * 26, cy = y + 67 - i / 3 * 26;
@@ -230,14 +293,22 @@ final class LoomEditor extends Screen {
         for (int i = 0; i <= base.rack().size(); i++) {
             boolean active = i == base.rack().size();
             var member = active ? piece : base.rack().get(i);
-            if (!active && member.id() == piece.id()) continue;
+            if (!active && member.id() == piece.id() && shown == proposal && piece.equals(base.part())) continue;
             int color = active ? fits ? MINT : RED : EDGE;
             int fill = !active ? BASE : !fits ? 0xff693727 : LoomGhost.color(piece);
-            for (var box : sections.get(active ? base.rack().indexOf(base.part()) : i)) {
+            for (var box : active ? shown.shape() : sections.get(i)) {
                 int l = x + pixel(box,across(),false), t = y + 82 - pixel(box,upright(),true);
                 int r = x + pixel(box,across(),true), b = y + 82 - pixel(box,upright(),false);
                 g.fill(l,t,r,b,color);
                 if (r>l+2 && b>t+2) g.fill(l+1,t+1,r-1,b-1,fill);
+                if (active && fits && r-l >= 9 && b-t >= 9) {
+                    // Retain a dark bore. Inlet flashes, not a painted blue
+                    // interior, indicate whether a glass pipe is in use.
+                    int core = member.kind() == LoomPart.Kind.CABLE ? 0xff533420 : INK;
+                    g.fill(l+3,t+3,r-3,b-3,core);
+                    g.fill(l+1,t+1,r-1,t+2,PAPER);
+                    if (member.kind() == LoomPart.Kind.CABLE) g.fill(l+4,t+4,r-4,b-4,GOLD);
+                }
             }
         }
     }
@@ -258,7 +329,8 @@ final class LoomEditor extends Screen {
         button(g,NEXT,over,x+237,y+6,17,14,Component.literal(">"),MINT);
         label(g,Component.literal((base.rack().indexOf(base.part())+1)+"/"+base.rack().size()),x+224,y+9,24,SOFT);
         button(g,BACK,over,x+254,y+5,15,15,Component.literal("×"),PAPER);
-        section(g,x+8,y+25,over);
+        var shown = glimpse(over);
+        section(g,x+8,y+25,over,shown);
         button(g,ZOOM,over,x+9,y+110,80,14,word("section",switch (hiddenAxis) {
             case 0 -> "ZY"; case 1 -> "XZ"; default -> "XY";
         }),SOFT);
@@ -268,10 +340,22 @@ final class LoomEditor extends Screen {
             int gate=gate(piece,direction);
             int ink=switch(gate){case 1->MINT; case 2->BLUE; case 3->GOLD; case 4->RED; default->SOFT;};
             g.fill(l,t,l+52,t+27,over==FACE+i?HI:BASE);
-            label(g,Component.translatable("machine_ports.veilmatics.world."+direction.getName()),l+26,t+3,47,PAPER);
+            label(g,face(direction),l+26,t+3,47,PAPER);
             label(g,word("gate."+gate),l+26,t+15,48,ink);
-            if (live[i] >= 0 && piece.open(direction)) g.fill(l+2,t+2,l+5,t+5,MINT);
-            if (piece.equals(base.part())) {
+            if (piece.equals(base.part()) && RackGauge.copy(base.rack(),direction) != null) {
+                int strips = 0;
+                for (var p : base.rack()) if (p.open(direction)) {
+                    int px = l+48-strips++*3;
+                    g.fill(px,t+2,px+2,t+5,LoomGhost.color(p));
+                }
+            }
+            int side = bit(direction);
+            if ((shown.diverted() & side) != 0) {
+                g.fill(l,t,l+2,t+27,RED);
+                g.fill(l+50,t,l+52,t+27,RED);
+            } else if ((shown.detached() & side) != 0) g.fill(l,t,l+52,t+2,GOLD);
+            else if ((shown.connected() & side) != 0) g.fill(l+2,t+2,l+5,t+5,MINT);
+            if (shown == proposal && piece.equals(base.part())) {
                 if ((inlet & bit(direction)) != 0) g.fill(l,t+26,l+26,t+27,BLUE);
                 if ((outlet & bit(direction)) != 0) g.fill(l+26,t+26,l+52,t+27,GOLD);
             }
@@ -279,13 +363,21 @@ final class LoomEditor extends Screen {
         button(g,ROTATE,over,x+99,y+90,79,16,word("rotate"),GOLD);
         button(g,LOCK,over,x+182,y+90,79,16,word(piece.fixed()?"pinned":"unpinned"),MINT);
         button(g,AUTO,over,x+99,y+109,162,15,word(frozen()?"manual":"auto"),SOFT);
-        String tip = pending != 0 ? pending == EMPTY ? "sure_all" : "sure" : !fits ? "unsafe"
-                : over >= FACE && over < FACE+6 ? "face" : over == ZOOM ? "section_hint"
-                : over == AUTO ? "auto_hint" : over == TRACE ? "trace_hint" : "peg";
-        label(g,word(tip),x+W/2,y+134,W-12,pending != 0 || !fits ? RED : SOFT);
+        Component tip = pending != 0 ? word(pending == EMPTY ? "sure_all" : "sure")
+                : shown.diverted() != 0 ? word("reroute",firstFace(shown.diverted()))
+                : !shown.fits() ? word("unsafe")
+                : shown.detached() != 0 ? word("unlink",firstFace(shown.detached()))
+                : shown != proposal ? word("move_hint")
+                : word(over >= FACE && over < FACE+6 ? "face" : over == ZOOM ? "section_hint"
+                    : over == AUTO ? "auto_hint" : over == TRACE ? "trace_hint" : "peg");
+        if (over >= FACE && over < FACE+6 && piece.equals(base.part()) && pending==0) {
+            var pattern = RackGauge.copy(base.rack(),DIR[over-FACE]);
+            if (pattern != null) tip = word("imprint",pattern.marks().size());
+        }
+        label(g,tip,x+W/2,y+134,W-12,pending != 0 || !shown.fits() ? RED : shown.detached()!=0 ? GOLD : SOFT);
         button(g,TRACE,over,x+8,y+154,53,18,word("trace"),BLUE);
         button(g,DROP,over,x+64,y+154,58,18,word(pending==DROP?"yes":"drop"),RED);
         button(g,EMPTY,over,x+125,y+154,62,18,word(pending==EMPTY?"yes":"empty"),RED);
-        button(g,COMMIT,over,x+194,y+154,69,18,word("apply"),fits?MINT:EDGE);
+        button(g,COMMIT,over,x+194,y+154,69,18,word("apply"),proposal.fits()?MINT:EDGE);
     }
 }

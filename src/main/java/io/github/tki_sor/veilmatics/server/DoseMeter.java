@@ -74,10 +74,11 @@ public final class DoseMeter extends BlockEntity {
 
     /// Called once before splitting a committed stroke into visual outlet bands.
     /// No adjacent block search, no polling, and no traffic for simulated transfers.
-    static void record(ServerLevel level, BlockPos pipe, boolean molten, int amount) {
+    static void record(ServerLevel level, BlockPos pipe, int lane, boolean molten, int amount) {
         if (amount <= 0) return;
         for (int mask = SITES.faces(level, pipe); mask != 0; mask &= mask - 1) {
             var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
+            if (lane > 0 && LoomGauge.id(level, pipe, side) != lane) continue;
             var pos = pipe.relative(side);
             if (PowerCableBlock.loaded(level, pos) == null || !(level.getBlockEntity(pos) instanceof DoseMeter meter)
                     || meter.isRemoved() || meter.mounted != side.getOpposite()) continue;

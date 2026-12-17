@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
@@ -48,7 +49,12 @@ final class LiftModules implements ModuleRule {
         // Drop the arrival pulse, derive buffers after turning, and leave
         // both moving inventories in the world where the drawing was made.
         return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE,
-                CraneStopBlock.DROP, CraneIndexerBlock.POLICY, RopeLoaderBlock.LOT);
+                CraneStopBlock.DROP, CraneIndexerBlock.POLICY, RopeLoaderBlock.LOT, TransportBlock.Lift.GEARED);
+    }
+
+    @Override public List<Cost> extras(BlockState shell, Note note) {
+        return shell.getBlock() instanceof TransportBlock.Lift && shell.getValue(TransportBlock.Lift.GEARED)
+                ? List.of(new Cost(ContentRegistry.STEEL_GEAR.get())) : List.of();
     }
 
     @Override public boolean complete(Source source) {
@@ -271,12 +277,18 @@ final class LiftModules implements ModuleRule {
         var block = site.state().getBlock();
         if (block instanceof TransportBlock.Lift) {
             int count = 1;
-            for (var side : Direction.Plane.VERTICAL)
+            for (var side : Direction.Plane.VERTICAL) {
+                if (side == Direction.DOWN && site.state().getValue(TransportBlock.Lift.GEARED)) continue;
                 for (int step = 1; count <= TransportBlock.Lift.MAX_HEIGHT; step++) {
                     var next = site.planned(site.pos().relative(side, step));
                     if (next == null || !(next.getBlock() instanceof TransportBlock.Lift)) break;
+                    if (next.getValue(TransportBlock.Lift.GEARED)) {
+                        if (side == Direction.DOWN) count++;
+                        break;
+                    }
                     count++;
                 }
+            }
             var cap = site.pos().above();
             var lid = site.planned(cap);
             if (lid == null) lid = PowerCableBlock.loaded(site.level(), cap);

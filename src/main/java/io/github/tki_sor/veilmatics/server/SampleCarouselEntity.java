@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -110,6 +111,11 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         public static final int TICKS = 4;
         public int edges() { return (66 - Long.numberOfLeadingZeros(path)) / 3; }
         public Direction step(int i) { return Direction.from3DDataValue(((int) (path >>> (3 * i)) & 7) - 1); }
+        boolean crosses(BlockPos start, BlockPos rail) {
+            var here = start.mutable();
+            for (int i = 0; i < edges() - 1; i++) if (here.move(step(i)).equals(rail)) return true;
+            return false;
+        }
         long due() { return started + (long) (edges() - 1) * TICKS; }
 
         static @Nullable Carriage read(ValueInput data, int i) {
@@ -133,6 +139,34 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         int count = 0;
         for (var route : bank.routes(level, worldPosition)) if (route.bench(level) != null) count++;
         return count;
+    }
+
+    /// Identify the actual branch under the cursor. A loop may have a
+    /// shorter live path elsewhere; do not count its stations twice.
+    Component branchReport(ServerLevel server, BlockPos rail, int size) {
+        String key = "status.veilmatics.sample_track.";
+        int count = 0, flights = 0, power = 0;
+        BlockPos trouble = null;
+        String fault = "";
+        for (var route : bank.routes(server, worldPosition)) {
+            if (route.path() == 0 || !new Carriage(route.path(), 0).crosses(worldPosition, rail)) continue;
+            count++;
+            flights += coming(route.path());
+            var lab = route.bench(server);
+            if (lab != null) power += lab.inputAt(server.getGameTime());
+            if (trouble != null) continue;
+            if (lab == null || !server.isAreaLoaded(route.endpoint(), 2)
+                    || lab.mode() == AnalyzerEntity.Mode.UNLOADED) fault = "dormant";
+            else if (server.hasNeighborSignal(route.endpoint())) fault = "inhibited";
+            else if (lab.mode() == AnalyzerEntity.Mode.OFFLINE) fault = "unpowered";
+            else continue;
+            trouble = route.endpoint();
+        }
+        if (count == 0) return Component.translatable(key + "spur");
+        if (trouble != null) return Component.translatable(key + fault,
+                trouble.getX(), trouble.getY(), trouble.getZ(), EngineeringUnits.power(power));
+        return Component.translatable(key + "ready", size, SampleTrackBlock.LIMIT,
+                count, EngineeringUnits.power(power), flights);
     }
 
     private int coming(long path) {
@@ -172,7 +206,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
                     ledger.dispatch.park(level, this, cargo);
                     if (ride.due() > now) continue;
                     var lab = destination.bench(level);
-                    if (lab != null && serving(lab) && unfilled(level, ledger, cargo.getItem()) > 0
+                    if (lab != null && serving(level, lab) && unfilled(level, ledger, cargo.getItem()) > 0
                             && lab.receiveFromBelt(level, cargo, true)) {
                         tray[i] = ItemStack.EMPTY;
                         entered[i] = -100;
@@ -189,10 +223,17 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         }
     }
 
-    private static boolean serving(AnalyzerEntity lab) {
+    /// A remote station may border a sleeping chunk. Its sampled mode
+    /// can also lag a newly placed redstone brake by one power window.
+    private static boolean enabled(ServerLevel server, AnalyzerEntity lab) {
+        var pos = lab.getBlockPos();
+        return server.isAreaLoaded(pos, 2) && !server.hasNeighborSignal(pos);
+    }
+
+    private static boolean serving(ServerLevel server, AnalyzerEntity lab) {
         return switch (lab.mode()) {
             case OFFLINE, PAUSED, UNLOADED -> false;
-            default -> true;
+            default -> enabled(server, lab);
         };
     }
 
@@ -216,7 +257,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         if (!server.isAreaLoaded(worldPosition, 2) || server.hasNeighborSignal(worldPosition)) return false;
         for (var route : bank.routes(server, worldPosition)) {
             var lab = route.bench(server);
-            if (lab != null && !server.hasNeighborSignal(lab.getBlockPos())) return true;
+            if (lab != null && enabled(server, lab)) return true;
         }
         return false;
     }
@@ -242,7 +283,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             int paid = ledger.unclaimed(server, lab.getBlockPos(), part) - unclaimed;
             demand -= Math.max(0, lab.available(ledger, part) - paid);
             if (demand <= 0) return 0;
-            if (serving(lab) && lab.room(server) > 0) open = true;
+            if (!open && lab.room(server) > 0 && serving(server, lab)) open = true;
         }
         return open ? demand : 0;
     }
@@ -332,9 +373,9 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             var route = routes.get(index);
             if (outlet >= 0 && route.port() != outlet) continue;
             var lab = route.bench(server);
-            if (lab == null || !serving(lab)) continue;
+            if (lab == null) continue;
             int room = lab.room(server) - coming(route.path());
-            if (room > mostRoom && lab.receiveFromBelt(server, piece, false)) {
+            if (room > mostRoom && serving(server, lab) && lab.receiveFromBelt(server, piece, false)) {
                 chosen = index;
                 mostRoom = room;
             }

@@ -60,6 +60,10 @@ final class HoistGhost {
             posts(center,f,ink, 0,1.75,14.75,2);
         } else if (block instanceof TransportBlock.Lift) {
             lift(center,state.getValue(TransportBlock.Lift.LANDINGS),ink);
+            if (state.getValue(TransportBlock.Lift.GEARED)) for (var side : Direction.Plane.HORIZONTAL) {
+                part(center,side,ink, 2,2.6,.96, 14,4.65,2);
+                part(center,side,ink, 5.71,2.82,.24, 10.29,6.44,1.94);
+            }
         } else if (block instanceof LandingHeadBlock) {
             var f = state.getValue(TransportBlock.FACING);
             part(center,f,ink, 1,0,1, 15,2,15);

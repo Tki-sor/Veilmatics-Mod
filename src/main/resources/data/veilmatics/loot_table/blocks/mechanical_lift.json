@@ -12,6 +12,25 @@
           "name": "veilmatics:mechanical_lift"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:steel_gear",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:mechanical_lift",
+            "state": {
+              "relay": "true"
+            }
+          }
+        }
+      ]
     }
   ]
 }

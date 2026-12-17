@@ -537,12 +537,13 @@ public final class PlanPlacement {
                 || base.is(ContentRegistry.SHAFT_CLUTCH.get())) && base.getValue(BlockStateProperties.AXIS) == face.getAxis();
     }
 
-    /// 一列提升机只从底节的四个侧面接轴。
+    /// 从底节或加装钢齿轮的分段起点横接传动轴。
     static boolean liftShaft(ClientLevel level, BlockPos support, BlockState base, ItemStack held, Direction face) {
         if (!base.is(ContentRegistry.MECHANICAL_LIFT.get()) || !face.getAxis().isHorizontal()
                 || !shaftPart(held) || !held.getComponentsPatch().isEmpty()) return false;
         var below = support.below();
-        return loaded(level, below) && !level.getBlockState(below).is(ContentRegistry.MECHANICAL_LIFT.get());
+        return base.getValue(TransportBlock.Lift.GEARED)
+                || loaded(level, below) && !level.getBlockState(below).is(ContentRegistry.MECHANICAL_LIFT.get());
     }
 
     /// 河泵和谐振器的侧轴只取水力，供电另接。

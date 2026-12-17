@@ -460,12 +460,13 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     }
 
     public static final class Lift extends TransportBlock {
-        static final int MAX_HEIGHT = 4;
-        static final int TRAVEL_TICKS = 12;
+        public static final int MAX_HEIGHT = 4;
+        public static final BooleanProperty GEARED = BooleanProperty.create("relay");
+        public static final int TRAVEL_TICKS = 12;
 
         public Lift(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(LANDINGS, 0));
+            registerDefaultState(defaultBlockState().setValue(LANDINGS, 0).setValue(GEARED, false));
         }
 
         /// Only elevator segments with a physical landing inspect neighbours. The mask
@@ -485,7 +486,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
 
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             super.createBlockStateDefinition(builder);
-            builder.add(LANDINGS);
+            builder.add(LANDINGS, GEARED);
         }
 
         @Override public BlockState previewPlacement(BlockPlaceContext context) {
@@ -517,10 +518,58 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             return state.setValue(LANDINGS, next);
         }
 
+        /// A splice belongs to the receiving level. An empty upper cage may claim the
+        /// load only after its own shaft is coupled; its actual stroke is paid later.
+        private static boolean handOver(ServerLevel level, BlockPos pos) {
+            return MechanicalPressBlock.relayLift(level, pos);
+        }
+
+        private static boolean geared(ServerLevel level, BlockPos pos) {
+            if (!level.isInWorldBounds(pos)) return false;
+            var state = level.getBlockState(pos);
+            return state.getBlock() instanceof Lift && state.getValue(GEARED);
+        }
+
+        private InteractionResult splice(Level level, BlockPos pos, BlockState state, Player player, boolean add) {
+            if (!canUseTransport(level, pos, player, true)) return InteractionResult.FAIL;
+            if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
+            var node = Belt.residentBelt(server, pos, state);
+            var gear = ContentRegistry.STEEL_GEAR.get();
+            var held = player.getMainHandItem();
+            if (node == null || (add ? !held.is(gear) || !held.isComponentsPatchEmpty() : !serviceShears(player)))
+                return InteractionResult.FAIL;
+            String prefix = "status.veilmatics.lift.";
+            if (state.getValue(GEARED) == add || state.getValue(OCCUPIED) || !node.cargo().isEmpty()) {
+                player.sendOverlayMessage(Component.translatable(prefix + (state.getValue(GEARED) == add
+                        ? "fitted" : "busy")));
+                return InteractionResult.SUCCESS;
+            }
+            int slot = player.getInventory().getSelectedSlot();
+            var upgraded = state.setValue(GEARED, add);
+            int flags = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
+            if (!server.setBlock(pos, upgraded, flags)) return InteractionResult.FAIL;
+            var current = PowerCableBlock.loaded(server, pos);
+            if (current == null || !current.is(this) || TransportBlockEntity.present(server, pos) != node)
+                return InteractionResult.FAIL;
+            if (current != upgraded || node.getBlockState() != current || !node.cargo().isEmpty()
+                    || player.level() != server || slot != player.getInventory().getSelectedSlot()
+                    || (add ? player.getMainHandItem() != held || !held.is(gear) || !held.isComponentsPatchEmpty()
+                            : !serviceShears(player))) {
+                if (current.getValue(GEARED) == add) server.setBlock(pos, current.setValue(GEARED, !add), flags);
+                return InteractionResult.FAIL;
+            }
+            if (add) held.consume(1, player);
+            else if (!player.hasInfiniteMaterials()) player.setItemInHand(InteractionHand.MAIN_HAND, gear.getDefaultInstance());
+            node.wakeInput();
+            player.sendOverlayMessage(Component.translatable(prefix + (add ? "fitted" : "joined")));
+            return InteractionResult.SUCCESS;
+        }
+
         static @Nullable BlockPos base(ServerLevel server, BlockPos pos) {
             for (int height = 1; height <= MAX_HEIGHT; height++) {
+                if (geared(server, pos)) return pos;
                 BlockPos below = pos.below();
-                if (!(server.getBlockState(below).getBlock() instanceof Lift)) return pos;
+                if (!server.isInWorldBounds(below) || !(server.getBlockState(below).getBlock() instanceof Lift)) return pos;
                 pos = below;
             }
             return null;
@@ -531,10 +580,12 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             return base == null ? null : MechanicalPressBlock.inspectLift(server, base, pos, false);
         }
 
-        /// 第四节仍可交给上方的平带、上坡带、分流器或箱桶，但不接第五节提升机。
+        /// The outgoing section pays for the last step. The next drive never inherits its torque.
         static @Nullable Drive draw(ServerLevel server, BlockPos pos, boolean intoLift) {
             var base = base(server, pos);
-            if (base == null || (intoLift && atLimit(pos, base))) return null;
+            if (base == null) return null;
+            if (intoLift && (geared(server, pos.above())
+                    ? !handOver(server, pos.above()) : atLimit(pos, base))) return null;
             return MechanicalPressBlock.drawLift(server, base, pos);
         }
 
@@ -564,8 +615,11 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             boolean inspectOutlet = viewer == null || base != null && arrived
                     && PowerCableBlock.loaded(server, pos) == node.getBlockState() && visibleLiftOutlet(server, pos, viewer);
             if (base != null && inspectOutlet) {
-                var stop = node.liftStop(server, atLimit(pos, base));
+                boolean relay = geared(server, pos.above());
+                var stop = node.liftStop(server, !relay && atLimit(pos, base));
                 if (stop != null) return stop;
+                if (relay && arrived && !handOver(server, pos.above()))
+                    return Component.translatable("status.veilmatics.lift.hold");
             }
             String prefix = "status.veilmatics.lift.";
             String key;
@@ -588,6 +642,12 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (hand == InteractionHand.MAIN_HAND) {
+                if (stack.is(ContentRegistry.STEEL_GEAR.get()) && !player.isSecondaryUseActive())
+                    return splice(level, pos, state, player, true);
+                if (state.getValue(GEARED) && player.isSecondaryUseActive() && serviceShears(player))
+                    return splice(level, pos, state, player, false);
+            }
             if (!stack.isEmpty()) return super.useItemOn(stack, state, level, pos, player, hand, hit);
             if (hand == InteractionHand.MAIN_HAND && takingCargo(player)) return InteractionResult.TRY_WITH_EMPTY_HAND;
             if (level instanceof ServerLevel server && TransportBlockEntity.present(server, pos) instanceof TransportBlockEntity node) {
@@ -626,6 +686,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     || target.getBlock() instanceof BridgeCraneBlock || target.getBlock() instanceof CraneStopBlock
                     || target.getBlock() instanceof ShuttleDockBlock
                     || target.getBlock() instanceof PointStandBlock
+                    || target.getBlock() instanceof Lift && target.getValue(Lift.GEARED) && serviceShears(player)
                     || Belt.removable(target) && Belt.removeGesture(player)
                     || target.getBlock() instanceof Belt && target.getValue(SLOPE) == Slope.FLAT
                         && TransportBlockEntity.stencilSample(player.getOffhandItem())

@@ -72,7 +72,7 @@ public final class MakeupValveBlock extends Block implements PipeFitting.Support
         var toward = ctx.getClickedFace().getOpposite();
         var at = pos.relative(toward);
         var tube = PowerCableBlock.loaded(level, at);
-        if (tube == null || !(tube.getBlock() instanceof FluidPipeBlock)) {
+        if (tube == null || !(tube.getBlock() instanceof FluidPipeBlock || Conduits.is(tube))) {
             toward = toward.getOpposite();
             at = pos.relative(toward);
             tube = PowerCableBlock.loaded(level, at);
@@ -127,12 +127,14 @@ public final class MakeupValveBlock extends Block implements PipeFitting.Support
         String key = "status.veilmatics.makeup_valve.";
         var at = pos.relative(state.getValue(FACING));
         var tube = PowerCableBlock.loaded(level, at);
-        if (tube == null || !(tube.getBlock() instanceof FluidPipeBlock)) return Component.translatable(key + "mount");
+        int lane = LoomGauge.id(level, at, state.getValue(FACING).getOpposite());
+        if (tube == null || !(tube.getBlock() instanceof FluidPipeBlock) && lane < 1)
+            return Component.translatable(key + "mount");
         int mark = state.getValue(MARK);
         if (state.getValue(POWERED)) return Component.translatable(key + "bypass", mark * 25);
-        var line = FluidLine.fromPipe(level, at);
+        var line = lane > 0 ? FluidLine.tapped(level, at, lane, false) : FluidLine.fromPipe(level, at);
         if (line.exhausted()) return Component.translatable("status.veilmatics.river_pump.pipe_limit");
         if (line.mark() < mark) return Component.translatable(key + "lower", mark * 25, line.mark() * 25);
-        return Component.translatable(key + "setting", mark * 25);
+        return LoomGauge.label(level, pos, state, Component.translatable(key + "setting", mark * 25));
     }
 }

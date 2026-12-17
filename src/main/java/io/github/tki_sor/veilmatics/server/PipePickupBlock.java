@@ -54,7 +54,7 @@ abstract class PipePickupBlock extends Block implements EntityBlock, PipeFitting
         // point out from the wall so a future tube meets the sensing shoe.
         var backing = PowerCableBlock.loaded(world, pos.relative(toward));
         if (backing == null || !(backing.getBlock() instanceof FluidPipeBlock
-                || backing.getBlock() instanceof ShuttleValveBlock)) toward = toward.getOpposite();
+                || backing.getBlock() instanceof ShuttleValveBlock || Conduits.is(backing))) toward = toward.getOpposite();
         return fit(world, pos, defaultBlockState().setValue(FACING, toward));
     }
 
@@ -63,6 +63,7 @@ abstract class PipePickupBlock extends Block implements EntityBlock, PipeFitting
         if (!PowerCableBlock.activePosition(server, at)) return 0;
         var tube = PowerCableBlock.loaded(server, at);
         if (tube == null) return 0;
+        if (Conduits.is(tube)) return LoomGauge.mouths(server, at, mount.getOpposite());
         if (tube.getBlock() instanceof ShuttleValveBlock) {
             // A switch between A and B is a cessation at A, not a broken
             // instrument. Both branch ports remain available for selection.

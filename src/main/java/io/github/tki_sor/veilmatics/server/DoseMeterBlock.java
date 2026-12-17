@@ -75,7 +75,7 @@ public final class DoseMeterBlock extends Block implements EntityBlock, PipeFitt
         // point out from the wall so a future tube meets the sensing shoe.
         var backing = PowerCableBlock.loaded(world, pos.relative(toward));
         if (backing == null || !(backing.getBlock() instanceof FluidPipeBlock
-                || backing.getBlock() instanceof ShuttleValveBlock)) toward = toward.getOpposite();
+                || backing.getBlock() instanceof ShuttleValveBlock || Conduits.is(backing))) toward = toward.getOpposite();
         return fit(world, pos, defaultBlockState().setValue(FACING, toward));
     }
 
@@ -129,7 +129,8 @@ public final class DoseMeterBlock extends Block implements EntityBlock, PipeFitt
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         return level.getBlockEntity(pos) instanceof DoseMeter meter
-                ? meter.reading(state.getValue(SEAT) != PipeStandBlock.Seat.NONE)
+                ? LoomGauge.label(level, pos, state, meter.reading(state.getValue(SEAT) != PipeStandBlock.Seat.NONE
+                        || LoomGauge.id(level, pos.relative(state.getValue(FACING)), state.getValue(FACING).getOpposite()) > 0))
                 : Component.translatable("status.veilmatics.dose_meter.absent");
     }
 }

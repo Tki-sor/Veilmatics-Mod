@@ -93,6 +93,7 @@ enum ProcessLayout {
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     SAMPLE_RAIL(SampleRailPlate::paint, SampleRailPlate::slots, SampleRailPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
+    LIFT_RELAY(LiftRelayPlate::paint, LiftRelayPlate::slots, LiftRelayPlate::new),
     RESTOCK(RestockPlate::paint, RestockPlate::slots, RestockPlate::new),
     REFIT(CasingPlate::paint, CasingPlate::slots, CasingPlate::new),
     DISTRICT(DistrictPlate::paint, DistrictPlate::slots, DistrictPlate::new),
@@ -233,6 +234,7 @@ enum ProcessLayout {
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
+            case "warehousing/lift_relay" -> LIFT_RELAY;
             case "warehousing/restock" -> RESTOCK;
             case "warehousing/casing_press" -> REFIT;
             case "warehousing/district_freight" -> DISTRICT;

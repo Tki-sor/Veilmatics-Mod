@@ -423,7 +423,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         return level.isLoaded(pos) && level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pos));
     }
 
-    enum DriveIntent { LOCAL, PREVIEW, RUN, RUN_STORED }
+    enum DriveIntent { LOCAL, PREVIEW, RUN, RUN_STORED, RELAY }
 
     enum Drive {
         NO_SHAFT("shaft"), MISALIGNED("axis"), CLUTCH("clutch"), NO_WATER("water"), RUNNING("ready"),
@@ -529,7 +529,12 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         return lift(level, base, source, DriveIntent.RUN);
     }
 
-    /// 全柱共用底部的轴，只有实际向上交货的那节占用出料口。
+    static boolean relayLift(ServerLevel level, BlockPos pos) {
+        var source = lift(level, pos, pos, DriveIntent.RELAY);
+        return source.running() || source == Drive.MOTOR_WINDING;
+    }
+
+    /// 同段共用底节的轴，只有实际向上交货的那节占用出料口。
     private static Drive lift(ServerLevel level, BlockPos base, BlockPos source, DriveIntent intent) {
         if (!PowerCableBlock.activePosition(level, base)) return Drive.UNLOADED;
         Drive issue = Drive.NO_SHAFT;

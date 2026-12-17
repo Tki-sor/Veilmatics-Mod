@@ -185,15 +185,17 @@ final class FluidLine {
                 if (side == tube.from) continue;
                 boolean open = (tube.mask & (1 << side.ordinal())) != 0;
                 // A clamp senses its own pipe even if its flank is capped.
-                if (!open && !(tube.block instanceof FluidPipeBlock)) continue;
+                if (!open && tube.lane == null && !(tube.block instanceof FluidPipeBlock)) continue;
                 cursor.setWithOffset(tube.pos, side);
                 if (seen == null ? alreadySeen(cursor, side) : seen.contains(cursor.asLong())) continue;
                 boolean local = cursor.getX() >> 4 == cx && cursor.getZ() >> 4 == cz;
                 var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
                 if (next.getBlock() instanceof MakeupValveBlock) {
-                    if (tube.block instanceof FluidPipeBlock && next.getValue(MakeupValveBlock.FACING) == side.getOpposite()
-                            && !next.getValue(MakeupValveBlock.POWERED) && PowerCableBlock.activePosition(level, cursor))
+                    if (next.getValue(MakeupValveBlock.FACING) == side.getOpposite()
+                            && !next.getValue(MakeupValveBlock.POWERED) && PowerCableBlock.activePosition(level, cursor)
+                            && (tube.lane == null ? tube.block instanceof FluidPipeBlock
+                                : LoomGauge.id(level, tube.pos, side) == tube.id()))
                         mark = Math.min(mark, next.getValue(MakeupValveBlock.MARK));
                     continue;
                 }
@@ -602,15 +604,14 @@ final class FluidLine {
                 for (int i = 0; i < sent.length; i++) {
                     if (sent[i] == 0) continue;
                     var terminal = sinks.get(i);
-                    var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
-                    if (observing) edge(inlet, terminal.pos, sent[i]);
+                    var at = terminal.valve == null ? terminal.pos : terminal.valve;
+                    var inlet = terminal.pipe < 0 ? at.relative(terminal.face) : tubes.get(terminal.pipe).pos;
+                    if (observing) edge(inlet, at, sent[i]);
                     if (terminal.pipe < 0) continue;
                     var last = tubes.get(terminal.pipe);
+                    PipePickup.cross(level, inlet, last.id(), terminal.face.getOpposite(), !reverse, hot, sent[i]);
                     if (last.lane != null) wet(last, terminal.face.getOpposite(), sent[i]);
-                    else {
-                        PipePickup.cross(level, inlet, terminal.face.getOpposite(), !reverse, hot, sent[i]);
-                        if (inspected) GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
-                    }
+                    else if (inspected) GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
                 }
             }
             for (int i = 0; i < load.length; i++) {
@@ -619,11 +620,11 @@ final class FluidLine {
                 // An external capability can both fill and draw through this root
                 // within ten ticks. Balance its missing face without a phantom pipe.
                 if (tube.from != null) {
-                    if (tube.lane == null) PipePickup.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
+                    PipePickup.cross(level, tube.pos, tube.id(), tube.from, reverse, hot, load[i]);
                     if (tube.parent >= 0) {
                         var upstream = tubes.get(tube.parent);
+                        PipePickup.cross(level, upstream.pos, upstream.id(), tube.from.getOpposite(), !reverse, hot, load[i]);
                         if (upstream.lane != null) wet(upstream, tube.from.getOpposite(), load[i]);
-                        else PipePickup.cross(level, upstream.pos, tube.from.getOpposite(), !reverse, hot, load[i]);
                     }
                 }
                 if (observing && tube.from == null) {
@@ -637,8 +638,8 @@ final class FluidLine {
                             GlassPulse.face(level, inlet, tube.from.getOpposite(), !reverse, load[i], hot);
                     }
                 }
+                if (!(tube.block instanceof SaddlePipeBlock)) DoseMeter.record(level, tube.pos, tube.id(), hot, load[i]);
                 if (tube.lane != null) continue;
-                if (!(tube.block instanceof SaddlePipeBlock)) DoseMeter.record(level, tube.pos, hot, load[i]);
                 GlassPulse.commit(level, tube.pos, tube.block, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }
         }

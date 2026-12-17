@@ -131,8 +131,7 @@ public final class SampleTrackBlock extends Block implements PowerProbeItem.Loca
         var view = BANK.read(level, pos);
         if (view.active() && view.owner() != null
                 && TransportBlockEntity.present(level, view.owner()) instanceof SampleCarouselEntity head)
-            return Component.translatable(KEY + "ready", view.parts().size(), LIMIT,
-                    head.stationCount(level), head.moving());
+            return head.branchReport(level, pos, view.parts().size());
         return Component.translatable(KEY + view.status().name().toLowerCase(Locale.ROOT));
     }
 }
