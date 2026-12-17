@@ -46,7 +46,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
                     beds == 0 ? CrystalRetortBlock.PLATES : beds, ticks);
         }
         if (block instanceof BlastFoundryBlock) return power(BlastModules.plan(shell, note).watts());
-        if (block instanceof FreightHubBlock) return power(2000);
+        if (block instanceof FreightHubBlock) return power(FreightHubEntity.RATED_W);
         if (block instanceof RollStandBlock) {
             return shell.getValue(RollStandBlock.FINISH)
                     ? roll(note, ContentRegistry.IRON_PLATE.get()) : power(RollPass.ratedW(note.number(0) == 1));
@@ -78,6 +78,9 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
+        if (block instanceof HydroHoistBlock) return power(HoistModules.plan(note).watts());
+        if (block instanceof MineralMillBlock mill) return power(mill.ratedWatts());
+        if (block instanceof SwageBlock) return power((int) Electrical.watts(SwageBlock.WORK_J, SwageBlock.CYCLE));
         if (block instanceof PoweredMineBlock) return power(Electrical.MINE_W);
         if (block instanceof AmethystCollectorBlock) return power(Electrical.GROWTH_W);
         return power(WaterModules.rating(shell, note));

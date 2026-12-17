@@ -86,25 +86,29 @@ final class JigPattern {
         return new JigPattern(plan, token, imprint);
     }
 
+    static Identifier preferred(Identifier target) {
+        for (var entry : ALTERNATES.entrySet()) if (entry.getValue().equals(target)) return entry.getKey();
+        return target;
+    }
+
     /// A sample at the overhead feeder selects the industrial bill. The die
     /// itself still stores just nine icons and survives removal of the feeder.
     static @Nullable SimpleContainer industrial(ServerLevel level, Item product) {
         var target = BuiltInRegistries.ITEM.getKey(product);
-        for (var entry : ALTERNATES.entrySet()) if (entry.getValue().equals(target)) {
-            var token = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, entry.getKey())).orElse(null);
-            var plan = token == null ? null : PickSheet.inspect(token, product, 1);
-            if (plan == null) return null;
-            var grid = new SimpleContainer(PickSheet.AREA);
-            for (int i = 0; i < PickSheet.AREA; i++) {
-                var cell = plan.plan()[i];
-                if (cell == null) continue;
-                var sample = cell.items().findFirst().orElse(null);
-                if (sample == null) return null;
-                grid.setItem(i, new ItemStack(sample));
-            }
-            return grid;
+        var route = preferred(target);
+        if (route.equals(target)) return null;
+        var token = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, route)).orElse(null);
+        var plan = token == null ? null : PickSheet.inspect(token, product, 1);
+        if (plan == null) return null;
+        var grid = new SimpleContainer(PickSheet.AREA);
+        for (int i = 0; i < PickSheet.AREA; i++) {
+            var cell = plan.plan()[i];
+            if (cell == null) continue;
+            var sample = cell.items().findFirst().orElse(null);
+            if (sample == null) return null;
+            grid.setItem(i, new ItemStack(sample));
         }
-        return null;
+        return grid;
     }
 
     PickSheet.Ticket collect(ServerLevel server, BlockPos pos, MachinePorts ports, @Nullable KitReach reach) {

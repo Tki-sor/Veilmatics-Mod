@@ -86,6 +86,8 @@ import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.WindingBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
+import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
+import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
@@ -101,6 +103,7 @@ import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.server.PenstockBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.CisternBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.RainCrownBlock;
 import io.github.tki_sor.veilmatics.server.RainTroughBlock;
@@ -460,6 +463,15 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BLAST_STOVE_ITEM = ITEMS.registerSimpleBlockItem(BLAST_STOVE);
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron");
     public static final DeferredItem<Item> CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper");
+    public static final DeferredBlock<HydroHoistBlock> HYDRO_HOIST = BLOCKS.registerBlock(
+            "hydro_hoist", HydroHoistBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> HYDRO_HOIST_ITEM = ITEMS.registerSimpleBlockItem(HYDRO_HOIST);
+    public static final DeferredBlock<HoistFrameBlock> HOIST_FRAME = BLOCKS.registerBlock(
+            "hoist_frame", HoistFrameBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> HOIST_FRAME_ITEM = ITEMS.registerSimpleBlockItem(HOIST_FRAME);
+    public static final DeferredBlock<HoistFrameBlock.Tray> RETURN_TRAY = BLOCKS.registerBlock(
+            "return_tray", HoistFrameBlock.Tray::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RETURN_TRAY_ITEM = ITEMS.registerSimpleBlockItem(RETURN_TRAY);
     public static final DeferredBlock<OreCrusherBlock> ORE_CRUSHER = BLOCKS.registerBlock(
             "ore_crusher", OreCrusherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ORE_CRUSHER_ITEM = ITEMS.registerSimpleBlockItem(ORE_CRUSHER);
@@ -963,6 +975,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<RainTroughBlock> RAIN_TROUGH = BLOCKS.registerBlock(
             "rain_trough", RainTroughBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RAIN_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(RAIN_TROUGH);
+    public static final DeferredBlock<CisternBlock> CISTERN = BLOCKS.registerBlock(
+            "cistern", CisternBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CISTERN_ITEM = ITEMS.registerSimpleBlockItem(CISTERN);
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);
@@ -972,9 +987,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    BLAST_FOUNDRY.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     CRYSTAL_RETORT.get(),
-                    SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
+                    SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
         return properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)

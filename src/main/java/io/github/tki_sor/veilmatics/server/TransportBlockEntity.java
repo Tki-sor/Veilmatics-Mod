@@ -667,14 +667,14 @@ public final class TransportBlockEntity extends BlockEntity {
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
-                || state.getBlock() instanceof MineralMillBlock
+                || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof BlastFoundryBlock
                 || state.getBlock() instanceof ElectricWorkshopBlock
                 || state.getBlock() instanceof CrystalRetortBlock
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
-                    && faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite()) return "port";
+                    && (state.getBlock() instanceof HydroHoistBlock || faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite())) return "port";
             return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
                     ? "filtered" : "machine";
         }

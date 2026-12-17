@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/hoist_steel"
+  },
+  "elements": [
+    {"name":"Front crosshead","from":[1,14.65,1],"to":[15,16,3],"faces":{"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"east":{"texture":"#metal","uv":[0,4,4,8]},"west":{"texture":"#metal","uv":[0,4,4,8]},"up":{"texture":"#metal","uv":[4,4,8,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Rear crosshead","from":[1,14.65,13],"to":[15,16,15],"faces":{"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"east":{"texture":"#metal","uv":[0,4,4,8]},"west":{"texture":"#metal","uv":[0,4,4,8]},"up":{"texture":"#metal","uv":[4,4,8,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"West clamp","from":[1,14.65,6],"to":[4,16,10],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,8,4,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"East clamp","from":[12,14.65,6],"to":[15,16,10],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,8,4,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}}
+  ]
+}

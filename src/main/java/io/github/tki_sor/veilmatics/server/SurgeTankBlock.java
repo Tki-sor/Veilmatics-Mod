@@ -51,8 +51,12 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
     @Override protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction side) {
         return level instanceof ServerLevel server ? comparator(ProcessBuffer.water(server, pos)) : 0;
     }
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (level instanceof ServerLevel server && !old.is(this)) CisternBlock.changed(server, pos);
+    }
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
         MachinePorts.removed(level, pos);
+        CisternBlock.changed(level, pos);
         if (ComparatorOutput.canNotify(level, pos)) ComparatorOutput.update(level, pos, this);
     }
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
@@ -60,6 +64,7 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
         if (!(level instanceof ServerLevel server)) return;
         var buffer = ProcessBuffer.get(server, pos, false);
         if (buffer == null) return;
+        CisternBlock.awake(server, buffer.bankBell);
         buffer.updateDischarge(server, true);
         if (buffer.thermal()) buffer.jacket(server);
         if (buffer.waterMb() > 0) wake(server, pos);

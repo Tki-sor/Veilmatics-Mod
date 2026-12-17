@@ -24,7 +24,10 @@ import static io.github.tki_sor.veilmatics.client.WorkshopHud.text;
 final class DocketDesk extends Screen implements WorkshopSurface {
     private static final int W = 308, H = 187;
     private static final int LOOKUP = 0x550;
-    private static final int TABS = 0x100, LINE = 0x200;
+    // Up to twelve legacy items and 256 additional catalogue items fit
+    // below TABS. Only six section tabs ever sit beside the paper hinge.
+    private static final int TABS = 0x180, LINE = 0x200, VISIBLE = 6;
+    private static final int PREVIOUS = 0x551, NEXT = PREVIOUS + 1;
     private static final int BACK = 0x400, RESTORE = BACK + 1, CLEAR = BACK + 2, USE = BACK + 3;
     private static final int LESS = BACK + 4, MORE = BACK + 5, FIELD = BACK + 6;
     private static final int PER_PAGE = 12, ESTIMATE = 0x500;
@@ -108,7 +111,13 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             if (a >= 165 && a < 297 && b >= 128 && b < 146) return ESTIMATE;
             if (a < 280 && b < 32) return -1;
         }
-        if (a >= 7 && a < 7 + pages * 18 && b >= 7 && b < 29) return TABS + (a - 7) / 18;
+        if (a >= 7 && a < 151 && b >= 7 && b < 29) {
+            int tab = (a - 7) / 18;
+            if (tab == 0) return PREVIOUS;
+            if (tab == VISIBLE + 1) return NEXT;
+            int index = firstTab() + tab - 1;
+            return index < pages ? TABS + index : -1;
+        }
         if (a >= 7 && a < 151 && b >= 29 && b < 45) return LOOKUP;
         if (a >= 7 && a < 151 && b >= 46 && b < 136)
             return search.id(4 * ((b - 46) / 30) + (a - 7) / 36, page);
@@ -127,6 +136,13 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             return a < 215 ? LESS : a >= 279 ? MORE : FIELD;
         if (a >= 247 && a < 297 && b >= 150 && b < 175) return USE;
         return -1;
+    }
+
+    private int firstTab() { return page / VISIBLE * VISIBLE; }
+
+    private int group(int direction) {
+        int count = Math.ceilDiv(pages, VISIBLE);
+        return Math.floorMod(page / VISIBLE + direction, count) * VISIBLE;
     }
 
     private void turn(int dest) {
@@ -196,6 +212,10 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             }
         } else if (event.isLeftMouse()) {
             switch (key) {
+                case PREVIOUS, NEXT -> {
+                    search.clear();
+                    turn(group(key == NEXT ? 1 : -1));
+                }
                 case RESTORE -> undo();
                 case CLEAR -> draft.clear();
                 case BACK -> onClose();
@@ -336,8 +356,17 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     }
 
     private void index(GuiGraphicsExtractor g, int over, int carried) {
-        for (int i = 0; i < pages; i++) {
-            int a = 7 + 18 * i;
+        // Keep page hit targets and icons completely on the metal half
+        // of the book. The last bank can have fewer than six full pages.
+        int first = firstTab();
+        int last = Math.min(pages, first + VISIBLE);
+        box(g, 7, 7, 144, 21, FRINGE);
+        for (int j = 0; j < 5; j++) {
+            box(g, 12 + j, 16 - j, 2, 2 + 2 * j, over == PREVIOUS ? TITLE : COPPER);
+            box(g, 143 - j, 16 - j, 2, 2 + 2 * j, over == NEXT ? TITLE : COPPER);
+        }
+        for (int i = first; i < last; i++) {
+            int a = 25 + 18 * (i - first);
             boolean here = i == page && !search.filtered();
             box(g, a, 7, 17, 21, here ? BLUE : over == TABS + i ? EDGE : FRINGE);
             g.item(parts[i * PER_PAGE], a + 1, here ? 7 : 9);
@@ -507,7 +536,17 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             case CLEAR -> tr("wipe");
             case USE -> tr("commit");
             case FIELD, LESS, MORE -> tr("enter");
-            default -> tr("tab." + (over - TABS));
+            case PREVIOUS, NEXT -> {
+                int tab = group(over == NEXT ? 1 : -1);
+                yield tr("range", tab + 1, Math.min(pages, tab + VISIBLE));
+            }
+            default -> {
+                int tab = over - TABS;
+                if (tab < 8) yield tr("tab." + tab);
+                int first = tab * PER_PAGE;
+                int last = Math.min(parts.length, first + PER_PAGE) - 1;
+                yield tr("span", tab + 1, parts[first].getHoverName(), parts[last].getHoverName());
+            }
         };
         g.setTooltipForNextFrame(label, g.mouseX(), g.mouseY());
     }

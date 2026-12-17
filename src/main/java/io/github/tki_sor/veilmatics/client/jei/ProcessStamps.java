@@ -30,6 +30,7 @@ final class ProcessStamps {
             case CRYSTALLIZING, CONDENSING -> new Mark(11);
             case MINING -> new Mark(12);
             case CONVEYING -> new Mark(13);
+            case KITTING -> new KittingPlate.Mark();
             case WAREHOUSING -> new Mark("warehouse_mark");
             case THERMAL -> new ThermalPlate.Mark();
             case LUNAR -> new Mark("orb_mark");

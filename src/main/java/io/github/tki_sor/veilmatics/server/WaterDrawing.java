@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
+import io.github.tki_sor.veilmatics.simulation.CisternBalance;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import io.github.tki_sor.veilmatics.simulation.Thermopile;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
@@ -99,8 +100,11 @@ final class WaterDrawing {
                 var inset = parts.get(pos.relative(side));
                 if (inset != null && WetTowerBlock.seated(inset.shape(), side.getOpposite())) kind = Kind.SPRAY_TANK;
             }
-            add(pos, new Node(slot, kind, throat, throat, TowerHead.capacity(rows),
-                    new ReserveValve(part.note().number(0)).floorMb(), catchment(pos.above(rows + 1))));
+            int tower = TowerHead.capacity(rows);
+            int bank = CisternBalance.CELL_MB * Math.clamp(part.note().number(1), 0, CisternBalance.LIMIT);
+            int floor = new ReserveValve(part.note().number(0)).floorMb();
+            add(pos, new Node(slot, kind, throat, throat, tower + bank,
+                    floor == tower ? tower + bank : floor, catchment(pos.above(rows + 1))));
             return;
         }
         if (vessel instanceof SunwellBlock) {
@@ -110,6 +114,8 @@ final class WaterDrawing {
         int rate = switch (block) {
             case ElectricWorkshopBlock cell ->
                     ProcessWater.ELECTROLYSIS_MB * WaterSketch.MINUTE / Electrical.workshopTicks(false);
+            case HydroHoistBlock lift -> HoistModules.plan(part.note()).waterMb() * WaterSketch.MINUTE
+                    / io.github.tki_sor.veilmatics.simulation.HydraulicLift.PERIOD;
             case BlastFoundryBlock hearth ->
                     HotBlast.WATER_MB * BlastModules.plan(state, part.note()).perMinute();
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;

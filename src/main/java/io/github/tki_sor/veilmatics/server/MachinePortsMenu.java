@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 public final class MachinePortsMenu extends AbstractContainerMenu {
     public static final MenuType<MachinePortsMenu> TYPE = IMenuTypeExtension.create(
             (id,inventory,buffer) -> {
-                var menu = new MachinePortsMenu(id,null,BlockPos.ZERO,null,0);
+                var menu = new MachinePortsMenu(id,null,BlockPos.ZERO,null,0,TurbineSurvey.read(buffer));
                 menu.roof = RainSurvey.read(buffer);
                 return menu;
             });
@@ -43,11 +43,15 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020, MARK_REQUEST = 0xF030,
             BANK_REQUEST = 0xF040, BLAST_REQUEST = 0xF050;
+    /// The service tank carries only water. Its second fluid word holds the bank.
+    private static final int CISTERN = LAVA;
     // A relay has neither its own inlet tank nor a cooling jacket.
     private static final int DRAW_BUDGET = INTAKE, RECEIVING_SPACE = HEAT;
     // Neither the cooling jacket nor its fin controls are present in a mirror field.
     private static final int MIRRORS_LOW = HEAT, MIRRORS_HIGH = AIR;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
+    private static final int ASSEMBLY = 0xF200;
+    private AssemblyProgram.@Nullable Station station;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
     private static final int COURSES = POCKET_NOTE + WorkshopHatch.SLOT_COUNT, COLUMN = COURSES + 1;
@@ -61,6 +65,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private final @Nullable MachinePorts starting;
     private @Nullable MachinePorts seen;
     private @Nullable RainSurvey roof;
+    private final @Nullable TurbineSurvey turbines;
+    private long nextReading;
     private ItemStack display = ItemStack.EMPTY;
 
     @SubscribeEvent
@@ -86,10 +92,16 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var state = level.getBlockState(pos);
         var ports = MachinePorts.resolve(level,pos,state);
         if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
+        var meters = ports.type() == PortStencil.EXHAUST && MachinePorts.permitted(player,level,pos)
+                ? new TurbineSurvey(pos) : null;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row),state.getBlock().getName()) {
+                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row, meters),state.getBlock().getName()) {
             @Override public void writeClientSideData(ServerPlayer viewer, AbstractContainerMenu menu,
                                                       RegistryFriendlyByteBuf out) {
+                if (meters != null && viewer == player) {
+                    meters.write(out);
+                    return;
+                }
                 // One compact snapshot for a permitted tank only. Never poll
                 // 25 columns from collect(), which also runs on ordinary pumps.
                 if (menu instanceof MachinePortsMenu bench && viewer == player
@@ -101,12 +113,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }).isPresent();
     }
 
-    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
+    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports,
+                             int row, @Nullable TurbineSurvey turbines) {
         super(TYPE,id);
         this.owner = owner;
         this.origin = owner == null ? null : owner.level();
         this.site = pos.immutable();
         this.starting = ports;
+        this.turbines = turbines;
         if (ports != null) {
             // One initial data word: the requested row is delivered only with
             // the actual opened menu, never held over for the next machine.
@@ -115,6 +129,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             collect();
         }
         addDataSlots(data);
+        if (turbines != null) addDataSlots(turbines);
     }
 
     @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
@@ -145,6 +160,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 || now.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             broadcastChanges();
             return false;
+        }
+        if (code >= ASSEMBLY && code < ASSEMBLY + 512) {
+            if (station == null) return false;
+            var actual = AssemblyProgram.inspect(owner, site);
+            boolean changed = actual.equals(station) && actual.apply(owner, code - ASSEMBLY);
+            broadcastChanges();
+            return changed;
         }
         if (take) {
             var buffer = ProcessBuffer.get(level, site, false);
@@ -202,6 +224,12 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         // Another operator may adjust a gear or the cold reserve without moving a connection.
         // Give both controls the same optimistic lock, but never invalidate an edit because the water level moved.
         boolean rewired = !current.equals(seen);
+        if (current.type() == PortStencil.LOCATOR || current.type() == PortStencil.JIG) {
+            var pair = AssemblyProgram.inspect(owner, site);
+            rewired |= !pair.equals(station);
+            station = pair;
+            data.set(PROGRAM, pair.state().ordinal());
+        }
         if (rewired || current.type() == PortStencil.TANK
                 && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || current.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
@@ -275,7 +303,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock || state.getBlock() instanceof ElectricWorkshopBlock
                     || state.getBlock() instanceof SteamGeneratorBlock
                     || state.getBlock() instanceof SwageBlock
-                    || state.getBlock() instanceof MineralMillBlock
+                    || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                     || state.getBlock() instanceof BlastFoundryBlock
                     || state.getBlock() instanceof CrystalRetortBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
@@ -299,14 +327,17 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
-            put(INTAKE, buffer == null ? 0 : buffer.recent(level.getGameTime(), true));
-            put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
+            if (!(state.getBlock() instanceof ExhaustTurbineBlock)) {
+                put(INTAKE, buffer == null ? 0 : buffer.recent(level.getGameTime(), true));
+                put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
+            }
             data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
             if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
                 var stack = buffer.column(level);
                 data.set(COURSES, stack == null ? 0 : stack.rows());
                 // The overhead value (0..32000 mB) fits the signed menu protocol.
                 data.set(COLUMN, stack == null ? 0 : stack.overhead());
+                data.set(CISTERN, CisternBlock.reading(level, site));
                 var jacket = buffer.jacket(level);
                 put(HEAT, jacket.heatJ());
                 // Tanks have no recipe: six low bits mark exchanger positions, then their shared air paths.
@@ -330,12 +361,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(SIGNAL,PowerDispatch.terminalOpen(level,site) ? 0 : 1);
                 put(STOCK,bank.energyJ());
             }
-            if (state.getBlock() instanceof ExhaustTurbineBlock) {
+            if (state.getBlock() instanceof ExhaustTurbineBlock && level.getGameTime() >= nextReading) {
+                nextReading = level.getGameTime() + 5;
                 var bank = ExhaustBank.inspect(level, site);
                 data.set(PROGRAM, bank.code());
                 put(HEAT, bank.grossNameplate());
-                put(INTAKE, bank.grossW(level));
-                put(DELIVERY, bank.demandW(level));
+                var station = bank.meter(level, turbines());
+                put(INTAKE, 2 * station.actualJ());
+                put(DELIVERY, 2 * station.requestedJ());
             }
             if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamEngineBlock)
                 data.set(PROGRAM, ImpulseTurbineBlock.inspect(level, site, state).ordinal());
@@ -351,6 +384,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                         buffer != null && buffer.mode() == ProcessBuffer.RUNNING && (mask & HotBlast.POURED) != 0,
                         (mask & HotBlast.DROP) != 0) | state.getValue(BlastFoundryBlock.ORE) << 12);
             }
+            if (state.getBlock() instanceof HydroHoistBlock)
+                data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
             if (state.getBlock() instanceof RiffleBlock)
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof CrystalRetortBlock) {
@@ -391,6 +426,17 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (plan.machine() != machine()) throw new IllegalArgumentException("Drawing does not fit this machine");
         return data.get(SERIAL) << 16 | plan.code();
     }
+    public AssemblyProgram.State assemblyState() {
+        if (machine() != PortStencil.LOCATOR && machine() != PortStencil.JIG) return AssemblyProgram.State.MISSING;
+        return AssemblyProgram.State.decode(data.get(PROGRAM));
+    }
+
+    public int requestAssembly(Item item) {
+        int code = AssemblyProgram.index(item);
+        if (!editable() || assemblyState() != AssemblyProgram.State.READY || code < 0) return -1;
+        return data.get(SERIAL) << 16 | ASSEMBLY + code;
+    }
+
     public ItemStack displayItem() {
         var model = machine();
         if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
@@ -613,6 +659,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return machine() == PortStencil.SOLAR ? Integer.toUnsignedLong(read(MIRRORS_LOW))
                 | ((long) data.get(MIRRORS_HIGH) & 0xFFFF) << 32 : 0;
     }
+    public @Nullable TurbineSurvey turbines() { return editable() ? turbines : null; }
     public int installedW() { return machine() == PortStencil.EXHAUST ? read(HEAT) : 0; }
     public int stationW() { return machine() == PortStencil.EXHAUST ? read(INTAKE) : 0; }
     public int stationDemandW() { return machine() == PortStencil.EXHAUST ? read(DELIVERY) : 0; }
@@ -632,7 +679,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int courses() { return machine() == PortStencil.TANK ? data.get(COURSES) : 0; }
     public int overheadMb() { return machine() == PortStencil.TANK ? data.get(COLUMN) : 0; }
     public int waterMb() { return data.get(WATER); }
-    public int lavaMb() { return data.get(LAVA); }
+    public int lavaMb() { return machine() == PortStencil.TANK ? 0 : data.get(LAVA); }
+    public int cisternSections() { return machine() == PortStencil.TANK ? data.get(CISTERN) >>> 9 : 0; }
+    public int cisternMb() { return machine() == PortStencil.TANK ? (data.get(CISTERN) & 511) * 1_000 : 0; }
     public int watts() { return read(LOAD); }
     public int demandW() { return read(DEMAND); }
     public int storedJ() { return read(STOCK); }

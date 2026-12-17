@@ -142,6 +142,8 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.HOIST && role == Role.SHAFT)
+            return Component.translatable("machine_ports.veilmatics.role.hoist_shaft");
         if (machine == PortStencil.TWIN)
             return Component.translatable("machine_ports.veilmatics.role.twin_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.RETORT) {

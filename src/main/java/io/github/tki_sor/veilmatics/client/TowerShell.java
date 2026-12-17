@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.SheetMetal.*;
 
 import com.mojang.blaze3d.platform.Transparency;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.CisternBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
@@ -35,6 +36,8 @@ final class TowerShell implements BlockStateModel {
         if (sheet == null || palette == null || glass == null) return;
         var dies = new Dies(new SheetMetal(palette,sheet), glass);
         var models = event.getBakingResult().blockStateModels();
+        models.computeIfPresent(ContentRegistry.CISTERN.get().defaultBlockState(),
+                (s,m) -> new CisternShell(m,new SheetMetal(palette,sheet),glass));
         for (var state : ContentRegistry.SURGE_TANK.get().getStateDefinition().getPossibleStates())
             models.computeIfPresent(state, (s,m) -> new TowerShell(m,dies,false));
         for (var state : ContentRegistry.RISER_GLASS.get().getStateDefinition().getPossibleStates())
@@ -82,7 +85,7 @@ final class TowerShell implements BlockStateModel {
     void mount(Direction side, BlockState part, List<BlockStateModelPart> out) {
         var back = side.getOpposite();
         boolean wet = part.getBlock() instanceof WetTowerBlock && part.getValue(WetTowerBlock.FACING) == back;
-        if (!wet && !IntakeShell.meter(part, back)
+        if (!wet && !(part.getBlock() instanceof CisternBlock) && !IntakeShell.meter(part, back)
                 && !(part.getBlock() instanceof FinBankBlock && part.getValue(FinBankBlock.FACING) == back)) return;
         if (side == Direction.UP) out.add(dies.lid);
         else if (side.getAxis().isHorizontal()) {

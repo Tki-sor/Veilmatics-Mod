@@ -1,0 +1,26 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/hoist_steel"
+  },
+  "elements": [
+    {"name":"Sleeve","from":[4.75,1.3,0.05],"to":[11.25,3.3,2.2],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"West joint","from":[2.35,3.8,0.05],"to":[4.25,9.95,1.5],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[4,0,8,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"East joint","from":[11.75,3.8,0.05],"to":[13.65,9.95,1.5],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[4,0,8,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}}
+  ]
+}

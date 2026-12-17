@@ -12,7 +12,7 @@ final class TowerPress {
 
     private TowerPress() {}
 
-    private static void pane(SheetMetal s, Ink glass, float lo, float hi,
+    static void pane(SheetMetal s, Ink glass, float lo, float hi,
                              float x0, float z0, float x1, float z1) {
         var a = s.at(x0,lo,z0);
         var b = s.at(x0,hi,z0);

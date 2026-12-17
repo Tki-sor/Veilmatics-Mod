@@ -7,6 +7,18 @@ public final class TowerHeadTest {
         int checked = 0;
         for (int courses = 0; courses <= COURSES; courses++) {
             int cap = capacity(courses);
+            for (int floor = 0; floor <= BASE_MB; floor += 1_000) {
+                int mark = CisternBalance.mark(cap, floor);
+                require(mark >= floor && mark <= cap);
+                for (int stored = 0; stored <= cap; stored += 125) {
+                    int step = CisternBalance.exchange(stored, cap, floor);
+                    require(step % 1_000 == 0 && Math.abs(step) <= 2_000);
+                    require(step <= 0 || stored - step >= floor);
+                    require(step >= 0 || stored - step <= cap);
+                    require(step == 0 ? Math.abs(mark - stored) < 1_000
+                            : Math.abs(mark - stored + step) < Math.abs(mark - stored));
+                }
+            }
             double previous = -1;
             for (int total = 0; total <= cap; total++) {
                 int sum = 0, top = wet(total);

@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.InstrumentArea;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
+import io.github.tki_sor.veilmatics.server.AssemblyProgram;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock.Feed;
@@ -90,6 +91,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new Sheet(Machine.STEAM_POWER, menu));
         if (menu.machine() == PortStencil.TWIN)
             return List.of(new Splitter(menu.programCode() != 0));
+        if (menu.assemblyState() != AssemblyProgram.State.MISSING)
+            return List.of(new Sheet(Machine.KITTING, menu));
         if (menu.machine() == PortStencil.LOCATOR || menu.machine() == PortStencil.PICKER || menu.machine() == PortStencil.JIG)
             return List.of(new Sheet(Machine.WAREHOUSING, menu));
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))

@@ -90,10 +90,14 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         return hasTerminal(state) && terminal(state, face, MachinePorts.resolve(level, pos, state));
     }
 
+    static boolean sealed(Block block) {
+        return block instanceof RiserGlassBlock || block instanceof CisternBlock;
+    }
+
     public static boolean hasTerminal(BlockState state) {
         var block = state.getBlock();
         return block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock
-                || !(block instanceof RiserGlassBlock) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
+                || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
     }
 
     /// Share the server's face predicate with previews that actually know
@@ -103,7 +107,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof RelayPumpBlock) return ports.side(Role.WATER) == face || ports.side(Role.PRODUCT) == face;
         if (block instanceof WeirBlock) return ports.side(Role.PRODUCT) == face || ports.side(Role.BYPRODUCT) == face;
         if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof HeadRunnerBlock) return ports.side(Role.PRODUCT) == face;
-        return !(block instanceof RiserGlassBlock) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
+        return !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
                 && (ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face);
     }
 

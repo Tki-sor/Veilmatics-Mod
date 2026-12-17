@@ -123,6 +123,54 @@ public final class PowerWindow {
         return total;
     }
 
+    /// One consumer may split a single order over several parallel feeders.
+    /// The station carries its actual share plus the *unfilled* part of the
+    /// order, not a full copy of the order at every tap.
+    public static final class Station {
+        private static final class Bid {
+            int requested, paid;
+            boolean charging;
+        }
+
+        private final java.util.HashMap<Long, Bid> clients = new java.util.HashMap<>();
+        private final long now;
+        private final java.util.function.LongFunction<PowerWindow> at;
+        private int actual;
+
+        public Station(long now, java.util.function.LongFunction<PowerWindow> at) {
+            this.now = now;
+            this.at = at;
+        }
+
+        public void include(long source) {
+            var line = at.apply(source);
+            if (line == null) return;
+            for (var tap : line.taps) {
+                if (now < tap.lastBid || now - tap.lastBid >= TICKS) continue;
+                var bid = clients.computeIfAbsent(tap.owner, ignored -> new Bid());
+                int amount = tap.paid(now);
+                bid.charging = tap.priority < 0;
+                bid.paid += amount;
+                actual += amount;
+                bid.requested = Math.max(bid.requested, tap.requestedJ);
+            }
+        }
+
+        public int actualJ() { return actual; }
+
+        public int requestedJ() {
+            int total = actual;
+            for (var client : clients.entrySet()) {
+                var bid = client.getValue();
+                if (bid.requested <= bid.paid) continue;
+                var load = bid.charging ? null : at.apply(client.getKey());
+                int paid = load == null ? bid.paid : Math.max(bid.paid, load.actualJ(now));
+                total += Math.max(0, bid.requested - paid);
+            }
+            return total;
+        }
+    }
+
     public int requestedJ(long now) {
         int total = 0;
         for (int i = 0; i < taps.size(); i++) {

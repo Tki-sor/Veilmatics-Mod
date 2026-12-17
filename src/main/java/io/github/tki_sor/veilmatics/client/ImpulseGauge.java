@@ -33,15 +33,49 @@ final class ImpulseGauge {
         int scale = Math.max(1, Math.max(load, installed));
         int work = Math.clamp(watts * 99 / scale, 0, 99);
         int ask = Math.clamp(load * 99 / scale, 0, 99);
-        g.fill(x+5, y+16, x+104, y+21, 0xff29434c);
-        if (work > 0) g.fill(x+5, y+16, x+5+work, y+21, COOL);
-        if (ask > work) g.fill(x+5+work, y+16, x+5+ask, y+21, COPPER);
+        List<Component> detail = null;
+        var strip = menu.turbines();
+        if (strip != null && heads > 0) {
+            for (int i = 0; i <= heads; i++) {
+                boolean hub = i == heads;
+                int u = x + 5 + 100 * i / (heads + 1);
+                int end = x + 4 + 100 * (i + 1) / (heads + 1);
+                int sent = hub ? menu.watts() : strip.watts(i);
+                int rated = hub ? installed - heads * Expansion.RATED_W : Expansion.RATED_W;
+                boolean closed = hub ? stage.vents() == 0 : switch (strip.inlet(i)) {
+                    case DETACHED, BACKWARDS, LOCKED, STOPPED, SHUT, LIMIT -> true;
+                    default -> false;
+                };
+                int track = closed ? 0xff543025 : hub ? 0xff513f31 : 0xff29434c;
+                int tint = hub ? COPPER : COOL;
+                g.fill(u, y+15, end, y+22, track);
+                if (sent > 0 && rated > 0) {
+                    int length = Math.clamp(Math.ceilDiv(sent * (end - u), rated), 1, end - u);
+                    g.fill(u, y+15, u+length, y+22, tint);
+                }
+                if (closed) g.fill(u, y+15, u+2, y+22, 0xffeb9660);
+                if (g.mouseX() >= u && g.mouseX() < end && g.mouseY() >= y+13 && g.mouseY() < y+24) {
+                    g.fill(u, y+13, end, y+14, PAPER);
+                    var title = hub ? Component.translatable("block.veilmatics.exhaust_turbine")
+                            : Component.translatable(key+"unit", i+1, strip.position(i).toShortString());
+                    detail = List.of(title, Component.translatable(key+"pair",
+                            EngineeringUnits.power(sent), EngineeringUnits.power(rated)),
+                            hub ? stage.label() : strip.inlet(i).label());
+                }
+            }
+            if (ask > work) g.fill(x+5+work, y+23, x+5+ask, y+24, COPPER);
+        } else {
+            g.fill(x+5, y+15, x+104, y+22, 0xff29434c);
+            if (work > 0) g.fill(x+5, y+15, x+5+work, y+22, COOL);
+            if (ask > work) g.fill(x+5+work, y+15, x+5+ask, y+22, COPPER);
+        }
         WorkshopHud.text(g, Component.translatable(key+"pair", EngineeringUnits.power(watts),
                 EngineeringUnits.power(installed)), x+5, y+25, 99, PAPER);
         g.fill(x+5,y+39,x+104,y+42,0xff29434c);
         if (reserve > 0) g.fill(x+5,y+39,x+5+Math.clamp(reserve*99/capacity,1,99),y+42,COPPER);
         WorkshopHud.text(g, Component.translatable(key+"stored", EngineeringUnits.energy(reserve)), x+5, y+46, 99, COPPER);
-        if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)
+        if (detail != null) g.setComponentTooltipForNextFrame(font, detail, g.mouseX(), g.mouseY());
+        else if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)
             g.setComponentTooltipForNextFrame(font, List.of(stage.label(),
                     Component.translatable(key+"parts", heads, air),
                     Component.translatable(key+"grid", EngineeringUnits.power(load), EngineeringUnits.power(Math.max(0, installed-watts))),

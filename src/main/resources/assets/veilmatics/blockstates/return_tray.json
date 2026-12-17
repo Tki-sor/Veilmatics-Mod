@@ -1,0 +1,120 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray",
+        "y": 0
+      },
+      "when": {
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_end",
+        "y": 0
+      },
+      "when": {
+        "end": "true",
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_join",
+        "y": 0
+      },
+      "when": {
+        "end": "false",
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray",
+        "y": 90
+      },
+      "when": {
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_end",
+        "y": 90
+      },
+      "when": {
+        "end": "true",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_join",
+        "y": 90
+      },
+      "when": {
+        "end": "false",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray",
+        "y": 180
+      },
+      "when": {
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_end",
+        "y": 180
+      },
+      "when": {
+        "end": "true",
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_join",
+        "y": 180
+      },
+      "when": {
+        "end": "false",
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray",
+        "y": 270
+      },
+      "when": {
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_end",
+        "y": 270
+      },
+      "when": {
+        "end": "true",
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/return_tray_join",
+        "y": 270
+      },
+      "when": {
+        "end": "false",
+        "facing": "west"
+      }
+    }
+  ]
+}

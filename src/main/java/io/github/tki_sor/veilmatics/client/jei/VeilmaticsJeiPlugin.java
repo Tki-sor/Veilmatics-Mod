@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IAdvancedRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -160,7 +161,14 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 text("fitting.action", probe.getHoverName()), text("fitting." + use));
     }
 
+    @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(new KittingTransfer(registration.getTransferHelper()),
+                MachineRecipe.Machine.KITTING.type);
+    }
+
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.JIG_TABLE_ITEM.get());
+        registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.LOCATOR_TABLE_ITEM.get());
         for (var machine : MachineRecipe.Machine.values()) {
             // Each interlock drawing indexes its own retained mechanisms. There is
             // no single crafting station, and no parts are consumed by a trace.

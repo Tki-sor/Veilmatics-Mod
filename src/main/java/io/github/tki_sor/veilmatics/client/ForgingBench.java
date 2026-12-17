@@ -27,7 +27,13 @@ final class ForgingBench {
     static @Nullable Role target(@Nullable PortStencil type, double x, double y) {
         if (x < 4 || x >= 200 || y < 4 || y >= 118) return null;
         if (type == PortStencil.CONDENSER || type == PortStencil.THERMO) return TwinWells.target(type,x,y);
-        if (type == PortStencil.BLAST) {
+        if (type == PortStencil.HOIST) {
+            if (y >= 98) return Role.POWER;
+            if (y < 20) return null;
+            if (x < 35) return Role.WATER;
+            if (x < 73) return Role.SHAFT;
+            if (x >= 140) return Role.PRODUCT;
+        } else if (type == PortStencil.BLAST) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;

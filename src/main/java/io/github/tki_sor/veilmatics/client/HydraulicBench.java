@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CisternBalance;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -47,7 +48,7 @@ final class HydraulicBench {
     static boolean supports(@Nullable PortStencil machine) {
         return machine == PortStencil.RETORT || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
-                || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
+                || machine == PortStencil.HOIST || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
                 || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
     }
 
@@ -89,6 +90,8 @@ final class HydraulicBench {
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
                 if (machine == PortStencil.BLAST) {
                     tip = BlastGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.HOIST) {
+                    tip = HoistGauge.draw(g,m,mouseX,mouseY);
                 } else if (machine == PortStencil.CRUSHER) {
                     tip = CrusherGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.RETORT) {
@@ -152,6 +155,9 @@ final class HydraulicBench {
         int courses = m.courses(), total = water + m.overheadMb(), capacity = TowerHead.capacity(courses);
         var valve = new ReserveValve(preview < 0 ? m.floorBuckets() : preview);
         var room = m.paused() ? 0 : valve.available(total);
+        int cells = m.cisternSections(), backup = m.cisternMb();
+        int combined = capacity + cells * CisternBalance.CELL_MB;
+        int usable = room + (!m.paused() && valve.floorMb() < capacity ? backup : 0);
         var hot = new CondensingJacket(water,m.jacketHeatJ(),Integer.bitCount(m.jacketVentMask() & 63),m.jacketDucts());
         int cursor = GLASS_BOTTOM - valve.floorBuckets() * 6;
         int top = GLASS_BOTTOM - Math.ceilDiv(water * (GLASS_BOTTOM - GLASS_TOP), RESERVE_MB);
@@ -227,13 +233,30 @@ final class HydraulicBench {
                 : in == out ? "topup" : in > out ? "filling" : "support";
         g.fill(102,29,236,46,SHADOW);
         text(g,line(mode),133,33,59,m.paused() ? RED : MINT);
-        text(g,lit(courses == 0 ? volume(water) : volume(total) + "/" + volume(capacity)),199,33,68,WATER);
-        readout(g,"available",volume(room),51,room > 0 ? MINT : amber);
+        text(g,lit(courses == 0 && cells == 0 ? volume(water) : volume(total + backup) + "/" + volume(combined)),199,33,68,WATER);
+        readout(g,"available",volume(usable),51,usable > 0 ? MINT : amber);
         readout(g,"intake",flow(in / 4.0),68,WATER);
         readout(g,"outflow",flow(out / 4.0),82,MINT);
         if (over(101,64,135,31)) tip = m.jacketMistMask() != 0
                 ? List.of(line("admit"),line("flow4",volume(out)),mistBill(m),line("mist_paid"))
                 : List.of(line("admit"),line("flow4",volume(out)));
+        if (cells > 0) {
+            for (int i = 0; i < cells; i++) {
+                int x = 103 + 133 * i / cells, end = 102 + 133 * (i + 1) / cells;
+                int stored = Math.clamp(backup - i * CisternBalance.CELL_MB, 0, CisternBalance.CELL_MB);
+                g.fill(x,92,end,97,SHADOW);
+                g.fill(x,96,end,97,STEEL);
+                int bar = x + Math.ceilDiv((end - x) * stored, CisternBalance.CELL_MB);
+                if (bar > x) {
+                    g.fill(x,93,bar,96,BLUE);
+                    g.fill(x,92,bar,93,WATER);
+                }
+            }
+            if (over(101,91,135,8) || over(101,29,135,17)) tip = List.of(
+                    line("cistern",cells,volume(backup),volume(combined - capacity)),
+                    line("tower",volume(total),volume(capacity),flow(TowerHead.rate(total))),
+                    line("cistern_mark",volume(CisternBalance.mark(capacity,valve.floorMb()))));
+        }
 
         // Heat remains in the jacket after drawdown. Never clamp the numeric
         // reading to the new capacity: opening the shutters is still useful.

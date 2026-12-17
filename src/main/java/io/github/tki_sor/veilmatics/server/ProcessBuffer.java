@@ -125,6 +125,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     private long cooledAt;
     private boolean reserved;
     private int wetFace = -1, riserMb;
+    @Nullable BlockPos bankBell;
+    private boolean balancing;
 
     /// A reserve wettens only the side actually connected and only while the valve can release water.
     /// Port changes and redstone transitions are infrequent; no pipe gets a ticker or block entity.
@@ -234,7 +236,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     public @Nullable Role faultPort() { return faultPort; }
     public int recipe() { return program; }
     static boolean tracksRefusal(BlockState state) {
-        return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonInfuserBlock;
+        return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonInfuserBlock
+                || state.getBlock() instanceof HydroHoistBlock;
     }
 
     static boolean thermalOutlet(BlockState state) {
@@ -345,6 +348,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (buffer == null || buffer.supply.isInTransaction()) return false;
         if (buffer.valve.floorBuckets() != floorBuckets) {
             buffer.valve = new ReserveValve(floorBuckets);
+            CisternBlock.awake(level, buffer.bankBell);
             buffer.publish();
         }
         return true;
@@ -452,12 +456,18 @@ public final class ProcessBuffer extends EnergyBuffer {
             RiserGlassBlock.settleSoon(level, worldPosition.above());
             return;
         }
-        if (!isRemoved()) publish();
+        if (!isRemoved()) {
+            CisternBlock.awake(level, bankBell);
+            publish();
+        }
     }
 
     private void riserChanged(ServerLevel level, int before) {
         var root = RiserGlassBlock.base(level, worldPosition);
-        if (root != null) root.flowLog().note(level.getGameTime(), waterMb() - before);
+        if (root != null) {
+            CisternBlock.awake(level, root.bankBell);
+            if (!root.balancing) root.flowLog().note(level.getGameTime(), waterMb() - before);
+        }
         if (RiserGlassBlock.analog(before) != RiserGlassBlock.analog(waterMb())
                 && ComparatorOutput.canNotify(level, worldPosition))
             ComparatorOutput.update(level, worldPosition, getBlockState().getBlock());
@@ -470,6 +480,25 @@ public final class ProcessBuffer extends EnergyBuffer {
         }
     }
 
+
+    /// Transfer the stored water through the existing tower journals. A full
+    /// receiver, changed valve or aborted operation cannot consume one side.
+    void exchange(ProcessBuffer cell, int dose) {
+        if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return;
+        var head = new Port(null, false, supply);
+        var bank = cell.new Port(null, false, cell.supply);
+        var from = dose > 0 ? head : bank;
+        var to = dose > 0 ? bank : head;
+        int amount = Math.abs(dose);
+        var water = FluidResource.of(Fluids.WATER);
+        try (var tx = Transaction.openRoot()) {
+            if (from.extract(0, water, amount, tx) != amount || to.insert(0, water, amount, tx) != amount) return;
+            balancing = true;
+            tx.commit();
+        } finally {
+            balancing = false;
+        }
+    }
 
     public int waterMb() { return supply.amount; }
     public int lavaMb() { return core == null ? 0 : core.amount; }
@@ -647,11 +676,14 @@ public final class ProcessBuffer extends EnergyBuffer {
             head.wake(server, worldPosition);
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
             RiserGlassBlock.settleSoon(server, worldPosition.above());
+            CisternBlock.changed(server, worldPosition);
             jacket(server);
             updateDischarge(server, false);
             if (waterMb() > 0 || heat > 0) tank.wake(server, worldPosition);
         } else if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof RiserGlassBlock) {
             RiserGlassBlock.settleSoon(server, worldPosition);
+        } else if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof CisternBlock) {
+            CisternBlock.awake(server, worldPosition);
         }
     }
 
@@ -684,11 +716,20 @@ public final class ProcessBuffer extends EnergyBuffer {
                 riserChanged(server, before);
                 return;
             }
-            if (!hot) flowLog().note(server.getGameTime(), amount - before);
+            if (getBlockState().getBlock() instanceof CisternBlock section) {
+                if (SurgeTankBlock.comparator(before) != SurgeTankBlock.comparator(amount)
+                        && ComparatorOutput.canNotify(server, worldPosition))
+                    ComparatorOutput.update(server, worldPosition, section);
+                CisternBlock.awake(server, worldPosition);
+                publish();
+                return;
+            }
+            if (!hot && !balancing) flowLog().note(server.getGameTime(), amount - before);
             if (getBlockState().getBlock() instanceof ThermopileBlock head)
                 head.wake(server, worldPosition);
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.changed(server, worldPosition, before, amount);
+                CisternBlock.awake(server, bankBell);
                 if (ReserveGlass.changed(before, amount) || (before > valve.floorMb()) != (amount > valve.floorMb()))
                     publish();
                 else {
@@ -704,7 +745,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     public @Nullable ResourceHandler<FluidResource> handler(@Nullable Direction side, boolean manual) {
         if (!(level instanceof ServerLevel server) || isRemoved()) return null;
         Host host = (Host) getBlockState().getBlock();
-        if (host instanceof RiserGlassBlock) return null;
+        if (host instanceof RiserGlassBlock || host instanceof CisternBlock) return null;
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         if (supply.capacity > 0 && (side == null || ports.side(host.tankPort()) == side)) return new Port(side, manual, supply);
         if (core != null && ports.side(Role.MEDIUM) == side) return new Port(side, manual, core);

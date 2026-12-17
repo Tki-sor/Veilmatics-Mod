@@ -535,6 +535,7 @@ public final class ElectricalRuleTest {
         check(EngineeringUnits.flow(1250).equals("1.25 B/s"));
         steadyBank();
         changingDemand();
+        parallelFeed();
         mixedDrive();
         movingBoundary();
         governor();
@@ -755,6 +756,32 @@ public final class ElectricalRuleTest {
         check(delivered == Arrays.stream(out).sum() * 4_000 + Arrays.stream(stored).sum());
         check(Arrays.stream(out).min().orElseThrow() >= 7);
         check(line.available(421, 6, 2000, 4000, 0) == 2_000);
+    }
+
+    private static void parallelFeed() {
+        var a = new PowerWindow();
+        var b = new PowerWindow();
+        var motor = new PowerWindow();
+        java.util.Map<Long, PowerWindow> grid = java.util.Map.of(1L, a, 2L, b, 3L, motor);
+        a.record(16, 3, 4_000, 4_000, 1_500, 0);
+        b.record(16, 3, 4_000, 4_000, 2_500, 0);
+        motor.record(16, 3, 4_000, 4_000, 4_000, 0);
+        var one = new PowerWindow.Station(16, grid::get);
+        one.include(1);
+        check(one.actualJ() == 1_500 && one.requestedJ() == 1_500);
+        one.include(2);
+        check(one.actualJ() == 4_000 && one.requestedJ() == 4_000);
+
+        a.record(17, 4, 2_000, 2_000, 1_000, -1);
+        b.record(17, 4, 2_000, 2_000, 0, -1);
+        var two = new PowerWindow.Station(17, grid::get);
+        two.include(1);
+        two.include(2);
+        check(two.actualJ() == 5_000 && two.requestedJ() == 6_000);
+        var cutoff = new PowerWindow.Station(26, grid::get);
+        cutoff.include(1);
+        cutoff.include(2);
+        check(cutoff.actualJ() == 1_000 && cutoff.requestedJ() == 2_000);
     }
 
     private static void mixedDrive() {

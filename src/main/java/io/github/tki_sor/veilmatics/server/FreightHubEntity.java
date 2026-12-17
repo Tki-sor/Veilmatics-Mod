@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -33,15 +34,22 @@ import java.util.List;
 /// The rest of the roller bed is formed of ordinary, breakable blocks.
 public final class FreightHubEntity extends RopePortEntity {
     private static final int PER_EDGE = 4, RETRY = 12, RANGE = 12, PARTS = 24;
+    private static final int DRAW_J = 1000, DRAW_TICKS = 10;
+    public static final int RATED_W = (int) Electrical.watts(DRAW_J, DRAW_TICKS);
+    public static final int LOAD_TICKS = PER_EDGE / 2;
     private static final int[] STILL = {};
     static final PlantShape FORM = new PlantShape(PARTS, RANGE,
             state -> state.getBlock() instanceof FreightHubBlock,
             state -> state.getBlock() instanceof FreightGalleryBlock || state.getBlock() instanceof FreightGateBlock,
             FreightHubEntity::joint);
 
+    /// One loaded trip, including the inlet and the final roll onto the gate.
+    public static int journeyTicks(int edges) { return PER_EDGE * edges + FreightGateEntity.SLIDE; }
+    public static int journeyJ(int edges, int units) { return 20 * edges + 4 * units; }
+
     private record Route(BlockPos end, int[] faces) {
-        int duration() { return PER_EDGE * faces.length - PER_EDGE / 2; }
-        int cost(int units) { return 20 * faces.length + 4 * units; }
+        int duration() { return journeyTicks(faces.length) - LOAD_TICKS - FreightGateEntity.SLIDE; }
+        int cost(int units) { return journeyJ(faces.length, units); }
         Direction incoming() {
             return Direction.from3DDataValue(faces[faces.length - 1]).getOpposite();
         }
@@ -195,7 +203,7 @@ public final class FreightHubEntity extends RopePortEntity {
         intake = direction;
         load = cargo;
         update(level, Phase.LOAD, true);
-        schedule(level, 2);
+        schedule(level, LOAD_TICKS);
     }
 
     boolean accepts(ServerLevel level, BlockPos belt, ItemStack one) {
@@ -245,7 +253,7 @@ public final class FreightHubEntity extends RopePortEntity {
                 intake = 0;
                 if (isRemoved()) return;
                 update(server, load.isEmpty() ? Phase.IDLE : Phase.LOAD, true);
-                schedule(server, 2);
+                schedule(server, LOAD_TICKS);
                 return;
             }
         }
@@ -263,7 +271,7 @@ public final class FreightHubEntity extends RopePortEntity {
         amount = Math.min(load.getCount(), pick.space);
         int need = pick.route.cost(CraneManifest.units(load.copyWithCount(amount)));
         if (credit < need) {
-            int paid = PowerCableBlock.transfer(server, worldPosition, null, Math.min(1000, need - credit), 1000, true);
+            int paid = PowerCableBlock.transfer(server, worldPosition, null, Math.min(DRAW_J, need - credit), DRAW_J, true);
             if (isRemoved()) return;
             if (paid > 0) {
                 credit += paid;
@@ -271,7 +279,7 @@ public final class FreightHubEntity extends RopePortEntity {
             }
             if (credit < need) {
                 update(server, Phase.POWER, false);
-                schedule(server, 10);
+                schedule(server, DRAW_TICKS);
                 return;
             }
         }

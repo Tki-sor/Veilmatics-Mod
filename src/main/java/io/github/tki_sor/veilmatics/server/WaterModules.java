@@ -27,7 +27,7 @@ final class WaterModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
         return PipeCut.pipe(live) || b instanceof PenstockBlock || b instanceof PipeStandBlock
-                || b instanceof SurgeTankBlock || b instanceof RiserGlassBlock
+                || b instanceof SurgeTankBlock || b instanceof RiserGlassBlock || b instanceof CisternBlock
                 || b instanceof RainTroughBlock || b instanceof RainCrownBlock
                 || b instanceof FinBankBlock || b instanceof WetTowerBlock
                 || b instanceof RiverPumpBlock || b instanceof RelayPumpBlock || b instanceof LavaLadleBlock
@@ -79,6 +79,12 @@ final class WaterModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source s) {
+        if (s.live().getBlock() instanceof CisternBlock || s.live().getBlock() instanceof SurgeTankBlock) {
+            var bank = CisternBlock.BANK.read(s.level(), s.pos());
+            if (bank.status() == PlantShape.Status.EMPTY) return true;
+            if (!bank.active() || bank.owner() == null || !s.inside(bank.owner())) return false;
+            return !bank.owner().equals(s.pos()) || bank.parts().stream().allMatch(s::inside);
+        }
         return supported(s.live(), s.pos(), p -> s.inside(p) ? PowerCableBlock.loaded(s.level(), p) : null);
     }
 
@@ -105,7 +111,11 @@ final class WaterModules implements ModuleRule {
         if (PipeCut.pipe(s.live())) return PipeCut.read(s);
         if (b instanceof RiverPumpBlock && PowerModules.wheelOnly(s)) return Note.of(1);
         if (b instanceof PenstockBlock) return Note.of(PipeCut.links(s.live()));
-        if (b instanceof SurgeTankBlock) return Note.of(ProcessBuffer.valve(s.level(), s.pos()).floorBuckets());
+        if (b instanceof SurgeTankBlock) {
+            int floor = ProcessBuffer.valve(s.level(), s.pos()).floorBuckets();
+            int cells = CisternBlock.BANK.read(s.level(), s.pos()).parts().size();
+            return cells == 0 ? Note.of(floor) : Note.of(floor, cells);
+        }
         if (!(b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof PipePickupBlock))
             return Note.EMPTY;
         var entity = TransportBlockEntity.present(s.level(), s.pos());
@@ -131,6 +141,16 @@ final class WaterModules implements ModuleRule {
     @Override public int conflict(Site s) {
         int blocked = PipeCut.conflict(s);
         var unit = s.state().getBlock();
+        if (unit instanceof CisternBlock || unit instanceof SurgeTankBlock) {
+            for (var side : FluidPipeBlock.SIDES) {
+                var next = s.pos().relative(side);
+                if (s.inside(next) || s.level().isOutsideBuildHeight(next)) continue;
+                var adjacent = PowerCableBlock.loaded(s.level(), next);
+                if (adjacent == null || adjacent.getBlock() instanceof CisternBlock
+                        || unit instanceof CisternBlock && adjacent.getBlock() instanceof SurgeTankBlock)
+                    blocked |= bit(side);
+            }
+        }
         if (unit instanceof RainTroughBlock || unit instanceof RainCrownBlock) return blocked | spill(s);
         if (!(unit instanceof SurgeTankBlock || unit instanceof RiserGlassBlock)) return blocked;
         // An orphaned upper course keeps its contents after losing its foot.
@@ -204,6 +224,7 @@ final class WaterModules implements ModuleRule {
         var state = server.getBlockState(s.pos());
         var b = state.getBlock();
         if (b != s.state().getBlock()) return;
+        if (b instanceof SurgeTankBlock || b instanceof CisternBlock) CisternBlock.changed(server, s.pos());
         var next = state;
         if (b instanceof FluidPipeBlock) next = FluidPipeBlock.connections(server, s.pos(), state, Set.of());
         else if (b instanceof SaddlePipeBlock) next = SaddlePipeBlock.connect(server, s.pos(), state);

@@ -103,6 +103,11 @@ public final class PowerCircuit {
         return window == null ? 0 : 2 * window.actualJ(level.getGameTime());
     }
 
+    static PowerWindow.Station meter(ServerLevel level) {
+        var grid = GRIDS.get(level);
+        return new PowerWindow.Station(level.getGameTime(), grid == null ? ignored -> null : grid.windows::get);
+    }
+
     public static int requestedW(ServerLevel level, BlockPos pos) {
         var grid = GRIDS.get(level);
         var window = grid == null ? null : grid.windows.get(pos.asLong());

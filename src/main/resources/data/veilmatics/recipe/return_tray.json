@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "CPC"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:return_tray",
+    "count": 4
+  }
+}

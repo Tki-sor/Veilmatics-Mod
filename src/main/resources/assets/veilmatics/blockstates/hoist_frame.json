@@ -1,0 +1,28 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/hoist_frame",
+        "y": 0
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/hoist_frame_end",
+        "y": 0
+      },
+      "when": {
+        "end": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/hoist_frame_join",
+        "y": 0
+      },
+      "when": {
+        "end": "false"
+      }
+    }
+  ]
+}

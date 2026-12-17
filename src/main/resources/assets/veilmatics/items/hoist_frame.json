@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/hoist_frame"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/hoist_frame_end"
+      }
+    ]
+  }
+}

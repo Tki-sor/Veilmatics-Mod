@@ -67,6 +67,7 @@ enum ProcessLayout {
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
+    KITTING(KittingPlate::paint, KittingPlate::slots, KittingPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
     DIE_TABLE("die_table", JigPlate::slots, JigPlate::new),
@@ -98,6 +99,7 @@ enum ProcessLayout {
     ROLLS(RollPlate::paint, RollPlate::slots, RollPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
+    static final String GRIP = "veilmatics.grip";
     static final String MODULE = "veilmatics.module";
     static final String COOLANT = "veilmatics.coolant";
     private final BiConsumer<GuiGraphicsExtractor, MachineRecipe> drawing;
@@ -145,6 +147,7 @@ enum ProcessLayout {
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
+            case KITTING -> KITTING;
             case WAREHOUSING -> RACK;
             case THERMAL -> THERMAL;
             case LUNAR -> OBSERVATORY;
@@ -247,7 +250,7 @@ enum ProcessLayout {
     }
 
     private static boolean isOptional(IRecipeSlotDrawable slot) {
-        return slot.getSlotName().map(name -> MODULE.equals(name) || COOLANT.equals(name)).orElse(false);
+        return slot.getSlotName().map(name -> MODULE.equals(name) || COOLANT.equals(name) || GRIP.equals(name)).orElse(false);
     }
 
     /// Show the extra socket directly on a Uses query for the upgrade. When both modes

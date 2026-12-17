@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import java.util.List;
@@ -63,8 +64,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
+        static final int CISTERN = 24;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
         int kind;
         int towerLinks;
@@ -92,6 +94,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
         if (entity.getBlockState().getBlock() instanceof CrystalRetortBlock && CrystalBedBlock.count(entity.recipe()) > 0)
             return bounds.inflate(CrystalBedBlock.REACH);
+        if (entity.getBlockState().getBlock() instanceof HydroHoistBlock) {
+            var lift = HydroHoistBlock.profile(entity.recipe());
+            if (lift == null) return bounds;
+            return bounds.expandTowards(0, lift.tiers() + .0625, 0).inflate(lift.trays() > 0 ? 2 : 0, 0, lift.trays() > 0 ? 2 : 0);
+        }
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
         bounds = bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
         return HotBlast.banks(entity.recipe()) != 0 ? bounds.inflate(1, 0, 1) : bounds;
@@ -133,6 +140,13 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.level = state.mark = state.phase = 0;
         state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
+        if (entity.getBlockState().is(ContentRegistry.CISTERN.get())) {
+            if (entity.waterMb() > 0 && CisternShell.exposed(entity,camera)) {
+                state.kind = State.CISTERN;
+                state.level = (float) entity.waterMb() / ProcessWater.RESERVE_MB;
+            }
+            return;
+        }
         if (entity.getBlockState().is(ContentRegistry.RISER_GLASS.get())) {
             state.kind = State.RISER;
             state.towerLinks = TowerWindow.links(entity, true);
@@ -173,6 +187,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
             state.phase = Math.clamp((float) entity.joules() / HotBlast.load(state.recipe).workJ(), 0f, 1f);
             BlastWorks.sample(state, world);
+            return;
+        }
+        if (block.is(ContentRegistry.HYDRO_HOIST.get())) {
+            double range = state.blockPos.distToCenterSqr(camera);
+            if (range > 52 * 52) return;
+            state.kind = State.HOIST;
+            state.facing = block.getValue(HydroHoistBlock.FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            HoistWorks.sample(entity, state, world, range < 28 * 28);
             return;
         }
         if (block.is(ContentRegistry.ORE_CRUSHER.get())) {
@@ -389,6 +412,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BlastWorks.submit(state, poses, out, camera);
             return;
         }
+        if (state.kind == State.HOIST) {
+            HoistWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind == State.CRUSHER) {
             CrusherWorks.submit(state, poses, out, camera);
             return;
@@ -450,7 +477,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             return;
         }
         boolean riser = state.kind == State.RISER;
-        if ((!riser && state.kind != State.TANK) || state.level <= 0 && state.mark <= 0) return;
+        boolean cistern = state.kind == State.CISTERN;
+        if ((!riser && !cistern && state.kind != State.TANK) || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;
         int links = state.towerLinks;
@@ -459,6 +487,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         boolean close = pos.distToCenterSqr(camera.pos) < 20 * 20;
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                 (pose, sink) -> {
+                    if (cistern) {
+                        CisternShell.draw(eye,pose,sink,light,fill,close);
+                        return;
+                    }
                     if (riser) TowerWindow.draw(eye,pose,sink,light,fill,close,links);
                     else ReserveWindow.draw(eye,pose,sink,light,fill,mark,close,(links & TowerWindow.UPPER) != 0);
                     if (state.intake != null) ReserveWindow.pour(eye,pose,sink,light,fill,state.intake,

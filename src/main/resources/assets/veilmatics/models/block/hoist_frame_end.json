@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/hoist_steel"
+  },
+  "elements": [
+    {"name":"West winch","from":[0.9,14.65,4],"to":[4.6,16,12],"faces":{"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"East winch","from":[11.4,14.65,4],"to":[15.1,16,12],"faces":{"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Reel","from":[4.6,12.4,6.25],"to":[11.4,15.7,9.75],"faces":{"north":{"texture":"#metal","uv":[12,4,16,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"up":{"texture":"#metal","uv":[0,0,4,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Left lip","from":[4.6,12.2,5.5],"to":[5.8,16,10.5],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,8,4,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Right lip","from":[10.2,12.2,5.5],"to":[11.4,16,10.5],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,8,4,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Winding","from":[6.2,12.3,6],"to":[9.8,15.85,10],"faces":{"north":{"texture":"#metal","uv":[8,4,12,8]},"south":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Rear lug","from":[3.5,14.65,13],"to":[12.5,15.5,15],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[4,0,8,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}}
+  ]
+}

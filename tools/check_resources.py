@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "ore_crusher", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "ore_crusher", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed",
@@ -415,6 +415,10 @@ def check_blockstates():
     horizontal("demand_feeder", lambda: ["demand_feeder"])
     horizontal("jig_table", lambda: ["jig_table"])
     horizontal("locator_table", lambda: ["locator_table"])
+    horizontal("hydro_hoist", lambda: ["hydro_hoist"])
+    compare("hoist_frame", lambda end: [rotation("hoist_frame"), rotation("hoist_frame_end" if end else "hoist_frame_join")],
+            end=boolean)
+    horizontal("return_tray", lambda end: ["return_tray", "return_tray_end" if end else "return_tray_join"], end=boolean)
     horizontal("ore_crusher", lambda: ["ore_crusher"])
     def assembly_frame(facing, up, **links):
         yaw = 90 * DIRECTIONS.index(facing)
@@ -772,6 +776,7 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("cistern", lambda: [rotation("cistern")])
     compare("riser_glass", lambda: [rotation("riser_glass")])
     caps = {"pause": "cover", "shut": "cover", "rain": "whorl", "frost": "ice", "full": "stop"}
     compare("rain_crown", lambda phase, flow: [
@@ -1124,6 +1129,7 @@ def check_recipes(client_files):
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "rain_trough": ("veilmatics:rain_trough", 4),
         "blast_stove": ("veilmatics:blast_stove", 2),
+        "hoist_frame": ("veilmatics:hoist_frame", 2), "return_tray": ("veilmatics:return_tray", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "prism_selector": ("veilmatics:prism_selector", 1),
@@ -1224,6 +1230,8 @@ def check_recipes(client_files):
         "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,
                                "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
         "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),
+        "cistern": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 2,
+                             "minecraft:glass": 2, "veilmatics:silica_plate": 1}),
         "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
         "spill_weir": Counter({"veilmatics:fluid_pipe": 3, "minecraft:copper_ingot": 1,
                                 "veilmatics:iron_plate": 2, "minecraft:iron_trapdoor": 1}),
@@ -1308,6 +1316,12 @@ def check_recipes(client_files):
         "resonant_flux": Counter(("veilmatics:arcane_chip", "veilmatics:steel_plate")),
         "pointed_dripstone_from_calcite": Counter(("veilmatics:resonant_flux", "minecraft:calcite", "minecraft:flint")),
         "scaffolding_from_shafts": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
+        "hydro_hoist": Counter({"veilmatics:steel_plate": 2, "veilmatics:precision_bearing": 1,
+                                 "veilmatics:fluid_pipe": 2, "veilmatics:machine_casing": 1,
+                                 "veilmatics:copper_strip": 2, "veilmatics:electric_motor": 1}),
+        "hoist_frame": Counter({"veilmatics:steel_plate": 4, "veilmatics:precision_bearing": 1,
+                                 "veilmatics:shaft": 1, "veilmatics:copper_strip": 1}),
+        "return_tray": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1}),
         "ore_crusher": Counter({"veilmatics:iron_plate": 2, "minecraft:flint": 2, "veilmatics:shaft": 2,
                                 "minecraft:piston": 1, "veilmatics:copper_strip": 2}),
         **{f"{metal}_ingot_from_blasting_crushed_{metal}": Counter({f"veilmatics:crushed_{metal}": 1})

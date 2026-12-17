@@ -36,6 +36,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
             case LUNAR -> MachineRecipe.text("luna.title");
             case POWER_GRID -> MachineRecipe.text("grid.title");
             case INTERLOCK -> MachineRecipe.text("interlock.title");
+            case KITTING -> MachineRecipe.text("kit.title");
             case WAREHOUSING -> MachineRecipe.text("crane.warehouse_title");
             default -> new ItemStack(machine.blockItem()).getHoverName();
         };
@@ -49,7 +50,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
             case ELECTROLYSIS, ASSEMBLY, INTERLOCK, POWER_GRID -> ProcessDesk.CURRENT;
             case WASHING, PUMPING, CRYSTALLIZING, CONDENSING -> ProcessDesk.WATER;
             case ALLOYING, BLAST, LAVA_BUCKETING, STEAM_POWER, THERMAL -> ProcessDesk.FORGE;
-            case PRESS, ROLLING, MINING, CONVEYING, WAREHOUSING -> ProcessDesk.MILL;
+            case PRESS, ROLLING, MINING, CONVEYING, KITTING, WAREHOUSING -> ProcessDesk.MILL;
             case INFUSION, RESONANCE, CELL_POWER, LUNAR -> ProcessDesk.MOON;
         };
     }

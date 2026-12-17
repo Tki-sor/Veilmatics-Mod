@@ -448,6 +448,22 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         return Math.min(observation.lode().grade(), observation.remaining());
     }
 
+    static int washSource(ServerLevel level, BlockPos head) {
+        if (!available(level, head) || !level.isAreaLoaded(head, 1)) return HydroHoistBlock.UNLOADED;
+        var state = level.getBlockState(head);
+        if (!(state.getBlock() instanceof PoweredMineBlock)) return HydroHoistBlock.DISCONNECTED;
+        if (level.dimension() != Level.OVERWORLD) return HydroHoistBlock.NO_VEIN;
+        var bore = activeBore(head, state);
+        var fault = state.getValue(REAR_BORE) ? rearFault(level, head, bore) : columnFault(level, head, false);
+        if (fault != null) return fault == Idle.UNLOADED ? HydroHoistBlock.UNLOADED : HydroHoistBlock.DISCONNECTED;
+        if (level.hasNeighborSignal(head)) return HydroHoistBlock.STOPPED;
+        return switch (DeepLodes.at(level.getSeed(), bore.getX(), bore.getZ()).material()) {
+            case IRON -> HydroHoistBlock.IRON;
+            case COPPER -> HydroHoistBlock.COPPER;
+            case NONE -> HydroHoistBlock.NO_VEIN;
+        };
+    }
+
     private static @Nullable Item rawOre(DeepLodes lode) {
         return switch (lode.material()) {
             case IRON -> Items.RAW_IRON;

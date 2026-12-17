@@ -38,6 +38,8 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         this.wash = wash;
     }
 
+    final int ratedWatts() { return (int) io.github.tki_sor.veilmatics.simulation.Electrical.watts(work, cycle); }
+
     public static final int PAID = 4;
 
     record Cuts(int program, Item product, int count, @Nullable Item residue, int residueCount) {}

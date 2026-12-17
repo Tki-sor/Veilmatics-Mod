@@ -162,7 +162,7 @@ final class FluidLine {
     }
 
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
-        if (state.getBlock() instanceof RiserGlassBlock) return;
+        if (FluidPipeBlock.sealed(state.getBlock())) return;
         var ports = MachinePorts.resolve(level, pos, state);
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock)
                 && ports.side(Role.PRODUCT) == side) waterRoot = true;

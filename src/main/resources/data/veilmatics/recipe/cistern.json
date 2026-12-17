@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "F": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "Q": "veilmatics:silica_plate"
+  },
+  "pattern": [
+    "PFP",
+    "GQG",
+    "PFP"
+  ],
+  "result": {
+    "id": "veilmatics:cistern",
+    "count": 1
+  }
+}

@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.Stage;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.Expansion;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
@@ -151,10 +152,16 @@ final class ExhaustBank {
         return watts;
     }
 
-    int demandW(ServerLevel level) {
-        int watts = hub == null ? 0 : PowerCircuit.requestedW(level, hub);
-        for (var head : heads) watts += PowerCircuit.requestedW(level, head);
-        return watts;
+    PowerWindow.Station meter(ServerLevel level, @Nullable TurbineSurvey meters) {
+        var station = PowerCircuit.meter(level);
+        if (hub != null) station.include(hub.asLong());
+        heads.sort(null);
+        for (int i = 0; i < heads.size(); i++) {
+            var head = heads.get(i);
+            station.include(head.asLong());
+            if (meters != null) meters.sample(level, i, head);
+        }
+        return station;
     }
 
     int grossNameplate() {

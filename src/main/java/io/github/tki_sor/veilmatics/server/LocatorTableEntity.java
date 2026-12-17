@@ -103,7 +103,7 @@ public final class LocatorTableEntity extends AssemblyBed {
                 && loc.output(server) == in.getOpposite() ? loc : null;
     }
 
-    private @Nullable JigTableEntity mate(ServerLevel server) {
+    @Nullable JigTableEntity mate(ServerLevel server) {
         var pos = worldPosition.relative(output(server));
         return server.hasChunkAt(pos) && server.getBlockEntity(pos) instanceof JigTableEntity jig && jig.active(server)
                 && aheadOf(server, jig) == this ? jig : null;

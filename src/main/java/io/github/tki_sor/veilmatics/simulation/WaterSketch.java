@@ -28,7 +28,8 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
     public record Node(int slot, Kind kind, int rest, int shift, int rating, int floor, int area) {
         public Node {
             if (slot < 0 || slot >= ModuleSpan.CELLS || (rest & ~63) != 0 || (shift & ~63) != 0
-                    || (kind != Kind.VALVE && shift != rest) || rating < 0 || rating > 120_000
+                    || (kind != Kind.VALVE && shift != rest) || rating < 0
+                    || rating > (kind.store() ? CisternBalance.MAX_MB : 120_000)
                     || floor < 0 || floor > rating || area < 0 || area > RainDeck.AREA
                     || (!kind.store() && (area != 0 || floor != 0)))
                 throw new IllegalArgumentException("Unsupported water fitting");
