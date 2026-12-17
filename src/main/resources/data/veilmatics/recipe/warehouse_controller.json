@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "G": "veilmatics:steel_gear",
+    "C": "veilmatics:control_circuit",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    "SGS",
+    "CMC",
+    "SGS"
+  ],
+  "result": {
+    "id": "veilmatics:warehouse_controller",
+    "count": 1
+  }
+}

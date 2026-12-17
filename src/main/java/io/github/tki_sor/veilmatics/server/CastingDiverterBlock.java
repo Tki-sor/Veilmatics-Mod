@@ -62,7 +62,7 @@ public final class CastingDiverterBlock extends Block implements PowerProbeItem.
         var level = context.getLevel();
         if (side.getAxis().isHorizontal()) {
             var base = PowerCableBlock.loaded(level, pos.relative(side.getOpposite()));
-            if (base != null && base.getBlock() instanceof BlastFoundryBlock) out = side;
+            if (base != null && (base.getBlock() instanceof BlastFoundryBlock || base.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TAP.get()))) out = side;
             if (base != null && (base.getBlock() instanceof CastingTroughBlock
                     || base.getBlock() instanceof ContinuousCasterBlock)) out = side.getOpposite();
         }
@@ -119,8 +119,10 @@ public final class CastingDiverterBlock extends Block implements PowerProbeItem.
         var furnace = PowerCableBlock.loaded(level, source);
         if (furnace == null || !level.isAreaLoaded(pos, 2))
             return Component.translatable(OutletWait.UNLOADED.label());
-        if (!(furnace.getBlock() instanceof BlastFoundryBlock)
-                || MachinePorts.resolve(level, source, furnace).side(MachinePorts.Role.PRODUCT) != out)
+        boolean ready=furnace.getBlock() instanceof BlastFoundryBlock?
+                MachinePorts.resolve(level,source,furnace).side(MachinePorts.Role.PRODUCT)==out:
+                InductionHearth.Mouth.exposed(level,source,out,false)!=null;
+        if (!ready)
             return Component.translatable(KEY + "inlet");
         boolean powered = level.hasNeighborSignal(pos);
         if (!powered) {

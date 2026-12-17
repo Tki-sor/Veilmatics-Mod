@@ -15,7 +15,9 @@ record FoundryLaunder(BlockPos tap, Direction face, Direction inlet, ProcessBuff
     static @Nullable FoundryLaunder connect(ServerLevel level,BlockPos tap,Direction face) {
         var first=tap.relative(face);
         var state=PowerCableBlock.loaded(level,first);
-        if(state==null||!(state.getBlock() instanceof CastingTroughBlock))return null;
+        boolean gate=state!=null&&state.getBlock() instanceof CastingDiverterBlock;
+        if(state==null||!(state.getBlock() instanceof CastingTroughBlock)&&!gate
+                ||gate&&state.getValue(CastingTroughBlock.FACING)!=face)return null;
         var route=CastingTroughBlock.trace(level,first,face.getOpposite(),null);
         if(route.failure()!=null||!ComparatorOutput.canNotify(level,route.end()))return null;
         var basin=ProcessBuffer.get(level,route.end(),false);
@@ -25,6 +27,12 @@ record FoundryLaunder(BlockPos tap, Direction face, Direction inlet, ProcessBuff
     }
 
     boolean accepts(ServerLevel level,Item item,int count,ElectricWorkshopBlock.Batch shadow) {
+        var first=tap.relative(face);
+        if(level.getBlockState(first).getBlock() instanceof CastingDiverterBlock && level.hasNeighborSignal(first))return false;
+        return hasRoom(level,item,count,shadow);
+    }
+
+    boolean hasRoom(ServerLevel level,Item item,int count,ElectricWorkshopBlock.Batch shadow) {
         if(item!=Items.IRON_INGOT&&item!=Items.COPPER_INGOT || count<=0
                 ||WorkshopHatch.admission(level,receiver,inlet,item.getDefaultInstance(),false)!=WorkshopHatch.Admission.OPEN)return false;
         var previous=tray.getItem(0);

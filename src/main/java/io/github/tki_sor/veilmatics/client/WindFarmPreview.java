@@ -20,14 +20,34 @@ final class WindFarmPreview {
     private record Cell(BlockPos p, BlockState state, boolean rotor, boolean wide) {}
     private final List<Cell> cells;
     private final int center;
+    private final io.github.tki_sor.veilmatics.simulation.SailPlan pattern;
 
-    WindFarmPreview(boolean large) {
-        center = large ? 2 : 1;
+    WindFarmPreview(boolean large){this(large,0);}
+    WindFarmPreview(boolean large,int sail) {
+        center = large || sail!=0 ? 2 : 1;
         var pieces = new LinkedHashMap<BlockPos,BlockState>();
         var cabinet=ContentRegistry.WIND_FOOT.get().defaultBlockState();
         var girder=ContentRegistry.WIND_MAST.get().defaultBlockState();
         var head=ContentRegistry.RIDGE_TURBINE.get().defaultBlockState().setValue(RidgeTurbineBlock.FACING,Direction.EAST);
         var broad=ContentRegistry.FOLDWING_TURBINE.get().defaultBlockState().setValue(RidgeTurbineBlock.FACING,Direction.EAST);
+        if(sail!=0){
+            var hub=new BlockPos(2,3,2);var rear=Direction.EAST;
+            pieces.put(new BlockPos(3,0,2),cabinet);
+            for(int y=1;y<=3;y++)pieces.put(new BlockPos(3,y,2),girder);
+            pieces.put(hub,ContentRegistry.SAIL_BEARING.get().defaultBlockState().setValue(RidgeTurbineBlock.FACING,rear));
+            long cloth=0,metal=0,weights=0;
+            int[][] panels=sail==1?new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0}}:
+                sail==3?new int[][]{{1,0,0},{-1,0,0},{2,0,0},{-2,0,0},{3,0,0},{-3,0,0},{2,1,1},{-1,-1,2},{-3,-1,2}}:
+                new int[][]{{1,0,0},{-1,0,0},{2,0,0},{-2,0,0},{2,1,1},{-2,-1,1}};
+            for(var t:panels){
+                var pos=hub.relative(rear.getClockWise(),t[0]).above(t[1]);
+                var block=t[2]==2?ContentRegistry.ROTOR_WEIGHT:t[2]==1?ContentRegistry.COPPER_VANE:ContentRegistry.CANVAS_VANE;
+                pieces.put(pos,block.get().defaultBlockState().setValue(RidgeTurbineBlock.FACING,rear));
+                long bit=io.github.tki_sor.veilmatics.simulation.SailPlan.bit(t[0],t[1]);if(t[2]==2)weights|=bit;else if(t[2]==1)metal|=bit;else cloth|=bit;
+            }
+            pattern=new io.github.tki_sor.veilmatics.simulation.SailPlan(cloth,metal,weights,0);
+        }else{
+            pattern=null;
         pieces.put(BlockPos.ZERO,cabinet);
         for(var p:List.of(new BlockPos(0,1,0),new BlockPos(1,1,0),new BlockPos(2,1,0),
                 new BlockPos(0,0,1),new BlockPos(0,0,2)))pieces.put(p,girder);
@@ -37,6 +57,7 @@ final class WindFarmPreview {
                     new BlockPos(3,0,3),new BlockPos(4,0,3),new BlockPos(4,0,4),new BlockPos(4,1,4),
                     new BlockPos(4,2,4),new BlockPos(4,3,4)))pieces.put(p,girder);
             pieces.put(new BlockPos(4,4,4),broad);
+        }
         }
         var built=new ArrayList<Cell>();
         pieces.forEach((pos,raw)->{
@@ -55,7 +76,7 @@ final class WindFarmPreview {
             if(!cell.rotor)continue;
             var rotor=new HydroKinetics.State();
             rotor.show=rotor.wind=rotor.live=rotor.close=true;
-            rotor.wide=cell.wide;
+            rotor.wide=cell.wide;rotor.builtSail=pattern!=null;if(pattern!=null)rotor.sail=pattern;
             rotor.yaw=-90;
             rotor.lightCoords=LightCoordsUtil.FULL_BRIGHT;
             rotor.turns=WorkshopMotion.reduced()?.13f:(tick/(cell.wide?80f:40f))%1;

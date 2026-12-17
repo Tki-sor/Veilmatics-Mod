@@ -27,6 +27,51 @@ final class SailRotor {
 
     private SailRotor() {}
 
+    /// Installed ribs meet at shared edges; the skin is pitched along its
+    /// radius, with one cloth deck or three individual copper shutters.
+    static void assembled(PoseStack.Pose pose,VertexConsumer sink,HydroKinetics.State state){
+        var plan=state.sail;int light=state.lightCoords;
+        double th=state.turns*Math.TAU,c=Math.cos(th),s=Math.sin(th);
+        var eye=new SolidView(state.eye.x()*c+state.eye.y()*s,state.eye.y()*c-state.eye.x()*s,state.eye.z());
+        box(pose,sink,light,eye,-1.3f,-1.3f,5,1.3f,1.3f,16,BAND,BEARING);
+        box(pose,sink,light,eye,-3,-3,14.5f,3,3,17.4f,BEARING,BAND);
+        long cells=plan.cells();
+        for(long rest=cells;rest!=0;rest&=rest-1){
+            int i=Long.numberOfTrailingZeros(rest),x=i%7-3,y=i/7-3;float a=x*16,b=y*16;
+            boolean metal=(plan.louvers()&(1L<<i))!=0;
+            boolean radial=Math.abs(x)>Math.abs(y);
+            // A two-pixel spar reaches into each neighbour, rather than
+            // leaving isolated floating sheets at the corners of a bent sail.
+            for(int j=0;j<4;j++){
+                int dx=(j==0?1:j==1?-1:0),dy=(j==2?1:j==3?-1:0);int nx=x+dx,ny=y+dy;
+                if((nx!=0||ny!=0)&&(cells&io.github.tki_sor.veilmatics.simulation.SailPlan.bit(nx,ny))==0)continue;
+                float a2=a+dx*(nx==0&&ny==0?16:8),b2=b+dy*(nx==0&&ny==0?16:8);
+                box(pose,sink,light,eye,Math.min(a,a2)-.65f,Math.min(b,b2)-.65f,14,Math.max(a,a2)+.65f,Math.max(b,b2)+.65f,15.4f,BEARING,ROOT);
+            }
+            if((plan.trim()&(1L<<i))!=0){
+                box(pose,sink,light,eye,a-2.7f,b-2.7f,14.6f,a+2.7f,b+2.7f,17.6f,BEARING,BEARING);
+                box(pose,sink,light,eye,a-1.1f,b-1.1f,17.6f,a+1.1f,b+1.1f,18.2f,BAND,ROOT);
+                continue;
+            }
+            var tint=metal?OCHRE:MIDDLE;
+            if(state.far){
+                box(pose,sink,light,eye,a-6.8f,b-6.8f,15.5f,a+6.8f,b+6.8f,17,metal?BAND:EDGE,tint);
+            }else if(metal){
+                for(int j=0;j<3;j++){
+                    float inset=-6.7f+4.9f*j,z=15.6f+.45f*j;
+                    float x0=radial?a-6.8f:a+inset,y0=radial?b+inset:b-6.8f;
+                    box(pose,sink,light,eye,x0,y0,z,radial?a+6.8f:x0+3.9f,radial?y0+3.9f:b+6.8f,z+.65f,ROOT,OCHRE);
+                }
+            }else{
+                box(pose,sink,light,eye,a-6.9f,b-6.9f,15.5f,a+6.9f,b+6.9f,16.2f,EDGE,MIDDLE);
+                // A translucent-looking broad weave is from the established
+                // ivory atlas, bordered only on the leading edge.
+                if(radial)box(pose,sink,light,eye,a-7,b-7,15.3f,a+7,b-5.9f,16.7f,BAND,ROOT);
+                else box(pose,sink,light,eye,a-7,b-7,15.3f,a-5.9f,b+7,16.7f,BAND,ROOT);
+            }
+        }
+    }
+
     static void draw(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State state) {
         int light = state.lightCoords;
         float reach = state.extension * 5.75f;

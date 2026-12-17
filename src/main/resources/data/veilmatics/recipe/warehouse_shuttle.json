@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "M": "veilmatics:steel_gear",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "PBP",
+    "SMS",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:warehouse_shuttle",
+    "count": 1
+  }
+}

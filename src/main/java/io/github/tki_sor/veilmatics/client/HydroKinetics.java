@@ -73,6 +73,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     public static final class State extends BlockEntityRenderState {
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean wide, jaw, reflux;
+        boolean builtSail;
+        io.github.tki_sor.veilmatics.simulation.SailPlan sail=io.github.tki_sor.veilmatics.simulation.SailPlan.EMPTY;
         boolean resonator, rearStop;
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
@@ -106,6 +108,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             var back=entity.getBlockState().getValue(AlternatorBlock.FACING).getOpposite();
             return cell.expandTowards(back.getStepX()*AlternatorBlock.MAX_DRUMS,0,back.getStepZ()*AlternatorBlock.MAX_DRUMS).inflate(1);
         }
+        if(entity instanceof RidgeDrive b&&entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.SailBearingBlock)return cell.inflate(b.radius()+1);
         if (entity instanceof RollStandBlock.Spindle) return cell.expandTowards(0, -.625, 0);
         return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
     }
@@ -267,12 +270,14 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             Direction front = block.getValue(RidgeTurbineBlock.FACING);
             state.yaw = yaw(front);
             state.wide = RidgeTurbineBlock.wide(block);
-            if (state.wide) {
+            state.builtSail=block.getBlock() instanceof io.github.tki_sor.veilmatics.server.SailBearingBlock;
+            if(state.builtSail)state.sail=hub.profile();
+            if (state.wide || state.builtSail) {
                 var eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
                         camera.z - pos.getZ() - .5, front.getStepX(), front.getStepZ());
                 state.eye = new SolidView(eye.x() - 8, eye.y() - 8, eye.z() - 8);
                 state.extension = hub.rotor().extension(now, partial);
-                if (state.extension > 0 && (pos.getY() >= WorkshopCutaway.ceiling()
+                if (state.wide && state.extension > 0 && (pos.getY() >= WorkshopCutaway.ceiling()
                         || !RidgeTurbineBlock.airGap(world, pos, front))) state.extension = 0;
             }
             state.turns = hub.rotor().turns(now, partial);
@@ -408,6 +413,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (state.starter) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(FlywheelWorks.SHEET),
                     (p, sink) -> FlywheelWorks.draw(p, sink, state));
+        } else if (state.wind && state.builtSail) {
+            poses.last().rotateDegrees(Axis.ZP,360*state.turns);
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(SailRotor.SHEET),(p,sink)->SailRotor.assembled(p,sink,state));
         } else if (state.wind && state.wide) {
             poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(SailRotor.SHEET),

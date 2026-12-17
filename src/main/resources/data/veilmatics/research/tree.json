@@ -372,7 +372,11 @@
         "steam_condenser",
         "condenser_receiver",
         "condenser_fins",
-        "condenser_drain"
+        "condenser_drain",
+        "steam_reservoir",
+        "steam_vessel",
+        "steam_receiver",
+        "steam_header"
       ]
     },
     {
@@ -643,7 +647,7 @@
       "cost": {"motor_coil": 1, "steel_plate": 1},
       "cycles": 3,
       "preview": "wind_foot",
-      "unlocks": ["wind_foot", "wind_mast"]
+      "unlocks": ["wind_foot", "wind_mast", "sail_bearing", "canvas_vane", "copper_vane", "rotor_weight"]
     },
     {
       "id": "capacitor_storage",
@@ -836,6 +840,10 @@
       },
       "cycles": 3,
       "unlocks": [
+        "warehouse_controller",
+        "warehouse_bay",
+        "warehouse_port",
+        "warehouse_shuttle",
         "restock_gauge",
         "wayside_loader",
         "empty_canister",

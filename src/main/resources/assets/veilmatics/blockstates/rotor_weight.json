@@ -1,0 +1,82 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight_item"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight_item",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight_item",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotor_weight_item",
+        "y": 270
+      }
+    }
+  ]
+}

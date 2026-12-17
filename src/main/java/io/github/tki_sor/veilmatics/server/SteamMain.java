@@ -83,6 +83,9 @@ public final class SteamMain {
 
         private Admission reserve(ServerLevel level, boolean commit) {
             if (phase==Phase.STORED) {
+                var state=PowerCableBlock.loaded(level,pos);
+                if (state!=null && state.getBlock() instanceof SteamReservoirBlock.Port)
+                    return SteamGallery.offer(level,pos,output,commit);
                 boolean wet=commit && SteamDrumBlock.reserve(level,pos).canCondense();
                 return Admission.of(SteamDrumBlock.discharge(level,pos,output,commit),wet);
             }
@@ -119,6 +122,9 @@ public final class SteamMain {
             return new Feed(first,output,0,SteamDuctBlock.socket(level,first,block,output)
                     ? check(level,first,block,output) : Phase.BACKWARDS);
         }
+        if (block.getBlock() instanceof SteamReservoirBlock.Port port && !port.intake)
+            return new Feed(first,output,0,SteamGallery.offer(level,first,output,false)!=Admission.NONE
+                    ? Phase.STORED : Phase.EMPTY);
         if (!SteamDuctBlock.fits(block,output) && !Conduits.is(block))
             return new Feed(first,output,0,block.getBlock() instanceof SteamDuctBlock ? Phase.SHUT : Phase.DETACHED);
         var main = new SteamMain();
@@ -190,6 +196,20 @@ public final class SteamMain {
             secondary = spare;
             best = new Feed(pos, side.getOpposite(), SteamCourse.extend(hop.path(), side.ordinal()),
                     Phase.STORED, routed ? hop : null);
+        }
+    }
+
+    private void gallery(ServerLevel level,BlockPos pos,Hop hop,Direction upstream) {
+        sources++;
+        var output=upstream.getOpposite();
+        if (SteamGallery.offer(level,pos,output,false)==Admission.NONE) {
+            if (best==null && reason==Phase.DETACHED) reason=Phase.EMPTY;
+            return;
+        }
+        ready++;
+        if (best==null || !best.ready() || !finish && best.phase()!=Phase.STORED) {
+            best=new Feed(pos,output,SteamCourse.extend(hop.path(),upstream.ordinal()),Phase.STORED,routed?hop:null);
+            secondary=false;
         }
     }
 
@@ -281,6 +301,9 @@ public final class SteamMain {
                     if (!countAll && finish) return;
                 } else if (!downstream && !charging && next.getBlock() instanceof SteamDrumBlock) {
                     reserve(level, pos, hop, side);
+                } else if (next.getBlock() instanceof SteamReservoirBlock.Port port) {
+                    if (!downstream && !charging && !port.intake) gallery(level,pos,hop,side);
+                    else if (port.intake) uses++;
                 } else if (next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
                     uses++;
                 }

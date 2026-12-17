@@ -126,7 +126,8 @@ public record KitOrder(Item item, int target, int tool) {
             // Later facilities append without displacing any encoded legacy order.
             SWITCHBOARD_ITEM, INCOMING_FEEDER_ITEM, STORAGE_BAY_ITEM,
             BUS_WINDING_ITEM, OUTGOING_FEEDER_ITEM, MACHINING_DRIVE_ITEM,
-            FOUNDRY_TUYERE_ITEM);
+            FOUNDRY_TUYERE_ITEM,
+            SAIL_BEARING_ITEM, CANVAS_VANE_ITEM, COPPER_VANE_ITEM, ROTOR_WEIGHT_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to

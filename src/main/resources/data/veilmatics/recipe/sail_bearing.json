@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SFS",
+    " I "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "F": "veilmatics:wind_mast",
+    "I": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:sail_bearing",
+    "count": 1
+  }
+}

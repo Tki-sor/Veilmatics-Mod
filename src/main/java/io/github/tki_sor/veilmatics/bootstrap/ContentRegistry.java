@@ -134,15 +134,22 @@ import io.github.tki_sor.veilmatics.server.RotorTakeoffBlock;
 import io.github.tki_sor.veilmatics.server.WindMastBlock;
 import io.github.tki_sor.veilmatics.server.SwitchyardBlock;
 import io.github.tki_sor.veilmatics.server.WindFootBlock;
+import io.github.tki_sor.veilmatics.server.WindSailBlock;
+import io.github.tki_sor.veilmatics.server.SailBearingBlock;
 import io.github.tki_sor.veilmatics.server.StripPayoffBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.WaterworksBlock;
+import io.github.tki_sor.veilmatics.server.WarehouseBlock;
+import io.github.tki_sor.veilmatics.server.WarehouseStock;
+import io.github.tki_sor.veilmatics.server.WarehouseGate;
 import io.github.tki_sor.veilmatics.server.CondenserBody;
 import io.github.tki_sor.veilmatics.server.SteamCondenserBlock;
 import io.github.tki_sor.veilmatics.server.GlassworksBlock;
 import io.github.tki_sor.veilmatics.server.GlassworksEntity;
+import io.github.tki_sor.veilmatics.server.SteamReservoirBlock;
+import io.github.tki_sor.veilmatics.server.SteamGallery;
 import io.github.tki_sor.veilmatics.server.WaterworksEntity;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
@@ -586,6 +593,14 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> OUTGOING_FEEDER_ITEM = ITEMS.registerSimpleBlockItem(OUTGOING_FEEDER);
     public static final DeferredBlock<WindMastBlock> WIND_MAST = BLOCKS.registerBlock("wind_mast", WindMastBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WIND_MAST_ITEM = ITEMS.registerSimpleBlockItem(WIND_MAST);
+    public static final DeferredBlock<SailBearingBlock> SAIL_BEARING=BLOCKS.registerBlock("sail_bearing",SailBearingBlock::new,p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SAIL_BEARING_ITEM=ITEMS.registerSimpleBlockItem(SAIL_BEARING);
+    public static final DeferredBlock<WindSailBlock> CANVAS_VANE=BLOCKS.registerBlock("canvas_vane",p -> new WindSailBlock(p,false),p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CANVAS_VANE_ITEM=ITEMS.registerSimpleBlockItem(CANVAS_VANE);
+    public static final DeferredBlock<WindSailBlock> COPPER_VANE=BLOCKS.registerBlock("copper_vane",p -> new WindSailBlock(p,true),p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> COPPER_VANE_ITEM=ITEMS.registerSimpleBlockItem(COPPER_VANE);
+    public static final DeferredBlock<WindSailBlock> ROTOR_WEIGHT=BLOCKS.registerBlock("rotor_weight",p->new WindSailBlock(p,false,true),p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROTOR_WEIGHT_ITEM=ITEMS.registerSimpleBlockItem(ROTOR_WEIGHT);
     public static final DeferredBlock<WindFootBlock> WIND_FOOT = BLOCKS.registerBlock("wind_foot", WindFootBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WIND_FOOT_ITEM = ITEMS.registerSimpleBlockItem(WIND_FOOT);
     public static final DeferredBlock<RotorTakeoffBlock> ROTOR_TAKEOFF = BLOCKS.registerBlock("rotor_takeoff", RotorTakeoffBlock::new, p -> machine(p).noOcclusion());
@@ -847,6 +862,9 @@ public final class ContentRegistry {
             "return_casing", ReturnCasingBlock::new, p -> machine(p).noOcclusion().dynamicShape());
     public static final DeferredItem<BlockItem> RETURN_CASING_ITEM = ITEMS.registerSimpleBlockItem(RETURN_CASING);
 
+    public static final DeferredBlock<io.github.tki_sor.veilmatics.server.IsolationFrameBlock> ISOLATION_FRAME = BLOCKS.registerBlock(
+            "isolation_frame", io.github.tki_sor.veilmatics.server.IsolationFrameBlock::new,p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ISOLATION_FRAME_ITEM = ITEMS.registerSimpleBlockItem(ISOLATION_FRAME);
     public static final DeferredBlock<VoxelPlantBlock> PLANT_FRAME = BLOCKS.registerBlock(
             "plant_frame", VoxelPlantBlock::frame, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PLANT_FRAME_ITEM = ITEMS.registerSimpleBlockItem(PLANT_FRAME);
@@ -899,9 +917,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
                     SWITCHBOARD.get(), STORAGE_BAY.get(), FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), REFLUX_STILL.get(), SHAFT_ALTERNATOR.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
-                    FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
+                    FOLDWING_TURBINE.get(), SAIL_BEARING.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
-                    MOON_RESONATOR.get(), CAPACITOR_TAP.get()));
+                    MOON_RESONATOR.get(), CAPACITOR_TAP.get(), ContentRegistry.WAREHOUSE_CONTROLLER.get()));
 
     public static final DeferredBlock<FinBankBlock> FIN_BANK = BLOCKS.registerBlock(
             "fin_bank", FinBankBlock::new, p -> machine(p).noOcclusion());
@@ -1369,6 +1387,23 @@ public final class ContentRegistry {
     public static final DeferredBlock<GlassworksBlock.Mouth> GLASSWORKS_MOUTH=BLOCKS.registerBlock("glassworks_mouth",GlassworksBlock.Mouth::new,p->machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GLASSWORKS_MOUTH_ITEM=ITEMS.registerSimpleBlockItem(GLASSWORKS_MOUTH);
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GlassworksEntity>> GLASSWORKS_STORE=ENTITIES.register("glassworks_store",()->new BlockEntityType<>(GlassworksEntity::new,GLASSWORKS_CORE.get()));
+    public static final DeferredBlock<WarehouseBlock.Controller> WAREHOUSE_CONTROLLER = BLOCKS.registerBlock(
+            "warehouse_controller", WarehouseBlock.Controller::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WAREHOUSE_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(WAREHOUSE_CONTROLLER);
+    public static final DeferredBlock<WarehouseBlock.Bay> WAREHOUSE_BAY = BLOCKS.registerBlock(
+            "warehouse_bay", WarehouseBlock.Bay::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WAREHOUSE_BAY_ITEM = ITEMS.registerSimpleBlockItem(WAREHOUSE_BAY);
+    public static final DeferredBlock<WarehouseBlock.Port> WAREHOUSE_PORT = BLOCKS.registerBlock(
+            "warehouse_port", WarehouseBlock.Port::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WAREHOUSE_PORT_ITEM = ITEMS.registerSimpleBlockItem(WAREHOUSE_PORT);
+    public static final DeferredBlock<WarehouseBlock> WAREHOUSE_SHUTTLE = BLOCKS.registerBlock(
+            "warehouse_shuttle", p -> new WarehouseBlock(p,"shuttle",false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WAREHOUSE_SHUTTLE_ITEM = ITEMS.registerSimpleBlockItem(WAREHOUSE_SHUTTLE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WarehouseStock>> WAREHOUSE_STOCK =
+            ENTITIES.register("warehouse_stock", () -> new BlockEntityType<>(WarehouseStock::new,WAREHOUSE_BAY.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WarehouseGate>> WAREHOUSE_GATE =
+            ENTITIES.register("warehouse_gate", () -> new BlockEntityType<>(WarehouseGate::new,WAREHOUSE_PORT.get()));
+
     public static final DeferredBlock<WaterworksBlock.Core> WATERWORKS_CORE = BLOCKS.registerBlock(
             "waterworks_core", WaterworksBlock.Core::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WATERWORKS_CORE_ITEM = ITEMS.registerSimpleBlockItem(WATERWORKS_CORE);
@@ -1400,6 +1435,21 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CONDENSER_DRAIN_ITEM = ITEMS.registerSimpleBlockItem(CONDENSER_DRAIN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CondenserBody>> CONDENSER_BODY =
             ENTITIES.register("condenser_body", () -> new BlockEntityType<>(CondenserBody::new,CONDENSER_CORE.get()));
+    public static final DeferredBlock<SteamReservoirBlock.Core> STEAM_RESERVOIR = BLOCKS.registerBlock(
+            "steam_reservoir", SteamReservoirBlock.Core::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_RESERVOIR_ITEM = ITEMS.registerSimpleBlockItem(STEAM_RESERVOIR);
+    public static final DeferredBlock<SteamReservoirBlock.Pod> STEAM_VESSEL = BLOCKS.registerBlock(
+            "steam_vessel", SteamReservoirBlock.Pod::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_VESSEL_ITEM = ITEMS.registerSimpleBlockItem(STEAM_VESSEL);
+    public static final DeferredBlock<SteamReservoirBlock.Port> STEAM_RECEIVER = BLOCKS.registerBlock(
+            "steam_receiver", p -> new SteamReservoirBlock.Port(p,true), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_RECEIVER);
+    public static final DeferredBlock<SteamReservoirBlock.Port> STEAM_HEADER = BLOCKS.registerBlock(
+            "steam_header", p -> new SteamReservoirBlock.Port(p,false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_HEADER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_HEADER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SteamGallery>> STEAM_GALLERY =
+            ENTITIES.register("steam_gallery", () -> new BlockEntityType<>(SteamGallery::new,
+                    STEAM_RESERVOIR.get(),STEAM_VESSEL.get()));
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);

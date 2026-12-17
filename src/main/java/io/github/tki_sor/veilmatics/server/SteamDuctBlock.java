@@ -45,6 +45,8 @@ public final class SteamDuctBlock extends PipeBlock implements PowerProbeItem.Lo
     static boolean socket(Level world, BlockPos pos, BlockState state, Direction face) {
         if (Conduits.is(state)) return LoomLinks.entry(Conduits.at(world, pos), LoomPart.Kind.STEAM, face) > 0;
         if (state.getBlock() instanceof SteamDuctBlock) return true;
+        if (state.getBlock() instanceof SteamReservoirBlock.Port)
+            return state.getValue(SteamReservoirBlock.Port.FACING)==face;
         if (state.getBlock() instanceof SteamGeneratorBlock)
             return MachinePorts.resolved(world,pos,Role.POWER_OUT,state.getValue(SteamGeneratorBlock.FACING)) == face;
         if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamDrumBlock

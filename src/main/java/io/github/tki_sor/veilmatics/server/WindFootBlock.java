@@ -39,7 +39,7 @@ public final class WindFootBlock extends VoxelPlantBlock implements PowerProbeIt
     @Override protected boolean accepts(VoxelPlant.Snapshot shape) {
         if(shape.count("girder")==0)return false;
         for(var part:shape.parts().values()) if(part.state().getBlock() instanceof RidgeTurbineBlock
-                && WindFarm.structural(shape.parts().get(part.pos().below())))return true;
+                && WindFarm.supported(shape,part.pos()))return true;
         return false;
     }
     static boolean outlet(ServerLevel l,BlockPos p,BlockState s,Direction face) {

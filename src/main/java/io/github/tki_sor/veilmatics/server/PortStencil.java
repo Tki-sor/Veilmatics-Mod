@@ -31,6 +31,7 @@ public enum PortStencil {
     SWITCHBOARD("switchboard",port(POWER,NORTH)),
     OUTGOING("outgoing_feeder",port(POWER_OUT,NORTH)),
     WIND_FOOT("wind_foot", port(POWER_OUT,NORTH)),
+    SAIL_HUB("sail_bearing",port(POWER_OUT,NORTH)),
     RIDGE("ridge_turbine", port(POWER_OUT,NORTH)),
     ACCUMULATOR("power_accumulator", port(POWER_OUT,NORTH), port(POWER,SOUTH)),
     MOON("moon_cell_generator", port(FUEL,UP), port(CELL,SOUTH), port(POWER_OUT,NORTH)),

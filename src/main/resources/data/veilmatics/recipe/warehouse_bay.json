@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "minecraft:barrel",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    "ISI",
+    "BB ",
+    "ISI"
+  ],
+  "result": {
+    "id": "veilmatics:warehouse_bay",
+    "count": 1
+  }
+}

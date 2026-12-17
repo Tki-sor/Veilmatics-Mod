@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "G": "veilmatics:steel_gear",
+    "B": "veilmatics:belt"
+  },
+  "pattern": [
+    " I ",
+    "GBG",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:warehouse_port",
+    "count": 1
+  }
+}

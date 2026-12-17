@@ -753,6 +753,18 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         return true;
     }
 
+    boolean receiveWarehouse(ServerLevel level,WarehouseGate gate,Direction output,ItemStack one,boolean commit){
+        var mouth=gate.getBlockPos();
+        if(one.getCount()!=1 || !mouth.relative(output).equals(worldPosition)
+                || WarehouseDispatch.mouth(level,gate,output,true)==null)return false;
+        if(output.getAxis().isHorizontal())return receivePick(level,mouth,output,one,commit);
+        if(output!=Direction.DOWN || !flatBelt() || !cargo.isEmpty() || getLevel()!=level
+                || !available(level,worldPosition)||present(level,worldPosition)!=this
+                || loadStatus(level)!=Handoff.ACCEPTED || !ComparatorOutput.canNotify(level,worldPosition))return false;
+        if(commit){cargo=one;entrySide=Direction.UP;publish(level);}
+        return true;
+    }
+
     boolean receivePick(ServerLevel level, BlockPos arm, Direction output, ItemStack one, boolean commit) {
         if (!(getBlockState().getBlock() instanceof TransportBlock.Belt) || !output.getAxis().isHorizontal()
                 || !available(level, worldPosition) || present(level, worldPosition) != this
@@ -936,6 +948,9 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             return tank.getBlockState().getBlock() instanceof InductionHearth.Mouth && sealedCargo()
                     ? WorkshopHatch.Admission.CUSTOM.phase
                     : WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
+        if(endpoint instanceof WarehouseGate gate)
+            return sealedCargo()?"port_tag":WarehouseDispatch.mouth(server,gate,output.getOpposite(),false)==null?"port_face"
+                    :!gate.allows(cargo)?"port_recipe":gate.empty()?"ready":"full";
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
             return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");
         if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))
@@ -1720,6 +1735,12 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             if (descending || !crane.receive(server, cargo)) return Handoff.REJECTED;
             cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
+        }
+        if(endpoint instanceof WarehouseGate gate){
+            if(descending||sealedCargo()||!gate.admits(server,output.getOpposite(),cargo,false))return Handoff.REJECTED;
+            var one=cargo;cargo=ItemStack.EMPTY;
+            if(gate.admits(server,output.getOpposite(),one,true))return Handoff.ACCEPTED;
+            cargo=one;return Handoff.REJECTED;
         }
         if (endpoint instanceof ProcessBuffer buffer) {
             if (descending || cargo.getCount() != 1

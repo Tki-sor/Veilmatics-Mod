@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#body",
+    "body": "veilmatics:block/pressure_shell",
+    "rib": "veilmatics:block/pressure_rib",
+    "gauge": "veilmatics:block/pressure_glow",
+    "shade": "veilmatics:block/plant_shell_enamel"
+  },
+  "elements": [
+    {"from":[1,0,1],"to":[4,2,15],"faces":{"down":{"texture":"#shade"},"up":{"texture":"#shade"},"north":{"texture":"#shade"},"south":{"texture":"#shade"},"west":{"texture":"#shade"},"east":{"texture":"#shade"}}},
+    {"from":[12,0,1],"to":[15,2,15],"faces":{"down":{"texture":"#shade"},"up":{"texture":"#shade"},"north":{"texture":"#shade"},"south":{"texture":"#shade"},"west":{"texture":"#shade"},"east":{"texture":"#shade"}}},
+    {"from":[2,4,3],"to":[14,12,13],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[3,3,4],"to":[13,13,12],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[4,2.5,5],"to":[12,13.5,11],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[3,5,2],"to":[13,11,3],"faces":{"down":{"texture":"#shade"},"up":{"texture":"#shade"},"north":{"texture":"#shade"},"south":{"texture":"#shade"},"west":{"texture":"#shade"},"east":{"texture":"#shade"}}},
+    {"from":[3,5,13],"to":[13,11,14],"faces":{"down":{"texture":"#shade"},"up":{"texture":"#shade"},"north":{"texture":"#shade"},"south":{"texture":"#shade"},"west":{"texture":"#shade"},"east":{"texture":"#shade"}}},
+    {"from":[2,3.3,4],"to":[3.5,12.7,12],"faces":{"down":{"texture":"#rib"},"up":{"texture":"#rib"},"north":{"texture":"#rib"},"south":{"texture":"#rib"},"west":{"texture":"#rib"},"east":{"texture":"#rib"}}},
+    {"from":[12.5,3.3,4],"to":[14,12.7,12],"faces":{"down":{"texture":"#rib"},"up":{"texture":"#rib"},"north":{"texture":"#rib"},"south":{"texture":"#rib"},"west":{"texture":"#rib"},"east":{"texture":"#rib"}}}
+  ]
+}

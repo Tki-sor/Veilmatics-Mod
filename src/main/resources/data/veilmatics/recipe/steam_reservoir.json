@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:steam_drum",
+    "C": "veilmatics:copper_strip",
+    "T": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "TCT",
+    "FSF",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:steam_reservoir",
+    "count": 1
+  }
+}

@@ -390,7 +390,7 @@ final class FactoryModules implements ModuleRule {
             int joined = 0;
             for (var side : Direction.values()) {
                 var other = site.planned(site.pos().relative(side));
-                if (other != null && other.getBlock() instanceof VoxelPlantBlock) joined |= bit(side);
+                if (VoxelPlantBlock.structuralJoint(state,side,other)) joined |= bit(side);
             }
             var formed=VoxelPlantBlock.shell(state,true,joined);
             return ((VoxelPlantBlock)state.getBlock()).formSurface(formed,site.pos(),site::planned);

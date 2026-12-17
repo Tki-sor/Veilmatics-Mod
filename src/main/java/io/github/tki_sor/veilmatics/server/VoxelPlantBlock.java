@@ -51,6 +51,15 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
         return new VoxelPlantBlock(properties,null,"frame",false);
     }
 
+    /// Membership, highlights and drawing previews all use this two-sided contract.
+    /// If either occupied face is sealed, neighbouring bodies never share that edge.
+    protected boolean admitsJoint(BlockState state, Direction face) { return true; }
+
+    public static boolean structuralJoint(BlockState a, Direction face, @Nullable BlockState b) {
+        return a.getBlock() instanceof VoxelPlantBlock near && near.admitsJoint(a,face)
+                && b != null && b.getBlock() instanceof VoxelPlantBlock far && far.admitsJoint(b,face.getOpposite());
+    }
+
     public final @Nullable String family() { return family; }
     public final String role() { return role; }
     public final boolean isPlantCore() { return core; }
@@ -73,6 +82,7 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
 
     /// Called after the common structural snapshot and baked shell are applied.
     /// An intact but offline/incomplete core retains its own paid work and storage.
+    protected boolean observesPlant() {return isPlantCore();}
     protected void plantChanged(ServerLevel level, BlockPos pos, VoxelPlant.Snapshot snapshot) {}
 
     /// The local exterior or formation flag changed. Blocks with real ports can

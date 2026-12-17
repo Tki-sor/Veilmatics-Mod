@@ -36,7 +36,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 山脊单口电源。只有实际供电才安排一次冷却，不积攒空闲时间。
-public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
+public class RidgeTurbineBlock extends VoxelPlantBlock implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final boolean broad;
     private static final String STATUS = "status.veilmatics.ridge_turbine.";
@@ -69,7 +69,11 @@ public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerPro
     }
 
     public RidgeTurbineBlock(BlockBehaviour.Properties properties, boolean broad) {
-        super(properties,"wind",broad?"foldwing":"rotor",false);
+        this(properties,broad,broad?"foldwing":"rotor");
+    }
+
+    protected RidgeTurbineBlock(Properties properties,boolean broad,String role){
+        super(properties,"wind",role,false);
         this.broad = broad;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
@@ -117,7 +121,9 @@ public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerPro
         if (!(state.getBlock() instanceof RidgeTurbineBlock) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         if (phase(level, pos, state) != Phase.READY) return false;
         if (commit) {
-            level.scheduleTick(pos, state.getBlock(), Electrical.windCycleTicks(level.isRaining(), wide(state)));
+            int watts=installedWatts(level,pos,state);
+            int delay=state.getBlock() instanceof SailBearingBlock ? Math.ceilDiv(Electrical.STORAGE_STEP_J*20,Math.max(1,watts)) : Electrical.windCycleTicks(level.isRaining(),wide(state));
+            level.scheduleTick(pos,state.getBlock(),delay);
             RidgeDrive.delivered(level, pos, true);
         }
         return true;
@@ -169,12 +175,13 @@ public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerPro
     }
 
     enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING,
-        BLOCKED_SWEEP, SHARED_SWEEP, READY }
+        BLOCKED_SWEEP, SHARED_SWEEP, NO_SAILS, UNBALANCED, SPAN_LIMIT, READY }
 
     static Phase phase(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) return Phase.COOLING;
         if (!level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
+        if(state.getBlock() instanceof SailBearingBlock)return SailBearingBlock.check(level,pos,state);
         Direction heading = state.getValue(FACING);
         Phase base = site(level, pos, MachinePorts.resolved(level, pos, Role.POWER_OUT, heading));
         return base == Phase.READY && wide(state) ? clearance(level, pos, heading) : base;
@@ -233,7 +240,18 @@ public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerPro
         return level.isInWorldBounds(above) && level.isEmptyBlock(above) && SkyExposure.above(level, pos);
     }
 
-    private static boolean ridge(ServerLevel level, BlockPos pos) {
+    static int installedWatts(ServerLevel l,BlockPos p,BlockState s) {
+        if(s.getBlock() instanceof SailBearingBlock)return l.getBlockEntity(p) instanceof RidgeDrive b?b.profile().watts(l.isRaining()):0;
+        return Electrical.windWatts(l.isRaining(),wide(s));
+    }
+    static int stepJ(ServerLevel l,BlockPos p,BlockState s,long now){
+        if(s.getBlock() instanceof SailBearingBlock){
+            int w=installedWatts(l,p,s);
+            return w/2+((w&1)!=0&&(now/10&1)!=0?1:0);
+        }
+        return Electrical.windStepJ(now,l.isRaining(),wide(s));
+    }
+    static boolean ridge(ServerLevel level, BlockPos pos) {
         if (level.getChunkSource().getGenerator() instanceof IndustrialGenerator) {
             return IndustrialGenerator.surface(level.getSeed(), pos.getX(), pos.getZ())
                     >= level.getSeaLevel() + RIDGE_HEIGHT;
@@ -267,8 +285,15 @@ public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerPro
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         Phase result = PowerCableBlock.activePosition(level, pos) ? phase(level, pos, state) : Phase.UNLOADED;
-        return result == Phase.READY && broad
-                ? Component.translatable(STATUS + "ready", EngineeringUnits.power(Electrical.windWatts(level.isRaining(), true)))
+        if(result==Phase.UNBALANCED&&level.getBlockEntity(pos) instanceof RidgeDrive b){
+            int x=b.profile().moment(true),y=b.profile().moment(false);
+            var right=state.getValue(FACING).getClockWise();
+            var face=Math.abs(y)>Math.abs(x)?(y>0?Direction.UP:Direction.DOWN):(x>0?right:right.getOpposite());
+            var heavy=Component.translatable("hud.veilmatics."+face.getSerializedName());
+            return Component.translatable(STATUS+"heavy",heavy);
+        }
+        return result == Phase.READY && (broad||this instanceof SailBearingBlock)
+                ? Component.translatable(STATUS + "ready", EngineeringUnits.power(installedWatts(level,pos,state)))
                 : message(level, result);
     }
 

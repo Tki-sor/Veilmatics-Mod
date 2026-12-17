@@ -152,7 +152,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         if (steamOnly && !PowerCableBlock.chargingSource(source)) return false;
         if (surplusOnly && !SurplusCoilBlock.accepts(source)) return false;
-        int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))
+        int sourceJ = wind ? RidgeTurbineBlock.stepJ(level,physical,source,now)
                 : source.getBlock() instanceof ExhaustTurbineBlock ? ExhaustTurbineBlock.limitJ(level, pos)
                 : source.getBlock() instanceof PowerPlant plant ? plant.installedCeilingJ(level,pos,source) : PowerWindow.LINE_J;
         elect(link);

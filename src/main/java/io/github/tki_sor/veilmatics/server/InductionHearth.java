@@ -20,7 +20,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /// The furnace is the occupied volume of a player's structure, not a template
@@ -49,12 +52,51 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     }
     public static final class Mouth extends VoxelPlantBlock implements ProcessBuffer.Host {
         private static final int DRAIN_INTERVAL = 4;
+        public static final IntegerProperty METAL=IntegerProperty.create("metal",0,3);
+        private static final int ALL=7;
+        static int mask(BlockState state){if(!state.hasProperty(METAL))return 0;int m=state.getValue(METAL);return m==0?ALL:1<<(m-1);}
+        private static int sample(Item i){
+            if(i==Items.IRON_INGOT || RiffleBlock.ferrous(i))return 1;
+            if(i==Items.COPPER_INGOT || RiffleBlock.cuprous(i))return 2;
+            if(i==ContentRegistry.STEEL_PLATE.get() || i==ContentRegistry.IRON_PLATE.get())return 3;
+            return 0;
+        }
+        private static int grade(Item i){
+            if(i==Items.COAL || i==Items.CHARCOAL)return 4;
+            int m=sample(i);return m==0?0:1<<(m-1);
+        }
+        static boolean allows(int modes,Item i){return (grade(i)&modes)!=0;}
+        private static Component label(BlockState s){
+            return switch(s.getValue(METAL)){
+                case 1 -> Items.IRON_INGOT.getDefaultInstance().getHoverName();
+                case 2 -> Items.COPPER_INGOT.getDefaultInstance().getHoverName();
+                case 3 -> ContentRegistry.STEEL_PLATE.get().getDefaultInstance().getHoverName();
+                default -> Component.translatable("status.veilmatics.foundry_mouth.any");
+            };
+        }
         private final boolean inlet;
         public Mouth(BlockBehaviour.Properties p,boolean inlet) {
             super(p,FAMILY,inlet?FEED:TAP,false);
             this.inlet=inlet;
+            registerDefaultState(defaultBlockState().setValue(METAL,0));
         }
 
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
+            super.createBlockStateDefinition(b);b.add(METAL);
+        }
+        // A routing label changes no occupied cell, mechanical coupling or shell.
+        @Override protected boolean shapeChanged(BlockState old,BlockState next){return false;}
+        @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level world,BlockPos pos,
+                Player player,InteractionHand hand,BlockHitResult hit){
+            int m=sample(stack.getItem());
+            if(m==0 || player.isShiftKeyDown())return super.useItemOn(stack,state,world,pos,player,hand,hit);
+            if(world instanceof ServerLevel level && player instanceof ServerPlayer actor && MachinePorts.permitted(actor,level,pos)){
+                var next=state.setValue(METAL,state.getValue(METAL)==m?0:m);
+                level.setBlock(pos,next,Block.UPDATE_CLIENTS);
+                actor.sendOverlayMessage(Component.translatable(inlet?"status.veilmatics.foundry_mouth.feed":"status.veilmatics.foundry_mouth.tap",label(next)));
+            }
+            return InteractionResult.SUCCESS;
+        }
         @Override public int tankCapacity(){return 0;}
 
         static VoxelPlant.Part exposed(ServerLevel level,BlockPos pos,Direction face,boolean inlet){
@@ -67,6 +109,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
 
         WorkshopHatch.Admission admit(ServerLevel level,ProcessBuffer owner,Direction face,ItemStack stock,boolean commit){
             if(!inlet || exposed(level,owner.getBlockPos(),face,true)==null)return WorkshopHatch.Admission.WRONG_FACE;
+            if(!allows(mask(owner.getBlockState()),stock.getItem()))return WorkshopHatch.Admission.WRONG_RECIPE;
             if(stock.is(Items.COAL)||stock.is(Items.CHARCOAL))
                 return WorkshopHatch.collect(owner,Role.FUEL,stock,1,commit);
             var recipe=heat(stock.getItem());
@@ -92,6 +135,15 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             var cell=shape.formed()?shape.parts().get(p):null;
             if(cell==null) return; // Resume on re-formation, never leak through an internal face.
             if(!SignalLanes.held(level,p)){
+                var holder=ProcessBuffer.get(level,p,false);
+                int pinned=holder==null?0:(int)holder.casting;
+                if(pinned>=1&&pinned<=6){
+                    var d=Direction.from3DDataValue(pinned-1);
+                    var gate=cell.exposed(d)?FoundryCastingGate.at(level,p,d,null):null;
+                    if(gate!=null)gate.deliverOne(level,tray);
+                    if(!tray.isEmpty())level.scheduleTick(p,this,DRAIN_INTERVAL);
+                    return;
+                }
                 var one=tray.getItem(0).copyWithCount(1);
                 for(var d:Direction.values()){
                     if(!cell.exposed(d))continue;
@@ -126,9 +178,10 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             if(!shape.formed())return shape.message();
             var buffer=ProcessBuffer.get(level,pos,false);
             var h=buffer==null?null:buffer.hatch;
-            if(inlet)return Component.translatable("status.veilmatics.charge_hatch.staged",
-                    h==null?0:h.tray(Role.FEED).getItem(0).getCount(),h==null?0:h.tray(Role.FUEL).getItem(0).getCount());
-            return Component.translatable("status.veilmatics.casting_tap.staged",h==null?0:h.tray(Role.PRODUCT).getItem(0).getCount());
+            var mode=Component.translatable(inlet?"status.veilmatics.foundry_mouth.feed":"status.veilmatics.foundry_mouth.tap",label(state));
+            if(inlet)return mode.append(" ").append(Component.translatable("status.veilmatics.charge_hatch.staged",
+                    h==null?0:h.tray(Role.FEED).getItem(0).getCount(),h==null?0:h.tray(Role.FUEL).getItem(0).getCount()));
+            return mode.append(" ").append(Component.translatable("status.veilmatics.casting_tap.staged",h==null?0:h.tray(Role.PRODUCT).getItem(0).getCount()));
         }
     }
 
@@ -136,12 +189,12 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     record Layout(VoxelPlant.Snapshot shape,List<Cell> cells,List<BlockPos> intakes,List<BlockPos> outlets,
                   List<BlockPos> feeds,List<BlockPos> taps){}
     private record Job(Cell cell,Heat heat){}
-    private record Stock(BlockPos pos,Container box){}
-    private record Outlet(BlockPos pos,Container box,List<Direction> ribbons,FoundryLaunder hot){
-        Outlet(BlockPos pos,Container box,List<Direction> ribbons){this(pos,box,ribbons,null);}
+    private record Stock(BlockPos pos,Container box,int mask){}
+    private record Outlet(BlockPos pos,Container box,List<Direction> ribbons,FoundryLaunder hot,FoundryCastingGate cold,int mask){
+        Outlet(BlockPos pos,Container box,List<Direction> ribbons,int mask){this(pos,box,ribbons,null,null,mask);}
     }
     private record Heat(Item input,Item output,HotBlast.Load bill){}
-    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat,FoundryLaunder hot){}
+    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat,Outlet destination){}
 
     private enum Fit { READY, NEED_VESSEL, NEED_WINDING, NEED_TOUCH, NEED_FEED, COVERED_FEED, NEED_TAP, COVERED_TAP }
     private static Fit inspectShape(VoxelPlant.Snapshot s) {
@@ -283,12 +336,22 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         }else return null;
         return new Heat(i,result,HotBlast.inductionHeat(metal));
     }
-    private static List<Stock> stocks(ServerLevel level,List<BlockPos> ps){
+    /// An exterior bin can touch multiple hatches. Union only the live,
+    /// unpaused openings, then reserve its inventory once across heats.
+    private static List<Stock> stocks(ServerLevel level,Layout plan,List<BlockPos> mouths){
+        var masks=new TreeMap<BlockPos,Integer>();
+        for(var p:mouths){
+            if(SignalLanes.held(level,p))continue;
+            var state=level.getBlockState(p);
+            if(!(state.getBlock() instanceof Mouth))continue;
+            int mask=Mouth.mask(state);var part=plan.shape().parts().get(p);
+            for(var d:Direction.values())if(part.exposed(d))masks.merge(p.relative(d),mask,(a,b)->a|b);
+        }
         var r=new ArrayList<Stock>();
-        for(var p:ps){
-            if(!PowerCableBlock.activePosition(level,p))continue;
+        for(var e:masks.entrySet()){
+            var p=e.getKey();if(!PowerCableBlock.activePosition(level,p))continue;
             var c=MechanicalPressBlock.inventory(level,p);
-            if(c!=null)r.add(new Stock(p,c));
+            if(c!=null)r.add(new Stock(p,c,e.getValue()));
         }
         return r;
     }
@@ -302,10 +365,10 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             if(b==null || b.hatch==null)continue;
             for(var role:List.of(Role.FEED,Role.FUEL)){
                 var tray=b.hatch.tray(role);
-                if(!tray.isEmpty())in.add(new Stock(p,tray));
+                if(!tray.isEmpty())in.add(new Stock(p,tray,Mouth.mask(b.getBlockState())));
             }
         }
-        in.addAll(stocks(level,plan.intakes()));
+        in.addAll(stocks(level,plan,plan.feeds()));
         return in;
     }
 
@@ -315,13 +378,22 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         // hatch or a crate remains a real fallback if the casting basin fills.
         for(var p:plan.taps()){
             if(SignalLanes.held(level,p))continue;
-            var wall=plan.shape().parts().get(p);
+            int mask=Mouth.mask(level.getBlockState(p));var wall=plan.shape().parts().get(p);
             for(var side:Direction.Plane.HORIZONTAL)if(wall.exposed(side)){
                 var hot=FoundryLaunder.connect(level,p,side);
-                if(hot!=null)out.add(new Outlet(hot.receiver().getBlockPos(),hot.tray(),List.of(),hot));
+                if(hot!=null)out.add(new Outlet(hot.receiver().getBlockPos(),hot.tray(),List.of(),hot,null,mask));
+                var gate=FoundryCastingGate.at(level,p,side,hot);
+                if(gate!=null){
+                    var bin=MechanicalPressBlock.inventory(level,gate.output());
+                    if(bin!=null)out.add(new Outlet(gate.output(),bin,List.of(),null,gate,mask));
+                    else if(TransportBlockEntity.present(level,gate.output()) instanceof TransportBlockEntity){
+                        var buffer=ProcessBuffer.get(level,p,false);
+                        if(buffer!=null)out.add(new Outlet(p,buffer.workshop().tray(Role.PRODUCT),List.of(side),null,gate,mask));
+                    }
+                }
             }
         }
-        for(var store:stocks(level,plan.outlets()))out.add(new Outlet(store.pos(),store.box(),List.of()));
+        for(var store:stocks(level,plan,plan.taps()))out.add(new Outlet(store.pos(),store.box(),List.of(),store.mask()));
         for(var p:plan.taps()){
             if(SignalLanes.held(level,p))continue;
             var part=plan.shape().parts().get(p);
@@ -332,7 +404,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             }
             if(!ribbons.isEmpty()){
                 var b=ProcessBuffer.get(level,p,true);
-                if(b!=null)out.add(new Outlet(p,b.workshop().tray(Role.PRODUCT),ribbons));
+                if(b!=null)out.add(new Outlet(p,b.workshop().tray(Role.PRODUCT),ribbons,Mouth.mask(b.getBlockState())));
             }
         }
         return out;
@@ -341,6 +413,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     private static boolean ready(ServerLevel level,Outlet dest,Item output,ElectricWorkshopBlock.Batch staged){
         if(dest.ribbons().isEmpty())return true; // Ordinary crates keep their former behavior.
         if(!dest.box().isEmpty() || staged.changes().stream().anyMatch(c->c.box()==dest.box()))return false;
+        if(dest.cold()!=null)return dest.cold().beltOpen(level,output);
         var one=output.getDefaultInstance();
         for(var d:dest.ribbons()){
             if(TransportBlockEntity.present(level,dest.pos().relative(d)) instanceof TransportBlockEntity line
@@ -355,17 +428,18 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         // canonicalises the two halves of double chests and previous slot edits.
         var tried=new HashSet<Item>();
         for(var src:in) for(int j=0;j<src.box().getContainerSize();j++){
-            var stack=src.box().getItem(j); if(stack.isEmpty() || !tried.add(stack.getItem()))continue;
+            var stack=src.box().getItem(j); if(stack.isEmpty() || !Mouth.allows(src.mask(),stack.getItem()) || !tried.add(stack.getItem()))continue;
             var heat=heat(stack.getItem());
             if(heat==null || heat.bill().waterMb()>water || wanted!=null && !heat.equals(wanted))continue;
             for(var dest:out){
-                if(!ready(level,dest,heat.output(),staged) || dest.hot()!=null
+                if(!Mouth.allows(dest.mask(),heat.output()) || !ready(level,dest,heat.output(),staged) || dest.cold()!=null
+                        && !dest.cold().divert(level,heat.output(),heat.bill().output(),staged) || dest.hot()!=null
                         && !dest.hot().accepts(level,heat.output(),heat.bill().output(),staged))continue;
                 var batch=new ElectricWorkshopBlock.Batch(level,new ArrayList<>(staged.changes()));
                 if(!acquire(batch,in,heat.input(),heat.bill().size()))continue;
                 int coal=heat.bill().coal(0);
                 if(coal>0 && !acquireFuel(batch,in,coal))continue;
-                if(batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))return new Dispatch(batch,heat,dest.hot());
+                if(batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))return new Dispatch(batch,heat,dest);
             }
         }
         return null;
@@ -373,6 +447,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
 
     private static boolean acquire(ElectricWorkshopBlock.Batch b,List<Stock> in,Item i,int need){
         for(var src:in){
+            if(!Mouth.allows(src.mask(),i))continue;
             for(int n=need;n>0;n--){
                 // sharedReserve may stage a partial move before returning false.
                 // Try on a copy; leave the parent transaction unchanged on failure.
@@ -422,7 +497,13 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             winding.store(winding.joules()-bill.workJ());
             live.batch().release();
             water.commit();
-            if(live.hot()!=null)live.hot().poured(level,heat.output(),bill.output());
+            var destination=live.destination();
+            if(destination.hot()!=null)destination.hot().poured(level,heat.output(),bill.output());
+            else if(destination.cold()!=null)destination.cold().poured(level,destination.box(),heat.output(),bill.output());
+            else if(destination.box() instanceof WorkshopHatch.Tray && level.getBlockState(destination.pos()).getBlock() instanceof Mouth){
+                var mouth=ProcessBuffer.get(level,destination.pos(),false);
+                if(mouth!=null&&mouth.casting!=0){mouth.casting=0;mouth.setChanged();}
+            }
             for(var tap:plan.taps()){
                 var tray=Mouth.product(level,tap);
                 if(tray!=null&&!tray.isEmpty()&&level.getBlockState(tap).getBlock() instanceof Mouth mouth)

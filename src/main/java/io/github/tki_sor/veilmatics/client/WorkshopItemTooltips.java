@@ -134,6 +134,7 @@ public final class WorkshopItemTooltips {
                 about(FLOW_VANE_ITEM, "port", "watch", "meter"),
                 about(REFLUX_STILL_ITEM, "return", "power"),
                 about(WASH_GALLERY_ITEM, "reach", "height"),
+                about(WAREHOUSE_CONTROLLER_ITEM), about(WAREHOUSE_BAY_ITEM), about(WAREHOUSE_PORT_ITEM), about(WAREHOUSE_SHUTTLE_ITEM),
                 about(WATERWORKS_CORE_ITEM), about(VESSEL_CHAMBER_ITEM), about(VESSEL_GLASS_ITEM),
                 about(VESSEL_IMPELLER_ITEM), about(VESSEL_PORT_ITEM),
                 about(MAKEUP_VALVE_ITEM, "dial", "priority", "bypass"),
@@ -371,9 +372,10 @@ public final class WorkshopItemTooltips {
                 about(ANNEALING_ROLL_ITEM, "turn", "water", "stop"),
                 about(COOLING_HOOD_ITEM, "vent"),
                 about(EXHAUST_DUCT_ITEM, "vent"),
+                about(STEAM_RESERVOIR_ITEM), about(STEAM_VESSEL_ITEM), about(STEAM_RECEIVER_ITEM), about(STEAM_HEADER_ITEM),
                 about(CONDENSER_CORE_ITEM), about(CONDENSER_RECEIVER_ITEM),
                 about(CONDENSER_FINS_ITEM), about(CONDENSER_DRAIN_ITEM),
-                direct(PLANT_FRAME_ITEM),
+                direct(PLANT_FRAME_ITEM), direct(ISOLATION_FRAME_ITEM),
                 direct(COPPICE_MILL_ITEM, "orchard", "cycle"),
                 direct(COPPICE_BED_ITEM, "crown", "cut"),
                 direct(CRYSTAL_BED_ITEM, "layout", "batch"),
@@ -384,7 +386,7 @@ public final class WorkshopItemTooltips {
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey"),
                 about(SWITCHBOARD_ITEM,"fit","alternate"), about(INCOMING_FEEDER_ITEM,"fit"), about(STORAGE_BAY_ITEM,"fit"), about(BUS_WINDING_ITEM,"fit"), about(OUTGOING_FEEDER_ITEM,"fit"),
-                about(WIND_MAST_ITEM, "fit"), about(WIND_FOOT_ITEM, "fit"),
+                about(SAIL_BEARING_ITEM,"fit","balance"), about(CANVAS_VANE_ITEM,"fit"), about(COPPER_VANE_ITEM,"fit"), about(ROTOR_WEIGHT_ITEM,"fit"), about(WIND_MAST_ITEM, "fit"), about(WIND_FOOT_ITEM, "fit"),
                 about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")
         );
     }

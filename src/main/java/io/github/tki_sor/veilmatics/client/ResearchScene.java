@@ -80,12 +80,14 @@ final class ResearchScene {
     private final BenchRenderer.Models models = new BenchRenderer.Models();
     private final FoundrySpecimen foundry;
     private final CondenserExhibit condenser;
+    private final PressureHallExhibit pressure;
     private final AnalyzerPreview analyzer;
     private final ReservoirPreview reservoir;
     private final WindFarmPreview ridge;
     private final WaterworksExhibit waterworks;
     private final SwitchyardPreview switchyard;
     private final GlassworksExhibit glassPlant;
+    private final WarehouseExhibit warehouse;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
@@ -127,7 +129,14 @@ final class ResearchScene {
             default -> null;
         };
         ridge = switch(name) {
+            case "rotor_weight" -> new WindFarmPreview(false,3);
+            case "sail_bearing","canvas_vane","copper_vane" -> new WindFarmPreview(false,name.equals("canvas_vane")?1:2);
             case "wind_foot", "wind_mast" -> new WindFarmPreview(name.equals("wind_foot"));
+            default -> null;
+        };
+        warehouse = switch(name){
+            case "warehouse_controller","warehouse_shuttle" -> new WarehouseExhibit(true);
+            case "warehouse_bay","warehouse_port" -> new WarehouseExhibit(false);
             default -> null;
         };
         waterworks = switch(name){
@@ -142,6 +151,11 @@ final class ResearchScene {
             case "induction_hearth", "charge_hatch", "casting_tap", "melt_crucible", "hearth_winding" -> new FoundrySpecimen(name.equals("melt_crucible") || name.equals("hearth_winding"));
             default -> null;
         };
+        pressure = switch (name) {
+            case "steam_reservoir", "steam_vessel" -> new PressureHallExhibit(true);
+            case "steam_receiver", "steam_header" -> new PressureHallExhibit(false);
+            default -> null;
+        };
         condenser = switch (name) {
             case "steam_condenser", "condenser_fins" -> new CondenserExhibit(true);
             case "condenser_receiver", "condenser_drain" -> new CondenserExhibit(false);
@@ -152,7 +166,7 @@ final class ResearchScene {
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+        layout = pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
             case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
@@ -186,6 +200,7 @@ final class ResearchScene {
             case "optical_spindle" -> new Layout(-22, 42, 2, 1.12f, 2, .08f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.layout();
+            case "warehouse_controller","warehouse_shuttle","warehouse_bay","warehouse_port" -> warehouse.layout();
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
             case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
@@ -208,6 +223,8 @@ final class ResearchScene {
             case "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff" -> new Layout(-23,26,4,1.62f,3,.06f);
             case "switchboard", "incoming_feeder", "outgoing_feeder" -> new Layout(152,32,5.5f,5.4f,5.7f,.1f);
             case "storage_bay", "bus_winding" -> new Layout(152,36,3.4f,3.3f,3.4f,.08f);
+            case "rotor_weight" -> new Layout(125,20,7.4f,8.4f,7.6f,.06f);
+            case "sail_bearing","canvas_vane","copper_vane" -> new Layout(126,20,5.6f,6.7f,5.7f,.17f);
             case "wind_foot" -> new Layout(135,22,5.3f,5.8f,5.9f,.12f);
             case "wind_mast" -> new Layout(135,27,3.3f,3.3f,3.3f,.02f);
             case "strip_payoff" -> new Layout(-22, 31, 3, 1, 1);
@@ -242,9 +259,10 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "switchboard","incoming_feeder","outgoing_feeder" -> new BenchStand(5,5,-2.5);
             case "bus_winding","storage_bay" -> new BenchStand(3,3,-1.5);
+            case "rotor_weight", "sail_bearing","canvas_vane","copper_vane" -> new BenchStand(5,5,-2.5);
             case "wind_foot" -> new BenchStand(5,5,-2.5);
             case "wind_mast" -> new BenchStand(3,3,-1.5);
             case "precision_works" -> new BenchStand(3,3,-1.5);
@@ -254,6 +272,7 @@ final class ResearchScene {
             case "wire_mill" -> name.equals("strip_payoff") ? new BenchStand(3, 1, -.50) : new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.stand();
+            case "warehouse_controller","warehouse_shuttle","warehouse_bay","warehouse_port" -> warehouse.stand();
             case "cistern" -> new BenchStand(2, 2, -1);
             case "cistern_valve" -> new BenchStand(3, 3, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
@@ -350,6 +369,10 @@ final class ResearchScene {
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if (pressure != null) {
+            pressure.draw(canvas,tick);
+            return;
+        }
         if (condenser != null) {
             condenser.draw(canvas,tick);
             return;
@@ -361,6 +384,7 @@ final class ResearchScene {
             foundry.draw(canvas);
             return;
         }
+        if(warehouse!=null){warehouse.draw(canvas);return;}
         if (waterworks != null){waterworks.draw(canvas,tick);return;}
         if (reservoir != null) {
             reservoir.draw(canvas, tick);

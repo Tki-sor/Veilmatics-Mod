@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "base": "veilmatics:block/plant_shell_base",
+    "rack": "veilmatics:block/warehouse_materials"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[3.2,3.24,3.07],"to":[7.24,6.44,6.15],"faces":{"down":{"texture":"#rack","uv":[0,0,4,4]},"up":{"texture":"#rack","uv":[0,4,4,8]},"north":{"texture":"#rack","uv":[0,4,4,8]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]}}},
+    {"from":[3.79,3.4400000000000004,3.038],"to":[4.300000000000001,6.220000000000001,3.14],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[4,4,8,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}},
+    {"from":[5.5,5.390000000000001,3.021],"to":[6.75,5.9,3.1],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[4,4,8,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}},
+    {"from":[8.74,3.24,3.07],"to":[12.780000000000001,6.44,6.15],"faces":{"down":{"texture":"#rack","uv":[0,0,4,4]},"up":{"texture":"#rack","uv":[0,4,4,8]},"north":{"texture":"#rack","uv":[0,4,4,8]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]}}},
+    {"from":[9.33,3.4400000000000004,3.038],"to":[9.84,6.220000000000001,3.14],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[4,4,8,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}},
+    {"from":[11.04,5.390000000000001,3.021],"to":[12.29,5.9,3.1],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[4,4,8,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}}
+  ]
+}

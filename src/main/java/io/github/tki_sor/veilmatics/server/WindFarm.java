@@ -20,9 +20,14 @@ final class WindFarm {
     static boolean structural(VoxelPlant.Part p) {
         return p!=null && ("frame".equals(p.role())||"girder".equals(p.role())||"collector".equals(p.role()));
     }
+    static boolean supported(VoxelPlant.Snapshot shape,BlockPos head){
+        var part=shape.parts().get(head);
+        return structural(shape.parts().get(head.below())) || part!=null&&part.state().getBlock() instanceof SailBearingBlock
+                &&structural(shape.parts().get(head.relative(part.state().getValue(RidgeTurbineBlock.FACING))));
+    }
     static boolean seated(ServerLevel l,BlockPos head) {
         var shape=VoxelPlant.read(l,head);
-        return usable(l,shape) && structural(shape.parts().get(head.below()));
+        return usable(l,shape) && supported(shape,head);
     }
     private static boolean usable(ServerLevel l,VoxelPlant.Snapshot s) {
         if(!s.formed() || !"wind".equals(s.family()) || s.core()==null)return false;
@@ -39,7 +44,7 @@ final class WindFarm {
         if(existing!=null && existing.shape==s)return existing.heads;
         var heads=new ArrayList<BlockPos>();
         for(var part:s.parts().values())if(part.state().getBlock() instanceof RidgeTurbineBlock
-                && structural(s.parts().get(part.pos().below())))heads.add(part.pos());
+                && supported(s,part.pos()))heads.add(part.pos());
         heads.sort(Comparator.naturalOrder());
         var result=List.copyOf(heads);
         if(byCore.size()>=64)byCore.pollFirstEntry();

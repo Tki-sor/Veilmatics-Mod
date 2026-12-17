@@ -132,7 +132,12 @@
     "veilmatics:impulse_turbine",
     "veilmatics:exhaust_turbine",
     "veilmatics:return_casing",
+    "veilmatics:isolation_frame",
     "veilmatics:plant_frame",
+    "veilmatics:steam_reservoir",
+    "veilmatics:steam_vessel",
+    "veilmatics:steam_receiver",
+    "veilmatics:steam_header",
     "veilmatics:steam_condenser",
     "veilmatics:condenser_receiver",
     "veilmatics:condenser_fins",
@@ -257,6 +262,14 @@
     "veilmatics:glassworks_bath",
     "veilmatics:glassworks_electrode",
     "veilmatics:glassworks_mouth",
-    "veilmatics:foundry_tuyere"
+    "veilmatics:foundry_tuyere",
+    "veilmatics:warehouse_controller",
+    "veilmatics:warehouse_bay",
+    "veilmatics:warehouse_port",
+    "veilmatics:warehouse_shuttle",
+    "veilmatics:sail_bearing",
+    "veilmatics:canvas_vane",
+    "veilmatics:copper_vane",
+    "veilmatics:rotor_weight"
   ]
 }

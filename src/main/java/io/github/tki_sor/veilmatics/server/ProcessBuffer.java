@@ -892,7 +892,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         millingJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock && input.getBooleanOr("profile_job",false);
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
-                ? Math.max(0L, input.getLongOr("cast_bank", 0L)) : 0L;
+                ? Math.max(0L, input.getLongOr("cast_bank", 0L))
+                : getBlockState().is(ContentRegistry.CASTING_TAP.get())?Math.clamp(input.getIntOr("cast_outlet",0),0,6):0L;
         brine = getBlockState().getBlock() instanceof CrystalPanBlock
                 ? CrystalPanBlock.restore(input.getIntOr("pan_brine", 0)) : 0;
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
@@ -942,6 +943,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (millingJob && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putBoolean("profile_job",true);
         if (casting != 0 && getBlockState().getBlock() instanceof ContinuousCasterBlock)
             output.putLong("cast_bank", casting);
+        if(casting>0 && casting<=6 && getBlockState().is(ContentRegistry.CASTING_TAP.get()) && hatch!=null
+                && !hatch.tray(MachinePorts.Role.PRODUCT).isEmpty())output.putInt("cast_outlet",(int)casting);
         if (brine != 0 && getBlockState().getBlock() instanceof CrystalPanBlock)
             output.putInt("pan_brine", brine);
         if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)

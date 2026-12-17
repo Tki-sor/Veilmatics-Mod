@@ -120,12 +120,19 @@ public final class VoxelPlant {
             int exposed = 0;
             for (var face : FACES) {
                 var next = pos.relative(face);
-                if (found.containsKey(next)) continue;
-                var other = lookup(level,next,chunks);
+                if (!part.admitsJoint(here,face)) {
+                    exposed |= 1 << face.get3DDataValue();
+                    continue;
+                }
+                // Look up the edge even when a loop already reached the other tile.
+                // N and S must agree about a seam regardless of which core was queried.
+                var known = found.get(next);
+                var other = known == null ? lookup(level,next,chunks) : known;
                 if (other == null) {
                     offline = true;
                     exposed |= 1 << face.get3DDataValue();
-                } else if (other.getBlock() instanceof VoxelPlantBlock) {
+                } else if (VoxelPlantBlock.structuralJoint(here,face,other)) {
+                    if (known != null) continue;
                     if (found.size() == PART_LIMIT) {
                         tooLarge = true;
                         continue;
@@ -263,7 +270,7 @@ public final class VoxelPlant {
             }
         }
         for (var part : snapshot.parts.values()) {
-            if (!(part.state.getBlock() instanceof VoxelPlantBlock plate) || !plate.isPlantCore()) continue;
+            if (!(part.state.getBlock() instanceof VoxelPlantBlock plate) || !plate.observesPlant()) continue;
             var live = PowerCableBlock.loaded(level,part.pos);
             if (live != null && live.is(plate)) plate.plantChanged(level,part.pos,snapshot);
         }

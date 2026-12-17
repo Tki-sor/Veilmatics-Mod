@@ -343,6 +343,246 @@
       "apply": {
         "model": "veilmatics:block/charge_hatch"
       }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_iron",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_copper",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "metal": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/foundry_tag_steel",
+        "x": 90
+      }
     }
   ]
 }

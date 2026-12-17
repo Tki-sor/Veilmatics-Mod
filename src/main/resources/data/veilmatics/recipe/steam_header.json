@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:steam_duct",
+    "C": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " C ",
+    "FSF",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:steam_header",
+    "count": 1
+  }
+}

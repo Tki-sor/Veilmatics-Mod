@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CSC",
+    " S "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "veilmatics:copper_vane",
+    "count": 1
+  }
+}

@@ -330,12 +330,12 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
                         lunarJ += (long) Electrical.CELL_BATCH_J * MoonCarouselBlock.availableCells(level, wheel, counted);
                 }
             } else if (block instanceof RidgeTurbineBlock) {
-                capacity += Electrical.windWatts(level.isRaining(), RidgeTurbineBlock.wide(state));
+                capacity += RidgeTurbineBlock.installedWatts(level,pos,state);
                 if (stop == Signal.NONE) stop = switch (RidgeTurbineBlock.phase(level, pos, state)) {
                     case READY, COOLING -> Signal.NONE;
                     case WORLD, HEIGHT, RIDGE -> Signal.WIND_SITE;
                     case TOWER -> Signal.WIND_SUPPORT;
-                    case CLEARANCE, SKY, BLOCKED_SWEEP, SHARED_SWEEP -> Signal.WIND_ROTOR;
+                    case CLEARANCE, SKY, BLOCKED_SWEEP, SHARED_SWEEP, NO_SAILS, UNBALANCED, SPAN_LIMIT -> Signal.WIND_ROTOR;
                     case PAUSED -> Signal.LOCKED;
                     case UNLOADED -> unavailable();
                 };

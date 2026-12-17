@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " F ",
+    " C "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "F": "veilmatics:plant_frame",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:isolation_frame",
+    "count": 1
+  }
+}

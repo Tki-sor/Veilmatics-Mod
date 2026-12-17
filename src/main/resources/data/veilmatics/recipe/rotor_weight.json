@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " N ",
+    "NSN",
+    " N "
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:rotor_weight",
+    "count": 1
+  }
+}

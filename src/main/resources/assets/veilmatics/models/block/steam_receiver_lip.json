@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#body",
+    "body": "veilmatics:block/pressure_shell",
+    "rib": "veilmatics:block/pressure_rib",
+    "gauge": "veilmatics:block/pressure_glow",
+    "shade": "veilmatics:block/plant_shell_enamel"
+  },
+  "elements": [
+    {"from":[4,4,0.25],"to":[12,6,1.05],"faces":{"down":{"texture":"#gauge"},"up":{"texture":"#gauge"},"north":{"texture":"#gauge"},"south":{"texture":"#gauge"},"west":{"texture":"#gauge"},"east":{"texture":"#gauge"}}},
+    {"from":[4,10,0.25],"to":[12,12,1.05],"faces":{"down":{"texture":"#gauge"},"up":{"texture":"#gauge"},"north":{"texture":"#gauge"},"south":{"texture":"#gauge"},"west":{"texture":"#gauge"},"east":{"texture":"#gauge"}}},
+    {"from":[4,6,0.25],"to":[6,10,1.05],"faces":{"down":{"texture":"#gauge"},"up":{"texture":"#gauge"},"north":{"texture":"#gauge"},"south":{"texture":"#gauge"},"west":{"texture":"#gauge"},"east":{"texture":"#gauge"}}},
+    {"from":[10,6,0.25],"to":[12,10,1.05],"faces":{"down":{"texture":"#gauge"},"up":{"texture":"#gauge"},"north":{"texture":"#gauge"},"south":{"texture":"#gauge"},"west":{"texture":"#gauge"},"east":{"texture":"#gauge"}}},
+    {"from":[4.5,4.5,1.5],"to":[11.5,6,2.3],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[4.5,10,1.5],"to":[11.5,11.5,2.3],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[4.5,6,1.5],"to":[6,10,2.3],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}},
+    {"from":[10,6,1.5],"to":[11.5,10,2.3],"faces":{"down":{"texture":"#body"},"up":{"texture":"#body"},"north":{"texture":"#body"},"south":{"texture":"#body"},"west":{"texture":"#body"},"east":{"texture":"#body"}}}
+  ]
+}
