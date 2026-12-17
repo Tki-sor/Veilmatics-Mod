@@ -9,11 +9,13 @@ import static mezz.jei.api.recipe.RecipeIngredientRole.RENDER_ONLY;
 
 import io.github.tki_sor.veilmatics.client.ResearchClient;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
+import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.math.BigInteger;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -33,14 +35,26 @@ final class AnalysisPlate extends ProcessPlate {
     private final Component power;
     private final Component time;
     private final int total;
+    private final int[] credited;
+    private ResearchView.Book shown = ResearchView.Book.EMPTY;
+    private final Component budget;
+    private final boolean sampler;
+
+    /// The loop is a teaching aid, not the research ledger. For industrial
+    /// orders too large to fit a slot it shows one specimen of each kind. The
+    /// paid bars and the ingredient, time and energy totals stay exact.
+    private static boolean sampler(Technology t) {
+        return t.samples().compareTo(BigInteger.valueOf(99)) > 0;
+    }
 
     static List<MachineRecipe> recipes() {
         return TechTree.all().stream().map(AnalysisPlate::page).toList();
     }
 
     private static MachineRecipe page(Technology t) {
+        boolean oneEach = sampler(t);
         var bill = t.costs().stream().map(c -> new MachineRecipe.Stack(MachineRecipe.Port.LEFT,
-                c.item(), Math.multiplyExact(c.count(), t.cycles()))).toList();
+                c.item(), oneEach ? 1 : c.total().intValueExact())).toList();
         int size = bill.stream().mapToInt(MachineRecipe.Stack::count).sum();
         return new MachineRecipe(ANALYSIS.recipeId(t.id()), t.title(), bill, List.of(), List.of(),
                 List.of(t.description(), text("analysis.any_side")),
@@ -66,7 +80,7 @@ final class AnalysisPlate extends ProcessPlate {
             builder.addSlot(INPUT, 7, inputY(i, rows) - 8).addItemStacks(cost.displayStacks())
                     .addRichTooltipCallback((slot, tip) -> {
                         var state = ResearchClient.view();
-                        tip.add(text("analysis.still", state.remaining(t.id(), item), cost.count()));
+                        tip.add(text("analysis.still", state.remaining(t.id(), item), t.samples(item)));
                     });
         }
         int n = t.unlocks().size();
@@ -83,7 +97,31 @@ final class AnalysisPlate extends ProcessPlate {
         total = recipe.inputs().stream().mapToInt(MachineRecipe.Stack::count).sum();
         var estimate = recipe.stats().readAt(recipe.stats().ticks());
         power = Component.literal(estimate.power());
-        time = Component.literal(estimate.duration());
+        sampler = sampler(project);
+        credited = new int[samples.size()];
+        BigInteger seconds = project.samples().multiply(BigInteger.valueOf(STEP))
+                .divide(BigInteger.valueOf(Electrical.TICKS_PER_SECOND));
+        time = Component.literal(sampler ? compact(seconds) + " s" : estimate.duration());
+        budget = text("analysis.budget", project.samples(),
+                sampler ? project.joules() + " J" : estimate.energy(),
+                sampler ? seconds + " s" : estimate.duration(), power);
+    }
+
+    private static String compact(BigInteger count) {
+        String digits = count.toString();
+        return digits.length() < 6 ? digits
+                : digits.charAt(0) + "." + digits.substring(1, 3) + "e" + (digits.length() - 1);
+    }
+
+    private void receipts(ResearchView view) {
+        if (shown == view.book()) return;
+        shown = view.book();
+        for (int i = 0; i < credited.length; i++) {
+            var cost = project.costs().get(i);
+            var due = view.remaining(project.id(), cost.item());
+            credited[i] = cost.total().subtract(due).max(BigInteger.ZERO)
+                    .multiply(BigInteger.valueOf(20)).divide(cost.total()).intValue();
+        }
     }
 
     static void paint(GuiGraphicsExtractor g, MachineRecipe recipe) {
@@ -112,15 +150,15 @@ final class AnalysisPlate extends ProcessPlate {
         return 0;
     }
 
-    @Override Component stage(double phase) { return samples.get(pick(phase)).getHoverName(); }
+    @Override Component stage(double phase) { return project.title(); }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         if (x > 149) {
             tip.add(text("analysis.blueprint"));
             TechnologyAtlas.describe(tip, project);
         } else if (y < 36 || y >= 95) {
-            tip.add(text("analysis.budget", total, EngineeringUnits.energy((long) total * SAMPLE_J),
-                    time, power));
+            tip.add(budget);
+            if (sampler) tip.add(text("analysis.one_each"));
             tip.add(text("analysis.speed"));
         } else {
             tip.add(text("analysis.sample", EngineeringUnits.energy(SAMPLE_J),
@@ -132,16 +170,14 @@ final class AnalysisPlate extends ProcessPlate {
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         var view = ResearchClient.view();
+        receipts(view);
         int picked = pick(frame.phase()), n = samples.size();
         double phase = frame.phase() * total % 1;
         int railY = inputY(picked, n);
         for (int i = 0; i < n; i++) {
             int y = inputY(i, n);
-            var c = project.costs().get(i);
-            int amount = recipe.inputs().get(i).count();
-            int due = view.remaining(project.id(), c.item()).min(java.math.BigInteger.valueOf(amount)).intValue();
             g.fill(5, y + 10, 25, y + 12, INK);
-            if (due < amount) g.fill(5, y + 10, 5 + (amount - due) * 20 / amount, y + 12, MINT);
+            if (credited[i] > 0) g.fill(5, y + 10, 5 + credited[i], y + 12, MINT);
             g.fill(25, y, 34, y + 1, i == picked ? GOLD : RAIL);
         }
 
@@ -186,12 +222,13 @@ final class AnalysisPlate extends ProcessPlate {
         ProcessArt.text(g, power, 57, 23, 44, GOLD);
         ProcessArt.text(g, time, 116, 23, 56, PAPER);
         ProcessArt.text(g, text("analysis.unlocks"), 178, 21, 49, view.known(project.id()) ? MINT : SILVER);
-        ProcessArt.text(g, text("analysis.demo"), 84, 86, 113, SILVER);
+        ProcessArt.text(g, text("analysis.demo", samples.get(picked).getHoverName()), 86, 86, 123, SILVER);
         g.fill(34, 108, 131, 111, INK);
         int cursor = 36 + (int) (94 * frame.phase());
         if (cursor > 36) g.fill(36, 109, cursor, 110, MINT);
         g.fill(cursor - 1, 105, cursor + 2, 114, GOLD);
-        ProcessArt.text(g, Component.literal(Math.min(total, 1 + (int) (total * frame.phase())) + "/" + total),
+        ProcessArt.text(g, sampler ? text("analysis.kind")
+                : Component.literal(Math.min(total, 1 + (int) (total * frame.phase())) + "/" + total),
                 171, 104, 57, SILVER);
     }
 

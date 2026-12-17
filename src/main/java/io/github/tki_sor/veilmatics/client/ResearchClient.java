@@ -24,8 +24,7 @@ public final class ResearchClient {
         });
         event.register(ResearchNetwork.Snapshot.TYPE, (packet, context) -> current = packet.view());
         event.register(ResearchNetwork.Reading.TYPE, (packet, context) -> {
-            if (packet.revision() == current.revision())
-                current = new ResearchView(current.revision(), current.book(), packet.meter());
+            current = current.update(packet.revision(), packet.meter(), packet.totals());
         });
     }
 

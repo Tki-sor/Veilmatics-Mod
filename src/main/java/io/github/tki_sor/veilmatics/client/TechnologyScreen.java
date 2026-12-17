@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.TechnologyPlot.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
@@ -45,7 +46,9 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private EditBox search;
     private String query = "", selected = "", field = "", watching = "";
     private int nav, side, split, header, footer, detailScroll, maxScroll, topicOffset;
-    private boolean compact, railIcons, readout;
+    private boolean compact, railIcons, readout, primer;
+    private int queueOffset, queueLimit, detailsSaved;
+    private Box queueBounds=NONE;
     private Box viewport = NONE, scrollBox = NONE, grip = NONE, topicBox = NONE, searchBox = NONE;
     private Drag drag = Drag.NONE;
     private double travel;
@@ -140,6 +143,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
 
     private void select(String id) {
         if (chart.find(id)==null) return;
+        if (primer) togglePrimer();
         if (!id.equals(selected)) detailScroll = 0;
         selected = id;
         chart.select(id);
@@ -247,7 +251,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private void scroll(int dy) { detailScroll=Math.clamp(detailScroll+dy,0,maxScroll); }
 
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
-        if (viewport.hit(x,y)) scene.zoom(dy);
+        if (queueBounds.hit(x,y)) queueOffset=Math.clamp(queueOffset-(int)Math.signum(dy),0,queueLimit);
+        else if (viewport.hit(x,y)) scene.zoom(dy);
         else if (map.contains(x,y)) map.zoom(x,y,dy);
         else if (x>=split) scroll((int)Math.round(-dy*22));
         else if (topicBox.hit(x,y)) topicOffset=Math.clamp(topicOffset-(int)Math.signum(dy),0,Math.max(0,topics.size()-1));
@@ -272,6 +277,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             }
             return super.keyPressed(e);
         }
+        if (primer && key==KEY_ESCAPE) { togglePrimer(); return true; }
         if (Fieldbook.technologyKey(e)) { onClose(); return true; }
         switch (key) {
             case KEY_HOME -> home();
@@ -292,7 +298,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         state=ResearchClient.view();
         if (!watching.equals(state.project())) {
             watching=state.project();
-            if (!watching.isEmpty() && drag==Drag.NONE && !search.isFocused()) locate(watching);
+            if (!primer && !watching.isEmpty() && drag==Drag.NONE && !search.isFocused()) locate(watching);
         }
         long now=System.nanoTime();
         double dt=Math.max(0,Math.min(.2,(now-lastFrame)*1.e-9));
@@ -364,7 +370,43 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         hint(g,b,tooltip);
     }
 
+    private int drawQueue(GuiGraphicsExtractor g,int start,int end,int mid) {
+        queueBounds=NONE;
+        int size=state.queue().size();
+        if (size==0) { queueOffset=0; return end; }
+        int widthAvailable=Math.min(122,end-start-(compact?176:230));
+        int count=Math.min(size,Math.min(4,(widthAvailable-8)/20));
+        boolean page=count<size;
+        if (page) count=Math.min(4,(widthAvailable-40)/20);
+        if (count<=0) return end;
+        queueLimit=size-count;
+        queueOffset=Math.clamp(queueOffset,0,queueLimit);
+        int q=end-(count*20+(page?40:8));
+        queueBounds=new Box(q,0,end-q,header);
+        g.fill(q,7,q+1,header-7,EDGE);
+        if (page) {
+            int span=count;
+            int first=queueOffset;
+            button(g,new Box(q+4,mid-9,13,18),"<",SOFT,first>0?()->queueOffset=Math.max(0,first-span):null,tr("queue_prev"));
+            button(g,new Box(end-16,mid-9,13,18),">",SOFT,first<queueLimit?()->queueOffset=Math.min(queueLimit,first+span):null,tr("queue_next"));
+            int left=q+19,width=20*count;
+            g.fill(left,mid+11,left+width,mid+12,EDGE);
+            g.fill(left+first*width/size,mid+11,left+(first+span)*width/size,mid+12,MINT);
+        }
+        for (int i=0;i<count;i++) {
+            var queued=chart.find(state.queue().get(i+queueOffset));
+            if (queued==null) continue;
+            var box=new Box(q+(page?19:5)+20*i,mid-10,19,20);
+            if (box.hover(g)) g.fill(box.x,box.y,box.x+19,box.y+20,EDGE);
+            icon(g,queued.icon(),box.x+9,mid,15);
+            action(box,()->locate(queued.id()));
+            hint(g,box,tr("queued",queueOffset+i+1,queued.tech().title()));
+        }
+        return q-6;
+    }
+
     private void drawHeader(GuiGraphicsExtractor g) {
+        queueBounds=NONE;
         g.fillGradient(0,0,width,header,0xff203b47,0xff162d38);
         g.fill(0,header-1,width,header,EDGE);
         int cw=compact ? 23 : 29;
@@ -392,21 +434,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             label(g,tr("idle_tip").getString(),x,mid+2,end-x,SOFT);
             return;
         }
-        int queueSpace=!state.queue().isEmpty() && width>=510?Math.min(105,20*Math.min(4,state.queue().size())+9):0;
-        if (queueSpace>0) {
-            int q=end-queueSpace;
-            g.fill(q,7,q+1,header-7,EDGE);
-            for (int i=0;i<Math.min(4,state.queue().size());i++) {
-                var queued=chart.find(state.queue().get(i));
-                if (queued==null) continue;
-                var box=new Box(q+5+20*i,mid-10,19,20);
-                if (box.hover(g)) g.fill(box.x,box.y,box.x+19,box.y+20,EDGE);
-                icon(g,queued.icon(),box.x+9,mid,15);
-                action(box,()->locate(queued.id()));
-                hint(g,box,tr("queued",i+1,queued.tech().title()));
-            }
-            end=q-6;
-        }
+        end=drawQueue(g,start,end,mid);
         int ix=start+12;
         icon(g,active.icon(),ix,mid,compact?19:22);
         int tx=ix+16;
@@ -527,19 +555,23 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         boolean known=state.known(n.id()), active=n.id().equals(state.project()), ready=available(n,state);
         int tone=known?MINT:active?COPPER:ready?TEXT:SOFT;
         int hName=compact?30:36;
-        String title=tech.title().getString();
+        String title=primer?tr("primer").getString():tech.title().getString();
         label(g,title,x,top+(compact?5:8),w,TEXT);
         String key=known?"known":active?(state.paused()?"paused":"active"):state.queue().contains(n.id())?"waiting":ready?"ready":"locked";
         int sy=top+(compact?18:22);
         g.fill(x,sy+2,x+4,sy+6,tone);
-        label(g,tr("label."+key).getString(),x+8,sy,w-8,tone);
-        hint(g,new Box(x,top,w,hName),tech.title());
+        var starter=chart.find("electrolysis");
+        var summary=primer && starter!=null?tr("primer_sample",starter.tech().title()):tr("label."+key);
+        label(g,summary.getString(),x+8,sy,w-8,tone);
+        hint(g,new Box(x,top,w,hName),primer?tr("primer_hint"):tech.title());
         top+=hName;
         int sceneHeight=Math.min(side*5/8,Math.clamp((height-header)/3,48,144));
         viewport=new Box(split+1,top,side-1,sceneHeight);
         g.fillGradient(split+1,top,width,top+sceneHeight,0xff0d202a,0xff1b3740);
         g.enableScissor(split+1,top,width,top+sceneHeight);
-        scene.render(g,n.id(),n.icon(),split+1,top,side-1,sceneHeight,g.partialTicks());
+        scene.render(g,primer?"industrial_analyzer":n.id(),
+                primer?ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get().getDefaultInstance():n.icon(),
+                split+1,top,side-1,sceneHeight,g.partialTicks());
         g.disableScissor();
         if (viewport.hover(g)) {
             var reset=new Box(width-19,top+3,16,15);
@@ -554,7 +586,91 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         scrollBox=new Box(split+1,clipY,side-1,floor-clipY);
         g.enableScissor(split+1,clipY,width,floor);
         int y=clipY+7-detailScroll;
-        y=paragraph(g,tech.description(),x,y,w,SOFT)+6;
+        y=primer?primerNotes(g,x,y,w):technologyNotes(g,n,x,y,w,known,active);
+        g.disableScissor();
+        maxScroll=Math.max(0,y+detailScroll+8-floor);
+        detailScroll=Math.min(maxScroll,detailScroll);
+        grip=NONE;
+        if (maxScroll>0) {
+            int track=Math.max(12,scrollBox.h-6);
+            int size=Math.clamp(track*track/(track+maxScroll),12,track);
+            int py=clipY+3+(track-size)*detailScroll/maxScroll;
+            g.fill(width-4,clipY+3,width-3,floor-3,EDGE);
+            g.fill(width-5,py,width-2,py+size,SOFT);
+            grip=new Box(width-8,py,8,size);
+        }
+        if (primer) primerActions(g,floor,n);
+        else drawActions(g,n,floor,known,active,ready);
+    }
+
+    private void togglePrimer() {
+        primer=!primer;
+        if (primer) detailsSaved=detailScroll;
+        detailScroll=primer?0:detailsSaved;
+        scene.reset();
+    }
+
+    private int primerNotes(GuiGraphicsExtractor g,int x,int y,int w) {
+        y=section(g,"primer_connection",x,y,w);
+        y=paragraph(g,tr("primer_power"),x,y,w,SOFT)+5;
+        y=section(g,"primer_belt",x,y,w);
+        y=paragraph(g,tr("primer_feed"),x,y,w,SOFT)+5;
+        y=section(g,"primer_cycle",x,y,w);
+        y=paragraph(g,tr("primer_charge"),x,y,w,TEXT)+3;
+        return paragraph(g,tr("primer_saved"),x,y,w,MINT);
+    }
+
+    private void primerActions(GuiGraphicsExtractor g,int floor,Node n) {
+        var analyzer=ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get().getDefaultInstance();
+        int x=split+6,w=side-12,h=compact?17:20;
+        int controls=compact?30:Math.clamp(w/3,52,72);
+        boolean hints=PlantRoute.GUIDANCE.get();
+        button(g,new Box(x,floor+3,w-controls-2,h),tr("primer_recipe").getString(),COPPER,
+                TechnologyGuide.available()?()->TechnologyGuide.crafting(analyzer):null,
+                TechnologyGuide.available()?analyzer.getHoverName():tr("guide_missing"));
+        String key=hints?"primer_hide":"primer_show";
+        String toggle=font.width(tr(key))<controls-6?tr(key).getString():hints?"− ?":"+ ?";
+        button(g,new Box(x+w-controls,floor+3,controls,h),toggle,hints?MINT:DIM,()->{
+            PlantRoute.GUIDANCE.set(!PlantRoute.GUIDANCE.get());
+            minecraft.options.save();
+        },tr(hints?"hide":"show"));
+        button(g,new Box(x,height-h-2,w,h),tr("primer_return",n.tech().title()).getString(),MINT,
+                this::togglePrimer,n.tech().title());
+    }
+
+    private int capacity(GuiGraphicsExtractor g,int x,int y,int w) {
+        if (state.stations()==0)
+            return paragraph(g,tr("station_needed"),x,y,w,AMBER)+5;
+        var station=new Box(x,y,w,29);
+        boolean shortfall=state.watts()<state.demandW();
+        if (visible(station)) {
+            label(g,tr("meter_util",state.busy(),state.stations(),state.efficiency()).getString(),x,y,w,TEXT);
+            y+=11;
+            long max=state.ratedW();
+            int load=(int)Math.min(w,state.watts()*w/max);
+            int request=(int)Math.min(w,state.demandW()*w/max);
+            g.fill(x,y,x+w,y+3,INK);
+            if (request>load) g.fill(x+load,y,x+request,y+3,0xff905733);
+            if (load>0) g.fill(x,y,x+load,y+3,MINT);
+            y+=6;
+            String watts=metric(state.watts())+" / "+metric(max);
+            int length=font.width(watts);
+            label(g,tr("power_total").getString(),x,y,w-length-3,SOFT);
+            g.text(font,watts,x+w-length,y,shortfall?AMBER:SOFT,false);
+            y+=12;
+            if (scrollBox.hover(g)&&station.hover(g))
+                hint(g,station,tr("meter_rate",metric(state.watts()),metric(state.demandW()),metric(max)));
+        } else y+=29;
+        if (state.paused()) return paragraph(g,tr("state.paused"),x,y,w,COPPER)+5;
+        if (shortfall) y=paragraph(g,tr("watt_needed",metric(state.demandW()-state.watts())),x,y,w,AMBER)+3;
+        if (state.waiting()>0) y=paragraph(g,tr("material_needed",state.waiting()),x,y,w,AMBER)+3;
+        return y+3;
+    }
+
+    private int technologyNotes(GuiGraphicsExtractor g,Node n,int x,int y,int w,boolean known,boolean active) {
+        var tech=n.tech();
+        if (active) y=capacity(g,x,y,w);
+        else y=paragraph(g,tech.description(),x,y,w,SOFT)+6;
         if (!tech.prerequisites().isEmpty()) {
             y=section(g,"requires",x,y,w);
             for (var id:tech.prerequisites()) {
@@ -581,7 +697,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         for (var cost:tech.costs()) {
             var item=cost.item();
             var icon=item.getDefaultInstance();
-            var total=BigInteger.valueOf(cost.count()).multiply(BigInteger.valueOf(tech.cycles()));
+            var total=cost.total();
             var paid=known?total:state.paid(n.id(),item);
             String count=shortNumber(paid)+"/"+shortNumber(total);
             var b=new Box(x-1,y-1,w,17);
@@ -636,19 +752,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             y=paragraph(g,drawing.copy("work"),x,y+20,w,SOFT);
             y=paragraph(g,drawing.copy("why"),x,y+3,w,MINT);
         }
-        g.disableScissor();
-        maxScroll=Math.max(0,y+detailScroll+8-floor);
-        detailScroll=Math.min(maxScroll,detailScroll);
-        grip=NONE;
-        if (maxScroll>0) {
-            int track=scrollBox.h-6;
-            int size=Math.clamp(track*track/(track+maxScroll),12,track);
-            int py=clipY+3+(track-size)*detailScroll/maxScroll;
-            g.fill(width-4,clipY+3,width-3,floor-3,EDGE);
-            g.fill(width-5,py,width-2,py+size,SOFT);
-            grip=new Box(width-8,py,8,size);
-        }
-        drawActions(g,n,floor,known,active,ready);
+        if (active) y=paragraph(g,tech.description(),x,y+4,w,SOFT);
+        return y;
     }
 
     private void offer(ItemStack stack,int x,int y,int w,int h) {
@@ -683,7 +788,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         String id=n.id();
         boolean queued=state.queue().contains(id);
         int x=split+6,w=side-12,h=compact?17:20;
-        boolean showQueue=!active && !known && !state.project().isEmpty() && (ready||queued);
+        boolean showQueue=!active && !known && !state.project().isEmpty() && ready;
         int qw=showQueue?Math.min(55,w/3):0;
         boolean guide=TechnologyGuide.canOpen(id);
         String key=known?"known":active?state.paused()?"resume":"pause":
@@ -743,10 +848,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         int space=split-x-8;
         String s=space>=font.width(tr("guidance"))+10?tr("guidance").getString():"?";
         var b=new Box(split-Math.min(space,font.width(s)+12)-4,top+3,Math.min(space,font.width(s)+12),footer-6);
-        button(g,b,s,guidance?MINT:DIM,()->{
-            PlantRoute.GUIDANCE.set(!PlantRoute.GUIDANCE.get());
-            minecraft.options.save();
-        },tr(guidance?"hide":"show"));
+        button(g,b,s,primer?COPPER:guidance?MINT:DIM,this::togglePrimer,tr("primer_hint"));
         String notice = guidance?tr(state.stations()==0?"build_hint":state.project().isBlank()?"begin_hint":"feed_hint").getString():"";
         if (b.x-x>font.width(notice)+9) label(g,notice,x+6,mid-4,b.x-x-8,SOFT);
     }

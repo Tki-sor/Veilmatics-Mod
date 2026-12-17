@@ -190,6 +190,7 @@ public final class Fieldbook {
         }
     }
 
+    static KeyMapping technologyBinding() { return KEY; }
     static boolean technologyKey(KeyEvent e) { return !e.repeat() && KEY.matches(e); }
 
     // The playable prologue shares this area; ordinary worlds reserve no HUD space.

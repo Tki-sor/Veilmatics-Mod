@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.server.ResearchLedger.Sample;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -34,7 +35,7 @@ import org.jspecify.annotations.Nullable;
 /// subject and its paid work when the team changes research.
 public final class AnalyzerEntity extends BlockEntity implements WorldlyContainer {
     public enum Mode { IDLE, WAITING, OFFLINE, WORKING, PAUSED }
-    public static final int RATED_W = 2_000;
+    public static final int RATED_W = ResearchView.ANALYZER_W;
     private static final int STEP_J = RATED_W / 2;
     private static final String KEY = "status.veilmatics.industrial_analyzer.";
     private static final int[] SLOTS = {0,1,2,3,4,5,6,7};

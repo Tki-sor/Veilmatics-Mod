@@ -44,6 +44,7 @@ final class ResearchScene {
     private final ItemStack item;
     private final String name;
     private final Layout layout;
+    private final AnalyzerPreview analyzer;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
@@ -51,13 +52,14 @@ final class ResearchScene {
     ResearchScene(ItemStack stack) {
         item = stack.copy();
         name = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
         layout = switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> FabricationPreview.layout(name);
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 2.78f, 1);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1);
             case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3);
-            case "electrolysis_cell" -> new Layout(-28, 42, 1, .88f, 1);
+            case "electrolysis_cell" -> new Layout(-28, 42, 1, .94f, 1);
             case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2);
             case "steam_generator" -> new Layout(42, 25, 1, 1, 1);
             case "electric_motor", "mechanical_press" -> new Layout(-24, 24, 3, 1, 1);
@@ -66,7 +68,7 @@ final class ResearchScene {
             case "roll_stand" -> new Layout(66, 27, 1, 1.64f, 3);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1);
-            case "industrial_analyzer" -> new Layout(-28, 25, 1, 1, 1);
+            case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2);
             default -> new Layout(-34, 30, 1, 1, 1);
@@ -77,6 +79,10 @@ final class ResearchScene {
     Layout layout() { return layout; }
 
     void draw(BenchRenderer.Canvas canvas, float tick) {
+        if (analyzer != null) {
+            analyzer.draw(canvas, tick);
+            return;
+        }
         switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> {
                 FabricationPreview.draw(name, canvas, tick, icons);
@@ -101,6 +107,7 @@ final class ResearchScene {
             case "electric_motor", "mechanical_press" -> DrivePreview.coupling(canvas, tick, icons);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
             case "roll_stand", "powered_mine", "moon_resonator" -> DrivePreview.shaft(canvas, name, tick, icons);
+            case "electrolysis_cell" -> machine(canvas, state, 0, .09f, 0, tick);
             case "hydro_hoist" -> {
                 canvas.block(ContentRegistry.HOIST_FRAME.get().defaultBlockState(), 0, .5, 0, 1);
                 for (var tray : TRAYS) {

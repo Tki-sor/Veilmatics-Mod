@@ -24,6 +24,10 @@ public final class ConveyorMotionTest {
         }
         check(ConveyorMotion.laidFlat(14, 2.1, 12)); // iron and steel plates
         check(ConveyorMotion.laidFlat(.875, .13125, .75));
+        check(ConveyorMotion.laidFlat(14.5, 7, 13)); // load specimen
+        check(ConveyorMotion.laidFlat(14, 8.3, 10.5)); // induction specimen
+        check(ConveyorMotion.laidFlat(14, 12, 14)); // machine casing
+        check(!ConveyorMotion.laidFlat(14, 14, 1.6)); // fixed quartz substrate
         check(ConveyorMotion.laidFlat(4, 4, 16));
         check(ConveyorMotion.laidFlat(.25, .25, 1));
         check(!ConveyorMotion.laidFlat(4, 16, 4));

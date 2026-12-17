@@ -94,32 +94,46 @@ public final class HoistGauge {
     }
 
     public static void section(GuiGraphicsExtractor g, HydraulicLift lift, float progress, boolean run, boolean stuck) {
-        int top = 67 - lift.tiers() * 10, lip = run ? MINT : RAIL;
+        tower(g, lift, progress, run, stuck);
+        int cells = lift.tiers() * HydraulicLift.PER_TIER;
+        for (int i = 0; i < cells; i++) {
+            int x = 90 + i % 8 * 4, y = 74 + i / 8 * 2;
+            g.fill(x, y, x+3, y+1, i < lift.trays() ? WATER : RAIL);
+        }
+    }
+
+    /// Shared shaft cross-section. The real machine reports totals, not a
+    /// compass map; each shelf denotes one tray, not a particular side.
+    public static void tower(GuiGraphicsExtractor g, HydraulicLift lift, float progress, boolean run, boolean stuck) {
+        int top = 46 - (lift.tiers() - 1) * 7;
+        int lip = run ? MINT : RAIL;
         g.fill(28, 67, 92, 71, INK);
         g.fill(29, 68, 91, 70, run ? WATER : RAIL);
         g.fill(119, 44, 159, 49, INK);
         g.fill(119, 46, 158, 48, stuck ? RED : lip);
         g.fill(151, 41, 154, stuck ? 51 : 45, stuck ? RED : COPPER);
         g.fill(90, top, 120, 70, INK);
+        g.fill(87, top, 93, 66, RAIL);
+        g.fill(117, top, 123, 66, RAIL);
         for (int tier = 0; tier < lift.tiers(); tier++) {
-            int y = 65 - tier * 10;
-            g.fill(87, y-8, 93, y+1, RAIL);
-            g.fill(117, y-8, 123, y+1, RAIL);
+            int y = 65 - tier * 7;
             g.fill(85, y, 95, y+2, COPPER);
             g.fill(115, y, 125, y+2, COPPER);
+            int count = Math.clamp(lift.trays() - tier * HydraulicLift.PER_TIER, 0, HydraulicLift.PER_TIER);
+            for (int i = 0; i < count; ++i) {
+                int x = (i & 1) == 0 ? 82 - i / 2 * 3 : 125 + i / 2 * 3;
+                g.fill(x, y-3, x+3, y+1, INK);
+                g.fill(x, y-3, x+2, y-1, run ? WATER : RAIL);
+                g.fill(x, y, x+3, y+1, COPPER);
+            }
         }
         g.fill(86, top-2, 124, top+2, COPPER);
         g.fill(92, top-3, 118, top-2, GOLD);
-        int bottom = 67 - Math.round((59 - top) * progress);
+        int bottom = 67 - Math.round((58 - top) * progress);
         g.fill(104, top+2, 106, bottom-5, SILVER);
         g.fill(96, bottom-6, 114, bottom, RAIL);
         g.fill(97, bottom-7, 113, bottom-5, stuck ? RED : GOLD);
         g.fill(99, bottom-5, 111, bottom-3, lip);
         g.fill(84, 69, 126, 72, RAIL);
-        int cells = lift.tiers() * HydraulicLift.PER_TIER;
-        for (int i = 0; i < cells; i++) {
-            int x = 90 + i % 8 * 4, y = 74 + i / 8 * 2;
-            g.fill(x, y, x+3, y+1, i < lift.trays() ? WATER : RAIL);
-        }
     }
 }

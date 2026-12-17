@@ -9,17 +9,25 @@ import io.github.tki_sor.veilmatics.research.Technology;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.recipe.IFocus;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /// One index for the lifetime of this JEI runtime. Links point at registered
 /// processes, never an entry in an ordered list of tabs or a translated label.
 final class TechnologyAtlas implements TechnologyGuide.Handbook {
     private static @Nullable TechnologyAtlas live;
+    private final IJeiRuntime runtime;
     private final Map<Identifier, Technology> projects = new HashMap<>();
     private final Map<String, Identifier> chapters = new HashMap<>();
 
@@ -29,6 +37,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     }
 
     private TechnologyAtlas(IJeiRuntime runtime) {
+        this.runtime = runtime;
         var ranks = new HashMap<String, Integer>();
         for (var machine : MachineRecipe.Machine.values()) {
             var cards = runtime.getRecipeManager().createRecipeLookup(machine.type).get().toList();
@@ -44,6 +53,28 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
         }
     }
 
+    @Override public boolean crafting(ItemStack stack) {
+        if (Minecraft.getInstance().level == null) return false;
+        var manager = runtime.getRecipeManager();
+        var output = runtime.getJeiHelpers().getFocusFactory()
+                .createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, stack);
+        var focus = List.<IFocus<?>>of(output);
+        var pages = manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(focus).get().toList();
+        if (pages.isEmpty()) return false;
+        runtime.getGuiRuntime().getRecipesGui().showRecipes(
+                manager.getRecipeCategory(RecipeTypes.CRAFTING), pages, focus);
+        return true;
+    }
+
+    @Override public @Nullable Item pointingAt(Screen screen) {
+        var gui = runtime.getGuiRuntime();
+        if (screen != gui.getRecipesGui() || gui.getIngredientListOverlay().hasKeyboardFocus()) return null;
+        var stack = gui.getRecipesGui().getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
+        if (stack == null) stack = gui.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+        if (stack == null) stack = gui.getBookmarkOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+        return stack == null || stack.isEmpty() ? null : stack.getItem();
+    }
+
     /// A working line takes precedence over a parts list. Shared desks (e.g.
     /// mining and freight) have a separate subject for each production floor.
     private static @Nullable Technology subject(MachineRecipe.Machine machine, MachineRecipe card) {
@@ -54,6 +85,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "warehousing/swing_picker" -> "motors";
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "warehousing/drop_gauge", "warehousing/rail_yard", "warehousing/check_rail" -> "cranes";
+            case "mining/hoist_iron", "mining/hoist_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
             case "steam_power/expansion", "steam_power/header" -> "steam_bank";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
@@ -81,13 +113,13 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
         var main = subject.unlocks().getFirst();
         if (machine == MachineRecipe.Machine.KITTING) {
             if (!card.outputs().isEmpty() && card.outputs().getFirst().alternatives().getFirst().asItem() == main)
-                return subject.id().equals("assembly") ? 70 : 20;
+                return 90;
             return 10;
         }
         return switch (card.id().getPath()) {
             case "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
-                    "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
+                    "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
             default -> machine.blockItem().asItem() == main ? 80 : 50;
         };
     }

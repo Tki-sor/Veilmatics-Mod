@@ -1099,8 +1099,10 @@ def check_research(routes, starting):
         require(re.fullmatch(r"[a-z][a-z0-9_]{0,47}", name) and name not in paths
                 and len(parents) == len(set(parents)) and set(parents) <= paths.keys(),
                 f"Unknown, duplicate or cyclic research dependency: {name}")
-        require(entry["cost"] and entry["unlocks"] and all(type(n) is int and 0 < n <= 2**31-1
+        require(entry["cost"] and entry["unlocks"] and all(type(n) is int and n > 0
                 for n in (entry["cycles"], *entry["cost"].values())), f"Invalid research bill: {name}")
+        require(len(set(map(key, entry["cost"]))) == len(entry["cost"]),
+                f"Duplicate sample in research bill: {name}")
         paths[name] = set(parents).union(*(paths[p] for p in parents))
         text.update((f"tech.veilmatics.{name}", f"tech.veilmatics.{name}.description"))
         for item in map(key, entry["unlocks"]):

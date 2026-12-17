@@ -170,6 +170,7 @@ final class UtilityMachineRecipes {
 
     static List<MachineRecipe> mining() {
         return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true),
+                HoistPlate.recipe(false), HoistPlate.recipe(true),
                 CrusherPlate.recipe(Feed.IRON), CrusherPlate.recipe(Feed.COPPER),
                 CrusherPlate.recipe(Feed.STONE), CrusherPlate.recipe(Feed.GRAVEL),
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),

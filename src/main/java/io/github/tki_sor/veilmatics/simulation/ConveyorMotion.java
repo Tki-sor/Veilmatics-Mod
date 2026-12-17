@@ -90,11 +90,11 @@ public final class ConveyorMotion {
         return arc * arc * (4F / 3F);
     }
 
-    /// FIXED sprites stand in XY. Sheets and long fittings already span XZ;
-    /// turning a cable like a sprite would show only its cut end.
+    /// A quarter-turn about X swaps height with depth, never width. Put
+    /// the broader face up: sprites lie down while a bearing on a shaft,
+    /// a winding or a cased machine keeps its modeled foot on the carrier.
     public static boolean laidFlat(double width, double height, double depth) {
-        return width > 0 && depth > 0
-                && (2 * height <= Math.min(width, depth) || depth > Math.max(width, height));
+        return width > 0 && height >= 0 && depth > height;
     }
 
     public static final float SHOE_X = .223F;

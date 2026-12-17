@@ -58,7 +58,7 @@ public final class ResearchLedger extends SavedData {
     private List<Item> ingredients = List.of();
     private boolean paused;
     private long revision;
-    private boolean changed;
+    private boolean changed, received;
     private Meter sent = Meter.IDLE;
 
     ResearchLedger(Book book) {
@@ -120,10 +120,7 @@ public final class ResearchLedger extends SavedData {
         need.clear();
         ingredients = List.of();
         if (value == null) return;
-        for (var cost : value.costs()) {
-            var total = BigInteger.valueOf(cost.count()).multiply(BigInteger.valueOf(value.cycles()));
-            need.merge(cost.item(), total, BigInteger::add);
-        }
+        for (var cost : value.costs()) need.put(cost.item(), cost.total());
         ingredients = List.copyOf(need.keySet());
         var already = receipts.getOrDefault(value.id(), Map.of());
         need.replaceAll((item, total) -> total.subtract(already.getOrDefault(ResearchView.key(item), BigInteger.ZERO)));
@@ -251,12 +248,9 @@ public final class ResearchLedger extends SavedData {
         if (sample.tech().equals(project())) return need.containsKey(sample.item());
         var tech = TechTree.find(sample.tech());
         if (tech == null) return false;
-        var bill = BigInteger.ZERO;
-        for (var cost : tech.costs()) if (cost.item() == sample.item())
-            bill = bill.add(BigInteger.valueOf(cost.count()));
         var done = receipts.getOrDefault(sample.tech(), Map.of())
                 .getOrDefault(ResearchView.key(sample.item()), BigInteger.ZERO);
-        return done.compareTo(bill.multiply(BigInteger.valueOf(tech.cycles()))) < 0;
+        return done.compareTo(tech.samples(sample.item())) < 0;
     }
 
     public boolean active(Sample sample) {
@@ -279,7 +273,7 @@ public final class ResearchLedger extends SavedData {
             PlantMilestone.RESEARCH.earn(level);
             NeoForge.EVENT_BUS.post(new ResearchUnlockedEvent(level, mastered));
         } else {
-            changed = true;
+            received = true;
             setDirty();
         }
         return true;
@@ -330,13 +324,19 @@ public final class ResearchLedger extends SavedData {
         int loaded = stations.size();
         if (technology == null) return loaded == 0 ? Meter.IDLE : new Meter(Status.IDLE, loaded, 0, 0, 0);
         if (loaded == 0) return new Meter(paused ? Status.PAUSED : Status.NO_LAB, 0, 0, 0, 0);
-        long energy = 0, watts = 0;
-        int busy = 0, held = 0;
+        long energy = 0, watts = 0, demand = 0;
+        int busy = 0, held = 0, waiting = 0, offline = 0;
+        boolean needsMaterial = !paused && awaitingSamples();
         var processing = new HashMap<Item, List<Station>>();
         for (var station : stations.values()) {
-            if (station.paused) held++;
+            if (paused || station.paused) held++;
             var sample = station.sample;
-            if (sample == null || !sample.tech().equals(project()) || !need.containsKey(sample.item())) continue;
+            if (sample == null || !sample.tech().equals(project()) || !need.containsKey(sample.item())) {
+                // Spare machines are idle, not starved, when the last samples
+                // have already been picked up elsewhere in the factory.
+                if (needsMaterial && !station.paused) waiting++;
+                continue;
+            }
             processing.computeIfAbsent(sample.item(), k -> new ArrayList<>()).add(station);
         }
         // If several benches hold the final specimen, only one can settle it.
@@ -346,16 +346,22 @@ public final class ResearchLedger extends SavedData {
             int cap = requested(group.getKey());
             if (line.size() > cap) line.sort(LEAD);
             for (int i = 0; i < Math.min(cap, line.size()); i++) {
-                energy += line.get(i).charged;
-                if (!paused && line.get(i).watts > 0) {
-                    watts += line.get(i).watts;
+                var bench = line.get(i);
+                energy += bench.charged;
+                if (paused || bench.paused) continue;
+                // The tail of a partial sample may need less than one
+                // half-second at rated power. That is not a brownout.
+                long requestedW = Math.min(ResearchView.ANALYZER_W, (SAMPLE_J - bench.charged) * 2);
+                demand += requestedW;
+                if (bench.watts > 0) {
+                    watts += bench.watts;
                     busy++;
-                }
+                } else if (requestedW > 0) offline++;
             }
         }
-        var status = paused || held == loaded ? Status.PAUSED : processing.isEmpty() ? Status.MISSING
-                : busy == 0 ? Status.OFFLINE : Status.WORKING;
-        return new Meter(status, loaded, busy, watts, energy);
+        var status = paused || held == loaded ? Status.PAUSED : busy > 0 ? Status.WORKING
+                : offline > 0 ? Status.OFFLINE : waiting > 0 ? Status.MISSING : Status.PAUSED;
+        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand);
     }
 
     ResearchNetwork.Snapshot snapshot(ServerLevel level) {
@@ -363,14 +369,15 @@ public final class ResearchLedger extends SavedData {
     }
 
     void publish(ServerLevel level) {
-        if (!changed && stations.isEmpty() && sent.status() == Status.IDLE) return;
+        if (!changed && !received && stations.isEmpty() && sent.equals(Meter.IDLE)) return;
         var live = meter(level);
         if (changed) {
             ResearchNetwork.share(level, new ResearchNetwork.Snapshot(revision, book(), live));
-        } else if (!live.equals(sent)) {
-            ResearchNetwork.share(level, new ResearchNetwork.Reading(revision, live));
+        } else if (received || !live.equals(sent)) {
+            Map<String, BigInteger> totals = received ? receipts.getOrDefault(project(), Map.of()) : Map.of();
+            ResearchNetwork.share(level, new ResearchNetwork.Reading(revision, live, totals));
         }
-        changed = false;
+        changed = received = false;
         sent = live;
     }
 }

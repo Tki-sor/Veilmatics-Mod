@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,8 +22,8 @@ import org.jspecify.annotations.Nullable;
 public final class TechTree {
     private TechTree() {}
 
-    private record Row(String id, String field, List<String> needs, Map<String, Integer> cost,
-                       int cycles, List<String> unlocks, String preview, String milestone) {}
+    private record Row(String id, String field, List<String> needs, Map<String, BigInteger> cost,
+                       BigInteger cycles, List<String> unlocks, String preview, String milestone) {}
     private record Tree(List<String> fields, List<Row> nodes) {}
     private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
                          Map<Item, Technology> products) {}
@@ -54,9 +55,11 @@ public final class TechTree {
                         || row.needs().stream().distinct().count() != row.needs().size()) {
                     throw new IllegalStateException("Invalid or out-of-order technology: " + row.id());
                 }
+                if (row.cycles().signum() <= 0) throw new IllegalStateException("Invalid cycle count: " + row.id());
                 var costs = new ArrayList<Technology.Cost>();
-                row.cost().forEach((key, amount) -> costs.add(new Technology.Cost(item(key), amount)));
-                var tech = new Technology(row.id(), row.field(), row.needs(), costs, row.cycles(),
+                row.cost().forEach((key, amount) ->
+                        costs.add(new Technology.Cost(item(key), amount.multiply(row.cycles()))));
+                var tech = new Technology(row.id(), row.field(), row.needs(), costs,
                         row.unlocks().stream().map(TechTree::item).toList(),
                         row.preview() != null ? row.preview() : row.unlocks().getFirst(),
                         row.milestone() != null ? row.milestone() : "");

@@ -55,6 +55,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
+    HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
@@ -167,6 +168,7 @@ enum ProcessLayout {
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
+            case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
             case "mining/riffle_iron", "mining/riffle_copper",
                     "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
