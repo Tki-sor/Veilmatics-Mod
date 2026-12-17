@@ -42,6 +42,7 @@ final class MachineRecipes {
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
             case FORESTRY -> List.of(CoppicePlate.card(), CoppicePlate.moon());
             case PLATING -> List.of(PlatingPlate.card());
+            case GLASSWORKS -> GlassPlate.cards();
             case REFLUX -> RefluxPlate.cards();
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();

@@ -35,6 +35,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
+                || b instanceof AnnealingRollBlock
                 || b instanceof WireMillBlock || b instanceof WindingHeadBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
@@ -210,6 +211,22 @@ final class FactoryModules implements ModuleRule {
         }
         var live = source.live();
         var b = live.getBlock();
+        if (b instanceof GlassKilnBlock) {
+            var pos = source.pos();
+            var exit = MachinePorts.resolve(source.level(), pos, live).side(MachinePorts.Role.PRODUCT);
+            int count = 0;
+            while (count < io.github.tki_sor.veilmatics.simulation.GlassRun.LIMIT && exit.getAxis().isHorizontal()) {
+                pos = pos.relative(exit);
+                if (!source.inside(pos)) break;
+                var next = PowerCableBlock.loaded(source.level(), pos);
+                if (next == null || !(next.getBlock() instanceof AnnealingRollBlock)) break;
+                var direction = next.getValue(AnnealingRollBlock.FACING);
+                if (exit == direction.getOpposite()) break;
+                exit = direction;
+                count++;
+            }
+            return count == 0 ? Note.EMPTY : Note.of(count);
+        }
         if (b instanceof WireMillBlock) {
             int heads = WindingHeadBlock.sockets(source.level(), source.pos());
             int count = 0;

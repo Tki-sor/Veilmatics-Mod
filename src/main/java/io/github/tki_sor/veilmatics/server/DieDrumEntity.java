@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.research.TechTree;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -191,17 +192,14 @@ public final class DieDrumEntity extends BlockEntity {
         return unclip ? Component.translatable(KEY + "released") : read();
     }
 
-    @Nullable Item shortage(ServerLevel server, JigTableEntity table) {
+    List<Item> requests(ServerLevel server, JigTableEntity table) {
         if (phase != Phase.DRY || busy || bill == null || row >= size || warehouse == null
                 || !worldPosition.relative(side()).equals(table.getBlockPos()) || !active(server)
                 || server.hasNeighborSignal(worldPosition) || ticket != 0 && !table.signed(ticket)
-                || table.booked() || !table.isEmpty() || table.slide() > 0) return null;
-        var order = bill.rows().get(row);
+                || table.booked() || !table.isEmpty()
+                || !table.canReturnOffcut(server, worldPosition.relative(side().getOpposite()))) return List.of();
         var at = StockSchedule.at(server, table, warehouse);
-        if (at == null || order.item() != sign || at.stored(sign) >= order.target()
-                || Manufacturing.missing(server, sign) != null
-                || FreightBay.capacity(at.bay(), sign.getDefaultInstance()) <= 0) return null;
-        return sign;
+        return at == null ? List.of() : at.requests(server, bill, row);
     }
 
     private Phase inspect(ServerLevel server, KitOrder line) {
@@ -237,6 +235,9 @@ public final class DieDrumEntity extends BlockEntity {
             row = next.index();
             line = bill.rows().get(row);
             sign = line.item();
+            if (next.phase() == Phase.DRY && sign != table.product()
+                    && !table.canReturnOffcut(server, worldPosition.relative(forward.getOpposite())))
+                return Phase.SPARES;
             if (next.phase() != Phase.WORK) return next.phase();
             if (changed && table.product() != sign) {
                 sector = (sector + 1) & 7;

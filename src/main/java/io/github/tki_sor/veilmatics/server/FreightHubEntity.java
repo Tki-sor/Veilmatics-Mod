@@ -88,6 +88,8 @@ public final class FreightHubEntity extends RopePortEntity {
     public int pieces() { return shown; }
     public boolean blocked() { return phase == Phase.WAIT || phase == Phase.JOINT; }
     public boolean powerless() { return phase == Phase.POWER || phase == Phase.STOP; }
+    public boolean paused() { return phase == Phase.STOP; }
+    public boolean disconnected() { return phase == Phase.JOINT; }
     public float travel(long now, float partial) {
         return legs.length == 0 ? 0 : Math.clamp((now - start + partial) / PER_EDGE, 0, legs.length - .5f);
     }

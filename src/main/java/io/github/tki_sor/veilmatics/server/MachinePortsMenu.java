@@ -404,6 +404,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof WireMillBlock)
                 data.set(PROGRAM, buffer == null ? 0 : buffer.recipe());
+            // Leave the low recipe bits intact for the material labels.
+            // Only the kiln renderer needs the intervening path bits.
+            if (state.getBlock() instanceof GlassKilnBlock)
+                data.set(PROGRAM, buffer == null ? 0 : (buffer.recipe() & 255) | (buffer.recipe() >>> 25) << 8);
             if (state.getBlock() instanceof CharcoalKilnBlock) {
                 var charge = buffer == null ? null : buffer.kiln;
                 data.set(PROGRAM, charge == null ? 0 : charge.stage());

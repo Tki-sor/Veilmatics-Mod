@@ -203,6 +203,8 @@ import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
+import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
+import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
 import io.github.tki_sor.veilmatics.server.CanopyOpticBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceBedBlock;
@@ -873,6 +875,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<CoppiceBedBlock> COPPICE_BED = BLOCKS.registerBlock(
             "coppice_bed", CoppiceBedBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> COPPICE_BED_ITEM = ITEMS.registerSimpleBlockItem(COPPICE_BED);
+    public static final DeferredBlock<GlassKilnBlock> GLASS_KILN = BLOCKS.registerBlock(
+            "glass_kiln", GlassKilnBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> GLASS_KILN_ITEM = ITEMS.registerSimpleBlockItem(GLASS_KILN);
+    public static final DeferredBlock<AnnealingRollBlock> ANNEALING_ROLL = BLOCKS.registerBlock(
+            "annealing_roll", AnnealingRollBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ANNEALING_ROLL_ITEM = ITEMS.registerSimpleBlockItem(ANNEALING_ROLL);
     public static final DeferredBlock<PlatingBathBlock> PLATING_BATH = BLOCKS.registerBlock(
             "plating_bath", PlatingBathBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PLATING_BATH_ITEM = ITEMS.registerSimpleBlockItem(PLATING_BATH);
@@ -1087,7 +1095,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

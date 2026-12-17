@@ -50,8 +50,8 @@ final class AssemblyCall {
         if (jig == null || level.hasNeighborSignal(jig.getBlockPos())) return Pull.IDLE;
         var die = bed.intake(level);
         boolean queued = die == null || die.cycles() == 0;
-        Item product = queued ? pending(level, jig) : die.die().product();
-        if (product == null || !queued && jig.stalled(level)) return Pull.IDLE;
+        var jobs = queued ? pending(level, jig) : List.of(die.die().product());
+        if (jobs.isEmpty() || !queued && jig.stalled(level)) return Pull.IDLE;
         var ports = MachinePorts.resolve(level, origin, bed.getBlockState());
         var reach = bed.track(level, level.getBlockState(owner));
         if (reach == null || !reach.paths().containsKey(bay)
@@ -83,42 +83,56 @@ final class AssemblyCall {
                 break;
             }
         }
-        var preferred = jig.drawing(level, product);
-        if (preferred == null) return Pull.IDLE;
-        var due = AssemblyCosts.quote(level, preferred, stock, shelf, tooling);
-        if (queued && (due == null || due.count() != 0)) {
-            for (var alternative : jig.alternatives(level, product)) {
-                var price = AssemblyCosts.quote(level, alternative, stock, shelf, tooling);
-                if (price != null && price.betterThan(due)) due = price;
+        Pull fallback = Pull.IDLE;
+        for (var product : jobs) {
+            var preferred = jig.drawing(level, product);
+            if (preferred == null) continue;
+            var due = AssemblyCosts.quote(level, preferred, stock, shelf, tooling);
+            if (queued && (due == null || due.count() != 0)) {
+                for (var alternative : jig.alternatives(level, product)) {
+                    var price = AssemblyCosts.quote(level, alternative, stock, shelf, tooling);
+                    if (price != null && price.betterThan(due)) due = price;
+                }
+            }
+            if (due == null) continue;
+            // If the drum already has a complete kit on the way, allow
+            // it to change tools before sending parts for another order.
+            if (due.count() == 0) return Pull.READY;
+            for (var row : slots.entrySet()) {
+                var part = row.getKey();
+                if (due.parts().getOrDefault(part, 0) <= 0) continue;
+                if (!arrivals.fits(bin, part)) {
+                    fallback = Pull.stopped(Phase.CLOSED);
+                    continue;
+                }
+                return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay);
+            }
+            if (fallback == Pull.IDLE) {
+                for (var row : due.parts().entrySet()) {
+                    if (filter != Items.AIR && row.getKey() != filter) continue;
+                    if (row.getValue() > 0) {
+                        fallback = Pull.shortage(row.getKey(), -1);
+                        break;
+                    }
+                }
             }
         }
-        if (due == null) return Pull.IDLE;
-        if (due.count() == 0) return Pull.READY;
-        for (var row : slots.entrySet()) {
-            var part = row.getKey();
-            if (due.parts().getOrDefault(part, 0) <= 0) continue;
-            if (!arrivals.fits(bin, part)) return Pull.stopped(Phase.CLOSED);
-            return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay);
-        }
-        for (var row : due.parts().entrySet()) {
-            if (filter != Items.AIR && row.getKey() != filter) continue;
-            if (row.getValue() > 0) return Pull.shortage(row.getKey(), -1);
-        }
-        return Pull.IDLE;
+        return fallback;
     }
 
     /// A stock drum deliberately leaves the table blank when no complete
     /// kit is available. Read that dry call without turning the drum or
     /// signing its ticket. Conflicting controllers cannot share a request.
-    private static @Nullable Item pending(ServerLevel level, JigTableEntity table) {
-        Item order = null;
+    private static List<Item> pending(ServerLevel level, JigTableEntity table) {
+        List<Item> orders = List.of();
         for (var direction : KitTrussBlock.SIDES) {
             var pos = table.getBlockPos().relative(direction);
             if (!(TransportBlockEntity.present(level, pos) instanceof DieDrumEntity drum)) continue;
-            var next = drum.shortage(level, table);
-            if (next != null && order != null && order != next) return null;
-            if (next != null) order = next;
+            var next = drum.requests(level, table);
+            if (next.isEmpty()) continue;
+            if (!orders.isEmpty()) return List.of();
+            orders = next;
         }
-        return order;
+        return orders;
     }
 }

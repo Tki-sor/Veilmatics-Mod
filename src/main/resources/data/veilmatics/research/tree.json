@@ -600,6 +600,27 @@
       "unlocks": [
         "magnetic_separator"
       ]
+    },
+    {
+      "id": "glassworks",
+      "field": "precision",
+      "lane": "mechanics",
+      "column": 6,
+      "needs": [
+        "plating",
+        "magnetic_separation",
+        "bearings"
+      ],
+      "cost": {
+        "minecraft:calcite": 1,
+        "induction_specimen": 1,
+        "silica_plate": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "glass_kiln",
+        "annealing_roll"
+      ]
     }
   ]
 }

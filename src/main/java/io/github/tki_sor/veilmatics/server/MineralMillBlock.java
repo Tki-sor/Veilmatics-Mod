@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -48,7 +48,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
 
     @Nullable Reagent reagent() { return null; }
 
-    private boolean reserveReagent(Batch batch, BlockPos pos, MachinePorts ports) {
+    final boolean reserveReagent(Batch batch, BlockPos pos, MachinePorts ports) {
         var need = reagent();
         if (need == null) return true;
         var side = pos.relative(ports.side(REAGENT));
@@ -108,7 +108,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             level.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
-    private void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
+    void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
         if (level.hasNeighborSignal(pos)) {
             report(level, pos, ports, PAUSED, 0, 0, null);
             return;
@@ -193,7 +193,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         return null;
     }
 
-    private static void report(ServerLevel level, BlockPos pos, MachinePorts ports, int mode,
+    static void report(ServerLevel level, BlockPos pos, MachinePorts ports, int mode,
                                int recipe, int progress, @Nullable Role fault) {
         ProcessBuffer.signal(level, pos, mode, recipe, false, CellEnvelope.outlets(ports, fault == BYPRODUCT), progress, fault);
     }

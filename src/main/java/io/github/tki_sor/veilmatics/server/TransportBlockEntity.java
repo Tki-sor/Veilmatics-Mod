@@ -384,6 +384,12 @@ public final class TransportBlockEntity extends BlockEntity {
         return server.hasNeighborSignal(worldPosition) ? ChuteHold.REDSTONE : null;
     }
 
+    /// Local shaft inspection only. Do not buy a motor stroke until the
+    /// destination actually accepts the piece in liftStep.
+    boolean liftAvailable(ServerLevel server) {
+        return loadStatus(server) == Handoff.ACCEPTED;
+    }
+
     private Handoff loadStatus(ServerLevel server) {
         if (getBlockState().getBlock() instanceof LotGateBlock)
             return Handoff.of(ticket().open() && filterItem() != Items.AIR);
@@ -707,6 +713,7 @@ public final class TransportBlockEntity extends BlockEntity {
         var state = endpoint.getBlockState();
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof WireMillBlock
                 || state.getBlock() instanceof SwageBlock
+                || state.getBlock() instanceof AnnealingRollBlock
                 || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof CoppiceMillBlock
                 || state.getBlock() instanceof CharcoalKilnBlock
@@ -1089,7 +1096,8 @@ public final class TransportBlockEntity extends BlockEntity {
             if (result != Handoff.ACCEPTED)
                 return intoLift || result == Handoff.DEFERRED ? LiftStep.REST : LiftStep.REFUSED;
         } else if (endpoint instanceof SampleIntake lab) {
-            if (cargo.getCount() != 1 || !lab.receive(server, cargo, false)) return LiftStep.REFUSED;
+            if (cargo.getCount() != 1 || !lab.receiveFromBelt(server, cargo, false, Direction.DOWN))
+                return LiftStep.REFUSED;
         } else if (endpoint instanceof ProcessBuffer tank) {
             if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return LiftStep.REFUSED;
         } else if (endpoint instanceof HopperBlockEntity hopper) {
@@ -1458,7 +1466,8 @@ public final class TransportBlockEntity extends BlockEntity {
                     || turn == MergeGateBlock.Turn.NORMAL && next.prefersOtherInlet(server, this, output))
                 return Handoff.REJECTED;
             next.cargo = cargo;
-            next.sampleTrip = sampleTrip;
+            next.sampleTrip = sampleTrip != null && next.getBlockState().getBlock() instanceof TransportBlock.Lift
+                    ? sampleTrip.intoLift(server) : sampleTrip;
             sampleTrip = null;
             next.stockOrder = stockOrder;
             stockOrder = null;

@@ -125,6 +125,13 @@ public final class MachineRoleLabels {
     /// A recipe with reversible or alternative inputs only identifies a
     /// socket. A generic socket label is not the name of a missing item.
     static @Nullable Component material(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.GLASS) {
+            if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
+            if (role == Role.REAGENT) return Component.translatable("block.minecraft.calcite");
+            if (role == Role.PRODUCT && program != 0) return Component.translatable(
+                    (program & io.github.tki_sor.veilmatics.simulation.GlassRun.SHEET) != 0
+                        ? "item.veilmatics.silica_plate" : "block.minecraft.glass");
+        }
         if (machine == PortStencil.MAGNET) {
             if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
             if (role == Role.PRODUCT) return Component.translatable("item.minecraft.redstone");

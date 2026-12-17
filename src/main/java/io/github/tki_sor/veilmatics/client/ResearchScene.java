@@ -66,6 +66,8 @@ final class ResearchScene {
 
     private final ItemStack icon, item;
     private final String name, exhibit;
+    private static final List<Direction> GLASS_PATH = List.of(Direction.WEST, Direction.WEST,
+            Direction.NORTH, Direction.EAST, Direction.EAST);
     private static final List<Direction> FLANKS = List.of(Direction.WEST, Direction.EAST);
     private final Layout layout;
     private final BenchStand stand;
@@ -85,6 +87,7 @@ final class ResearchScene {
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
             case "winding_head" -> "wire_mill";
+            case "annealing_roll" -> "glass_kiln";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
@@ -126,6 +129,8 @@ final class ResearchScene {
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
             case "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
+            case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
+            case "annealing_roll" -> new Layout(-19, 39, 3, 1, 2, .08f);
             case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
@@ -207,6 +212,7 @@ final class ResearchScene {
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "cell_dock" -> 10;
+            case "glass_kiln" -> 0;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
             case "reflux_still" -> 14;
             case "industrial_analyzer" -> 5;
@@ -310,6 +316,22 @@ final class ResearchScene {
                 machine(canvas, turbine, 1, -.5f, 0, tick);
                 canvas.block(ContentRegistry.FIN_BANK.get().defaultBlockState().setValue(FinBankBlock.DRAFT, 2), 0, .5, 0, 1);
                 machine(canvas, state, 0, -.5f, 0, tick);
+            }
+            case "glass_kiln" -> {
+                if (name.equals("annealing_roll")) {
+                    int x = 1;
+                    float z = .5f;
+                    var kiln = ContentRegistry.GLASS_KILN.get().defaultBlockState()
+                            .setValue(BlockStateProperties.HORIZONTAL_FACING, GLASS_PATH.getFirst());
+                    machine(canvas, kiln, x, 0, z, tick);
+                    for (int i = 1; i < GLASS_PATH.size(); i++) {
+                        var leg = GLASS_PATH.get(i - 1);
+                        x += leg.getStepX();
+                        z += leg.getStepZ();
+                        canvas.block(state.setValue(BlockStateProperties.HORIZONTAL_FACING, GLASS_PATH.get(i)),
+                                -x, 0, -z, 1);
+                    }
+                } else machine(canvas, state, 0, 0, 0, tick);
             }
             case "reflux_still" -> {
                 boolean high = name.equals("wash_gallery");
@@ -512,6 +534,16 @@ final class ResearchScene {
                 s.phase = tick % cycle / cycle;
                 s.ejecting = s.phase >= .9f;
                 MagnetWorks.submit(s, poses, out, camera);
+            }
+            case "glass_kiln" -> {
+                boolean line = name.equals("annealing_roll");
+                int bits = 0, n = line ? GLASS_PATH.size() - 1 : 0;
+                for (int i = 0; i <= n; i++) bits |= GLASS_PATH.get(i).get2DDataValue() << (2 * i);
+                s.recipe = io.github.tki_sor.veilmatics.simulation.GlassRun.shape(n, bits);
+                int period = io.github.tki_sor.veilmatics.simulation.GlassRun.CYCLE;
+                s.phase = (tick / period + (line ? .616f : .83f)) % 1;
+                GlassWorks.submit(s, poses, out, camera);
+
             }
             case "plating_bath" -> {
                 s.recipe = PlatingBathBlock.FILM;

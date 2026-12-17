@@ -14,6 +14,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
+import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
+import io.github.tki_sor.veilmatics.simulation.GlassRun;
 import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
@@ -70,7 +72,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -98,6 +100,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        if (entity.getBlockState().getBlock() instanceof GlassKilnBlock) {
+            int reach = GlassRun.rollers(entity.recipe());
+            return reach == 0 ? bounds : bounds.inflate(reach, 0, reach);
+        }
         if (entity.getBlockState().getBlock() instanceof CrystalRetortBlock && CrystalBedBlock.count(entity.recipe()) > 0)
             return bounds.inflate(CrystalBedBlock.REACH);
         if (entity.getBlockState().getBlock() instanceof HydroHoistBlock) {
@@ -269,6 +275,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 state.recipe &= ~Coppice.LENS_ACTIVE;
             state.ejecting = state.active && (state.recipe & Coppice.CUT) != 0;
             state.phase = CoppiceWorks.phase(entity, state);
+            return;
+        }
+        if (block.is(ContentRegistry.GLASS_KILN.get())) {
+            if (state.blockPos.distToCenterSqr(camera) > 52 * 52) return;
+            state.kind = State.GLASS;
+            state.facing = block.getValue(GlassKilnBlock.FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            GlassWorks.extract(entity, state, world);
             return;
         }
         if (block.is(ContentRegistry.PLATING_BATH.get())) {
@@ -495,6 +509,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.COPPICE) {
             CoppiceWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.GLASS) {
+            GlassWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.PLATING) {

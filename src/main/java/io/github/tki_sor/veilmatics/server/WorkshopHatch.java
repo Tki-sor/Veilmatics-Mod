@@ -86,6 +86,8 @@ final class WorkshopHatch {
         }
     }
 
+    boolean loadedProduct() { return !main.isEmpty(); }
+
     int staged(Role role, Item item) {
         var type = PortStencil.of(owner.getBlockState());
         // CELL remains the internal name and save key. MEDIUM is the
@@ -520,6 +522,7 @@ final class WorkshopHatch {
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof WireMillBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
+                || tank.getBlockState().getBlock() instanceof AnnealingRollBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof HydroHoistBlock
                 || tank.getBlockState().getBlock() instanceof CoppiceMillBlock
@@ -598,6 +601,7 @@ final class WorkshopHatch {
         if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
+                && !(owner.getBlockState().getBlock() instanceof AnnealingRollBlock)
                 && !(owner.getBlockState().getBlock() instanceof MineralMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof HydroHoistBlock)
                 && !(owner.getBlockState().getBlock() instanceof CoppiceMillBlock)

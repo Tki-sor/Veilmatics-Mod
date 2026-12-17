@@ -19,7 +19,7 @@ final class ProcessStamps {
             case ASSEMBLY -> new Mark(1);
             case PRESS -> new Mark(2);
             case ALLOYING -> new Mark(3);
-            case BLAST, CARBONIZATION -> new BlastMark();
+            case BLAST, CARBONIZATION, GLASSWORKS -> new BlastMark();
             case WASHING -> new Mark(4);
             case PUMPING -> new Mark(5);
             case INFUSION -> new Mark(6);

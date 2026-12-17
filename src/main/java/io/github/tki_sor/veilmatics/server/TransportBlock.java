@@ -497,7 +497,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             return state.setValue(LANDINGS, next);
         }
 
-        private static @Nullable BlockPos base(ServerLevel server, BlockPos pos) {
+        static @Nullable BlockPos base(ServerLevel server, BlockPos pos) {
             for (int height = 1; height <= MAX_HEIGHT; height++) {
                 BlockPos below = pos.below();
                 if (!(server.getBlockState(below).getBlock() instanceof Lift)) return pos;

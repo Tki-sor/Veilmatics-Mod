@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 /// Prefer parts already in the factory over new freight. If a preassembly
 /// head can fill a gap, pool all uses of the same blank before rounding to
 /// complete lots. The stock arm offers real items, not an arbitrary tag icon.
-record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cuts) {
-    static final AssemblyCosts READY = new AssemblyCosts(Map.of(), 0, 0, 0);
+record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cuts, int staged) {
+    static final AssemblyCosts READY = new AssemblyCosts(Map.of(), 0, 0, 0, 0);
 
     boolean betterThan(@Nullable AssemblyCosts prior) {
         if (prior == null || count == 0) return true;
@@ -25,7 +25,11 @@ record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cut
         if (shortfall == 0 || prior.shortfall == 0) {
             if (shortfall != prior.shortfall) return shortfall == 0;
         } else {
-            int fill = Long.compare((long) shortfall * prior.count, (long) prior.shortfall * count);
+            // A nearly complete coil motor still needs its shaft. Do
+            // not ask the cable line for two extra leads just because
+            // a different, much emptier winding accepts more of them.
+            int fill = Long.compare((long) shortfall * (prior.count + prior.staged),
+                    (long) prior.shortfall * (count + staged));
             if (fill != 0) return fill < 0;
         }
         return count < prior.count || count == prior.count && cuts < prior.cuts;
@@ -58,7 +62,10 @@ record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cut
             need.merge(item, 1, Integer::sum);
         }
         if (die.proof(level, CraftingInput.of(3, 3, proof)).isEmpty()) return null;
-        return expand(need, held, offer, plan, 0);
+        var price = expand(need, held, offer, plan, 0);
+        int staged = 0;
+        for (var part : held.stacks()) if (!part.isEmpty()) ++staged;
+        return new AssemblyCosts(price.parts, price.shortfall, price.count, price.cuts, staged);
     }
 
     private static AssemblyCosts expand(Map<Item, Integer> need, PickSheet.Ticket held,
@@ -80,7 +87,7 @@ record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cut
             }
         }
         if (count == 0) return READY;
-        var best = new AssemblyCosts(need, missing, count, cuts);
+        var best = new AssemblyCosts(need, missing, count, cuts, 0);
         if (plan == null || rank == 0) return best;
         for (var die : plan.tools(next)) {
             int available = offer.getOrDefault(next, 0);

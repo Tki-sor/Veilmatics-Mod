@@ -120,6 +120,8 @@
     "veilmatics:charcoal_kiln",
     "veilmatics:wire_mill",
     "veilmatics:magnetic_separator",
+    "veilmatics:glass_kiln",
+    "veilmatics:annealing_roll",
     "veilmatics:winding_head",
     "veilmatics:kiln_chamber",
     "veilmatics:steam_duct",

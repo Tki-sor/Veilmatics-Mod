@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "veilmatics:shaft",
+    "A": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "RAR",
+    "IFI"
+  ],
+  "result": {
+    "id": "veilmatics:annealing_roll",
+    "count": 4
+  }
+}

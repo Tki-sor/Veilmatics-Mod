@@ -722,6 +722,47 @@ final class WaterDies {
             "1111111111baaaaa");
     }
 
+    private void glassworks() throws IOException {
+        // Left: the mold aperture and firebrick sleeve. Right: crown,
+        // draw lip, copper cheek and plinth. The molten pool is not baked.
+        plate("glass_kiln",
+            "5676666655deeeec",
+            "4433333343ebabbc",
+            "4210000123da000b",
+            "320aaa0023da000b",
+            "220bba0023dbabbb",
+            "31cddddc13bcccca",
+            "3322222233effedd",
+            "1111111111bcccbb",
+            "5476555546deeddd",
+            "4233333335cccccc",
+            "3233333334cccccc",
+            "2223333334abbbaa",
+            "2233333332566664",
+            "2233333332133431",
+            "2212222222133331",
+            "1111111111101110");
+        // The four horizontal bands are the roll, crown, flow scale
+        // and drive box. The pale strip is exposed only on a hot pass.
+        plate("annealing_roll",
+            "4666777776544cda",
+            "587888888875cedc",
+            "356666666653bdcb",
+            "1233333333212aa1",
+            "5656666666545564",
+            "3334444443433332",
+            "3233333333323322",
+            "1112222222112111",
+            "223rr322deedeedc",
+            "22rsrr22dccdcccb",
+            "2rr22qr2cbbccbbb",
+            "pq2222ppabbbbbba",
+            "55666644abcdeaab",
+            "32333332abbcbaba",
+            "32322222abbcbaba",
+            "111111110aaaaa10");
+    }
+
     public static void main(String[] args) throws IOException {
         WaterDies paint = new WaterDies(args.length == 0 ? DEFAULT : Path.of(args[0]));
         paint.cistern();
@@ -733,5 +774,6 @@ final class WaterDies {
         paint.exchange();
         paint.plating();
         paint.reflux();
+        paint.glassworks();
     }
 }

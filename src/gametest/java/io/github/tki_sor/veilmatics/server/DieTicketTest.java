@@ -45,6 +45,8 @@ public final class DieTicketTest {
     private static final Identifier CALL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_request_materials");
     private static final Identifier RAW = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_request_blanks");
 
+    private static final Identifier LATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_skips_starved_order");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -52,13 +54,14 @@ public final class DieTicketTest {
             registry.register(ID, DieTicketTest::resume);
             registry.register(RACE, DieTicketTest::compete);
             registry.register(DIE, DieTicketTest::retain);
-            registry.register(CALL, t -> supply(t, false));
-            registry.register(RAW, t -> supply(t, true));
+            registry.register(CALL, t -> supply(t, CALL));
+            registry.register(RAW, t -> supply(t, RAW));
+            registry.register(LATE, t -> supply(t, LATE));
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -113,7 +116,9 @@ public final class DieTicketTest {
     /// Two opposing suppliers may see the same empty shelf in the same tick.
     /// A dry drum should ask for one kit, not two. A preassembly head may
     /// convert real ingots and retain the spare shafts for the next job.
-    private static void supply(GameTestHelper t, boolean raw) {
+    private static void supply(GameTestHelper t, Identifier task) {
+        boolean raw = task == RAW;
+        boolean mixed = task == LATE;
         var level = t.getLevel();
         var bed = new BlockPos(6, 2, 5);
         var jig = bed.east();
@@ -152,23 +157,29 @@ public final class DieTicketTest {
             for (int n = 1; n <= 2; n++)
                 t.setBlock(bay.relative(side, n), BELT.get().defaultBlockState().setValue(TransportBlock.FACING, flow));
             var bin = t.getBlockEntity(source, BarrelBlockEntity.class);
-            bin.setItem(0, new ItemStack(Items.COPPER_INGOT, 2));
+            bin.setItem(0, mixed ? new ItemStack(Items.STONE, 6) : new ItemStack(Items.COPPER_INGOT, 2));
             if (raw) {
                 bin.setItem(1, new ItemStack(Items.SPRUCE_PLANKS, 3));
                 bin.setItem(2, new ItemStack(Items.IRON_INGOT, 2));
-            } else bin.setItem(1, new ItemStack(IRON_PLATE.get()));
+            } else bin.setItem(1, new ItemStack(IRON_PLATE.get(), mixed ? 2 : 1));
         }
-        var target = raw ? BELT_ITEM.get() : POWER_CABLE_ITEM.get();
-        int amount = raw ? 6 : 8;
+        var target = raw ? BELT_ITEM.get() : mixed ? MILL_FLOOR_ITEM.get() : POWER_CABLE_ITEM.get();
+        int amount = raw ? 6 : mixed ? 32 : 8;
         var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "supply-user"));
-        drum.restock(level, actor, new KitDocketItem.Bill(List.of(new KitOrder(target, amount))));
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.READY,
+        var order = new KitOrder(target, amount);
+        // Nobody on either line has planks for the first drawing. Both
+        // lanes should still be able to fill the floor job that follows.
+        var rows = mixed ? List.of(new KitOrder(WATER_WHEEL_ITEM.get(), 1), order) : List.of(order);
+        drum.restock(level, actor, new KitDocketItem.Bill(rows));
+        var expected = mixed ? DieDrumEntity.Phase.DRY : DieDrumEntity.Phase.READY;
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(out.countItem(target) == amount && drum.phase() == expected,
                 "Converging supply belts reckon one bill: " + drum.phase())).thenIdle(26).thenExecute(() -> {
             t.assertValueEqual(out.countItem(target), amount, "One finished kit");
             var north = t.getBlockEntity(bay.north(4), BarrelBlockEntity.class);
             var south = t.getBlockEntity(bay.south(4), BarrelBlockEntity.class);
-            t.assertValueEqual(north.countItem(Items.COPPER_INGOT) + south.countItem(Items.COPPER_INGOT), 2,
-                    "Two copper ingots still on the shelves");
+            var stock = mixed ? Items.STONE : Items.COPPER_INGOT;
+            t.assertValueEqual(north.countItem(stock) + south.countItem(stock), mixed ? 6 : 2,
+                    "One kit remains upstream");
             if (raw) {
                 t.assertValueEqual(north.countItem(Items.SPRUCE_PLANKS) + south.countItem(Items.SPRUCE_PLANKS), 3,
                         "Three planks still on the shelves");
@@ -176,8 +187,8 @@ public final class DieTicketTest {
                         "Two ingots still on the shelves");
                 t.assertValueEqual(store.countItem(SHAFT_ITEM.get()), 2, "Reserve spare shafts");
             } else {
-                t.assertValueEqual(north.countItem(IRON_PLATE.get()) + south.countItem(IRON_PLATE.get()), 1,
-                        "Opposite line sees the plate before it docks");
+                t.assertValueEqual(north.countItem(IRON_PLATE.get()) + south.countItem(IRON_PLATE.get()),
+                        mixed ? 2 : 1, "Opposite line sees the plate before it docks");
                 t.assertTrue(store.isEmpty(), "No extra parts");
             }
             int remaining = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));

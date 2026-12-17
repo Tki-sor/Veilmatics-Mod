@@ -47,7 +47,7 @@ final class HydraulicBench {
 
     static boolean supports(@Nullable PortStencil machine) {
         return machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
-                || machine == PortStencil.KILN || machine == PortStencil.REFLUX
+                || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
                 || machine == PortStencil.HOIST || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
@@ -106,6 +106,8 @@ final class HydraulicBench {
                     tip = CoppiceGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.REFLUX) {
                     tip = RefluxGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.GLASS) {
+                    tip = GlassGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.PLATING) {
                     tip = PlatingGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.RETORT) {

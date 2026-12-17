@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.KilnCycle;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.GlassRun;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 import net.minecraft.world.item.Item;
@@ -50,6 +51,10 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
             return beds == 0 ? power(0) : batch(Coppice.watts(beds),
                     net.minecraft.world.item.Items.OAK_LOG, 1, Coppice.cycle(beds));
         }
+        if (block instanceof GlassKilnBlock)
+            return note.number(0) == 0
+                    ? batch(GlassRun.WATTS, net.minecraft.world.item.Items.GLASS, GlassRun.BLOCKS, GlassRun.CYCLE)
+                    : batch(GlassRun.WATTS, ContentRegistry.SILICA_PLATE.get(), GlassRun.PLATES, GlassRun.CYCLE);
         if (block instanceof PlatingBathBlock)
             return batch(PlatingBathBlock.WATTS, ContentRegistry.ETCHED_CRYSTAL.get(), 1, PlatingBathBlock.CYCLE);
         if (block instanceof CrystalRetortBlock) {

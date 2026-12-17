@@ -52,7 +52,7 @@ final class FactoryInspection {
     static boolean announces(PortStencil type) {
         return switch (type) {
             case STEAM, ELECTROLYSIS, CONDENSER, FURNACE, ASSEMBLER, INFUSER, LADLE, SOLAR,
-                    THERMO, RIFFLE, CRUSHER, MAGNET, HOIST, THROTTLE, SWAGE, WIRE, DRUM, CRANK, BLAST, RETORT, PLATING, COPPICE, KILN -> true;
+                    THERMO, RIFFLE, CRUSHER, MAGNET, HOIST, THROTTLE, SWAGE, WIRE, DRUM, CRANK, BLAST, RETORT, PLATING, GLASS, COPPICE, KILN -> true;
             default -> false;
         };
     }
@@ -197,9 +197,8 @@ final class FactoryInspection {
             var item = belt.cargo();
             if (item.isEmpty()) return null;
             boolean wait = belt.waitingForOutput(tick);
-            return new Row(wait ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING,
-                    Component.translatable("factory.veilmatics." + (wait ? "awaiting_pickup" : "active")),
-                    details ? item.getHoverName() : null, Detail.CARGO);
+            return FreightReadouts.cargo(wait ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING,
+                    wait ? "awaiting_pickup" : "active", belt.slip(), details ? item.getHoverName() : null);
         }
         if (device instanceof HydraulicDrive pump && (type == PortStencil.PUMP || type == PortStencil.RELAY)) {
             int mode = pump.mode();

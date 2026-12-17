@@ -1,0 +1,183 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.LiquidMesh.*;
+import static io.github.tki_sor.veilmatics.simulation.GlassRun.*;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
+import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.Level;
+
+/// The kiln owns the whole pour. A roller never ticks or sends its own
+/// animation, and only a paid run can leave a sheet across the worktops.
+final class GlassWorks {
+    private GlassWorks() {}
+
+    private static Direction leg(int shape, int i) {
+        return Direction.from2DDataValue(heading(shape, i));
+    }
+
+    private static boolean intact(Level level, BlockPos home, int shape) {
+        int n = rollers(shape);
+        if (n == 0) return true;
+        var p = home.mutable();
+        for (int i = 0; i < n; i++) {
+            var state = PowerCableBlock.loaded(level, p.move(leg(shape, i)));
+            if (state == null || !(state.getBlock() instanceof AnnealingRollBlock)
+                    || state.getValue(AnnealingRollBlock.FACING) != leg(shape, i + 1)) return false;
+        }
+        return true;
+    }
+
+    static void extract(ProcessBuffer tank, VesselRenderer.State s, Level level) {
+        s.recipe = tank.recipe();
+        boolean done = (s.recipe & GlassKilnBlock.PAID) != 0;
+        s.ejecting = done && s.active;
+        if (done && !s.active) s.recipe = 0;
+        float end = s.ejecting ? 1 : Math.clamp((float) tank.joules() / WORK_J, 0, 1);
+        float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
+        s.phase = s.active && !WorkshopMotion.reduced()
+                ? start + (end - start) * s.time / PowerWindow.TICKS : end;
+        if (s.phase >= .24f && !intact(level, s.blockPos, s.recipe)) {
+            // A dismantled corner must not draw into bare air or a missing chunk.
+            s.phase = 0;
+            s.active = false;
+            s.pilot = RunLight.OFF.still();
+        }
+    }
+
+    static void submit(VesselRenderer.State s, PoseStack matrices, SubmitNodeCollector out, CameraRenderState camera) {
+        boolean near = s.blockPos.distToCenterSqr(camera.pos) <= 30 * 30;
+        double dx = camera.pos.x - s.blockPos.getX() - .5;
+        double dy = camera.pos.y - s.blockPos.getY() - .5;
+        double dz = camera.pos.z - s.blockPos.getZ() - .5;
+        var eye = SolidView.facing(dx, dy, dz, s.facing.getStepX(), s.facing.getStepZ());
+        int light = s.lightCoords;
+        int hot = LightCoordsUtil.lightCoordsWithEmission(light, s.active ? 10 : 0);
+        int count = rollers(s.recipe);
+        var layer = RenderTypes.entitySolid(SPRITE);
+        matrices.pushPose();
+        matrices.scale(.0625f, .0625f, .0625f);
+        if (count > 0 && s.phase > .24f && s.phase < 1)
+            out.submitCustomGeometry(matrices, layer,
+                    (pose, sink) -> run(pose, sink, s.recipe, count, s.phase, light, hot, near));
+        matrices.translate(8, 0, 8);
+        matrices.rotateDegrees(Axis.YP, switch (s.facing) {
+            case SOUTH -> 180f;
+            case EAST -> -90f;
+            case WEST -> 90f;
+            default -> 0f;
+        });
+        matrices.translate(-8, 0, -8);
+        out.submitCustomGeometry(matrices, layer, (pose, sink) -> {
+            solid(eye, pose, sink, light, 5.6f, 12.05f, 3.64f, 10.4f, 12.62f, 4.05f, s.pilot);
+            if (s.phase <= 0 || (s.recipe & (SHEET | MOLD)) == 0) return;
+            float amount = Math.min(1, s.phase * 4) * Math.min(1, 4 * (1 - s.phase));
+            if (amount <= 0) return;
+            float depth = 15.05f + .31f * amount;
+            int top = s.active ? 0xffffb660 : 0xff9a5634;
+            solid(eye, pose, sink, hot, 5.20f, 14.99f, 6.26f, 10.80f, depth, 11.72f,
+                    top, 0xffbd6137, 0xff663227);
+            if (near && eye.y() > depth) {
+                float glint = 6.65f + 3.96f * amount;
+                cap(pose, sink, hot, 5.96f, depth + .03f, glint, 9.16f, glint + .38f,
+                        s.active ? 0xffffe2a0 : 0xffbf8352);
+            }
+            if (s.phase < .24f) return;
+            if (count == 0) {
+                if ((s.recipe & MOLD) == 0) return;
+                for (int i = 0; i < BLOCKS; i++) {
+                    float cooled = Math.clamp((s.phase - .25f - i * .16f) * 8, 0, 1);
+                    if (cooled <= 0) continue;
+                    float x = 5.18f + i * 1.44f;
+                    solid(eye, pose, sink, light, x, 5.77f, 1.87f - 1.75f * cooled,
+                            x + 1.22f, 6.98f, 1.95f,
+                            cooled < 1 ? top : 0xffbeede3, 0xff6199a2, 0xff315862);
+                }
+            } else if (s.phase < .56f && Port.product(s.outlets) == Port.FRONT) {
+                solid(eye, pose, sink, hot, 5.25f, 7.06f, 0, 10.75f, 7.78f, 2.03f,
+                        top, 0xffc76637, 0xff783729);
+            }
+        });
+        matrices.popPose();
+    }
+
+    /// One continuous strip. Entry and exit tangents are exactly parallel
+    /// to the neighboring legs, even around two successive 90-degree bends.
+    private static void run(PoseStack.Pose pose, VertexConsumer sink, int shape, int count, float phase,
+                            int light, int hot, boolean near) {
+        float head = count * (phase - .24f) / .44f;
+        float tail = count * (phase - .56f) / .44f;
+        float x = 8, z = 8;
+        for (int i = 0; i < count && i < head; i++) {
+            var in = leg(shape, i);
+            var out = leg(shape, i + 1);
+            x += 16 * in.getStepX();
+            z += 16 * in.getStepZ();
+            if (tail >= i + 1) continue;
+            int steps = in == out ? 1 : near ? 5 : 2;
+            float start = Math.max(0, tail - i);
+            float stop = Math.min(1, head - i);
+            float lx = 0, lz = 0, rx = 0, rz = 0;
+            for (int j = 0; j <= steps; j++) {
+                float t = start + (stop - start) * j / steps, t0 = 1 - t;
+                float cx = x + 8 * (out.getStepX() * t * t - in.getStepX() * t0 * t0);
+                float cz = z + 8 * (out.getStepZ() * t * t - in.getStepZ() * t0 * t0);
+                float fx = in.getStepX() * t0 + out.getStepX() * t;
+                float fz = in.getStepZ() * t0 + out.getStepZ() * t;
+                float factor = steps == 1 ? 2.75f : 2.75f / (float) Math.sqrt(fx * fx + fz * fz);
+                float dx = factor * fz, dz = -factor * fx;
+                if (j > 0) {
+                    float u = (i + t) / count;
+                    int c = color(u + (phase - .56f) * .45f);
+                    int glow = u < .46f ? hot : light;
+                    point(pose, sink, glow, lx, lz, c);
+                    point(pose, sink, glow, rx, rz, c);
+                    point(pose, sink, glow, cx - dx, cz - dz, c);
+                    point(pose, sink, glow, cx + dx, cz + dz, c);
+                    if (near) {
+                        wall(pose, sink, glow, lx, lz, cx + dx, cz + dz, c);
+                        wall(pose, sink, glow, cx - dx, cz - dz, rx, rz, c);
+                    }
+                }
+                lx = cx + dx; lz = cz + dz;
+                rx = cx - dx; rz = cz - dz;
+            }
+        }
+    }
+
+    private static int color(float fraction) {
+        if (fraction < .22f) return 0xffffb660;
+        if (fraction < .40f) return 0xffd9915a;
+        if (fraction < .56f) return 0xffc9ac81;
+        if (fraction < .74f) return 0xff93bcb7;
+        return 0xff9bded8;
+    }
+
+    private static void point(PoseStack.Pose pose, VertexConsumer out, int light, float x, float z, int c) {
+        out.addVertex(pose,x,7.78f,z).setColor(c).setUv(WHITE,WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(light).setNormal(pose,0,1,0);
+    }
+
+    private static void wall(PoseStack.Pose pose, VertexConsumer out, int light,
+                             float x0, float z0, float x1, float z1, int c) {
+        int tone = 0xff000000 | (c & 0x00fefefe) >>> 1;
+        for (int i = 0; i < 4; i++)
+            out.addVertex(pose,i == 0 || i == 3 ? x0 : x1,i < 2 ? 7.78f : 7.06f,i == 0 || i == 3 ? z0 : z1)
+                    .setColor(tone).setUv(WHITE,WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light).setNormal(pose,0,1,0);
+    }
+}

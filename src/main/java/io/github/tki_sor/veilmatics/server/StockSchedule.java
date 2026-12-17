@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.DieDrumEntity.Phase;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -82,13 +84,11 @@ record StockSchedule(Direction side, Container bay) {
         return count;
     }
 
-    /// Prefer a row that can actually run, even when an earlier row is
-    /// starved. No stock reservation, drum motion or energy use on a miss.
-    Turn next(ServerLevel server, JigTableEntity table, KitDocketItem.Bill bill, int cursor) {
-        var rows = bill.rows();
+    /// Use the same count for a feeder asking about stock and the drum
+    /// selecting its next drawing. A partially filled row is still open.
+    private int survey(List<KitOrder> rows, int[] stock) {
         // A warehouse is visited once per poll, not once per product.
         // Only the twelve yes/no shutters leave the server.
-        int[] stock = new int[rows.size()];
         int mask = 0;
         for (int slot = 0; slot < bay.getContainerSize(); slot++) {
             var stack = bay.getItem(slot);
@@ -99,6 +99,32 @@ record StockSchedule(Direction side, Container bay) {
                 break;
             }
         }
+        return mask;
+    }
+
+    /// A supplier of one component can still help the second workshop
+    /// order when the first is waiting on a different mine or material.
+    /// This does not authorize a swap: only the drum may select a die.
+    List<Item> requests(ServerLevel server, KitDocketItem.Bill bill, int cursor) {
+        var rows = bill.rows();
+        int mask = survey(rows, new int[rows.size()]);
+        var open = new ArrayList<Item>(rows.size());
+        for (int k = 0; k < rows.size(); k++) {
+            int i = (cursor + k) % rows.size();
+            if ((mask & 1 << i) != 0) continue;
+            var part = rows.get(i).item();
+            if (Manufacturing.missing(server, part) == null && FreightBay.capacity(bay, part.getDefaultInstance()) > 0)
+                open.add(part);
+        }
+        return open;
+    }
+
+    /// Prefer a row that can actually run, even when an earlier row is
+    /// starved. No stock reservation, drum motion or energy use on a miss.
+    Turn next(ServerLevel server, JigTableEntity table, KitDocketItem.Bill bill, int cursor) {
+        var rows = bill.rows();
+        int[] stock = new int[rows.size()];
+        int mask = survey(rows, stock);
         if (mask == (1 << rows.size()) - 1) return new Turn(cursor, 0, Phase.READY, mask);
         var bed = LocatorTableEntity.aheadOf(server, table);
         var stocked = bed == null ? null : bed.available(server);
@@ -134,7 +160,8 @@ record StockSchedule(Direction side, Container bay) {
                             }
                         }
                         if (change == null) {
-                            if (blocked == null) blocked = new Turn(i, 0, gap.phase(), mask, null, gap);
+                            if (blocked == null || gap.phase() == Phase.DRY && blocked.phase() != Phase.DRY)
+                                blocked = new Turn(i, 0, gap.phase(), mask, null, gap);
                             continue;
                         }
                         pattern = change;

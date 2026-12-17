@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:control_circuit",
+    "B": "veilmatics:iron_plate",
+    "A": "veilmatics:machine_casing",
+    "F": "veilmatics:fluid_pipe",
+    "K": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "SCS",
+    "BAB",
+    "FKF"
+  ],
+  "result": {
+    "id": "veilmatics:glass_kiln",
+    "count": 1
+  }
+}

@@ -51,6 +51,10 @@ final class AssemblyArrivals {
         boolean down = receiver != null && ConveyorGeometry.slope(receiver) == TransportBlock.Slope.DOWN;
         var inlet = down ? pos.above() : pos;
         if (down && !level.isEmptyBlock(inlet)) return true;
+        // A lift may enter the bottom of the stock bin, another shaft,
+        // a flat belt or the heel of a rise. Its path is still unique.
+        if (!down && (receiver == null || ConveyorGeometry.admits(receiver, Direction.UP, false, true))
+                && !segment(level, pos.below(), Direction.UP, false, here, depth)) return false;
         for (var side : Direction.Plane.HORIZONTAL) {
             var flow = side.getOpposite();
             if (receiver != null && !ConveyorGeometry.admits(receiver, flow, down, false)) continue;
@@ -63,11 +67,15 @@ final class AssemblyArrivals {
 
     private boolean segment(ServerLevel level, BlockPos pos, Direction flow, boolean up, boolean here, int depth) {
         var state = PowerCableBlock.loaded(level, pos);
-        if (state == null || !state.is(BELT.get()) || TransportBlock.output(state) != flow
+        if (state == null) return true;
+        boolean shaft = flow == Direction.UP;
+        if (shaft) {
+            if (!SupplyLine.straightLift(state)) return true;
+        } else if (!state.is(BELT.get()) || TransportBlock.output(state) != flow
                 || (ConveyorGeometry.slope(state) == TransportBlock.Slope.UP) != up) return true;
         if (!(TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity belt)
                 || !TransportBlockEntity.available(level, pos)) return true;
-        if (ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT && BeltCrown.centered(level, pos, state))
+        if (!shaft && ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT && BeltCrown.centered(level, pos, state))
             return true;
         if (++visited > LIMIT) return false;
         var item = belt.plainCargo();

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/glass_kiln"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/glass_kiln",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/glass_kiln",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/glass_kiln",
+      "y": 270
+    }
+  }
+}

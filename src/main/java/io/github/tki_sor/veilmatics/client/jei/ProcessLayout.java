@@ -53,6 +53,7 @@ enum ProcessLayout {
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
+    GLASSWORKS(GlassPlate::paint, GlassPlate::slots, GlassPlate::new),
     RECIRCULATION(RefluxPlate::background, RefluxPlate::slots, RefluxPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
@@ -165,6 +166,7 @@ enum ProcessLayout {
             case CRYSTALLIZING -> CRYSTAL;
             case FORESTRY -> GROVE;
             case PLATING -> COATING;
+            case GLASSWORKS -> GLASSWORKS;
             case REFLUX -> RECIRCULATION;
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;

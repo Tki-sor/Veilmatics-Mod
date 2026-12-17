@@ -417,12 +417,23 @@ public final class JigTableEntity extends AssemblyBed {
 
     /// Releasing the slide during a change of die is not another delivery
     /// on the original docket. The rear bin has to take the complete lot.
+    /// A partially shipped lot can stay on the slide until the next
+    /// drawing has its parts. Test the return shelf without moving it.
+    boolean canReturnOffcut(ServerLevel server, BlockPos shelf) {
+        if (batch.isEmpty()) return true;
+        var target = FreightBay.find(server, shelf);
+        return target != null && offcutSlot(server, target) >= 0;
+    }
+
+    private int offcutSlot(ServerLevel server, Container target) {
+        return busy || !idle() || !active(server) ? -1 : FreightBay.landing(target, batch);
+    }
+
     boolean returnOffcut(ServerLevel server, BlockPos shelf) {
         if (batch.isEmpty()) return true;
-        if (busy || !idle() || !active(server)) return false;
         var target = FreightBay.find(server, shelf);
         if (target == null) return false;
-        int slot = FreightBay.landing(target, batch);
+        int slot = offcutSlot(server, target);
         if (slot < 0) return false;
         busy = true;
         try {

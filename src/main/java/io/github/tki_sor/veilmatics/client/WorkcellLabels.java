@@ -234,10 +234,11 @@ final class WorkcellLabels {
                                          boolean pinned) {
         if (state == null || pos == null || mc.level == null || mc.player == null
                 || !(state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof DieDrumBlock
-                || state.getBlock() instanceof StockCarouselBlock || OrderReadouts.matches(state.getBlock()))
-                || !mc.level.hasChunkAt(pos) || !mc.player.isWithinBlockInteractionRange(pos, 0)) return null;
+                || state.getBlock() instanceof StockCarouselBlock || OrderReadouts.matches(state.getBlock())
+                || FreightReadouts.matches(state.getBlock()))
+                || !ChunkView.loaded(mc.level, pos) || !mc.player.isWithinBlockInteractionRange(pos, 0)) return null;
         var unit = mc.level.getBlockEntity(pos);
-        if (!pinned || OrderReadouts.matches(state.getBlock())) {
+        if (!pinned || OrderReadouts.matches(state.getBlock()) || FreightReadouts.matches(state.getBlock())) {
             var row = auxiliary(unit, false);
             return row == null ? null : row.head();
         }
@@ -263,7 +264,8 @@ final class WorkcellLabels {
         if (unit instanceof StockCarouselEntity arm) return rotary(arm, details);
         if (unit instanceof DemandFeederEntity feeder) return feeder(feeder, details);
         if (unit instanceof DieDrumEntity drum) return changer(drum, details);
-        return OrderReadouts.read(unit, details);
+        var freight = FreightReadouts.read(unit, details);
+        return freight == null ? OrderReadouts.read(unit, details) : freight;
     }
 
     private static Row rotary(StockCarouselEntity arm, boolean details) {

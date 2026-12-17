@@ -69,6 +69,8 @@ public enum PortStencil {
     REFLUX("reflux_still", port(PRODUCT,NORTH), port(POWER,DOWN)),
     WIRE("wire_mill", port(FEED,SOUTH), port(PRODUCT,NORTH), port(SHAFT,WEST), port(POWER,DOWN)),
     MAGNET("magnetic_separator", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
+            port(WATER,WEST), port(POWER,DOWN)),
+    GLASS("glass_kiln", port(FEED,SOUTH), port(REAGENT,EAST), port(PRODUCT,NORTH),
             port(WATER,WEST), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}

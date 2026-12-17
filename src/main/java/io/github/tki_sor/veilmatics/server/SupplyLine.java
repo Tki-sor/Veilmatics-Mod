@@ -9,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /// Read only a short, loaded, outgoing route. Keep live carriers only for
@@ -35,6 +36,10 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
         return endpoint instanceof FreightHubEntity hub ? hub.sampleOutlet(level, item.getDefaultInstance()) : null;
     }
 
+    static boolean straightLift(BlockState state) {
+        return state.getBlock() instanceof TransportBlock.Lift && state.getValue(TransportBlock.Lift.LANDINGS) == 0;
+    }
+
     static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow) {
         return follow(level, source, flow, null);
     }
@@ -48,7 +53,8 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
         for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
-            if (!descending && (node instanceof AssemblyBed || node instanceof SampleIntake
+            boolean rising = flow == Direction.UP;
+            if (!descending && (!rising && node instanceof AssemblyBed || node instanceof SampleIntake
                     || flat && node instanceof FreightHubEntity || AssemblyCall.sink(level, node)
                     || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity
@@ -69,21 +75,28 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 return MISSING;
             }
             var state = belt.getBlockState();
-            if (!state.is(ContentRegistry.BELT.get())
-                    || !ConveyorGeometry.admits(state, flow, descending, false)) return MISSING;
+            boolean shaft = state.getBlock() instanceof TransportBlock.Lift;
+            if (shaft) {
+                // A floor outlet can divert a particular item. Only quote a
+                // straight shaft, entered from a belt, never a branching one.
+                if (n == 0 || descending || !straightLift(state)) return MISSING;
+                if (rising ? TransportBlock.Lift.base(level, pos) == null : !belt.liftAvailable(level))
+                    return CLOSED;
+            } else if (!state.is(ContentRegistry.BELT.get())
+                    || !ConveyorGeometry.admits(state, flow, descending, rising)) return MISSING;
             if (belt.hasCargo()) {
                 if (traffic.isEmpty()) traffic = new ArrayList<>(4);
                 traffic.add(belt);
             }
             var slope = ConveyorGeometry.slope(state);
-            flat = slope == Slope.FLAT;
+            flat = !shaft && slope == Slope.FLAT;
             if (flat) processing |= BeltCrown.centered(level, pos, state);
-            else if (!TransportBlockEntity.available(level, pos.above()) || !level.isEmptyBlock(pos.above()))
+            else if (!shaft && (!TransportBlockEntity.available(level, pos.above()) || !level.isEmptyBlock(pos.above())))
                 return CLOSED;
             flow = TransportBlock.output(state);
             pos = ConveyorGeometry.outlet(pos, flow, slope);
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
-            descending = level.isEmptyBlock(pos);
+            descending = flow != Direction.UP && level.isEmptyBlock(pos);
             if (descending) pos = pos.below();
         }
         return MISSING;

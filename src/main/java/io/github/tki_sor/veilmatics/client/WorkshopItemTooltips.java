@@ -296,6 +296,8 @@ public final class WorkshopItemTooltips {
                 about(HEAD_RUNNER_ITEM, "seat", "bypass", "limit"),
                 direct(CRYSTAL_RETORT_ITEM, "feed", "loop"),
                 direct(PLATING_BATH_ITEM, "feed", "cycle"),
+                direct(GLASS_KILN_ITEM, "feed", "cycle", "rollers"),
+                about(ANNEALING_ROLL_ITEM, "turn", "water", "stop"),
                 direct(COPPICE_MILL_ITEM, "orchard", "cycle"),
                 direct(COPPICE_BED_ITEM, "crown", "cut"),
                 direct(CRYSTAL_BED_ITEM, "layout", "batch"),

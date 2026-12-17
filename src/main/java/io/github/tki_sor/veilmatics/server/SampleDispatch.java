@@ -24,16 +24,35 @@ import org.jspecify.annotations.Nullable;
 final class SampleDispatch {
     private static final int TIMEOUT = (DemandFeederEntity.REACH + 3) * BeltTransfer.STANDARD_TICKS;
     private static final int BULK_TIMEOUT = 20 * 60;
+    private static final int LIFT_TIMEOUT = TIMEOUT + DemandFeederEntity.REACH
+            * Math.max(0, TransportBlock.Lift.TRAVEL_TICKS - BeltTransfer.STANDARD_TICKS);
 
     // Belts have batch=0. A ropeway or roller deck can hold 1..16 samples,
     // even after being split. Snapshot the count before the owner mutates it.
-    record Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt, int batch) {
+    record Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt, int batch, boolean lifted) {
+        Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt, int batch) {
+            this(cargo, part, target, sentAt, batch, false);
+        }
         Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt) {
             this(cargo, part, target, sentAt, 0);
         }
 
         int units() { return Math.max(1, batch); }
-        int timeout() { return batch > 0 ? BULK_TIMEOUT : TIMEOUT; }
+        int timeout() { return batch > 0 ? BULK_TIMEOUT : lifted ? LIFT_TIMEOUT : TIMEOUT; }
+
+        /// Elevator stages take longer than a belt. Allow one bounded
+        /// extension, measured from the original dispatch, without renewing
+        /// an expired lease or booking the same sample a second time.
+        Trip intoLift(ServerLevel level) {
+            if (lifted || batch > 0) return this;
+            var dispatch = ResearchLedger.get(level).dispatch;
+            if (dispatch.moving.get(cargo) != this || level.getServer().overworld().getGameTime() > deadline())
+                return this;
+            var extended = new Trip(cargo, part, target, sentAt, 0, true);
+            dispatch.moving.put(cargo, extended);
+            dispatch.history.add(extended);
+            return extended;
+        }
         long deadline() { return sentAt + timeout(); }
 
         /// Only a live reservation can address a roller-deck delivery. A
@@ -46,6 +65,7 @@ final class SampleDispatch {
         void save(ValueOutput out) {
             out.store("sample_target", GlobalPos.CODEC, target);
             out.putLong("sample_departed", sentAt);
+            if (lifted) out.putBoolean("sample_lift", true);
         }
 
         static @Nullable Trip read(ValueInput input, ItemStack cargo) {
@@ -59,7 +79,7 @@ final class SampleDispatch {
             if (departed < 0) return null;
             var target = input.read("sample_target", GlobalPos.CODEC).orElse(null);
             return target == null ? null : new Trip(cargo, cargo.getItem(), target, departed,
-                    bulk ? cargo.getCount() : 0);
+                    bulk ? cargo.getCount() : 0, !bulk && input.getBooleanOr("sample_lift", false));
         }
     }
 

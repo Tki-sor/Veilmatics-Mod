@@ -39,6 +39,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CRYSTALLIZING("crystallizing", ContentRegistry.CRYSTAL_RETORT_ITEM::get),
         FORESTRY("forestry", ContentRegistry.COPPICE_MILL_ITEM::get),
         PLATING("plating", ContentRegistry.PLATING_BATH_ITEM::get),
+        GLASSWORKS("glassworks", ContentRegistry.GLASS_KILN_ITEM::get),
         REFLUX("reflux", ContentRegistry.REFLUX_STILL_ITEM::get),
         CONDENSING("condensing", ContentRegistry.ROCK_CONDENSER_ITEM::get),
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),

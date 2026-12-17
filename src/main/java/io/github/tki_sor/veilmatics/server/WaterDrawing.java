@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleDrawing.Part;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.GlassRun;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -129,6 +130,7 @@ final class WaterDrawing {
                 int beds = Math.clamp(part.note().number(0), 0, Coppice.LIMIT);
                 yield beds == 0 ? 0 : Coppice.WATER_MB * WaterSketch.MINUTE / Coppice.cycle(beds);
             }
+            case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0)) * WaterSketch.MINUTE / GlassRun.CYCLE;
             case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));

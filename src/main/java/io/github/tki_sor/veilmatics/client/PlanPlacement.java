@@ -98,6 +98,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.LAVA_LADLE.get())
                 || state.is(ContentRegistry.CRYSTAL_RETORT.get())
                 || state.is(ContentRegistry.PLATING_BATH.get())
+                || state.is(ContentRegistry.GLASS_KILN.get())
                 || state.is(ContentRegistry.COPPICE_MILL.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
