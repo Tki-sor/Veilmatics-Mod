@@ -228,7 +228,14 @@ final class ModuleLinks {
     private static boolean pours(BlockState from, @Nullable MachinePorts origin, Direction side,
                                  BlockState to, @Nullable MachinePorts target) {
         if (!side.getAxis().isHorizontal()) return false;
-        if (from.getBlock() instanceof CastingTroughBlock) {
+        if (from.getBlock() instanceof CastingDiverterBlock && CastingDiverterBlock.branch(from) == side)
+            return WorksCrateBlock.accepts(to) || to.is(Blocks.CHEST) || to.getBlock() instanceof TransferTrayBlock
+                    || to.getBlock() instanceof WeighPanBlock || to.getBlock() instanceof TransportBlock.Belt
+                    && ConveyorGeometry.admits(to, side, false, false);
+        if (to.getBlock() instanceof CastingDiverterBlock)
+            return from.getBlock() instanceof BlastFoundryBlock && terminal(origin, Role.PRODUCT, side)
+                    && to.getValue(CastingTroughBlock.FACING) == side;
+        if (from.getBlock() instanceof CastingTroughBlock || from.getBlock() instanceof CastingDiverterBlock) {
             if (from.getValue(CastingTroughBlock.FACING) != side) return false;
         } else if (!(from.getBlock() instanceof BlastFoundryBlock) || !terminal(origin, Role.PRODUCT, side)) return false;
         if (to.getBlock() instanceof CastingTroughBlock)
@@ -239,7 +246,8 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
-        if (a.getBlock() instanceof CastingTroughBlock || b.getBlock() instanceof CastingTroughBlock)
+        if (a.getBlock() instanceof CastingTroughBlock || b.getBlock() instanceof CastingTroughBlock
+                || a.getBlock() instanceof CastingDiverterBlock || b.getBlock() instanceof CastingDiverterBlock)
             return pours(a, aPorts, side, b, bPorts) || pours(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof RestockGaugeBlock)
             return WorksCrateBlock.accepts(b) && a.getValue(RestockGaugeBlock.FACING) == side;
@@ -448,6 +456,8 @@ final class ModuleLinks {
             }
             if ((seam & bit(side)) != 0) continue; // Recreate a surveyed junction, never a new lateral tap.
             if (warehouse(state)
+                    || state.getBlock() instanceof CastingDiverterBlock && CastingDiverterBlock.branch(state) == side
+                    || far.getBlock() instanceof CastingDiverterBlock && CastingDiverterBlock.branch(far) == side.getOpposite()
                     || state.getBlock() instanceof CastingTroughBlock && state.getValue(CastingTroughBlock.FACING).getAxis() != side.getAxis()
                     || far.getBlock() instanceof CastingTroughBlock && far.getValue(CastingTroughBlock.FACING).getAxis() != side.getAxis()
                     || foreign && state.getBlock() instanceof TransportBlock.Belt && TransportBlock.output(state) != side.getOpposite()

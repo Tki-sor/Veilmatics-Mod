@@ -101,7 +101,8 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return MachineBook.open(operation.page(), page -> {
                 if (page instanceof TimberPlate saw) saw.inspect(4);
             });
-        if (item == io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TROUGH_ITEM.get())
+        if (item == io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TROUGH_ITEM.get()
+                || item == io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_DIVERTER_ITEM.get())
             return MachineBook.open(operation.page(), page -> {
                 if (page instanceof CastingPlate casting) casting.inspect(2, 2);
             });
@@ -201,7 +202,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "warehousing/restock", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span",
-                    "power_grid/capacitor" -> 100;
+                    "power_grid/capacitor", "resonance/surplus_cell" -> 100;
             default -> machine.blockItem().asItem() == main ? 80 : 50;
         };
     }

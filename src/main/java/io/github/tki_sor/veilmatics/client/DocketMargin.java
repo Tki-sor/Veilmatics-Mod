@@ -155,6 +155,7 @@ final class DocketMargin {
         if (size() == 0) center(g, tr(unknown > 0 ? "noFormula"
                 : mode == JOBS && forecast.batches() > 0 ? "noCuts" : "noDeficit"), 8, 82, 141, GREEN);
         var plan = mode == JOBS ? tr("batchSplit", amount(forecast.cuts()), forecast.batches())
+                : forecast.spare() == 0 && forecast.batches() > 0 ? tr("noSurplus", forecast.batches())
                 : tr("surplus", forecast.batches(), forecast.spare());
         center(g, plan, 7, 143, 144, GREEN);
         if (unknown > 0) center(g, tr("unresolved", unknown), 7, 156, 144, ORANGE);

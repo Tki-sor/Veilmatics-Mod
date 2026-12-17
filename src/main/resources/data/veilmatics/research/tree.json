@@ -740,6 +740,7 @@
         "continuous_caster",
         "chill_roll",
         "casting_trough",
+        "casting_diverter",
         "carbon_head"
       ]
     },

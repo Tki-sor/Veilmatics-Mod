@@ -164,11 +164,14 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(new OrderTransfer(registration.getTransferHelper()),
+                MachineRecipe.Machine.KITTING.type);
         registration.addRecipeTransferHandler(new KittingTransfer(registration.getTransferHelper()),
                 MachineRecipe.Machine.KITTING.type);
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.PICKING_BENCH_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.JIG_TABLE_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.LOCATOR_TABLE_ITEM.get());
         for (var machine : MachineRecipe.Machine.values()) {

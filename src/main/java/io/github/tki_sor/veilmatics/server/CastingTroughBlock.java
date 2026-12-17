@@ -61,7 +61,8 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
         if (side == out || !side.getAxis().isHorizontal()) return state;
         int bit = side == out.getOpposite() ? REAR : side == out.getClockWise() ? RIGHT : LEFT;
         boolean open = next != null && (next.getBlock() instanceof BlastFoundryBlock
-                || next.getBlock() instanceof CastingTroughBlock && next.getValue(FACING) == side.getOpposite());
+                || (next.getBlock() instanceof CastingTroughBlock || next.getBlock() instanceof CastingDiverterBlock)
+                && next.getValue(FACING) == side.getOpposite());
         int mask = state.getValue(INLETS);
         return state.setValue(INLETS, open ? mask | bit : mask & ~bit);
     }
@@ -88,7 +89,8 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
         if (side.getAxis().isHorizontal()) {
             var base = PowerCableBlock.loaded(level, pos.relative(side.getOpposite()));
             if (base != null && base.getBlock() instanceof ContinuousCasterBlock) out = side.getOpposite();
-            else if (base != null && (base.getBlock() instanceof BlastFoundryBlock || base.is(this))) out = side;
+            else if (base != null && (base.getBlock() instanceof BlastFoundryBlock || base.is(this)
+                    || base.getBlock() instanceof CastingDiverterBlock)) out = side;
         }
         return connected(level, pos, defaultBlockState().setValue(FACING, out));
     }
@@ -123,9 +125,11 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
                 return new Route(at, in, n, OutletWait.UNLOADED);
             if (n > 0 && state.getBlock() instanceof ContinuousCasterBlock)
                 return new Route(at, in, n, null);
-            if (!(state.getBlock() instanceof CastingTroughBlock))
+            boolean tap = n == 0 && state.getBlock() instanceof CastingDiverterBlock;
+            if (!tap && !(state.getBlock() instanceof CastingTroughBlock))
                 return new Route(at, in, n, OutletWait.MISSING);
             var out = state.getValue(FACING);
+            if (tap && out != in.getOpposite()) return new Route(at, in, n, OutletWait.FACE);
             if (out == in) return new Route(at, in, n, OutletWait.REVERSED);
             if (n == MAX) break;
             var next = at.relative(out);
@@ -164,25 +168,32 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
 
     @FunctionalInterface
     public interface Listener {
-        void poured(Level level, BlockPos first, Direction in, boolean copper, int count);
+        void poured(Level level, BlockPos first, Direction in, boolean copper, int count, boolean mould);
     }
     private static @Nullable Listener listener;
     public static void receiveOnClient(Listener handler) { listener = handler; }
 
     /// A single two-byte vanilla block event, only after a committed transfer.
-    static void pour(ServerLevel level, BlockPos source, Direction exit, Item metal, int count) {
-        if (!exit.getAxis().isHorizontal() || count <= 0) return;
+    static void pour(ServerLevel level, BlockPos source, Direction exit, Item metal, int count, boolean hot) {
+        if (!exit.getAxis().isHorizontal() || count <= 0
+                || metal != Items.IRON_INGOT && metal != Items.COPPER_INGOT) return;
         var first = source.relative(exit);
         var state = PowerCableBlock.loaded(level, first);
-        if (state == null || !(state.getBlock() instanceof CastingTroughBlock)) return;
+        if (state == null || !(state.getBlock() instanceof CastingDiverterBlock)
+                && (!hot || !(state.getBlock() instanceof CastingTroughBlock))) return;
         int side = exit == Direction.SOUTH ? 0 : exit == Direction.WEST ? 1 : exit == Direction.NORTH ? 2 : 3;
-        level.blockEvent(first, state.getBlock(), side | (metal == Items.COPPER_INGOT ? 4 : 0), Math.min(count, 255));
+        int flags = side | (metal == Items.COPPER_INGOT ? 4 : 0) | (hot ? 0 : 8);
+        level.blockEvent(first, state.getBlock(), flags, Math.min(count, 255));
     }
 
     @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int type, int data) {
-        if ((type & ~7) != 0 || data <= 0) return false;
+        return trigger(level, pos, type, data);
+    }
+
+    static boolean trigger(Level level, BlockPos pos, int type, int data) {
+        if ((type & ~15) != 0 || data <= 0) return false;
         if (level.isClientSide() && listener != null)
-            listener.poured(level, pos.immutable(), COMPASS[type & 3], (type & 4) != 0, data);
+            listener.poured(level, pos.immutable(), COMPASS[type & 3], (type & 4) != 0, data, (type & 8) != 0);
         return true;
     }
 }

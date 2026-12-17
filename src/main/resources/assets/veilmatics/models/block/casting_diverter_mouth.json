@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/cast_bed",
+    "bed": "veilmatics:block/wire_bed",
+    "deck": "veilmatics:block/cast_bed",
+    "well": "veilmatics:block/cast_well",
+    "roller": "veilmatics:block/cast_barrel",
+    "bronze": "veilmatics:block/kiln_rim",
+    "iron": "veilmatics:block/wire_die"
+  },
+  "elements": [
+    {"name":"mould bed","from":[4,4,0],"to":[12,7,4],"faces":{"down":{"texture":"#deck"},"up":{"texture":"#well","uv":[6,5,10,9]},"north":{"texture":"#deck"},"south":{"texture":"#deck"},"east":{"texture":"#deck"},"west":{"texture":"#deck"}}},
+    {"name":"cup lip","from":[3,4,0],"to":[4,9,2],"faces":{"down":{"texture":"#bronze"},"up":{"texture":"#bronze","uv":[3,0,4,1]},"north":{"texture":"#bronze"},"south":{"texture":"#bronze"},"east":{"texture":"#bronze"},"west":{"texture":"#bronze"}}},
+    {"name":"cup lip","from":[12,4,0],"to":[13,9,2],"faces":{"down":{"texture":"#bronze"},"up":{"texture":"#bronze","uv":[3,0,4,1]},"north":{"texture":"#bronze"},"south":{"texture":"#bronze"},"east":{"texture":"#bronze"},"west":{"texture":"#bronze"}}},
+    {"name":"mould flank","from":[4,7,0],"to":[5,8.5,4],"faces":{"down":{"texture":"#roller"},"up":{"texture":"#roller","uv":[2,1,4,3]},"north":{"texture":"#roller"},"south":{"texture":"#roller"},"east":{"texture":"#roller"},"west":{"texture":"#roller"}}},
+    {"name":"mould flank","from":[11,7,0],"to":[12,8.5,4],"faces":{"down":{"texture":"#roller"},"up":{"texture":"#roller","uv":[2,1,4,3]},"north":{"texture":"#roller"},"south":{"texture":"#roller"},"east":{"texture":"#roller"},"west":{"texture":"#roller"}}},
+    {"name":"through wall","from":[4,4,12],"to":[12,9,14],"faces":{"down":{"texture":"#deck"},"up":{"texture":"#deck","uv":[3,2,8,4]},"north":{"texture":"#deck"},"south":{"texture":"#deck"},"east":{"texture":"#deck"},"west":{"texture":"#deck"}}},
+    {"name":"clevis","from":[5,6,14],"to":[11,10,16],"faces":{"down":{"texture":"#deck"},"up":{"texture":"#bed","uv":[10,15,11,16]},"north":{"texture":"#deck"},"south":{"texture":"#deck"},"east":{"texture":"#deck"},"west":{"texture":"#deck"}}},
+    {"name":"hinge","from":[4,9,12],"to":[12,10,14],"faces":{"down":{"texture":"#bronze"},"up":{"texture":"#iron","uv":[3,7,12,8]},"north":{"texture":"#bronze"},"south":{"texture":"#bronze"},"east":{"texture":"#bronze"},"west":{"texture":"#bronze"}}},
+    {"name":"lever iron","from":[6,10,12],"to":[10,11,15],"faces":{"down":{"texture":"#roller"},"up":{"texture":"#deck","uv":[3,2,8,4]},"north":{"texture":"#roller"},"south":{"texture":"#roller"},"east":{"texture":"#roller"},"west":{"texture":"#roller"}}},
+    {"name":"socket","from":[7,9,11],"to":[9,11,12],"faces":{"down":{"texture":"#bronze"},"up":{"texture":"#bronze","uv":[3,0,4,1]},"north":{"texture":"#bronze"},"south":{"texture":"#bronze"},"east":{"texture":"#bronze"},"west":{"texture":"#bronze"}}}
+  ]
+}

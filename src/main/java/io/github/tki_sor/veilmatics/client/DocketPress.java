@@ -117,7 +117,8 @@ final class DocketPress {
         g.item(product, 119, 73);
         center(g, Component.literal("×" + plate.yield()), 110, 97, 35, TEAL);
         int runs = Math.ceilDiv(line.target(), plate.yield());
-        center(g, tr("surplus", runs, runs * plate.yield() - line.target()), 7, 135, 144, TEXT);
+        int extra = runs * plate.yield() - line.target();
+        center(g, extra == 0 ? tr("exact", runs, line.target()) : tr("surplus", runs, extra), 7, 135, 144, TEXT);
     }
 
     void help(GuiGraphicsExtractor g, int key) {

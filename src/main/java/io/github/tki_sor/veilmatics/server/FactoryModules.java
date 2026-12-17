@@ -38,7 +38,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof AnnealingRollBlock
                 || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
-                || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock
+                || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock || b instanceof CastingDiverterBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
@@ -324,6 +324,8 @@ final class FactoryModules implements ModuleRule {
         var state = site.state();
         if (state.getBlock() instanceof PulpScreenBlock)
             return PulpScreenBlock.fitted(state, site::planned, site.pos());
+        if (state.getBlock() instanceof CastingDiverterBlock)
+            return state.setValue(CastingDiverterBlock.POWERED, false);
         if (state.getBlock() instanceof CastingTroughBlock)
             return CastingTroughBlock.connected(site.level(), site.pos(), state, site::planned);
         if (!(state.getBlock() instanceof SteamDuctBlock)) return state;

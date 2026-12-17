@@ -87,7 +87,7 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
-            case "chill_roll", "carbon_head", "casting_trough" -> "continuous_caster";
+            case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "winding_head" -> "wire_mill";
@@ -147,7 +147,7 @@ final class ResearchScene {
             case "capacitor_bank" -> new Layout(29, 30, 2, 2, 2, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
-            case "continuous_caster", "chill_roll", "carbon_head", "casting_trough" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
+            case "continuous_caster", "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
@@ -333,7 +333,10 @@ final class ResearchScene {
                     DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
             case "river_pump" -> DrivePreview.pumping(canvas, tick);
             case "continuous_caster" -> {
-                var chute = ContentRegistry.CASTING_TROUGH.get().defaultBlockState()
+                var chute = (name.equals("casting_diverter")
+                        ? ContentRegistry.CASTING_DIVERTER.get().defaultBlockState()
+                                .setValue(BlockStateProperties.POWERED, tick % 100 >= 70)
+                        : ContentRegistry.CASTING_TROUGH.get().defaultBlockState())
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
                 canvas.block(chute, -.5, -.28, -.5, 1);
                 var roll = ContentRegistry.CHILL_ROLL.get().defaultBlockState();

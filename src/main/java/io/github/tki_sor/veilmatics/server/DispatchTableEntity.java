@@ -244,7 +244,29 @@ public final class DispatchTableEntity extends BlockEntity {
 
     private record Match(int row, Direction from, Container depot, int slot, ItemStack reference) {}
 
-    private @Nullable Match select(ServerLevel server, Direction exit, Container delivery) {
+    /// A local picker and a distant feeder may supply the same order.
+    /// Leave the dial and the packing test strictly physical; only trim the
+    /// next pick by what has already left the other side of the works.
+    private boolean share(ServerLevel server, BlockPos target, Container delivery) {
+        var lane = new AssemblyArrivals(target);
+        if (!lane.inspectBin(server)) {
+            phase = Phase.OFFLINE;
+            return false;
+        }
+        boolean waiting = false;
+        for (int i = 0; i < rows.size(); i++) {
+            if (need[i] == 0) continue;
+            var part = rows.get(i).item();
+            int gap = Math.max(0, need[i] - lane.waiting(part));
+            need[i] = gap == 0 ? 0 : Math.min(gap, lane.room(delivery, part));
+            if (gap > 0 && need[i] == 0) phase = Phase.FULL;
+            waiting |= need[i] > 0;
+        }
+        if (!waiting && phase != Phase.FULL) phase = Phase.SEEK;
+        return waiting;
+    }
+
+    private @Nullable Match select(ServerLevel server, Direction exit, Container delivery, boolean shared) {
         Match best = null;
         int priority = rows.size();
         int full = 0;
@@ -258,6 +280,7 @@ public final class DispatchTableEntity extends BlockEntity {
                 for (int j = 0; j < priority; j++) {
                     int row = (cursor + j) % rows.size();
                     if (need[row] == 0 || (full & 1 << row) != 0 || !stack.is(rows.get(row).item())) continue;
+                    if (shared && RestockCall.surplus(server, bin, stack.getItem()) == 0) break;
                     if (FreightBay.capacity(delivery, stack) <= 0) {
                         full |= 1 << row;
                         phase = Phase.FULL;
@@ -287,7 +310,9 @@ public final class DispatchTableEntity extends BlockEntity {
         if (filled == goal) { phase = Phase.READY; return; }
         if (server.hasNeighborSignal(worldPosition)) { phase = Phase.PAUSED; return; }
         phase = Phase.SHORT;
-        var match = select(server, exit, delivery);
+        boolean shared = RestockCall.installed(server, target);
+        if (shared && !share(server, target, delivery)) return;
+        var match = select(server, exit, delivery, shared);
         if (match == null) return;
         sample = rows.get(match.row).item();
         missing = need[match.row];
@@ -303,7 +328,10 @@ public final class DispatchTableEntity extends BlockEntity {
                 || match.reference.isEmpty() || !match.reference.is(sample) || !match.reference.getComponentsPatch().isEmpty())
             return;
         audit(delivery);
+        shared = RestockCall.installed(server, target);
+        if (shared && !share(server, target, delivery)) return;
         int room = FreightBay.capacity(delivery, match.reference);
+        if (shared) room = Math.min(room, RestockCall.surplus(server, match.depot, match.reference.getItem()));
         int number = Math.min(Math.min(LOT, need[match.row]), Math.min(room, match.reference.getCount()));
         if (number <= 0) return;
         ItemStack load = match.reference.copyWithCount(number);

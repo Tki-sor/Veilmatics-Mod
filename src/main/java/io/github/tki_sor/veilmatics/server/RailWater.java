@@ -28,12 +28,30 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 final class RailWater {
     private RailWater() {}
 
+    /// A new railway only owns empty shells. They can commission both
+    /// ends before the first trip. This is a filter, not a free sample:
+    /// the held stack is untouched and ordinary goods docks keep their
+    /// literal bucket or canister filter even next to a water plant.
+    static ItemStack sample(ServerLevel level, ShuttleDockEntity stop, ItemStack held) {
+        if (!held.is(Items.BUCKET) && !held.is(ContentRegistry.EMPTY_CANISTER.get())) return held;
+        var pos = stop.getBlockPos().relative(stop.face().getOpposite());
+        var block = PowerCableBlock.loaded(level, pos);
+        if (block == null || !block.is(ContentRegistry.BUCKET_DOCK.get())
+                || coupled(level, pos, MachinePorts.resolve(level, pos, block)) != stop) return held;
+        return new ItemStack(held.is(Items.BUCKET) ? Items.WATER_BUCKET : ContentRegistry.WATER_CANISTER.get());
+    }
+
     static @Nullable ShuttleDockEntity attached(ServerLevel level, BlockPos pos, MachinePorts ports) {
+        var stop = coupled(level, pos, ports);
+        return stop != null && supported(stop.ticket()) ? stop : null;
+    }
+
+    private static @Nullable ShuttleDockEntity coupled(ServerLevel level, BlockPos pos, MachinePorts ports) {
         Direction face = ports.side(PRODUCT);
         if (face != ports.side(FEED) || face.getAxis().isVertical()) return null;
         var stop = pos.relative(face);
         if (!(TransportBlockEntity.present(level, stop) instanceof ShuttleDockEntity dock)
-                || dock.face() != face || !supported(dock.ticket())) return null;
+                || dock.face() != face) return null;
         var head = PowerCableBlock.loaded(level, stop.above());
         return head == null || head.getBlock() instanceof WaysideLoaderBlock ? null : dock;
     }

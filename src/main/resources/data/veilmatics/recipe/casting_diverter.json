@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:casting_trough",
+    "A": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " G ",
+    "TAR"
+  ],
+  "result": {
+    "id": "veilmatics:casting_diverter",
+    "count": 1
+  }
+}

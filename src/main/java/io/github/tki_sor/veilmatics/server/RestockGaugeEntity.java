@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -21,7 +23,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/// A mechanical sight glass for one item, not an inventory. Its periodic,
+/// A mechanical sight glass for a sample or a kit, not an inventory. Its periodic,
 /// quantized display is never used to authorize a pickup.
 public final class RestockGaugeEntity extends BlockEntity {
     private static final String KEY = "status.veilmatics.restock_gauge.";
@@ -33,6 +35,20 @@ public final class RestockGaugeEntity extends BlockEntity {
     private int received, due;
     private boolean stopped;
     private boolean linked;
+
+    private @Nullable RestockSet batch;
+    private @Nullable RestockReceipt tally;
+    public @Nullable RestockReceipt tally() { return tally; }
+    @Nullable RestockSet batch() { return batch; }
+
+    int floor(Item part) {
+        return batch != null ? batch.floor(part) : part == item ? goal : 0;
+    }
+
+    void request(Map<Item, Integer> goals, Item filter) {
+        if (batch != null) batch.merge(goals, filter);
+        else if (filter == Items.AIR || filter == item) goals.merge(item, goal, Math::max);
+    }
 
     public RestockGaugeEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.RESTOCK_GAUGE_ENTITY.get(), pos, state);
@@ -74,7 +90,10 @@ public final class RestockGaugeEntity extends BlockEntity {
     void adjust(ServerLevel server, ItemStack hand, boolean clear) {
         if (clear) configure(server, Items.AIR, 1);
         else if (!hand.isEmpty()) configure(server, hand.getItem(), hand.getCount());
-        else if (item != Items.AIR) {
+        else if (batch != null) {
+            prime(batch.next());
+            publish(server);
+        } else if (item != Items.AIR) {
             int next = goal == LIMIT ? 1 : goal < 4 ? 4 : Integer.highestOneBit(goal) << 1;
             configure(server, item, next);
         }
@@ -85,7 +104,17 @@ public final class RestockGaugeEntity extends BlockEntity {
         publish(level);
     }
 
+    void prime(RestockSet sheet) {
+        batch = sheet;
+        tally = null;
+        var first = sheet.bill().rows().getFirst();
+        item = first.item();
+        goal = first.target() * sheet.sets();
+    }
+
     void prime(Item sample, int amount) {
+        batch = null;
+        tally = null;
         item = sample;
         goal = Math.clamp(amount, 1, LIMIT);
     }
@@ -111,6 +140,14 @@ public final class RestockGaugeEntity extends BlockEntity {
         if (item == Items.AIR) return Component.translatable(KEY + "empty");
         var bay = bin(server);
         if (bay == null) return Component.translatable(KEY + "bin");
+        if (batch != null && tally != null) {
+            var line = tally.focus();
+            if (tally.ready() == tally.sets())
+                return Component.translatable(KEY + "complete", tally.sets(), tally.rows().size());
+            var name = line.item().getDefaultInstance().getHoverName();
+            return Component.translatable(KEY + (!active(server) ? "halt" : stopped ? "hold" : tally.tight() ? "tight" : "line"),
+                    tally.ready(), tally.sets(), name, line.received(), line.target(), line.due());
+        }
         int have = count(bay, item);
         var title = item.getDefaultInstance().getHoverName();
         if (!active(server)) return Component.translatable(KEY + "off", title, have, goal);
@@ -132,8 +169,26 @@ public final class RestockGaugeEntity extends BlockEntity {
         if (isRemoved()) return;
         var crate = item == Items.AIR ? null : bin(level);
         boolean connected = crate != null;
-        int have = connected ? count(crate, item) : 0;
-        int onRoad = connected ? expected(level, have) : 0;
+        int have, onRoad;
+        if (batch == null) {
+            have = connected ? count(crate, item) : 0;
+            onRoad = connected ? expected(level, have) : 0;
+        } else {
+            var gaps = new LinkedHashMap<Item, Integer>();
+            batch.merge(gaps, Items.AIR);
+            boolean full = connected && RestockCall.deduct(crate, gaps);
+            var road = connected && !full ? new AssemblyArrivals(worldPosition.relative(face())) : null;
+            boolean scanned = full || road != null && road.inspectBin(level);
+            var receipt = full && tally != null && tally.ready() == batch.sets()
+                    ? tally : RestockReceipt.read(batch, gaps, crate, scanned ? road : null);
+            force |= !receipt.equals(tally);
+            tally = receipt;
+            var row = receipt.focus();
+            item = row.item();
+            goal = row.target();
+            have = row.received();
+            onRoad = scanned ? row.due() : -1;
+        }
         boolean brake = connected && (!active(level) || onRoad < 0);
         int actual = have == 0 ? 0 : Math.max(1, Math.min(have, goal) * 15 / goal);
         int transit = Math.clamp(Math.ceilDiv(Math.max(0, onRoad) * 15, goal), 0, 15 - actual);
@@ -168,7 +223,8 @@ public final class RestockGaugeEntity extends BlockEntity {
         tag.putInt("goal", goal);
         tag.putInt("signal", settled);
         tag.putInt("road", inbound);
-        tag.putShort("load", (short) (received | due << 7));
+        if (tally != null) tag.putIntArray("manifest", tally.pack());
+        else tag.putShort("load", (short) (received | due << 7));
         tag.putBoolean("paused", stopped);
         tag.putBoolean("linked", linked);
         return tag;
@@ -176,6 +232,11 @@ public final class RestockGaugeEntity extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (batch != null) {
+            out.store("stock_order", KitDocketItem.Bill.CODEC, batch.bill());
+            out.putInt("sets", batch.sets());
+            return;
+        }
         if (item != Items.AIR) out.putString("part", BuiltInRegistries.ITEM.getKey(item).toString());
         out.putInt("goal", goal);
     }
@@ -191,5 +252,18 @@ public final class RestockGaugeEntity extends BlockEntity {
         due = Math.clamp(load >> 7, 0, goal - received);
         stopped = in.getBooleanOr("paused", false);
         linked = in.getBooleanOr("linked", false);
+        batch = null;
+        tally = in.getIntArray("manifest").map(RestockReceipt::unpack).orElse(null);
+        var order = in.read("stock_order", KitDocketItem.Bill.CODEC).orElse(null);
+        if (order != null) {
+            var sheet = RestockSet.from(order, in.getIntOr("sets", 1));
+            if (sheet != null) prime(sheet);
+        } else if (tally != null) {
+            var focus = tally.focus();
+            item = focus.item();
+            goal = focus.target();
+            received = focus.received();
+            due = focus.due();
+        }
     }
 }

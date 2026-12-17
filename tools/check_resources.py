@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "carbon_head", "capacitor_bank", "surplus_coil", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "carbon_head", "capacitor_bank", "surplus_coil", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
@@ -472,6 +472,14 @@ def check_blockstates():
             body.append(rotation(mouth, y=90*((turn + i) % 4)))
         return body
     compare("casting_trough", trough_lips, facing=DIRECTIONS, inlets=range(8))
+    def diverter(facing, left, powered):
+        front = DIRECTIONS.index(facing)
+        tap = (front + (-1 if left else 1)) % 4
+        lever = "engaged" if powered else "standby"
+        return [rotation("casting_trough_bowl", y=90*front), rotation("casting_trough_open", y=90*front),
+                rotation("casting_trough_open", y=90*((front + 2) % 4)),
+                rotation("casting_diverter_mouth", y=90*tap), rotation(f"casting_diverter_{lever}", y=90*tap)]
+    compare("casting_diverter", diverter, facing=DIRECTIONS, left=boolean, powered=boolean)
     compare("carbon_head", lambda: [rotation("carbon_head")])
     horizontal("magnetic_separator", lambda: ["magnetic_separator"])
     horizontal("glass_kiln", lambda: ["glass_kiln"])
@@ -1507,6 +1515,8 @@ def check_recipes(client_files):
                                        "veilmatics:steel_plate": 2, "veilmatics:power_cable": 1}),
         "chill_roll": Counter({"veilmatics:steel_plate": 1, "veilmatics:shaft": 1,
                                "veilmatics:copper_strip": 1, "veilmatics:fluid_pipe": 1}),
+        "casting_diverter": Counter({"veilmatics:casting_trough": 1, "veilmatics:shaft": 1,
+                                     "veilmatics:steel_gear": 1, "minecraft:redstone": 1}),
         "casting_trough": Counter({"veilmatics:copper_strip": 2, "minecraft:smooth_stone": 3}),
         "carbon_head": Counter({"veilmatics:copper_strip": 2, "veilmatics:steel_gear": 1, "veilmatics:iron_plate": 1}),
         "gear_lathe": Counter({"veilmatics:precision_bearing": 2, "veilmatics:shaft": 1, "veilmatics:steel_plate": 2,

@@ -476,6 +476,14 @@ public final class DieTicketTest {
         var cable = named(POWER_CABLE_ITEM.get(), 16, "cable_from_wire");
         var axles = named(SHAFT_ITEM.get(), 8, "shaft_from_plates");
         var standard = named(POWER_CABLE_ITEM.get(), 8, "power_cable");
+        t.assertTrue(cable.equals(AssemblyProgram.order(cable.item(), "power_cable/cable_from_wire", 16))
+                        && standard.equals(AssemblyProgram.order(cable.item(), "power_cable/power_cable", 8))
+                        && axles.equals(AssemblyProgram.order(axles.item(), "shaft", 8)),
+                "The JEI drawing maps to the exact preferred, regular or secondary die");
+        t.assertTrue(AssemblyProgram.order(cable.item(), "shaft", 16) == null
+                        && AssemblyProgram.order(cable.item(), "power_cable", 0) == null
+                        && new KitOrder(Items.RAIL, 16).equals(AssemblyProgram.order(Items.RAIL, "rail", 16)),
+                "Ticket links reject mismatches but keep shop-only drawings");
         var bill = new KitDocketItem.Bill(List.of(cable, axles));
         var ticket = KitDocketItem.issue(bill);
         t.assertTrue(bill.equals(ticket.get(EQUIPMENT_BILL.get())), "Paper identifies both cuts");

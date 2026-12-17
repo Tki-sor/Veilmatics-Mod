@@ -593,6 +593,23 @@ public final class TransportBlockEntity extends BlockEntity {
         return false;
     }
 
+    /// Unlike an ingot on an open belt, a solid batch at the mould is
+    /// backed by its furnace's persisted tray. Never drop a piece on a
+    /// blocked ribbon, or let an unrelated tap drain a neighbouring furnace.
+    OutletWait takeCast(ServerLevel level, BlockPos valve, Direction output, WorkshopHatch.Tray tray) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt)) return OutletWait.INCOMPATIBLE;
+        var status = intake(level, valve, tray.getItem(0).getItem());
+        if (status != OutletWait.QUEUED) return status;
+        if (!ComparatorOutput.canNotify(level, worldPosition) || getLevel() != level
+                || level.getBlockState(worldPosition) != getBlockState()) return OutletWait.UNLOADED;
+        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output, true))
+            return OutletWait.BELT;
+        cargo = tray.removeItem(0, 1);
+        entrySide = output.getOpposite();
+        publish(level);
+        return OutletWait.QUEUED;
+    }
+
     /// 压机的成品只存放在 READY 状态，不增设中间箱或按刻轮询的方块实体。
     /// 和常规送料一样从实际入口出发，侧接弯道沿用同一套对侧让行规则。
     boolean receivePlate(ServerLevel level, BlockPos press, Direction output, boolean commit) {

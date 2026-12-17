@@ -1,0 +1,359 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_bowl"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_bowl",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby"
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_bowl",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_bowl",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_trough_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_engaged",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/casting_diverter_standby",
+        "y": 180
+      }
+    }
+  ]
+}

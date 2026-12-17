@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.FreightGateEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.RestockGaugeBlock;
 import io.github.tki_sor.veilmatics.server.RestockGaugeEntity;
+import io.github.tki_sor.veilmatics.server.RestockReceipt;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.StockInlets;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -33,7 +34,7 @@ import org.jspecify.annotations.Nullable;
 /// physical lanes; an intervening selector makes the destination uncertain.
 public final class StockSurvey extends StockInlets<ClientLevel> {
     private static final int MINT = 0xff72e6c5, COPPER = 0xffffb567;
-    public record Count(Item item, int target, int received, int due, boolean stopped) {}
+    public record Count(Item item, int target, int received, int due, boolean stopped, @Nullable RestockReceipt kit) {}
     private record Link(Vec3 from, Vec3 to, int ink) {}
     private static WeakReference<RestockGaugeEntity> probe = new WeakReference<>(null);
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
@@ -72,7 +73,7 @@ public final class StockSurvey extends StockInlets<ClientLevel> {
 
     public static @Nullable Count measured() {
         var meter = reading();
-        return meter == null ? null : new Count(meter.item(), meter.goal(), meter.received(), meter.due(), meter.stopped());
+        return meter == null ? null : new Count(meter.item(), meter.goal(), meter.received(), meter.due(), meter.stopped(), meter.tally());
     }
 
     static void draw(ClientLevel level, BlockPos at, BlockState state, boolean measuring) {

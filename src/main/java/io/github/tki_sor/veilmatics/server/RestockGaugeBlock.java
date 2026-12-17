@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -97,15 +98,25 @@ public final class RestockGaugeBlock extends BaseEntityBlock implements PowerPro
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
+        boolean ticket = stack.getItem() instanceof KitDocketItem && !player.isSecondaryUseActive();
         if (hand != InteractionHand.MAIN_HAND || stack.getItem() instanceof PowerProbeItem
-                || !stack.isEmpty() && (player.isSecondaryUseActive() || !stack.isComponentsPatchEmpty()
+                || !ticket && !stack.isEmpty() && (player.isSecondaryUseActive() || !stack.isComponentsPatchEmpty()
                     || CraneManifest.article(stack) != stack.getItem())) return InteractionResult.PASS;
         if (!TransportBlock.canUseTransport(level, pos, player, true) || !hit.getBlockPos().equals(pos))
             return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             if (!(level.getBlockEntity(pos) instanceof RestockGaugeEntity meter) || meter.getBlockState() != state
                     || !ItemStack.matches(stack, player.getMainHandItem())) return InteractionResult.FAIL;
-            meter.adjust(server, stack, player.isSecondaryUseActive());
+            if (ticket) {
+                var bill = stack.get(ContentRegistry.EQUIPMENT_BILL.get());
+                var batch = bill == null ? null : RestockSet.from(bill, 1);
+                if (batch == null) {
+                    player.sendOverlayMessage(Component.translatable("status.veilmatics.restock_gauge.oversize"));
+                    return InteractionResult.FAIL;
+                }
+                meter.prime(batch);
+                meter.publish(server);
+            } else meter.adjust(server, stack, player.isSecondaryUseActive());
             player.sendOverlayMessage(meter.readout(server));
         }
         return InteractionResult.SUCCESS;

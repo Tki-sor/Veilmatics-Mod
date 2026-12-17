@@ -238,13 +238,19 @@ public final class FreightHubEntity extends RopePortEntity {
             if (passing != Items.AIR && gate.sample() != Items.AIR && gate.sample() != passing) continue;
             var line = gate.lastMile(level);
             if (!AssemblyCall.sink(level, line.endpoint())) continue;
-            if (gate.pieces() != 0 || level.hasNeighborSignal(outlet)) {
+            // A sorter on a passing line must decide before the item
+            // crosses its junction. There is at least one approach belt:
+            // the previous single article can finish sliding onto the last
+            // mile while this one comes down it. Never give an unfiltered
+            // pull or a stopped dock this head start.
+            boolean clearing = passing != Items.AIR && gate.pieces() <= 1 && gate.unloading(level);
+            if (gate.pieces() != 0 && !clearing || level.hasNeighborSignal(outlet)) {
                 if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);
                 continue;
             }
             var next = order.choose(line, gate.sample());
             if (next.callTarget() != null) {
-                if (gate.room(level, next.sample().getDefaultInstance()) == 0) {
+                if (!clearing && gate.room(level, next.sample().getDefaultInstance()) == 0) {
                     if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);
                     continue;
                 }

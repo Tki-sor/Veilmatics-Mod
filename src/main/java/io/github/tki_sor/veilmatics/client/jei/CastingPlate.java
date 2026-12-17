@@ -69,7 +69,8 @@ final class CastingPlate extends ProcessPlate {
         var ingot = stack(Port.REAR, metal == COPPER ? Items.COPPER_INGOT : Items.IRON_INGOT, width);
         var core = stack(Port.BOTTOM, ContentRegistry.CONTINUOUS_CASTER_ITEM.get(), 1);
         var roll = stack(Port.LEFT, ContentRegistry.CHILL_ROLL_ITEM.get(), Math.max(1, width - 1));
-        var trough = stack(Port.REAR, ContentRegistry.CASTING_TROUGH_ITEM.get(), 1);
+        var trough = new MachineRecipe.Stack(Port.REAR, List.of(ContentRegistry.CASTING_TROUGH_ITEM.get(),
+                ContentRegistry.CASTING_DIVERTER_ITEM.get()), 1);
         var fuel = new MachineRecipe.Stack(Port.RIGHT, List.of(Items.COAL, Items.CHARCOAL), 1);
         return MachineRecipes.card(Machine.CASTING, page(metal), "cast." + page(metal),
                 metal == STEEL ? List.of(ingot, fuel) : List.of(ingot),
@@ -86,7 +87,7 @@ final class CastingPlate extends ProcessPlate {
         ProcessIndicators.stack(b, OUTPUT, recipe.outputs().getFirst(), 176, 48).setSlotName("cast.sheet");
         ProcessIndicators.retained(b, recipe.kept().getFirst(), 10, 96, DIRECT);
         ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().getLast(), 176, 72,
-                text("cast.optional"), hint("casting_trough.pour"), hint("casting_trough.bend"));
+                text("cast.optional"), hint("casting_trough.pour"), hint("casting_diverter.purpose"));
         ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().get(1), 176, 96,
                 text("cast.optional"), ROLLS).setSlotName("cast.roll");
         if (recipe.inputs().size() > 1) {

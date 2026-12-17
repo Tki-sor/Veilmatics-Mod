@@ -77,6 +77,24 @@ public final class AssemblyProgram {
         return -1;
     }
 
+    /// A recipe page can also be pasted into the paper ticket at a picking
+    /// bench. Resolve the exact same two handles as the real die, including
+    /// a deliberate choice of the ordinary recipe over the preferred one.
+    public static @Nullable KitOrder order(Item item, String page, int units) {
+        int code = index(item, page);
+        if (code < 0 || units <= 0 || units > KitOrder.AMOUNT) return null;
+        var row = new KitOrder(item, units);
+        if (row.catalogIndex() < 0) return null;
+        if (!row.hasDrawings()) return row;
+        var product = BuiltInRegistries.ITEM.getKey(item);
+        var key = code < EXTENSION ? JigPattern.preferred(product)
+                : JigPattern.FORMS.get(code - EXTENSION).extra();
+        if (key.equals(product)) key = KitOrder.standard(product);
+        for (var mark : DieMark.forItem(item))
+            if (mark.recipe().equals(key)) return new KitOrder(item, units, mark.code());
+        return null;
+    }
+
     public record Bill(Item product, int units, List<List<Item>> slots, String page) {}
 
     /// Decode the same shaped/shapeless recipes as the live die. Don't teach

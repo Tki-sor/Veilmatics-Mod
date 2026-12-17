@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.CastingDiverterBlock;
 import io.github.tki_sor.veilmatics.server.CastingTroughBlock;
 import io.github.tki_sor.veilmatics.server.CastingTroughBlock.Section;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -12,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,18 +40,35 @@ public final class HotStream {
 
     private record Pour(Section[] path, AABB bounds, long tick, int distance, float size, boolean copper) {}
 
-    private static void poured(Level level, BlockPos first, Direction in, boolean copper, int count) {
+    private static void poured(Level level, BlockPos first, Direction in, boolean copper, int count, boolean mould) {
         if (level != world) {
             ACTIVE.clear();
             world = level;
         }
         var run = new ArrayList<Section>();
-        var route = CastingTroughBlock.trace(level, first, in, run::add);
-        if (route.failure() != null) return;
+        int distance;
+        if (mould) {
+            var valve = PowerCableBlock.loaded(level, first);
+            if (valve == null || !(valve.getBlock() instanceof CastingDiverterBlock)
+                    || valve.getValue(CastingTroughBlock.FACING) != in.getOpposite()) return;
+            run.add(new Section(first, in, CastingDiverterBlock.branch(valve), false));
+            distance = 1;
+        } else {
+            var route = CastingTroughBlock.trace(level, first, in, run::add);
+            if (route.failure() != null) return;
+            distance = run.size() + first.getY() - route.end().getY();
+        }
         if (ACTIVE.size() >= LIMIT) ACTIVE.removeFirst();
-        int distance = run.size() + first.getY() - route.end().getY();
         ACTIVE.add(new Pour(run.toArray(Section[]::new), new AABB(first).inflate(distance + 1),
                 level.getGameTime(), distance, Math.min(count, 4) * .5f + 1.5f, copper));
+    }
+
+    private static boolean matches(@Nullable BlockState state, Section link) {
+        if (state == null) return false;
+        if (state.getBlock() instanceof CastingDiverterBlock)
+            return state.getValue(CastingTroughBlock.FACING) == link.in().getOpposite()
+                    && (state.getValue(CastingTroughBlock.FACING) == link.out() || CastingDiverterBlock.branch(state) == link.out());
+        return state.getBlock() instanceof CastingTroughBlock && state.getValue(CastingTroughBlock.FACING) == link.out();
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -85,8 +104,7 @@ public final class HotStream {
                 int span = link.falls() ? 2 : 1;
                 if (tail < span && pos.getY() <= cutoff && pos.distToCenterSqr(camera) <= 48 * 48) {
                     var state = PowerCableBlock.loaded(level, pos);
-                    if (state == null || !(state.getBlock() instanceof CastingTroughBlock)
-                            || state.getValue(CastingTroughBlock.FACING) != link.out()) {
+                    if (!matches(state, link)) {
                         it.remove();
                         break;
                     }

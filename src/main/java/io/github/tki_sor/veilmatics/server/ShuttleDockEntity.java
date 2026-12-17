@@ -76,7 +76,7 @@ public final class ShuttleDockEntity extends BlockEntity {
         if (inspect) {
             var test = CraneManifest.sample(held);
             if (test == null) return Component.translatable(KEY + "invalid");
-            sample = test.copyWithCount(1);
+            sample = RailWater.sample(server, this, test).copyWithCount(1);
         } else dial = RailBill.next(dial);
         received = null;
         if (visit != null) visit.remaining = 0;

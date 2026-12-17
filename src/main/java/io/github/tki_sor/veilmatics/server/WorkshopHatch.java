@@ -22,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
@@ -63,11 +64,12 @@ final class WorkshopHatch {
 
         /// Called only after a completed blast-furnace transaction. A belt,
         /// stockpile or manual deposit carries metal but not launder heat.
-        void pourHeat(int count) {
+        boolean pourHeat(int count) {
             if (this != feed || owner.isRemoved() || !(owner.getLevel() instanceof ServerLevel level)
-                    || !(owner.getBlockState().getBlock() instanceof ContinuousCasterBlock)) return;
+                    || !(owner.getBlockState().getBlock() instanceof ContinuousCasterBlock)) return false;
             owner.casting = CastingRun.receive(owner.casting, level.getGameTime(), count);
             owner.setChanged();
+            return true;
         }
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
@@ -515,24 +517,10 @@ final class WorkshopHatch {
         if (tank != null && tank.hatch != null && !tank.hatch.tray(role).isEmpty()) return null;
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
-        if (role == PRODUCT && tank.getBlockState().getBlock() instanceof BlastFoundryBlock
-                && level.getBlockState(target).getBlock() instanceof CastingTroughBlock) {
-            var entry = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
-            if (!entry.getAxis().isHorizontal()) return refused(tank, role, target, OutletWait.FACE);
-            if (item != Items.IRON_INGOT && item != Items.COPPER_INGOT)
-                return refused(tank, role, target, OutletWait.RECIPE);
-            var route = CastingTroughBlock.trace(level, target, entry, null);
-            if (route.failure() != null) return refused(tank, role, target, route.failure());
-            if (!ComparatorOutput.canNotify(level, route.end()))
-                return refused(tank, role, target, OutletWait.UNLOADED);
-            var receiver = ProcessBuffer.get(level, route.end(), false);
-            if (receiver == null || !(receiver.getBlockState().getBlock() instanceof ContinuousCasterBlock))
-                return refused(tank, role, target, OutletWait.MISSING);
-            var decision = admission(level, receiver, route.inlet(), item.getDefaultInstance(), false);
-            if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
-            if (receiver.staged(FEED, item) + count > CastingRun.INTAKE)
-                return refused(tank, role, target, OutletWait.FULL);
-            return receiver.workshop().feed;
+        if (role == PRODUCT && tank.getBlockState().getBlock() instanceof BlastFoundryBlock) {
+            var first = level.getBlockState(target);
+            if (first.getBlock() instanceof CastingTroughBlock || first.getBlock() instanceof CastingDiverterBlock)
+                return tap(level, tank, target, first, item, count);
         }
         var endpoint = endpoint(level, machine, target);
         if (endpoint instanceof TransportBlockEntity line) {
@@ -563,6 +551,55 @@ final class WorkshopHatch {
             return tank.checkingOutputs ? refused(tank, role, target, absent(level, target)) : null;
         }
         return tank.workshop().tray(role);
+    }
+
+    /// The cold arm has no inventory. Crates reserve a whole batch, while
+    /// a belt takes ingots one by one from the original output cradle.
+    private static @Nullable Container mould(ServerLevel level, ProcessBuffer tank, BlockPos valve,
+                                             BlockState state, Item item) {
+        var side = CastingDiverterBlock.branch(state);
+        var out = valve.relative(side);
+        if (!TransportBlockEntity.available(level, out) || !ComparatorOutput.canNotify(level, out))
+            return refused(tank, PRODUCT, valve, OutletWait.UNLOADED);
+        var crate = MechanicalPressBlock.inventory(level, out);
+        if (crate != null) return crate;
+        var receiver = endpoint(level, valve, out);
+        if (receiver instanceof TransportBlockEntity line && line.getBlockState().getBlock() instanceof TransportBlock.Belt) {
+            var result = line.intake(level, valve, item);
+            return result == OutletWait.QUEUED ? tank.workshop().main : refused(tank, PRODUCT, valve, result);
+        }
+        return refused(tank, PRODUCT, valve, absent(level, out));
+    }
+
+    private static @Nullable Container tap(ServerLevel level, ProcessBuffer tank, BlockPos first,
+                                             BlockState state, Item item, int count) {
+        var entry = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState()).side(PRODUCT).getOpposite();
+        if (!entry.getAxis().isHorizontal()) return refused(tank, PRODUCT, first, OutletWait.FACE);
+        boolean diverter = state.getBlock() instanceof CastingDiverterBlock;
+        boolean molten = item == Items.IRON_INGOT || item == Items.COPPER_INGOT;
+        if (diverter) {
+            if (state.getValue(CastingTroughBlock.FACING) != entry.getOpposite())
+                return refused(tank, PRODUCT, first, OutletWait.FACE);
+            if (!level.isAreaLoaded(first, 2)) return refused(tank, PRODUCT, first, OutletWait.UNLOADED);
+            if (!molten || level.hasNeighborSignal(first)) return mould(level, tank, first, state, item);
+        } else if (!molten) return refused(tank, PRODUCT, first, OutletWait.RECIPE);
+        // A broken or unloaded hot path is never treated as overflow.
+        var route = CastingTroughBlock.trace(level, first, entry, null);
+        if (route.failure() != null) return refused(tank, PRODUCT, first, route.failure());
+        if (!ComparatorOutput.canNotify(level, route.end()))
+            return refused(tank, PRODUCT, first, OutletWait.UNLOADED);
+        var receiver = ProcessBuffer.get(level, route.end(), false);
+        if (receiver == null || !(receiver.getBlockState().getBlock() instanceof ContinuousCasterBlock))
+            return refused(tank, PRODUCT, first, OutletWait.MISSING);
+        var decision = admission(level, receiver, route.inlet(), item.getDefaultInstance(), false);
+        if (decision != Admission.OPEN) {
+            if (diverter && (decision == Admission.OCCUPIED || decision == Admission.PAUSED))
+                return mould(level, tank, first, state, item);
+            return refused(tank, PRODUCT, first, why(decision));
+        }
+        if (receiver.staged(FEED, item) + count > CastingRun.INTAKE)
+            return diverter ? mould(level, tank, first, state, item) : refused(tank, PRODUCT, first, OutletWait.FULL);
+        return receiver.workshop().feed;
     }
 
     /// A belt pulls a single part on its own schedule, just as it would from a chest.
@@ -604,9 +641,30 @@ final class WorkshopHatch {
                 tray.held(level, face, OutletWait.UNLOADED);
                 continue;
             }
-            var endpoint = endpoint(level, pos, target);
+            var origin = pos;
+            var output = face;
+            var outlet = level.getBlockState(target);
+            boolean mould = role == PRODUCT && owner.getBlockState().getBlock() instanceof BlastFoundryBlock
+                    && outlet.getBlock() instanceof CastingDiverterBlock;
+            if (mould) {
+                if (outlet.getValue(CastingTroughBlock.FACING) != face) {
+                    tray.held(level, face, OutletWait.FACE);
+                    continue;
+                }
+                origin = target;
+                output = CastingDiverterBlock.branch(outlet);
+                target = origin.relative(output);
+                if (!TransportBlockEntity.available(level, target)) {
+                    tray.held(level, face, OutletWait.UNLOADED);
+                    continue;
+                }
+            }
+            var endpoint = endpoint(level, origin, target);
             var stock = tray.getItem(0);
-            if (endpoint instanceof ProcessBuffer receiver) {
+            if (mould && endpoint instanceof TransportBlockEntity line) {
+                var result = line.takeCast(level, origin, output, tray);
+                if (!tray.isEmpty()) tray.held(level, face, result);
+            } else if (!mould && endpoint instanceof ProcessBuffer receiver) {
                 var result = admission(level, receiver, face.getOpposite(), stock, true);
                 if (result == Admission.OPEN) tray.removeItem(0, 1);
                 else tray.held(level, face, why(result));

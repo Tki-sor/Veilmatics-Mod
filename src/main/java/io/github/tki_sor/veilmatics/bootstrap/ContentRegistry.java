@@ -97,6 +97,7 @@ import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.ContinuousCasterBlock;
 import io.github.tki_sor.veilmatics.server.ChillRollBlock;
 import io.github.tki_sor.veilmatics.server.CastingTroughBlock;
+import io.github.tki_sor.veilmatics.server.CastingDiverterBlock;
 import io.github.tki_sor.veilmatics.server.CarbonHeadBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
@@ -555,6 +556,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CastingTroughBlock> CASTING_TROUGH = BLOCKS.registerBlock(
             "casting_trough", CastingTroughBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CASTING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(CASTING_TROUGH);
+    public static final DeferredBlock<CastingDiverterBlock> CASTING_DIVERTER = BLOCKS.registerBlock(
+            "casting_diverter", CastingDiverterBlock::new, p -> machine(p).noOcclusion().isRedstoneConductor((s, l, pos) -> false));
+    public static final DeferredItem<BlockItem> CASTING_DIVERTER_ITEM = ITEMS.registerSimpleBlockItem(CASTING_DIVERTER);
     public static final DeferredBlock<ChillRollBlock> CHILL_ROLL = BLOCKS.registerBlock(
             "chill_roll", ChillRollBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CHILL_ROLL_ITEM = ITEMS.registerSimpleBlockItem(CHILL_ROLL);

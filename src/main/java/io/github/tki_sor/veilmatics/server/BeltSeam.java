@@ -110,10 +110,12 @@ public final class BeltSeam {
     /// These heads both push a single piece into a flat corner or the
     /// foot of a ramp. Neither accepts stock from a belt at its rear.
     static boolean nozzle(BlockState state) {
-        return state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof FreightGateBlock;
+        return state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof FreightGateBlock
+                || state.getBlock() instanceof CastingDiverterBlock;
     }
 
     static boolean pointsAt(BlockState state, Direction face) {
+        if (state.getBlock() instanceof CastingDiverterBlock) return CastingDiverterBlock.branch(state) == face;
         return nozzle(state) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == face;
     }
 

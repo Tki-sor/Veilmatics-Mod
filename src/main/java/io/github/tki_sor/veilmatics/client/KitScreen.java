@@ -101,6 +101,34 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         firstDue();
     }
 
+    public record Endorsement(boolean ready, Component note) {}
+
+    /// The JEI preview is a dry run. Accepting it only edits this local
+    /// requisition; no crafting, paper or personal items change hands.
+    public Endorsement endorse(KitOrder drawing, boolean apply) {
+        if (!atBench() || !idle() || pending != 0)
+            return new Endorsement(false, Component.translatable(KIT + "dieBusy"));
+        int at = 0;
+        while (at < bill.size() && bill.get(at).catalogIndex() < drawing.catalogIndex()) ++at;
+        var old = at < bill.size() && bill.get(at).item() == drawing.item() ? bill.get(at) : null;
+        if (old == null && bill.size() >= KitOrder.LINES)
+            return new Endorsement(false, Component.translatable(KIT + "dieFull", KitOrder.LINES));
+        var row = old == null ? drawing : drawing.resize(old.target());
+        if (apply) {
+            if (!row.equals(old)) {
+                var next = new java.util.ArrayList<>(bill);
+                if (old == null) next.add(at, row);
+                else next.set(at, row);
+                file(next);
+            }
+            selected = at;
+        }
+        var name = row.item().getDefaultInstance().getHoverName();
+        if (row.tool() != 0) name = Component.translatable(KIT + "dieProduct", name, KitOrder.drawingLabel(row.tool()));
+        var mode = old == null ? "dieAdd" : row.equals(old) ? "dieFocus" : "dieSwap";
+        return new Endorsement(true, Component.translatable(KIT + mode, name, row.target()));
+    }
+
     @SubscribeEvent public static void opened(ScreenEvent.Opening event) {
         if (!(event.getNewScreen() instanceof CraftingScreen view) || view.getClass() != CraftingScreen.class
                 || !(view.getTitle().getContents() instanceof TranslatableContents text)

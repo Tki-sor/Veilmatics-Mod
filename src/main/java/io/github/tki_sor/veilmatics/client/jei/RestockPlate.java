@@ -10,6 +10,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import io.github.tki_sor.veilmatics.client.StockSurvey;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
+import io.github.tki_sor.veilmatics.server.RestockReceipt;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -17,6 +18,7 @@ import mezz.jei.api.gui.builder.ITooltipBuilder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /// A shelf takes a shipment and asks for exactly its lost stock.
 /// Solid pips are already on the shelf. Copper collars follow the live
@@ -69,8 +71,28 @@ final class RestockPlate extends ProcessPlate {
 
     @Override boolean stalled() { return preview().order != null; }
 
+    private boolean model() { return !stalled() && preview().setting(3, 0) == 1; }
+
+    private @Nullable RestockReceipt sheet() {
+        var order = preview().order;
+        if (order != null) return order.kit();
+        if (!model()) return null;
+        int age = (int) (preview().frame(now()).phase() * length(StockSheet.LOAD)) - TAKE;
+        return trial(age);
+    }
+
+    private static RestockReceipt trial(int age) {
+        return StockSheet.example(passed(age, StockSheet.LOAD), passed(age - LAG, StockSheet.LOAD));
+    }
+
     @Override int keyAt(double x, double y) {
         if (x >= 3 && x < 42 && y >= 41 && y < 57) return 6;
+        if (!stalled() && x >= 111 && x < 174 && y >= 72 && y < 85) return 19;
+        var sheet = sheet();
+        if (sheet != null) {
+            int cell = StockSheet.hit(sheet.rows().size(), x, y);
+            return cell < 0 ? -1 : cell + 7;
+        }
         if (stalled()) return -1;
         if (y < 22 || y >= 38) return -1;
         if (x >= 40 && x < 100) {
@@ -83,19 +105,29 @@ final class RestockPlate extends ProcessPlate {
 
     @Override void pressKey(int key) {
         if (key == 6) {
-            preview().order = stalled() ? null : StockSurvey.measured();
+            var order = stalled() ? null : StockSurvey.measured();
+            preview().order = order;
+            preview().settingAt(2, order != null && order.kit() != null ? order.kit().limiting() : 2);
             return;
         }
-        preview().settingAt(key >= 3 ? 1 : 0, key % 3);
-        if (DRAW[draw()] > goal()) preview().settingAt(1, 1);
+        if (key == 19) {
+            preview().settingAt(2, 2);
+            preview().settingAt(3, model() ? 0 : 1);
+        } else if (key >= 7) {
+            preview().settingAt(2, key - 7);
+            return;
+        } else {
+            preview().settingAt(key >= 3 ? 1 : 0, key % 3);
+            if (DRAW[draw()] > goal()) preview().settingAt(1, 1);
+        }
         long at = now();
-        preview().cycleTicks(length(taken()), at);
+        preview().cycleTicks(length(model() ? StockSheet.LOAD : taken()), at);
         preview().seek(0, at);
         preview().togglePause(at);
     }
 
     @Override Component stage(double progress) {
-        int n = taken();
+        int n = model() ? StockSheet.LOAD : taken();
         int t = (int) (progress * length(n)) - TAKE;
         if (t < 0) return say("withdraw");
         if (passed(t - LAG, n) == n) return say("full");
@@ -104,8 +136,24 @@ final class RestockPlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
-        if (key == 6) tip.add(say(stalled() ? "return" : !StockSurvey.available() ? "probe" : "inspect"));
-        else if (stalled()) {
+        var sheet = sheet();
+        if (key == 6) {
+            if (stalled()) tip.add(say(preview().setting(3, 0) == 1 ? "back_kit" : "return"));
+            else tip.add(say(!StockSurvey.available() ? "probe" : "inspect"));
+        } else if (key == 19) {
+            tip.add(say(model() ? "return" : "try_kit"));
+            tip.add(say("make_kit"));
+        } else if (sheet != null) {
+            int index = key >= 7 ? key - 7 : focus(sheet);
+            var row = sheet.rows().get(index);
+            tip.add(row.item().getDefaultInstance().getHoverName());
+            tip.add(say("units", row.target() / sheet.sets(), row.target()));
+            tip.add(say("count", row.received(), row.due(), row.gap()));
+            if (index == sheet.limiting() && row.received() < row.target()) tip.add(say("rarest"));
+            if (sheet.tight()) tip.add(say("full_bay"));
+            if (key >= 7) tip.add(say("select_part"));
+            else tip.add(say(stalled() ? "stamp" : "make_kit"));
+        } else if (stalled()) {
             tip.add(say("reading", preview().order.item().getDefaultInstance().getHoverName()));
             tip.add(say("receipts"));
         } else if (key >= 3) tip.add(say("order", Math.min(goal(), DRAW[key - 3])));
@@ -144,8 +192,20 @@ final class RestockPlate extends ProcessPlate {
         g.fill(3, 41, 42, 57, ready ? overKey(6) ? PAPER : GOLD : RIM);
         g.fill(4, 42, 41, 56, INK);
         text(g, say(order == null ? "meter" : "model"), 22, 45, 35, ready ? PAPER : SILVER);
+        if (order == null) {
+            g.fill(111, 72, 174, 85, overKey(19) ? PAPER : COPPER);
+            g.fill(112, 73, 173, 84, INK);
+            text(g, say(model() ? "one" : "many"), 142, 74, 58, GOLD);
+        }
+        if (model()) {
+            int age = (int) (frame.phase() * length(StockSheet.LOAD)) - TAKE;
+            drawer(g, trial(age), false);
+            ProcessIndicators.rail(g, 7, 112, 61, frame.phase(), MINT);
+            return;
+        }
         if (order != null) {
-            read(g, order);
+            if (order.kit() != null) drawer(g, order.kit(), order.stopped());
+            else read(g, order);
             return;
         }
         int n = taken();
@@ -165,7 +225,7 @@ final class RestockPlate extends ProcessPlate {
         rollers(g, ENTRY, DECK, EXIT - ENTRY, 0, onRoute > 0, (int) Math.max(0, time));
         g.fill(ENTRY, DECK - 5, EXIT, DECK - 4, active);
         g.fill(ENTRY, DECK + 5, 90, DECK + 6, active);
-        g.fill(108, DECK + 5, EXIT, DECK + 6, active);
+        g.fill(108, DECK + 5, 111, DECK + 6, active);
         for (int i = 0; i < 3; i++) g.fill(EXIT + 3 + i, 64 + i, EXIT + 5 + i, 71 - i, active);
         for (int i = received; i < sent; i++) {
             float f = (time - i * PITCH) / LAG;
@@ -196,6 +256,30 @@ final class RestockPlate extends ProcessPlate {
         }
         tally(g, sample, order.target(), order.received(), order.due());
         text(g, say("stamp"), 36, 108, 60, SILVER);
+    }
+
+    private int focus(RestockReceipt sheet) {
+        return Math.clamp(preview().setting(2, sheet.limiting()), 0, sheet.rows().size() - 1);
+    }
+
+    private void drawer(GuiGraphicsExtractor g, RestockReceipt sheet, boolean paused) {
+        var selected = focus(sheet);
+        var row = sheet.rows().get(selected);
+        var sample = row.item().getDefaultInstance();
+        int hover = -1;
+        for (int i = 0; i < sheet.rows().size(); i++) if (overKey(7 + i)) hover = i;
+        g.fill(3, 22, 78, 37, FRAME);
+        int ink = sheet.ready() == sheet.sets() ? MINT : GOLD;
+        text(g, say("sets", sheet.ready(), sheet.sets()), 40, 25, 70, ink);
+        text(g, sample.getHoverName(), 140, 25, 116, PAPER);
+        StockSheet.draw(g, sheet, selected, hover);
+        if (stalled()) {
+            String state = paused ? "stopped" : sheet.tight() ? "packed" : row.received() == row.target()
+                    ? "full" : row.gap() > 0 ? "short" : "booked";
+            text(g, say(state), 143, 74, 60, paused || sheet.tight() ? GOLD : PAPER);
+            text(g, say("stamp"), 36, 108, 60, SILVER);
+        }
+        tally(g, sample, row.target(), row.received(), row.due());
     }
 
     private static void tally(GuiGraphicsExtractor g, ItemStack sample, int target, int stock, int due) {

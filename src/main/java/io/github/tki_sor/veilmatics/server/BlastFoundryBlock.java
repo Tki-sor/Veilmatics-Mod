@@ -255,10 +255,9 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
             GridWork.spend(level, pos, state, batch.workJ());
             plan.release();
             water.commit();
-            if (plan.changes().getLast().box() instanceof WorkshopHatch.Tray tray) {
-                tray.pourHeat(batch.output());
-                CastingTroughBlock.pour(level, pos, ports.side(PRODUCT), ore.product(), batch.output());
-            }
+            boolean hot = plan.changes().getLast().box() instanceof WorkshopHatch.Tray tray
+                    && tray.pourHeat(batch.output());
+            CastingTroughBlock.pour(level, pos, ports.side(PRODUCT), ore.product(), batch.output(), hot);
         }
         RefluxStillBlock.collect(level, pos, batch.waterMb());
         if (batch.bulk()) {
