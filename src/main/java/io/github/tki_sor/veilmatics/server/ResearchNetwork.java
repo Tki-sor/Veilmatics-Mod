@@ -67,7 +67,8 @@ public final class ResearchNetwork {
             ByteBufCodecs.VAR_LONG, Meter::watts, ByteBufCodecs.VAR_LONG, Meter::inFlightJ,
             ByteBufCodecs.VAR_INT, Meter::waiting, ByteBufCodecs.VAR_INT, Meter::offline,
             ByteBufCodecs.VAR_INT, Meter::held, ByteBufCodecs.VAR_LONG, Meter::demandW,
-            SUPPLIES, Meter::supply, ByteBufCodecs.VAR_LONG, Meter::ratedW, Meter::new);
+            SUPPLIES, Meter::supply, ByteBufCodecs.VAR_LONG, Meter::ratedW,
+            ByteBufCodecs.VAR_INT, Meter::lastSlideTicks, ByteBufCodecs.VAR_LONG, Meter::idleCreditJ, Meter::new);
 
     public record Snapshot(long revision, Book book, Meter meter) implements CustomPacketPayload {
         public static final Type<Snapshot> TYPE = new Type<>(id("research_book"));
@@ -88,7 +89,7 @@ public final class ResearchNetwork {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
+        event.registrar("6").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
                 .playToClient(Open.TYPE, ByteBufCodecs.stringUtf8(96).map(Open::new, Open::project))
                 .playToClient(Snapshot.TYPE, Snapshot.CODEC).playToClient(Reading.TYPE, Reading.CODEC);
     }

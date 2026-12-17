@@ -316,6 +316,42 @@ public final class ConduitPowerTest {
         test.assertValueEqual(LoomDrawing.read(drawing.note(ModuleRule.Note.EMPTY)),drawing,"Signal survives blueprint round-trip");
     }
 
+    private static void copyRelay(GameTestHelper t, BlockPos original) {
+        var level = t.getLevel();
+        var src = t.absolutePos(original);
+        var pin = t.absolutePos(new BlockPos(6,6,7));
+        var worker = new net.neoforged.neoforge.common.util.FakePlayer(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"lineman"));
+        worker.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(pin.west()));
+        WorkshopReach.update(worker.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE),true);
+        var powered = net.minecraft.world.level.block.RepeaterBlock.POWERED;
+        var facing = net.minecraft.world.level.block.RepeaterBlock.FACING;
+        var delay = net.minecraft.world.level.block.RepeaterBlock.DELAY;
+        var rot = net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
+        t.assertTrue(level.getBlockState(src).getValue(powered),"Capture a real, powered repeater");
+        var drawing = ModuleReflect.of(ModuleDrawing.capture(worker, src, src.east()), src);
+        var wire = io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SIGNAL_WIRE.get();
+        var item = net.minecraft.world.item.Items.REPEATER;
+        t.assertTrue(drawing.bill.size()==2 && drawing.bill.contains(new ModuleRule.Cost(wire,1))
+                        && drawing.bill.contains(new ModuleRule.Cost(item,1)), "Pay for a physical repeater and one insulated wire");
+        worker.getInventory().setItem(9, item.getDefaultInstance());
+        worker.getInventory().setItem(10, wire.getDefaultInstance());
+        level.setBlockAndUpdate(pin.below(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        t.assertValueEqual(new ModulePlacement(worker,drawing,pin,rot).issue,ModuleIssue.SUPPORT,
+                "Blueprint warns about the unsupported repeater before purchase");
+        var blocks=net.minecraft.world.level.block.Blocks.STONE;
+        level.setBlockAndUpdate(pin.below(),blocks.defaultBlockState());
+        var copy=new ModulePlacement(worker,drawing,pin,rot);
+        t.assertValueEqual(copy.issue,ModuleIssue.CLEAR,"Rotated and mirrored installation on the floor");
+        copy.build();
+        var state=level.getBlockState(pin);
+        t.assertTrue(!state.getValue(powered) && !state.getValue(net.minecraft.world.level.block.RepeaterBlock.LOCKED)
+                && state.getValue(facing)==NORTH && state.getValue(delay)==2,
+                "Install the physical delay and handedness, not the original live pulse or lock");
+        t.assertTrue(worker.getInventory().countItem(item)==0 && worker.getInventory().countItem(wire)==0
+                        && Conduits.get(level,pin.north()).signal(0)==0,"Construction charges once and never prints a live signal");
+    }
+
     /// At the end of a fifteen-cell run, a correctly oriented vanilla repeater
     /// regenerates the signal using its own scheduled delay. A side pin stays dark.
     private static void repeater(GameTestHelper test) {
@@ -352,6 +388,7 @@ public final class ConduitPowerTest {
                     test.assertValueEqual(Conduits.get(level,far).signal(0),0,"The repeater's configured delay is respected");
                 })
                 .thenExecuteAfter(8,()->{
+                    copyRelay(test,relay);
                     test.assertValueEqual(Conduits.get(level,far).signal(0),14,"Distant factory receives the regenerated signal");
                     test.setBlock(source,net.minecraft.world.level.block.Blocks.AIR);
                 })

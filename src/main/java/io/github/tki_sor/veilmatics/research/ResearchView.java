@@ -26,8 +26,14 @@ public record ResearchView(long revision, Book book, Meter meter) {
     }
 
     public record Meter(Status status, int stations, int busy, long watts, long inFlightJ,
-                        int waiting, int offline, int held, long demandW, List<Supply> supply, long ratedW) {
+                        int waiting, int offline, int held, long demandW, List<Supply> supply, long ratedW,
+                        int lastSlideTicks, long idleCreditJ) {
         public Meter { supply = List.copyOf(supply); }
+
+        public Meter(Status status, int stations, int busy, long watts, long inFlightJ,
+                     int waiting, int offline, int held, long demandW, List<Supply> supply, long ratedW) {
+            this(status, stations, busy, watts, inFlightJ, waiting, offline, held, demandW, supply, ratedW, 0, 0);
+        }
 
         public static final Meter IDLE = new Meter(Status.IDLE, 0, 0, 0, 0);
 

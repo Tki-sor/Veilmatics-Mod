@@ -135,6 +135,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         if (!(rule instanceof PowerModules)) blocked |= PowerModules.terminalConflict(site);
         blocked |= ModuleLinks.conflict(site, ModuleRule.turn(member.part.links(), site.rotation()));
         int joined = ModuleLinks.joined(site, external & ~blocked);
+        if (rule instanceof RepeaterModule) joined |= RepeaterModule.joined(site, external & ~blocked);
         if (rule instanceof ConduitModules) joined |= ConduitModules.boundary(site, true) & external & ~blocked;
         var problem = blocked != 0 ? CROSSED : datum.reaches(p) ? CLEAR : RANGE;
         return new Mark(p, state, problem, external & ~(joined | blocked), joined, blocked & 63);

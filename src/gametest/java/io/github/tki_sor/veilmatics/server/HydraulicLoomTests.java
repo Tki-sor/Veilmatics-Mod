@@ -495,15 +495,26 @@ public final class HydraulicLoomTests {
         t.assertTrue(fill(new PipeTap(level, first, null, 51), false, 1000, true) == 1000
                 && ProcessBuffer.water(level, generator) == 1000, "outer bore fills the boiler");
         t.assertTrue(SteamGeneratorBlock.canDraw(level, generator, EAST) && ProcessBuffer.water(level, bank) == 0
-                && coal.countItem(Items.COAL) == 2 && c.receipt(1).value() == 0, "no imaginary condensate on a quote");
-        t.assertTrue(SteamGeneratorBlock.draw(level, generator, EAST), "boiler work");
+                && coal.countItem(Items.COAL) == 2 && c.receipt(1).value() == 0 && c.receipt(2).value() == 1000, "only the paid feed stroke is recorded before maintenance");
+        var feed = Conduits.find(level,first,51);
+        t.assertTrue(Conduits.set(level,first,Conduits.substitute(c.parts(),51,feed.withSides(E)),false)
+                && LoomHydraulics.port(level,first,Conduits.find(level,first,21),WEST,shell) == PRODUCT,
+                "closing the supply does not turn the remaining drain into a fill nipple");
+        t.assertTrue(SteamGeneratorBlock.draw(level, generator, EAST), "an already filled boiler still returns this charge");
         t.assertTrue(ProcessBuffer.water(level, bank) == 500 && ProcessBuffer.water(level, generator) == 0
-                && c.receipt(1).value() == 500 && c.receipt(2).value() == 1000 && c.receipt(0).value() == 0
+                && c.receipt(1).value() == 500 && c.receipt(2).value() == 0 && c.receipt(0).value() == 0
                 && unit.condensate(level.getGameTime()) == 500 && coal.countItem(Items.COAL) == 1,
                 "one wet charge returns half a bucket through the center bore");
         t.startSequence().thenExecuteAfter(SteamGeneratorBlock.INTERVAL + 1, () -> {
             t.assertTrue(SteamGeneratorBlock.draw(level, generator, EAST) && ProcessBuffer.water(level, bank) == 500
                     && coal.countItem(Items.COAL) == 1, "stored stroke cannot return the same charge twice");
+            var bidir = new LoomPart(51,Kind.WATER,8,13,8,E|W,0,63,63,true);
+            fit(t,A.east(),new LoomPart(21,Kind.WATER,8,8,8,E|W,0,63,63,true),bidir);
+            t.assertTrue(Conduits.set(level,first,List.of(bidir),false), "take out only the fill pipe");
+            var kept = Conduits.find(level,first,51);
+            t.assertTrue(kept.accepts(WEST) && !kept.sends(WEST) && kept.sends(EAST)
+                    && LoomHydraulics.port(level,first,kept,WEST,shell) == PRODUCT,
+                    "the surviving automatic return keeps its seat, not a valve on the far end");
         }).thenSucceed();
     }
 

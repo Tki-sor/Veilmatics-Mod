@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.research.ResearchClock;
 import io.github.tki_sor.veilmatics.research.ResearchRoute;
 import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.ResearchView.Book;
@@ -427,7 +428,8 @@ public final class ResearchLedger extends SavedData {
     }
 
     private Meter meter(ServerLevel level) {
-        expire(level.getServer().overworld().getGameTime());
+        long now = level.getServer().overworld().getGameTime();
+        expire(now);
         int loaded = stations.size();
         if (loaded == 0) return technology == null ? Meter.IDLE
                 : new Meter(paused ? Status.PAUSED : Status.NO_LAB, 0, 0, 0, 0);
@@ -436,7 +438,9 @@ public final class ResearchLedger extends SavedData {
             for (var station : stations.values()) rated += station.rated;
             return new Meter(Status.IDLE, loaded, 0, 0, 0, 0, 0, 0, 0, List.of(), rated);
         }
-        int busy = 0, held = 0, waiting = 0, offline = 0;
+        int busy = 0, held = 0, waiting = 0, offline = 0, lastSlideTicks = 0;
+        boolean currentReadings = true, missingBoundSample = false;
+        long idleCredit = 0;
         boolean needsMaterial = !paused && awaitingSamples();
         var processing = new HashMap<Item, List<Station>>();
         int[] present = new int[ingredients.size()];
@@ -466,6 +470,12 @@ public final class ResearchLedger extends SavedData {
             for (int i = 0; i < Math.min(cap, line.size()); i++) {
                 var bench = line.get(i);
                 energy += bench.charged;
+                if (paused || bench.paused || bench.watts == 0) {
+                    // Energy paid on a physical slide stays at this bench. No powered
+                    // neighbour may inherit it when processing a replacement specimen.
+                    idleCredit += bench.charged;
+                    if (bench.charged > 0 && !dispatch.covered(item, cap)) missingBoundSample = true;
+                }
                 if (paused || bench.paused) continue;
                 // The tail of a partial sample may need less than one
                 // half-second at rated power. That is not a brownout.
@@ -474,6 +484,9 @@ public final class ResearchLedger extends SavedData {
                 if (bench.watts > 0) {
                     watts += bench.watts;
                     busy++;
+                    int ticks = ResearchClock.settleTicks(bench.sample.joules() - bench.charged, bench.watts, now - bench.time);
+                    if (ticks == 0) currentReadings = false;
+                    else lastSlideTicks = Math.max(lastSlideTicks, ticks);
                 } else if (requestedW > 0) offline++;
             }
             int active = busy - before;
@@ -481,7 +494,8 @@ public final class ResearchLedger extends SavedData {
         }
         var status = paused || held == loaded ? Status.PAUSED : busy > 0 ? Status.WORKING
                 : offline > 0 ? Status.OFFLINE : waiting > 0 ? Status.MISSING : Status.PAUSED;
-        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand, supply, rated);
+        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand, supply, rated,
+                missingBoundSample || !currentReadings ? ResearchClock.UNKNOWN : lastSlideTicks, idleCredit);
     }
 
     ResearchNetwork.Snapshot snapshot(ServerLevel level) {

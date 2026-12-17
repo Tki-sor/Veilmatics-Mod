@@ -45,6 +45,49 @@ public final class LoomHydraulics {
         return new Pair(main, auxiliary);
     }
 
+    /// A loose bidirectional glass pipe is the fill nipple. A check valve
+    /// aimed away from the shell can also stay seated on the return nipple
+    /// alone, e.g. while replacing the separate feed line.
+    static int boilerReturn(List<LoomPart> lanes, Direction face) {
+        var both = pair(lanes, face, true);
+        if (both != null) return both.second();
+        int single = LoomLinks.entry(lanes, Kind.WATER, face);
+        if (single < 1 || LoomLinks.entry(lanes, Kind.WATER, face, single) > 0) return -1;
+        var tube = Conduits.find(lanes, single);
+        return tube != null && tube.accepts(face) && !tube.sends(face) ? single : -1;
+    }
+
+    /// On a shared generator face a return must not slide back onto the
+    /// fill nipple when its neighbouring supply pipe is taken out. Preserve
+    /// just that previously occupied contact, using its editable check valve.
+    static List<LoomPart> keepReturn(Level level, BlockPos at, List<LoomPart> before, List<LoomPart> after) {
+        if (before.size() < 2 || after.isEmpty() || after.size() > before.size()) return after;
+        for (var old : before) {
+            if (old.kind() != Kind.WATER) continue;
+            var replacement = Conduits.find(after, old.id());
+            int closed = old.sides() & ~old.blocked();
+            if (replacement != null && replacement.kind() == Kind.WATER)
+                closed &= ~(replacement.sides() & ~replacement.blocked());
+            if (closed == 0) continue;
+            for (var face : Conduits.FACES) {
+                if ((closed & LoomPart.bit(face)) == 0) continue;
+                var seats = pair(before, face, true);
+                if (seats == null || seats.first() != old.id()) continue;
+                var keep = Conduits.find(after, seats.second());
+                if (keep == null || keep.kind() != Kind.WATER || !keep.accepts(face) || !keep.sends(face)
+                        || boilerReturn(after,face) == keep.id()) continue;
+                var machine = at.relative(face);
+                var state = PowerCableBlock.loaded(level, machine);
+                if (state == null || !(state.getBlock() instanceof SteamGeneratorBlock)) continue;
+                var ports = MachinePorts.resolve(level, machine, state);
+                if (ports.side(Role.PRODUCT) != face.getOpposite() || ports.side(Role.WATER) != face.getOpposite()) continue;
+                after = Conduits.substitute(after, keep.id(), new LoomPart(keep.id(),keep.kind(),keep.x(),keep.y(),keep.z(),
+                        keep.sides(),keep.blocked(),keep.input(),keep.output() & ~LoomPart.bit(face),keep.fixed()));
+            }
+        }
+        return after;
+    }
+
     /// The face points from the conduit into the adjacent appliance. A client
     /// with no saved machine binding can still render a normal coupler.
     public static @Nullable Role port(Level level, BlockPos pipe, LoomPart part,
@@ -102,7 +145,11 @@ public final class LoomHydraulics {
             var split = pair(lanes, face, block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock);
             if (split != null)
                 return split.first == part.id() ? first : split.second == part.id() ? second : null;
-            // A common feed/return without two working bores is a short.
+            if (block instanceof SteamGeneratorBlock) {
+                if (boilerReturn(lanes,face) == part.id()) return Role.PRODUCT;
+                if (!part.sends(face) || LoomLinks.entry(lanes,Kind.WATER,face,part.id()) > 0) return null;
+            }
+            // A common pump or spillway needs both bores at once.
             if (block instanceof RelayPumpBlock || block instanceof WeirBlock) return null;
         }
         return LoomLinks.entry(lanes, Kind.WATER, face) == part.id() ? first : null;

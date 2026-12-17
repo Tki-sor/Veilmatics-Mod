@@ -97,9 +97,11 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
         var currentDue = new LinkedHashMap<Item, BigInteger>();
         var energy = BigInteger.ZERO;
         var span = BigInteger.ZERO;
+        var scale = ResearchClock.secondScale(view.watts());
         var lanes = BigInteger.valueOf(Math.max(1, view.busy()));
         boolean measured = view.status() == ResearchView.Status.WORKING && view.busy() > 0
                 && view.watts() > 0; // Empty neighbours do not invalidate an active lab's measured rate.
+        boolean unknownPrefix = false;
         for (var id : order) {
             var node = TechTree.find(id);
             if (node == null || view.known(id)) continue;
@@ -118,17 +120,20 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
             var work = samples.multiply(SAMPLE);
             var partial = current ? BigInteger.valueOf(Math.max(0, view.inFlightJ())).min(work) : BigInteger.ZERO;
             energy = energy.add(work.subtract(partial));
-            if (measured) {
+            if (measured && (!current || view.meter().lastSlideTicks() != ResearchClock.UNKNOWN)) {
                 // The next project starts only after the last occupied wave.
                 // Round once at each cumulative mark, never add rounded times.
-                var duration = waveBudget(view, samples, lanes).subtract(partial);
+                var movableWork = current ? partial.subtract(BigInteger.valueOf(view.meter().idleCreditJ())).max(BigInteger.ZERO)
+                        : BigInteger.ZERO;
+                var duration = ResearchClock.duration(waveBudget(view, samples, lanes).subtract(movableWork),
+                        view.watts(), current ? view.meter().lastSlideTicks() : 0, samples.equals(lanes));
                 span = span.add(duration);
                 if (steps != null) {
-                    var watts = BigInteger.valueOf(view.watts());
-                    steps.add(new Step(id, ceil(duration, watts), ceil(span, watts)));
+                    steps.add(new Step(id, ceil(duration, scale), unknownPrefix ? null : ceil(span, scale)));
                 }
-            } else if (steps != null) {
-                steps.add(new Step(id, null, null));
+            } else {
+                unknownPrefix = true;
+                if (steps != null) steps.add(new Step(id, null, null));
             }
         }
 
@@ -143,7 +148,7 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
                     count.subtract(active).subtract(stocked)));
         });
         BigInteger seconds = energy.signum() == 0 ? BigInteger.ZERO
-                : measured ? ceil(span, BigInteger.valueOf(view.watts())) : null;
+                : measured && !unknownPrefix ? ceil(span, scale) : null;
         return new ResearchBill(pending, rows, energy, seconds);
     }
 

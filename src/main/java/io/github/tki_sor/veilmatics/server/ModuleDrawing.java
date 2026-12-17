@@ -137,7 +137,10 @@ final class ModuleDrawing {
 
     private static final ConduitModules BUNDLES = new ConduitModules();
 
+    private static final RepeaterModule REPEATER = new RepeaterModule();
+
     static @Nullable ModuleRule rule(BlockState state) {
+        if (REPEATER.matches(state)) return REPEATER;
         if (BUNDLES.matches(state)) return BUNDLES;
         if (state.isAir() || !state.is(Blocks.BARREL) && !RailModules.track(state)
                 && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Veilmatics.MOD_ID)) return null;

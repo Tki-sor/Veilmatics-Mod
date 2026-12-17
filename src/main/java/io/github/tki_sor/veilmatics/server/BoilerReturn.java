@@ -33,17 +33,16 @@ final class BoilerReturn {
         return Math.min(4, passages) * (STEAM_MB / 8);
     }
 
-    /// An ordinary single inlet remains an inlet. Sharing one machine face
-    /// requires a second, direction-compatible bore on that very face.
+    /// Single bidirectional pipes default to feed. A surviving return has
+    /// its own check valve and can still collect an already paid charge.
     private static @Nullable FluidLine outlet(ServerLevel level, BlockPos pos, MachinePorts ports) {
         var side = ports.side(PRODUCT);
         var at = pos.relative(side);
         if (!PowerCableBlock.activePosition(level, at)) return null;
         int channel = 0;
         if (ports.side(WATER) == side) {
-            var pair = LoomHydraulics.pair(level, at, side.getOpposite(), true);
-            if (pair == null) return null;
-            channel = pair.second();
+            channel = LoomHydraulics.boilerReturn(Conduits.at(level,at),side.getOpposite());
+            if (channel < 1) return null;
         }
         var line = FluidLine.fromPump(level, at, side.getOpposite(), channel);
         // The bank supplying the factory can legitimately collect the return

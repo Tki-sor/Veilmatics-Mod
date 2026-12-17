@@ -257,7 +257,10 @@ public final class Conduits {
         if (tread < 0 || tread > 2 || !deck && tread != 0 || state == null || !site(level,pos,state)
                 || !fits(parts,deck,BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,null)) return false;
         var storage = get(level,pos);
-        if (storage != null) parts = LoomLinks.retain(level,pos,storage.parts(),parts);
+        if (storage != null) {
+            parts = LoomLinks.retain(level,pos,storage.parts(),parts);
+            parts = LoomHydraulics.keepReturn(level,pos,storage.parts(),parts);
+        }
         if (BeltLoom.supports(state)) {
             if (storage == null) return false;
             storage.replace(parts);
