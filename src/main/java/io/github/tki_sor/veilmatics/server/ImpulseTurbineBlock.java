@@ -56,7 +56,8 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
         var support = context.getClickedPos().relative(context.getClickedFace().getOpposite());
         var source = context.getLevel().getBlockState(support);
         Direction output = context.getHorizontalDirection().getOpposite();
-        if (context.getClickedFace().getAxis().isHorizontal() && (source.getBlock() instanceof SteamGeneratorBlock || source.getBlock() instanceof SteamDuctBlock))
+        if (context.getClickedFace().getAxis().isHorizontal() && (source.getBlock() instanceof SteamGeneratorBlock || source.getBlock() instanceof SteamDuctBlock
+                || Conduits.is(source) && SteamDuctBlock.socket(context.getLevel(), support, source, context.getClickedFace())))
             output = context.getClickedFace();
         return defaultBlockState().setValue(FACING,output);
     }

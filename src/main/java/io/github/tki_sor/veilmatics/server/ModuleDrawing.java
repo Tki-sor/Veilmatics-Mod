@@ -118,7 +118,10 @@ final class ModuleDrawing {
         return List.copyOf(fixed);
     }
 
+    private static final ConduitModules BUNDLES = new ConduitModules();
+
     static @Nullable ModuleRule rule(BlockState state) {
+        if (BUNDLES.matches(state)) return BUNDLES;
         if (state.isAir() || !state.is(Blocks.BARREL) && !RailModules.track(state)
                 && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Veilmatics.MOD_ID)) return null;
         for (var rule : RULES) if (rule.matches(state)) return rule;

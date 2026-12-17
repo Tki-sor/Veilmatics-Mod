@@ -277,7 +277,11 @@ final class LiftModules implements ModuleRule {
                     if (next == null || !(next.getBlock() instanceof TransportBlock.Lift)) break;
                     count++;
                 }
-            return count <= TransportBlock.Lift.MAX_HEIGHT && site.note().equals(Note.EMPTY);
+            var cap = site.pos().above();
+            var lid = site.planned(cap);
+            if (lid == null) lid = PowerCableBlock.loaded(site.level(), cap);
+            return count <= TransportBlock.Lift.MAX_HEIGHT && site.note().equals(Note.EMPTY)
+                    && (lid == null || !lid.getValueOrElse(TransportBlock.UNDER, false));
         }
         if (block instanceof LandingHeadBlock)
             return site.note().numbers().isEmpty() && site.note().ids().size() <= 1;

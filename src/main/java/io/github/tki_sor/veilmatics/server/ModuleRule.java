@@ -105,7 +105,7 @@ public interface ModuleRule {
     /// Human setpoints and registered names only. The limits apply even
     /// to a saved drawing or an unexpectedly elaborate third-party filter.
     record Note(List<Integer> numbers, List<Identifier> ids) {
-        public static final int MAX_NUMBERS = 64, MAX_IDS = 32;
+        public static final int MAX_NUMBERS = 2 + 3 * LoomContents.LIMIT, MAX_IDS = 32;
         public static final Note EMPTY = new Note(List.of(), List.of());
 
         public Note {

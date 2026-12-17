@@ -73,6 +73,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     }
 
     public static final class State extends BlockEntityRenderState {
+        ConduitRenderer.@org.jspecify.annotations.Nullable View network;
+        boolean underDeck;
         DispatchSlip slip = DispatchSlip.NONE;
         @org.jspecify.annotations.Nullable ItemStackRenderState item;
         float x, y, z, tiltX, tiltZ, span, height;
@@ -107,6 +109,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     public void extractRenderState(TransportBlockEntity entity, State state, float partialTicks,
                                    Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, camera, overlay);
+        state.underDeck = false;
         state.item = null;
         state.slip = entity.slip();
         state.stopLift = 0;
@@ -128,6 +131,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.stamped = null;
         var level = entity.getLevel();
         if (level == null || entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
+        if (entity.getBlockState().getValueOrElse(TransportBlock.UNDER, false) && !entity.conduits().parts().isEmpty()) {
+            if (state.network == null) state.network = new ConduitRenderer.View();
+            ConduitRenderer.extract(entity.conduits(), state.network, partialTicks, camera);
+            state.underDeck = true;
+        }
         var key = entity.intakeMark();
         if ((key != null || entity.getBlockState().getBlock() instanceof LandingHeadBlock)
                 && entity.getBlockPos().closerToCenterThan(camera, 18)) {
@@ -528,6 +536,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
 
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.underDeck && state.network != null) ConduitRenderer.submit(state.network, state.lightCoords, poses, collector);
         if (state.stamped != null) showStencil(state, poses, collector);
         else if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
         if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords, state.advance);

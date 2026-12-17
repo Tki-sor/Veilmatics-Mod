@@ -195,6 +195,9 @@ public final class WorkshopHud {
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RunwayPermit.rail(stack))
                         summary = label("beam_start", Tool.PIN.cue());
                     else if (WorkshopPlan.track() != null) summary = WorkshopPlan.track().title();
+                    else if (WorkshopPlan.loom())
+                        summary = LoomDraft.word(pins == 0 ? "start" : "route", pins == 0
+                                ? mc.options.keyUse.getTranslatedKeyMessage() : ClientEntry.CONFIRM.getTranslatedKeyMessage());
                     else if (pinning()) summary = label("pinning", pins);
                     else if (WorkshopPlan.belt()) {
                         if (WorkshopPlan.draggingBelt()) summary = label("belt_pull");

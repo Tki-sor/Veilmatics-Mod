@@ -77,7 +77,7 @@ final class ImpulseGauge {
             int boundary = x+5+ExhaustTurbineBlock.CAPACITY_J*99/capacity;
             g.fill(boundary,y+38,boundary+1,y+43,PAPER);
         }
-        WorkshopHud.text(g, Component.literal(EngineeringUnits.energy(reserve) + " / " + EngineeringUnits.energy(capacity)),
+        WorkshopHud.text(g, Component.literal(EngineeringUnits.energy(reserve, capacity)),
                 x+5, y+46, 99, COPPER);
         if (detail != null) g.setComponentTooltipForNextFrame(font, detail, g.mouseX(), g.mouseY());
         else if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)

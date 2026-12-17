@@ -274,7 +274,7 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
     private static boolean disconnected(ServerLevel level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             BlockState neighbor = PowerCableBlock.loaded(level, pos.relative(side));
-            if (neighbor == null || PowerCableBlock.supplyPort(neighbor, side)
+            if (neighbor == null || PowerCableBlock.supplyPort(level, pos.relative(side), neighbor, side)
                     || neighbor.is(ContentRegistry.SHAFT.get())
                     || neighbor.is(ContentRegistry.HEAT_BRIDGE.get())
                     && neighbor.getValue(HeatBridgeBlock.FACING) == side.getOpposite()) return false;

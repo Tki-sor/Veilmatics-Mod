@@ -56,7 +56,8 @@ public final class SteamDrumBlock extends Block implements ProcessBuffer.Host, P
         var support = context.getClickedPos().relative(context.getClickedFace().getOpposite());
         var source = context.getLevel().getBlockState(support);
         Direction output = context.getHorizontalDirection().getOpposite();
-        if (context.getClickedFace().getAxis().isHorizontal() && (source.getBlock() instanceof SteamDuctBlock))
+        if (context.getClickedFace().getAxis().isHorizontal() && (source.getBlock() instanceof SteamDuctBlock
+                || Conduits.is(source) && SteamDuctBlock.socket(context.getLevel(), support, source, context.getClickedFace())))
             output = context.getClickedFace();
         return defaultBlockState().setValue(FACING,output);
     }
@@ -123,7 +124,7 @@ public final class SteamDrumBlock extends Block implements ProcessBuffer.Host, P
             // right against the drum could fill but could never feed an engine.
             Direction tap=inlet(level,pos,state);
             var next=PowerCableBlock.loaded(level,pos.relative(tap));
-            if (next==null || !SteamDuctBlock.fits(next,tap.getOpposite())) {
+            if (next == null || !(next.getBlock() instanceof SteamDuctBlock || Conduits.is(next))) {
                 wake(level,pos,40);
                 return;
             }

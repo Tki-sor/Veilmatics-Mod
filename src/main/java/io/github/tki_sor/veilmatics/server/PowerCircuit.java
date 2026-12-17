@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -11,9 +12,10 @@ import net.minecraft.server.level.ServerLevel;
 public final class PowerCircuit {
     private static final Map<ServerLevel, PowerCircuit> GRIDS = new WeakHashMap<>();
     private final Long2ObjectOpenHashMap<PowerWindow> windows = new Long2ObjectOpenHashMap<>();
-    /// Only bridges have a second ledger. Keep the position intact, including
-    /// on worlds with custom heights; each lane owns the usual half-second cap.
-    private Long2ObjectOpenHashMap<PowerWindow> crossings;
+    /// Preserve all 64 bits of the world position. Zero denotes a normal
+    /// conductor; -1 is a bridge underpass; positive lanes are stable local
+    /// cable ids. A crossing may thus carry several independent 8 kW paths.
+    private final Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<PowerWindow>> channels = new Int2ObjectOpenHashMap<>();
     private long lastSweep;
 
     private PowerCircuit() {}
@@ -32,22 +34,23 @@ public final class PowerCircuit {
         if (now - lastSweep < 80 && now >= lastSweep) return;
         lastSweep = now;
         windows.values().removeIf(w -> now - w.touched() > 80 || now < w.touched());
-        if (crossings != null) {
-            crossings.values().removeIf(w -> now - w.touched() > 80 || now < w.touched());
-            if (crossings.isEmpty()) crossings = null;
-        }
+        channels.values().removeIf(ledger -> {
+            ledger.values().removeIf(w -> now - w.touched() > 80 || now < w.touched());
+            return ledger.isEmpty();
+        });
     }
 
-    private PowerWindow window(long key, boolean lower) {
-        return lower ? crossings == null ? null : crossings.get(key) : windows.get(key);
+    private PowerWindow window(long key, int lane) {
+        var ledger = lane == 0 ? windows : channels.get(lane);
+        return ledger == null ? null : ledger.get(key);
     }
 
     int available(BlockPos node, long now, long owner, int nominalJ, int capacityJ, int priority) {
-        return available(node, now, owner, nominalJ, capacityJ, priority, false);
+        return available(node, now, owner, nominalJ, capacityJ, priority, 0);
     }
 
-    int available(BlockPos node, long now, long owner, int nominalJ, int capacityJ, int priority, boolean lower) {
-        var window = window(node.asLong(), lower);
+    int available(BlockPos node, long now, long owner, int nominalJ, int capacityJ, int priority, int lane) {
+        var window = window(node.asLong(), lane);
         return window == null ? Math.min(nominalJ, capacityJ) : window.available(now, owner, nominalJ, capacityJ, priority);
     }
 
@@ -57,36 +60,38 @@ public final class PowerCircuit {
     }
 
     void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority) {
-        record(node, now, owner, nominalJ, requestJ, amount, priority, false);
+        record(node, now, owner, nominalJ, requestJ, amount, priority, 0);
     }
 
-    void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority, boolean lower) {
+    void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority, int lane) {
         long key = node.asLong();
-        if (lower && crossings == null) crossings = new Long2ObjectOpenHashMap<>();
-        var ledger = lower ? crossings : windows;
+        var ledger = lane == 0 ? windows : channels.get(lane);
+        if (ledger == null) channels.put(lane, ledger = new Long2ObjectOpenHashMap<>());
         var window = ledger.get(key);
         if (window == null) ledger.put(key, window = new PowerWindow());
         window.record(now, owner, nominalJ, requestJ, amount, priority);
     }
 
     static boolean idle(ServerLevel level, BlockPos pos) {
-        return idle(level, pos, false);
+        return idle(level, pos, 0);
     }
 
-    static boolean idle(ServerLevel level, BlockPos pos, boolean lower) {
+    static boolean idle(ServerLevel level, BlockPos pos, int lane) {
         var grid = GRIDS.get(level);
-        var window = grid == null ? null : grid.window(pos.asLong(), lower);
+        var window = grid == null ? null : grid.window(pos.asLong(), lane);
         return window == null || window.acceptsBurst(level.getGameTime());
     }
 
     /// Recovery is stricter than an opportunistic draw: a refused bid on
-    /// either lane is evidence of a running line even when it paid nothing.
+    /// any lane is evidence of a running line even when it paid nothing.
     static boolean settled(ServerLevel level, BlockPos pos) {
         var grid = GRIDS.get(level);
         if (grid == null) return true;
         long at = pos.asLong();
         long now = level.getGameTime();
-        return clear(grid.window(at, false), now) && clear(grid.window(at, true), now);
+        if (!clear(grid.windows.get(at), now)) return false;
+        for (var other : grid.channels.values()) if (!clear(other.get(at), now)) return false;
+        return true;
     }
 
     private static boolean clear(PowerWindow window, long now) {
@@ -98,8 +103,12 @@ public final class PowerCircuit {
     }
 
     static int laneW(ServerLevel level, BlockPos pos, boolean lower) {
+        return laneW(level, pos, lower ? -1 : 0);
+    }
+
+    public static int laneW(ServerLevel level, BlockPos pos, int lane) {
         var grid = GRIDS.get(level);
-        var window = grid == null ? null : grid.window(pos.asLong(), lower);
+        var window = grid == null ? null : grid.window(pos.asLong(), lane);
         return window == null ? 0 : 2 * window.actualJ(level.getGameTime());
     }
 
@@ -109,8 +118,12 @@ public final class PowerCircuit {
     }
 
     public static int requestedW(ServerLevel level, BlockPos pos) {
+        return requestedW(level, pos, 0);
+    }
+
+    public static int requestedW(ServerLevel level, BlockPos pos, int lane) {
         var grid = GRIDS.get(level);
-        var window = grid == null ? null : grid.windows.get(pos.asLong());
+        var window = grid == null ? null : grid.window(pos.asLong(), lane);
         return window == null ? 0 : 2 * window.requestedJ(level.getGameTime());
     }
 }

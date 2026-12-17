@@ -6,6 +6,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.simulation.MineralOrder;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.MineralOrder.Lane;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -37,7 +38,7 @@ final class MineralDraft {
         batch = MineralOrder.plan(target[0], target[1], include ? iron : 0, include ? copper : 0,
                 MAX[stock[0]], MAX[stock[1]]);
         water = Component.literal(batch.water() + " mB");
-        cost = Component.literal(batch.joules() + " J");
+        cost = Component.literal(EngineeringUnits.energy(batch.joules()));
         for (int lane = 0; lane < 2; lane++) {
             var result = lane(lane);
             input[lane] = Component.literal(result.raw() + "/" + result.stock());

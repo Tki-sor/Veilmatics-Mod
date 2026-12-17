@@ -69,9 +69,14 @@ public final class WorkshopOverlay {
                 || !CameraController.controlsActive() || !CameraController.projectionReady()) return;
         var module = ModulePlanner.current();
         if (module != null) { ModuleOverlay.draw(module); return; }
+        boolean conduit = LoomGhost.draw(mc);
+        if (LoomDraft.sketch() != null) {
+            if (conduit && CameraController.planning()) submitted = WorkshopPlan.preview();
+            return;
+        }
         var level = mc.level;
         var target = WorkshopPicking.target();
-        if (target != null && level.isInWorldBounds(target) && level.getChunkSource().hasChunk(
+        if (!conduit && target != null && level.isInWorldBounds(target) && level.getChunkSource().hasChunk(
                 SectionPos.blockToSectionCoord(target.getX()), SectionPos.blockToSectionCoord(target.getZ()))) {
             var state = level.getBlockState(target);
             if (device(state)) {

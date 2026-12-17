@@ -95,9 +95,19 @@ public final class GridObservers {
                 int shared = view.equals(chunks) ? tracked : tracked & footprint(centre, view);
                 if (wasVisible || batch.size() > 0) {
                     int[] power = batch.snapshot();
-                    if (shared != tracked && power.length != 0)
-                        power = Arrays.stream(power).filter(s -> inView(centre, shared, s)).toArray();
-                    PacketDistributor.sendToPlayer(target, new PowerSweep(centre, power));
+                    long[] ports = batch.endpoints();
+                    if (shared != tracked && power.length > 0) {
+                        int n = 0;
+                        for (int i = 0; i < power.length; i++) {
+                            if (!inView(centre, shared, power[i])) continue;
+                            power[n] = power[i];
+                            if (ports.length != 0) ports[n] = ports[i];
+                            n++;
+                        }
+                        power = Arrays.copyOf(power, n);
+                        if (ports.length != 0) ports = Arrays.copyOf(ports, n);
+                    }
+                    PacketDistributor.sendToPlayer(target, new PowerSweep(centre, power, ports));
                     wasVisible = power.length > 0;
                 }
                 // A dry half-second still needs a receipt. Only players actually holding
@@ -111,7 +121,7 @@ public final class GridObservers {
             begin(target, now);
         }
 
-        private void add(BlockPos from, BlockPos to, int amount) {
+        private void add(BlockPos from, BlockPos to, int amount, int out, int in) {
             int x = from.getX() - centre.getX();
             int y = from.getY() - centre.getY();
             int z = from.getZ() - centre.getZ();
@@ -120,7 +130,7 @@ public final class GridObservers {
                     || !chunks.contains(to.getX() >> 4, to.getZ() >> 4)) return;
             Direction toward = Direction.getNearest(to.getX() - from.getX(), to.getY() - from.getY(),
                     to.getZ() - from.getZ(), null);
-            if (toward != null) batch.add(CircuitTrace.pack(x, y, z, toward.ordinal(), amount));
+            if (toward != null) batch.add(CircuitTrace.pack(x, y, z, toward.ordinal(), amount), out, in);
         }
     }
 
@@ -200,9 +210,12 @@ public final class GridObservers {
         var viewers = ACTIVE.get(level);
         if (viewers == null) return;
         BlockPos previous = source;
+        int out = 0;
         for (var step = tail; step != null; step = step.previous()) {
-            for (int i = 0; i < viewers.size(); i++) viewers.get(i).add(previous, step.pos(), joules);
+            int in = step.part() == null ? 0 : step.part().id();
+            for (int i = 0; i < viewers.size(); i++) viewers.get(i).add(previous, step.pos(), joules, out, in);
             previous = step.pos();
+            out = in;
         }
     }
 

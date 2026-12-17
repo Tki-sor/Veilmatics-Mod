@@ -25,6 +25,14 @@ public final class CircuitTrace {
         return position ^ ((face + 1L) << 60);
     }
 
+    /// A local id is only meaningful at one block. Keep the six low bits of
+    /// each axis unmodified: all vertices in a 61-wide sweep are then unique.
+    /// The high X nibble 7 distinguishes these keys from boundaries and bridges.
+    public static long channel(long position, int id) {
+        if (id <= 0) return id == 0 ? position : lowerLane(position);
+        return position ^ (7L << 60) ^ ((long) (id & 0x7fff) << 44) ^ ((long) (id >>> 15) << 18);
+    }
+
     public static int pack(int x, int y, int z, int direction, int joules) {
         if (x < -32 || x > 31 || y < -16 || y > 15 || z < -32 || z > 31
                 || direction < 0 || direction > 5 || joules < 1 || joules > PowerWindow.LINE_J) return 0;
@@ -87,7 +95,9 @@ public final class CircuitTrace {
     /// Only allocate for a player inspecting a live circuit. Index by address to merge branches
     /// and keep the closest lines when a large factory exceeds the per-observer packet budget.
     public static final class Batch {
+        private static final long[] NO_CHANNELS = new long[0];
         private final int[] entries = new int[LIMIT];
+        private final long[] endpoints = new long[LIMIT];
         private final int[] table = new int[1024];
         private int count;
         private int furthest;
@@ -103,19 +113,29 @@ public final class CircuitTrace {
         public int size() { return count; }
         public int[] snapshot() { return Arrays.copyOf(entries, count); }
 
-        private int find(int sample) {
+        public long[] endpoints() {
+            for (int i = 0; i < count; ++i)
+                if (endpoints[i] != 0) return Arrays.copyOf(endpoints, count);
+            return NO_CHANNELS;
+        }
+
+        private int find(int sample, long pair) {
             int address = sample & MASK;
-            int slot = address * 0x9E3779B9 >>> 22;
-            while (table[slot] != 0 && (entries[table[slot] - 1] & MASK) != address)
+            int slot = (address ^ ((int) pair ^ Integer.rotateLeft((int) (pair >>> 32), 15)) * 0x7FEB352D) * 0x9E3779B9 >>> 22;
+            while (table[slot] != 0 && ((entries[table[slot] - 1] & MASK) != address
+                    || endpoints[table[slot] - 1] != pair))
                 slot = (slot + 1) & (table.length - 1);
             return slot;
         }
 
-        public void add(int sample) {
-            if (!valid(sample)) return;
+        public void add(int sample) { add(sample, 0, 0); }
+
+        public void add(int sample, int from, int to) {
+            if (!valid(sample) || from < 0 || to < 0) return;
+            long pair = (long) from << 32 | to;
             int distance = distanceSquared(sample);
             if (count == LIMIT && distance > maxDistance) return;
-            int slot = find(sample);
+            int slot = find(sample, pair);
             if (table[slot] != 0) {
                 int i = table[slot] - 1;
                 int sum = Math.min(PowerWindow.LINE_J, joules(entries[i]) + joules(sample));
@@ -125,8 +145,9 @@ public final class CircuitTrace {
             if (count == LIMIT) {
                 if (distance == maxDistance) return;
                 removeLast();
-                slot = find(sample);
+                slot = find(sample, pair);
             }
+            endpoints[count] = pair;
             entries[count++] = sample;
             table[slot] = count;
             if (distance > maxDistance) {
@@ -136,15 +157,16 @@ public final class CircuitTrace {
         }
 
         private void removeLast() {
-            int removed = find(entries[furthest]);
+            int removed = find(entries[furthest], endpoints[furthest]);
             table[removed] = 0;
             for (int p = (removed + 1) & (table.length - 1); table[p] != 0; p = (p + 1) & (table.length - 1)) {
                 int origin = table[p];
                 table[p] = 0;
-                table[find(entries[origin - 1])] = origin;
+                table[find(entries[origin - 1], endpoints[origin - 1])] = origin;
             }
             if (furthest != --count) {
-                table[find(entries[count])] = furthest + 1;
+                table[find(entries[count], endpoints[count])] = furthest + 1;
+                endpoints[furthest] = endpoints[count];
                 entries[furthest] = entries[count];
             }
             maxDistance = -1;

@@ -31,6 +31,7 @@ public final class ClientEntry {
     static final KeyMapping MODULE = key("module", InputConstants.KEY_M);
     static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_G);
     static final KeyMapping AXIS = key("axis", InputConstants.KEY_R);
+    static final KeyMapping PRECISION = key("precision", InputConstants.KEY_N);
     static final KeyMapping REVERSE = key("reverse", InputConstants.KEY_Y);
     static final KeyMapping DECREASE = key("decrease", InputConstants.KEY_LBRACKET);
     static final KeyMapping INCREASE = key("increase", InputConstants.KEY_RBRACKET);
@@ -82,6 +83,7 @@ public final class ClientEntry {
         event.register(ANCHOR);
         event.register(AXIS);
         event.register(REVERSE);
+        event.register(PRECISION);
         event.register(DECREASE);
         event.register(INCREASE);
         event.register(UNDO);
@@ -116,19 +118,21 @@ public final class ClientEntry {
         boolean anchor = pressed(ANCHOR);
         boolean axis = pressed(AXIS);
         boolean reverse = pressed(REVERSE);
+        boolean guide = pressed(PRECISION);
         boolean decrease = pressed(DECREASE);
         boolean increase = pressed(INCREASE);
         boolean undo = pressed(UNDO);
         boolean clear = pressed(CLEAR);
         boolean confirm = pressed(CONFIRM);
         if (!controls || toggle || plan || mode || module || clear || undo || axis || anchor
-                || reverse || increase || decrease || confirm) WorkshopDock.interrupt();
+                || reverse || guide || increase || decrease || confirm) WorkshopDock.interrupt();
         if (toggle || plan || clear || confirm || !WorkshopDock.pinning()) WorkshopDock.stopPinning();
         if (!CameraController.inGame()) {
             CameraController.stopPan();
             return;
         }
         if (toggle) CameraController.toggle();
+        if (!toggle && !plan && !module && LoomDraft.keys(guide, reverse, decrease, increase, axis)) reverse = false;
         if (!CameraController.active()) return;
         var mc = Minecraft.getInstance();
         if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
@@ -162,6 +166,7 @@ public final class ClientEntry {
         WorkshopGait.settle();
         ModulePlanner.tick();
         if (!ModulePlanner.active()) WorkshopPlan.tick();
+        LoomDraft.update();
     }
 
     // handleKeybinds 先于本帧 Camera.update，避免在切换时用上一帧的射线交互。
@@ -182,6 +187,9 @@ public final class ClientEntry {
             quickPinHeld = true;
             event.setSwingHand(false);
             event.setCanceled(true);
+        } else if (event.isUseItem() && LoomDraft.use(Minecraft.getInstance())) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
         }
     }
 
@@ -190,6 +198,7 @@ public final class ClientEntry {
         sentMode = null;
         hadControls = quickPinHeld = false;
         WorkshopMode.reset();
+        LoomDraft.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         ModulePlanner.reset();
@@ -202,6 +211,7 @@ public final class ClientEntry {
         sentMode = null;
         hadControls = quickPinHeld = false;
         WorkshopMode.reset();
+        LoomDraft.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         ModulePlanner.reset();

@@ -97,7 +97,8 @@ public final class WorkshopPlan {
         return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
     }
 
-    private static boolean lineTool() { return belt() || RailSketch.accepts(material); }
+    static boolean loom() { return LoomDraft.held(material); }
+    private static boolean lineTool() { return belt() || loom() || RailSketch.accepts(material); }
     static RailSketch track() { return track; }
     static boolean invalidTrack() { return track != null && track.invalid(); }
 
@@ -112,7 +113,7 @@ public final class WorkshopPlan {
         if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) return true;
         if (!(material.getItem() instanceof BlockItem item)) return false;
         var block = item.getBlock();
-        return RailSketch.accepts(block) || block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
+        return loom() || RailSketch.accepts(block) || block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
                 || block == ContentRegistry.FLUID_PIPE.get() || PlanPlacement.verticalTransport(block);
     }
 
@@ -267,6 +268,7 @@ public final class WorkshopPlan {
         if (snapshotFacing != null && (!anchors.isEmpty() || belt() && BeltDrawing.single()) && CameraController.planning()
                 && CameraController.projectionReady() && snapshotLayer == CameraController.layer()) {
             shown = true;
+            LoomDraft.markShown();
             RunwayDraft.markShown();
             CanopyDraft.markShown();
             RollDraft.markShown();
@@ -289,6 +291,7 @@ public final class WorkshopPlan {
     }
 
     public static void clear() {
+        LoomDraft.cancel();
         RunwayDraft.cancel();
         CanopyDraft.cancel();
         RollDraft.cancel();
@@ -387,13 +390,16 @@ public final class WorkshopPlan {
     }
 
     private static boolean editing() {
-        return sync(Minecraft.getInstance()) && CameraController.planning() && !confirmed();
+        return sync(Minecraft.getInstance()) && CameraController.planning() && !confirmed() && !LoomDraft.submitted();
     }
 
     private static BlockPos cursor() {
         if (!CameraController.projectionReady()) return null;
         if (CameraController.worldPointer()) {
             var target = WorkshopPicking.target();
+            if (loom() && Minecraft.getInstance().hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().getY() == CameraController.layer()
+                    && LoomDraft.bundle(Minecraft.getInstance(), hit.getBlockPos())) target = hit.getBlockPos();
             cursorState = null;
             cursorSeat = null;
             var mc = Minecraft.getInstance();
@@ -601,6 +607,7 @@ public final class WorkshopPlan {
         if (!anchors.isEmpty()) axes.add(xFirst);
         else {
             reference = PlanPlacement.direction(Minecraft.getInstance().player);
+            if (loom()) LoomDraft.pin();
             pinnedState = firstAnchorState(pos);
             pinnedSeat = cursorSeat;
         }
@@ -612,6 +619,7 @@ public final class WorkshopPlan {
     public static void toggleAxis() {
         if (RunwayDraft.active() || BeltTurnDraft.active()) return;
         if (!sync(Minecraft.getInstance()) || confirmed()) return;
+        if (loom() && LoomDraft.rotateSingle()) { shown = false; return; }
         if (RollDraft.active()) { RollDraft.shift(); shown = false; return; }
         if (CanopyDraft.active()) { CanopyDraft.axis(); shown = false; return; }
         if (belt() && bridgeKey()) {
@@ -664,6 +672,7 @@ public final class WorkshopPlan {
 
     public static void adjustSpacing(int delta) {
         if (!editing()) return;
+        if (loom()) { LoomDraft.shift(delta); shown = false; return; }
         if (CanopyDraft.active()) { CanopyDraft.resize(delta); shown = false; return; }
         if (fixedSpacing()) return;
         shown = false;
@@ -751,6 +760,7 @@ public final class WorkshopPlan {
                 || anchors.isEmpty() && !(belt() && BeltDrawing.single())
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || invalidTrack() || PlacementAck.pending()) return;
+        if (LoomDraft.confirm(mc)) return;
         if (BeltTurnDraft.active()) { BeltTurnDraft.confirm(); return; }
         if (RollDraft.active()) { RollDraft.confirm(); return; }
         if (CanopyDraft.active()) { CanopyDraft.confirm(); return; }
@@ -851,6 +861,18 @@ public final class WorkshopPlan {
         var previous = pipeTrail;
         var path = confirmed() ? locked : trace(endpoint());
         if (!java.util.Objects.equals(previous, pipeTrail)) shown = false;
+        if (!confirmed() && loom()) {
+            var bundle = LoomDraft.trace(mc, path, material);
+            if (bundle != null) {
+                pipeFault = PipeTrail.Conflict.NONE;
+                pipeQuote = null;
+                pipeCrossings = 0;
+                track = null;
+                if (!cells.equals(bundle.cells())) shown = false;
+                cells = bundle.cells();
+                return;
+            }
+        }
         var pipes = pipeTrail == null ? null : new PipeSketch(mc.level, pipeTrail, anchors, blueprint, pipeQuote);
         pipeQuote = pipes == null ? null : pipes.quote();
         pipeFault = pipes == null ? PipeTrail.Conflict.NONE : pipes.conflict();
@@ -1005,7 +1027,7 @@ public final class WorkshopPlan {
         var fit = RailSleeper.preview(mc.level, hit.getBlockPos(), held);
         if (fit == null) return null;
         if (fit.installed()) return List.of();
-        var valid = held.isComponentsPatchEmpty() && mc.level.getWorldBorder().isWithinBounds(fit.pos())
+        var valid = !fit.blocked(mc.level) && held.isComponentsPatchEmpty() && mc.level.getWorldBorder().isWithinBounds(fit.pos())
                 && mc.level.isUnobstructed(fit.state(), fit.pos(), net.minecraft.world.phys.shapes.CollisionContext.empty());
         var status = !mc.player.isWithinBlockInteractionRange(fit.pos(), 0) ? Status.FAR
                 : valid ? Status.READY : Status.BLOCKED;

@@ -1137,12 +1137,13 @@ def check_blockstates():
     ], facing=branches)
     compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
             facing=branches, open=boolean)
+    compare("conduit", lambda deck: [rotation("conduit"), *([rotation("rail_sleeper")] if deck else [])], deck=boolean)
     check_cable()
     checked.add("power_cable")
     count += 64
 
     states = {path.stem for path in (ASSETS / "blockstates").glob("*.json")}
-    require(states == checked == set(BLOCKS), f"Missing or unchecked blockstates: {sorted(states ^ checked)}")
+    require(states == checked == set(BLOCKS) | {"conduit"}, f"Missing or unchecked blockstates: {sorted(states ^ checked)}")
     return count
 
 
@@ -1271,6 +1272,26 @@ def check_research(routes, starting, client_files):
                        (item not in owners or owners[item] in known)} - available:
             available.update(more)
         return available
+
+    # A sample is locked only when *every* production route is still
+    # undiscovered. Check the planner's source list against survival reach,
+    # including machines that make a product with no direct item gate.
+    sources = {key(product): list(map(key, machines)) for product, machines in catalog["sources"].items()}
+    samples = {key(item) for entry in nodes for item in entry["cost"]}
+    expected = samples - owners.keys() - reachable(set())
+    require(expected == set(sources), f"Research samples need producer links: {expected ^ set(sources)}")
+    for product, machines in sources.items():
+        require(machines and len(machines) == len(set(machines)) and set(machines) <= owners.keys(),
+                f"Missing or duplicate research producer: {product}")
+        for machine in machines:
+            branch = owners[machine]
+            require(product in reachable(paths[branch] | {branch}),
+                    f"Research producer branch cannot make {product}: {branch}")
+    for name, known in paths.items():
+        available = reachable(known)
+        for product, machines in sources.items():
+            require((product in available) == any(owners[machine] in known for machine in machines),
+                    f"Research source hint disagrees with survival recipes: {name} / {product}")
 
     bootstrap = {key(name) for name in ("steam_generator", "power_cable", "belt", "industrial_analyzer")}
     missing = bootstrap - reachable(set())
@@ -1854,7 +1875,7 @@ def check_recipes(client_files):
         "#minecraft:planks", "#minecraft:wooden_slabs",
         *(f"minecraft:{name}" for name in (
             "iron_ingot", "copper_ingot", "barrel", "amethyst_shard", "cobblestone", "furnace",
-            "crafting_table", "paper", "sand", "dirt", "oak_sapling",
+            "crafting_table", "paper", "sand", "dirt", "oak_sapling", "oak_log",
             "calcite", "cauldron", "flint", "glass", "iron_pickaxe", "lever", "piston", "raw_copper_block",
             "raw_iron_block", "raw_iron", "raw_copper", "hopper", "rail", "redstone", "redstone_torch", "shears", "stone",
         )),
@@ -1872,11 +1893,13 @@ def check_loot(client_files):
     stone = load(ROOT / "data/minecraft/tags/block/needs_stone_tool.json")
     axe = load(ROOT / "data/minecraft/tags/block/mineable/axe.json")
     metal = {f"veilmatics:{name}" for name in BLOCKS if name != "water_wheel"}
+    metal.add("veilmatics:conduit")
     require(set(pickaxe["values"]) == set(stone["values"]) == metal, "Missing or incorrect mining/tool tier")
     require(set(axe["values"]) == {"veilmatics:water_wheel"}, "Water wheel should use an axe")
 
     paths = {path.stem: path for path in (DATA / "loot_table/blocks").glob("*.json")}
-    require(paths.keys() == set(BLOCKS), f"Missing or unexpected block loot: {sorted(paths.keys() ^ set(BLOCKS))}")
+    require(paths.keys() == set(BLOCKS) | {"conduit"}, f"Missing or unexpected block loot: {sorted(paths.keys() ^ set(BLOCKS))}")
+    require(load(paths["conduit"])["pools"] == [], "A loom drops real parts, never a second generic shell")
     for name, path in paths.items():
         for pool in load(path)["pools"]:
             for entry in pool["entries"]:
@@ -1982,7 +2005,7 @@ def check_language():
                 "tooltip.veilmatics.mechanical_press", "tooltip.veilmatics.iron_plate", "tooltip.veilmatics.etched_crystal",
                 "tooltip.veilmatics.splitter", "dock.veilmatics.splitter_sample", "dock.veilmatics.right_short",
                 *(f"item.veilmatics.{i}" for i in ITEMS),
-                *(f"block.veilmatics.{b}" for b in BLOCKS),
+                "block.veilmatics.conduit", *(f"block.veilmatics.{b}" for b in BLOCKS),
                 *(f"status.veilmatics.press.{s}" for s in statuses),
                 *(f"status.veilmatics.alloy_furnace.{s}" for s in furnace),
                 *(f"status.veilmatics.moon_resonator.{s}" for s in resonator),
@@ -2081,8 +2104,8 @@ def main():
     check_hud()
     keys, formatted = check_language()
     print(f"Resources OK: {keys} bilingual keys ({formatted} formatted), {models} models, {sprites} local 16x16 sprites, "
-          f"{len(BLOCKS)} blockstate files ({states} model-state checks), {recipes} recipes with unlocks, "
-          f"{len(BLOCKS)} block loot tables ({drops} normal-harvest checks).")
+          f"{len(BLOCKS)+1} blockstate files ({states} model-state checks), {recipes} recipes with unlocks, "
+          f"{len(BLOCKS)+1} block loot tables ({drops} normal-harvest checks).")
 
 
 if __name__ == "__main__":

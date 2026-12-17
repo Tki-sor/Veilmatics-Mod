@@ -120,7 +120,7 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         var inlet = ports.side(Role.WATER);
         var outlet = ports.side(Role.PRODUCT);
         if (inlet == outlet) return Phase.RETURN;
-        var supply = FluidLine.fromPump(level,pos.relative(inlet),inlet.getOpposite());
+        var supply = FluidLine.intake(level,pos.relative(inlet),inlet.getOpposite());
         if (supply.exhausted()) return Phase.RANGE_IN;
         if (gauge != null) gauge.drawBudget = supply.available();
         if (!supply.hasReserve()) return Phase.INLET;

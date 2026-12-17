@@ -159,6 +159,8 @@ import io.github.tki_sor.veilmatics.server.PointStandBlock;
 import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
+import io.github.tki_sor.veilmatics.server.ConduitBlock;
+import io.github.tki_sor.veilmatics.server.ConduitEntity;
 import io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
 import io.github.tki_sor.veilmatics.server.LoadingYokeBlock;
 import io.github.tki_sor.veilmatics.server.DispatchMastBlock;
@@ -425,6 +427,12 @@ public final class ContentRegistry {
 
     public static final DeferredBlock<SteamGeneratorBlock> STEAM_GENERATOR = BLOCKS.registerBlock(
             "steam_generator", SteamGeneratorBlock::new, ContentRegistry::machine);
+    public static final DeferredBlock<ConduitBlock> CONDUIT = BLOCKS.registerBlock(
+            "conduit", ConduitBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(1.5F, 4.0F).pushReaction(PushReaction.IMMOVEABLE).dynamicShape().noOcclusion());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ConduitEntity>> CONDUIT_ENTITY =
+            ENTITIES.register("conduit", () -> new BlockEntityType<>(ConduitEntity::new, CONDUIT.get()));
+
     public static final DeferredBlock<PowerCableBlock> POWER_CABLE = BLOCKS.registerBlock(
             "power_cable", PowerCableBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(1.5F, 4.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());

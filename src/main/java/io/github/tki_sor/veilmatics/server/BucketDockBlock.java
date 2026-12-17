@@ -108,7 +108,7 @@ public final class BucketDockBlock extends MineralMillBlock implements ShuttleDo
     static FluidLine line(ServerLevel level, BlockPos pos, MachinePorts ports, int program) {
         var face = ports.side(WATER);
         var root = pos.relative(face);
-        return (program & FILL) != 0 ? FluidLine.fromPump(level, root, face.getOpposite())
+        return (program & FILL) != 0 ? FluidLine.intake(level, root, face.getOpposite())
                 : FluidLine.makeup(level, root, face.getOpposite());
     }
 

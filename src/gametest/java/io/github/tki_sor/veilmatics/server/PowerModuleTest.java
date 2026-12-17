@@ -114,7 +114,7 @@ public final class PowerModuleTest {
         var bridge = wire.east(2);
         test.setBlock(bridge, WIRE_BRIDGE.get());
         test.assertTrue(lift(test, bridge), "Idle crossover");
-        circuit.record(test.absolutePos(bridge), level.getGameTime(), 2, 500, 500, 100, 0, true);
+        circuit.record(test.absolutePos(bridge), level.getGameTime(), 2, 500, 500, 100, 0, -1);
         test.assertTrue(!lift(test, bridge), "Current underneath must block recovery of both lanes");
 
         var bank = bridge.east(2);

@@ -105,7 +105,7 @@ final class AnalysisPlate extends ProcessPlate {
                 .divide(BigInteger.valueOf(Electrical.TICKS_PER_SECOND));
         time = Component.literal(sampler ? compact(seconds) + " s" : estimate.duration());
         budget = text("analysis.budget", project.samples(),
-                sampler ? project.joules() + " J" : estimate.energy(),
+                EngineeringUnits.energy(project.joules()),
                 sampler ? seconds + " s" : estimate.duration(), power);
     }
 

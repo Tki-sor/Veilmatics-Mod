@@ -104,6 +104,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
 
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {
         var block = state.getBlock();
+        if (Conduits.is(state)) return LoomLinks.entry(Conduits.at(level, pos), LoomPart.Kind.WATER, face) > 0;
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
         if (block instanceof SaddlePipeBlock) return face.getAxis().isHorizontal();
         if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;

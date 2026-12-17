@@ -1,0 +1,6 @@
+{
+  "multipart": [
+    {"apply": {"model": "veilmatics:block/conduit"}},
+    {"when": {"deck": "true"}, "apply": {"model": "veilmatics:block/rail_sleeper"}}
+  ]
+}

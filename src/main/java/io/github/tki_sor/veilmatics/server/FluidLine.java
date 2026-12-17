@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -30,10 +31,16 @@ final class FluidLine {
     private final ServerLevel level;
     private final ArrayList<Tube> tubes = new ArrayList<>();
     private final ArrayList<Sink> sinks = new ArrayList<>();
-    private boolean hot, waterRoot, exhausted;
+    private boolean hot, waterRoot, exhausted, shared, intake;
     private int room, capacity, available;
     private int mark = 4;
-    private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {}
+    private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth,
+                        @Nullable LoomPart lane) {
+        Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {
+            this(pos, block, mask, parent, from, depth, null);
+        }
+        int id() { return lane == null ? 0 : lane.id(); }
+    }
     private record Sink(BlockPos pos, Direction face, int pipe, boolean core, boolean reserve,
                         int room, int available, int volume, int capacity) {}
 
@@ -67,10 +74,22 @@ final class FluidLine {
         return null;
     }
 
-    static FluidLine fromPipe(ServerLevel level, BlockPos root) { return build(level, root, null, false); }
+    static FluidLine fromPipe(ServerLevel level, BlockPos root) {
+        return build(level, root, null, false, false, 0);
+    }
+
+    /// A tapped lane is one explicit hydraulic endpoint, not a bus over all the
+    /// adjacent valves. No artificial feed face for a bucket in the middle.
+    static FluidLine tapped(ServerLevel level, BlockPos root, int id, boolean draw) {
+        return build(level, root, null, false, draw, id);
+    }
+
+    static FluidLine intake(ServerLevel level, BlockPos root, Direction side) {
+        return build(level, root, side, true, true, 0);
+    }
 
     static FluidLine fromPump(ServerLevel level, BlockPos outlet, Direction supplySide) {
-        return build(level, outlet, supplySide, true);
+        return build(level, outlet, supplySide, true, false, 0);
     }
 
     /// Only fresh supplies have a set point. The return line, buckets, level
@@ -96,16 +115,26 @@ final class FluidLine {
     /// The ladle references its real feed face for branch animation, without
     /// claiming the graph for water. Other water sources still veto hot fills.
     static FluidLine fromLadle(ServerLevel level, BlockPos outlet, Direction supplySide) {
-        return build(level, outlet, supplySide, false);
+        return build(level, outlet, supplySide, false, false, 0);
     }
 
-    private static FluidLine build(ServerLevel level, BlockPos root, @Nullable Direction from, boolean waterSource) {
+    private static FluidLine build(ServerLevel level, BlockPos root, @Nullable Direction from,
+                                   boolean waterSource, boolean draw, int id) {
         var line = new FluidLine(level);
         if (!PowerCableBlock.activePosition(level, root)) return line;
         var first = PowerCableBlock.loaded(level, root);
-        if (first == null || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
+        if (first == null) return line;
         line.waterRoot = waterSource;
-        if (first.getBlock() instanceof FluidPipeBlock || from != null && (first.getBlock() instanceof ShuttleValveBlock
+        line.intake = draw;
+        if (Conduits.is(first)) {
+            if (from != null) id = LoomLinks.entry(Conduits.at(level, root), Kind.WATER, from);
+            var part = line.channel(root, id, from);
+            if (part == null) return line;
+            line.shared = true;
+            line.tubes.add(new Tube(root.immutable(), first.getBlock(), line.outlets(part), -1, from, 0, part));
+            line.scan();
+        } else if (id != 0 || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
+        else if (first.getBlock() instanceof FluidPipeBlock || from != null && (first.getBlock() instanceof ShuttleValveBlock
                 || first.getBlock() instanceof SaddlePipeBlock)) {
             int passage = FluidPipeBlock.passage(first, from);
             if (from != null && (passage & (1 << from.ordinal())) == 0) return line;
@@ -114,6 +143,20 @@ final class FluidLine {
         } else if (from != null) line.offer(root.immutable(), first, from, -1);
         line.finish();
         return line;
+    }
+
+    private @Nullable LoomPart channel(BlockPos pos, int id, @Nullable Direction entry) {
+        if (id <= 0) return null;
+        var part = Conduits.find(level, pos, id);
+        if (part == null || part.kind() != Kind.WATER) return null;
+        if (entry == null || (intake ? LoomLinks.sends(part, entry) : LoomLinks.receives(part, entry))) return part;
+        return null;
+    }
+
+    /// A draw follows real flow backwards. A closed inlet can't become an
+    /// outlet merely because the start of this sweep is a pump rather than a tap.
+    private int outlets(LoomPart part) {
+        return part.sides() & ~part.blocked() & (intake ? part.input() : part.output());
     }
 
     private void scan() {
@@ -143,7 +186,8 @@ final class FluidLine {
                     continue;
                 }
                 if (!open) continue;
-                boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
+                boolean sharedCell = Conduits.is(next);
+                boolean conduit = sharedCell || next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof WeirBlock
@@ -152,13 +196,20 @@ final class FluidLine {
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
+                int mate = tube.lane == null ? 0 : LoomLinks.mate(level, tube.pos, tube.lane, side);
                 if (conduit) {
-                    // Ordinary segments have one identity. Two isolated lanes may share one
-                    // coordinate: only pay for an axis lookup when the neighbour is a saddle.
+                    LoomPart lane = null;
+                    if (sharedCell) {
+                        int id = tube.lane == null ? LoomLinks.entry(Conduits.at(level, cursor), Kind.WATER, back) : mate;
+                        lane = channel(cursor, id, back);
+                        if (lane == null || alreadySeen(cursor, back, id)) continue;
+                    } else if (mate != 0) continue;
+                    // The position-only cache is for ordinary single-bore blocks.
+                    // Crossings and composite ducts each carry a second local identity.
                     boolean saddle = next.getBlock() instanceof SaddlePipeBlock;
                     if (saddle && seen != null && alreadySeen(cursor, back)) continue;
-                    int passage = FluidPipeBlock.passage(next, back);
-                    if ((passage & (1 << back.ordinal())) == 0) continue;
+                    int passage = lane == null ? FluidPipeBlock.passage(next, back) : outlets(lane);
+                    if (lane == null && (passage & (1 << back.ordinal())) == 0) continue;
                     if (tubes.size() >= MAX_PIPES) {
                         exhausted = true;
                         sinks.clear();
@@ -166,28 +217,52 @@ final class FluidLine {
                     }
                     if (seen == null && tubes.size() == 6) {
                         seen = new LongOpenHashSet(24);
-                        for (var prior : tubes) if (!(prior.block instanceof SaddlePipeBlock))
+                        for (var prior : tubes) if (prior.lane == null && !(prior.block instanceof SaddlePipeBlock))
                             seen.add(prior.pos.asLong());
                     }
-                    if (seen != null && !saddle) seen.add(cursor.asLong());
-                    tubes.add(new Tube(cursor.immutable(), next.getBlock(), passage, index, back, tube.depth + 1));
-                } else {
+                    if (seen != null && !saddle && lane == null) seen.add(cursor.asLong());
+                    shared |= lane != null;
+                    tubes.add(new Tube(cursor.immutable(), next.getBlock(), passage, index, back, tube.depth + 1, lane));
+                } else if (mate == 0) {
                     offer(cursor.immutable(), next, back, index);
+                } else if (tube.lane != null && secondChamber(tube, cursor, next, back)) {
+                    offer(cursor.immutable(), next, back, index, true);
                 }
             }
         }
     }
 
     private boolean alreadySeen(BlockPos cursor, @Nullable Direction entry) {
+        return alreadySeen(cursor, entry, 0);
+    }
+
+    private boolean alreadySeen(BlockPos cursor, @Nullable Direction entry, int id) {
         for (int i = 0; i < tubes.size(); i++) {
             Tube prior = tubes.get(i);
-            if (prior.pos.equals(cursor) && (!(prior.block instanceof SaddlePipeBlock)
+            if (prior.id() == id && prior.pos.equals(cursor) && (!(prior.block instanceof SaddlePipeBlock)
                     || prior.mask == SaddlePipeBlock.passage(entry))) return true;
         }
         return false;
     }
 
+    /// When both a quench inlet and a hot core are assigned to the same
+    /// machine face, reserve the primary lane for water and the second for
+    /// lava. Never infer this from which fluid happened to arrive first.
+    private boolean secondChamber(Tube tube, BlockPos machine, BlockState state, Direction socket) {
+        if (!(state.getBlock() instanceof ProcessBuffer.Host host) || !host.hasCore()) return false;
+        var ports = MachinePorts.resolve(level, machine, state);
+        if (ports.side(Role.MEDIUM) != socket || ports.side(host.tankPort()) != socket) return false;
+        var lanes = Conduits.at(level, tube.pos);
+        Direction end = socket.getOpposite();
+        int main = LoomLinks.entry(lanes, Kind.WATER, end);
+        return main > 0 && LoomLinks.entry(lanes, Kind.WATER, end, main) == tube.id();
+    }
+
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
+        offer(pos, state, side, tube, false);
+    }
+
+    private void offer(BlockPos pos, BlockState state, Direction side, int tube, boolean second) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
         var ports = MachinePorts.resolve(level, pos, state);
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock
@@ -199,7 +274,7 @@ final class FluidLine {
         if (state.getBlock() instanceof RelayPumpBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
-        boolean core = ports.side(host.tankPort()) != side;
+        boolean core = second || ports.side(host.tankPort()) != side;
         if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
         waterRoot |= !core;
         int max = core ? ProcessWater.QUENCH_LAVA_MB : host.tankCapacity();
@@ -234,7 +309,7 @@ final class FluidLine {
     int crest16(BlockPos nozzle) {
         int top = 16 * nozzle.getY() + 8;
         for (var tube : tubes) {
-            int y = 16 * tube.pos.getY() + 8;
+            int y = 16 * tube.pos.getY() + (tube.lane == null ? 8 : tube.lane.y());
             if (tube.block instanceof SaddlePipeBlock && y + 5 > top
                     && SaddlePipeBlock.upper(level.getBlockState(tube.pos)) == tube.mask) y += 5;
             top = Math.max(top, y);
@@ -263,11 +338,16 @@ final class FluidLine {
         return false;
     }
 
-    /// The pipe graph is undirected. After two bounded, complete sweeps, any
-    /// common pipe puts the first pipe of each sweep in the other sweep as well.
-    /// A directly attached tank has only one port; compare that case by site.
+    /// Single-bore graphs are undirected, so testing the other root suffices.
+    /// Check-valved lanes can instead meet downstream. Compare their local IDs;
+    /// a shared coordinate alone does not imply a hydraulic short.
     boolean sharesCircuit(FluidLine other) {
         if (exhausted || other.exhausted || level != other.level) return true;
+        if (shared || other.shared) {
+            for (var node : other.tubes) if (alreadySeen(node.pos, node.from, node.id())) return true;
+            for (var a : sinks) for (var b : other.sinks) if (a.core == b.core && a.pos.equals(b.pos)) return true;
+            return false;
+        }
         if (!tubes.isEmpty() && !other.tubes.isEmpty()) return alreadySeen(
                 other.tubes.getFirst().pos, other.tubes.getFirst().from);
         if (sinks.isEmpty() || other.sinks.isEmpty()) return false;
@@ -328,7 +408,7 @@ final class FluidLine {
     }
 
     private int push(int amount, @Nullable TransactionContext parent, int floor) {
-        if (amount <= 0 || room == 0) return 0;
+        if (amount <= 0 || room == 0 || shared && intake) return 0;
         var medium = medium();
         int remaining = Math.min(amount, room);
         int offered = remaining;
@@ -364,7 +444,7 @@ final class FluidLine {
     }
 
     int draw(int amount, TransactionContext parent) {
-        if (amount <= 0 || available == 0 || hot) return 0;
+        if (amount <= 0 || available == 0 || hot || shared && !intake) return 0;
         var medium = medium();
         int remaining = Math.min(amount, available);
         int requested = remaining;
@@ -390,7 +470,7 @@ final class FluidLine {
 
     private @Nullable ResourceHandler<FluidResource> endpoint(Sink sink) {
         var buffer = ProcessBuffer.get(level, sink.pos, true);
-        return buffer == null ? null : buffer.handler(sink.face, false);
+        return buffer == null ? null : buffer.pipeHandler(sink.face, sink.core);
     }
 
     /// A short equalizing run uses the same receipts as a pump stroke,
@@ -455,10 +535,10 @@ final class FluidLine {
         private final boolean reverse;
         private final int[] load = new int[tubes.size()];
         private final int[] exits = new int[tubes.size()];
-        // Preserve the exact split at the terminal faces only while somebody is metering it.
+        // Keep the exact split only while metering or showing distinct composite outlets.
         private final boolean inspected = GlassPulse.watched(level);
         private final boolean observing = inspected || GridObservers.enabled(level);
-        private int @Nullable [] sent = observing ? new int[sinks.size()] : null;
+        private int @Nullable [] sent = observing || shared ? new int[sinks.size()] : null;
         Stroke(boolean reverse) { this.reverse = reverse; }
         void book(int index, int amount) {
             var sink = sinks.get(index);
@@ -486,6 +566,12 @@ final class FluidLine {
         private void edge(BlockPos from, BlockPos to, int amount) {
             GridObservers.wetEdge(level, reverse ? to : from, reverse ? from : to, amount, hot);
         }
+        /// Every committed outgoing edge contributes exactly once, even
+        /// when two lanes in one conduit feed different receivers this tick.
+        private void wet(Tube tube, Direction exit, int amount) {
+            Conduits.flow(level, tube.pos, tube.id(), hot ? -amount : amount,
+                    reverse ? exit : tube.from, reverse ? tube.from : exit);
+        }
         @Override protected void onRootCommit(Boolean before) {
             if (sent != null) {
                 for (int i = 0; i < sent.length; i++) {
@@ -493,10 +579,13 @@ final class FluidLine {
                     var terminal = sinks.get(i);
                     var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
                     if (observing) edge(inlet, terminal.pos, sent[i]);
-                    if (terminal.pipe >= 0)
+                    if (terminal.pipe < 0) continue;
+                    var last = tubes.get(terminal.pipe);
+                    if (last.lane != null) wet(last, terminal.face.getOpposite(), sent[i]);
+                    else {
                         PipePickup.cross(level, inlet, terminal.face.getOpposite(), !reverse, hot, sent[i]);
-                    if (inspected && terminal.pipe >= 0)
-                        GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
+                        if (inspected) GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
+                    }
                 }
             }
             for (int i = 0; i < load.length; i++) {
@@ -505,9 +594,12 @@ final class FluidLine {
                 // An external capability can both fill and draw through this root
                 // within ten ticks. Balance its missing face without a phantom pipe.
                 if (tube.from != null) {
-                    PipePickup.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
-                    if (tube.parent >= 0)
-                        PipePickup.cross(level, tubes.get(tube.parent).pos, tube.from.getOpposite(), !reverse, hot, load[i]);
+                    if (tube.lane == null) PipePickup.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
+                    if (tube.parent >= 0) {
+                        var upstream = tubes.get(tube.parent);
+                        if (upstream.lane != null) wet(upstream, tube.from.getOpposite(), load[i]);
+                        else PipePickup.cross(level, upstream.pos, tube.from.getOpposite(), !reverse, hot, load[i]);
+                    }
                 }
                 if (observing && tube.from == null) {
                     GridObservers.wetTap(level, tube.pos, load[i], reverse, hot);
@@ -515,11 +607,12 @@ final class FluidLine {
                     var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
                     edge(inlet, tube.pos, load[i]);
                     if (inspected) {
-                        GlassPulse.face(level, tube.pos, tube.from, reverse, load[i], hot);
-                        if (tube.parent >= 0)
+                        if (tube.lane == null) GlassPulse.face(level, tube.pos, tube.from, reverse, load[i], hot);
+                        if (tube.parent >= 0 && tubes.get(tube.parent).lane == null)
                             GlassPulse.face(level, inlet, tube.from.getOpposite(), !reverse, load[i], hot);
                     }
                 }
+                if (tube.lane != null) continue;
                 if (!(tube.block instanceof SaddlePipeBlock)) DoseMeter.record(level, tube.pos, hot, load[i]);
                 GlassPulse.commit(level, tube.pos, tube.block, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }

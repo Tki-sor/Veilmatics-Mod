@@ -8,6 +8,9 @@ import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
+import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.LoomGeometry;
+import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -51,6 +54,7 @@ public final class PowerLineOverlay {
 
     private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
     private static final Segment[] lines = new Segment[CircuitTrace.LIMIT];
+    private static final Vec3[] anchors = new Vec3[2 * CircuitTrace.LIMIT];
     private static int count;
     private static final ColdLead cold = new ColdLead();
     private static final TransferPath route = new TransferPath();
@@ -76,7 +80,7 @@ public final class PowerLineOverlay {
                     ? CircuitTrace.lowerLane(key) : key;
         }
 
-        Segment(ClientLevel level, BlockPos origin, int sample) {
+        Segment(ClientLevel level, BlockPos origin, int sample, long pair) {
             a = origin.offset(CircuitTrace.dx(sample), CircuitTrace.dy(sample), CircuitTrace.dz(sample));
             watts = CircuitTrace.watts(sample);
             if (CircuitTrace.deficient(sample)) {
@@ -87,10 +91,27 @@ public final class PowerLineOverlay {
                 Direction direction = DIRECTIONS[CircuitTrace.direction(sample)];
                 b = a.relative(direction);
                 from = PowerCableBlock.loaded(level, a);
-                link = route.add(address(from, a, direction),
-                        address(PowerCableBlock.loaded(level, b), b, direction.getOpposite()), watts);
+                var to = PowerCableBlock.loaded(level, b);
+                int out = (int) (pair >>> 32), in = (int) pair;
+                Vec3 start = anchor(level, a, out), end = anchor(level, b, in);
+                if (out > 0 && start == null || in > 0 && end == null) {
+                    // The selected part was removed during the metering window.
+                    // Do not silently reconnect its receipt to the block centre.
+                    link = -2;
+                    return;
+                }
+                link = route.add(out == 0 ? address(from, a, direction) : CircuitTrace.channel(a.asLong(), out),
+                        in == 0 ? address(to, b, direction.getOpposite()) : CircuitTrace.channel(b.asLong(), in), watts);
+                anchors[route.source(link)] = start;
+                anchors[route.sink(link)] = end;
             }
         }
+    }
+
+    private static @Nullable Vec3 anchor(ClientLevel level, BlockPos pos, int channel) {
+        if (channel <= 0) return null;
+        var part = Conduits.find(level, pos, channel);
+        return part != null && part.kind() == LoomPart.Kind.CABLE ? LoomGeometry.centre(part).scale(1.0 / 16) : null;
     }
 
     @SubscribeEvent
@@ -110,7 +131,11 @@ public final class PowerLineOverlay {
             int previous = count;
             count = 0;
             route.clear();
-            for (int sample : sweep.samples()) lines[count++] = new Segment(level, sweep.origin(), sample);
+            for (int i = 0; i < sweep.samples().length; i++) {
+                long pair = sweep.endpoints().length == 0 ? 0 : sweep.endpoints()[i];
+                var edge = new Segment(level, sweep.origin(), sweep.samples()[i], pair);
+                if (edge.link != -2) lines[count++] = edge;
+            }
             if (previous > count) Arrays.fill(lines, count, previous, null);
         });
     }
@@ -157,9 +182,12 @@ public final class PowerLineOverlay {
         boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
         int missing = 0;
         boolean bridge = state != null && state.getBlock() instanceof WireBridgeBlock;
+        int selected = chosen == null ? 0 : Math.max(0, LoomDraft.selected(chosen));
+        long address = chosen == null ? 0 : CircuitTrace.channel(chosen.asLong(), selected);
         boolean focused = chosen != null && (bridge
                 ? route.selectBoth(chosen.asLong(), CircuitTrace.lowerLane(chosen.asLong()))
-                : route.select(chosen.asLong()));
+                : route.select(address));
+        if (selected > 0 && !focused) return;
         boolean selectedVisible = false;
         Segment saturated = null;
         int limitNode = -1;
@@ -208,8 +236,8 @@ public final class PowerLineOverlay {
             int step = focused ? route.step(edge.link) : 0;
             if (focused && step == 0) continue;
             int source = route.source(edge.link), sink = route.sink(edge.link);
-            var a = nodes.screen(view, source, edge.a);
-            var b = nodes.screen(view, sink, edge.b);
+            var a = nodes.screen(view, source, edge.a, anchors[source]);
+            var b = nodes.screen(view, sink, edge.b, anchors[sink]);
             if (a == null || b == null || !nodes.visible(level, source, edge.a)
                     || !nodes.visible(level, sink, edge.b)) continue;
             if (step < 0 && -step < bottleneckDistance) {
@@ -225,14 +253,13 @@ public final class PowerLineOverlay {
         if (chosen == null || state == null) return;
         // Even with the next joint under a catwalk or just off-screen, the
         // visible terminal's meter must still include the charge it received.
-        long address = chosen.asLong();
         int vertex = route.vertex(address);
         if (vertex < 0 && bridge) vertex = route.vertex(CircuitTrace.lowerLane(address));
         if (vertex < 0 && !selectedVisible) {
             if (motor || starter) idleClutch(g, view, level, chosen, state, work);
             return;
         }
-        var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen);
+        var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen, anchors[vertex]);
         if (target == null || vertex >= 0 && !nodes.visible(level, vertex, chosen)) return;
         if (bridge) {
             int over = route.throughput(address), under = route.throughput(CircuitTrace.lowerLane(address));
@@ -262,7 +289,7 @@ public final class PowerLineOverlay {
         else FactoryLabels.submitMeter(g, target.x(), target.y(), warning ? RED : AMBER, text, 25, samples);
         if (isolated) cold.draw(g, level, view, target, refresh);
         if (missing > 0 && saturated != null) {
-            var limit = nodes.screen(view, limitNode, saturated.a);
+            var limit = nodes.screen(view, limitNode, saturated.a, anchors[limitNode]);
             if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED, limitText(saturated.from), 22);
         }
     }
@@ -348,7 +375,7 @@ public final class PowerLineOverlay {
                 boolean fed = false;
                 for (int i = 1; i < length; i++) {
                     long node = lead.point(i).asLong();
-                    if (route.throughput(lead.lowerLane(i) ? CircuitTrace.lowerLane(node) : node) == 0) continue;
+                    if (route.throughput(CircuitTrace.channel(node, lead.lowerLane(i) ? -1 : lead.channel(i))) == 0) continue;
                     length = i + 1;
                     fed = true;
                     break;
@@ -370,7 +397,9 @@ public final class PowerLineOverlay {
             var cursor = start;
             for (int i = 1; i < visible; i++) {
                 var pos = lead.point(i);
-                var end = point(view, pos);
+                var anchor = anchor(level, pos, lead.channel(i));
+                var end = anchor == null ? point(view, pos)
+                        : view.project(pos.getX() + anchor.x, pos.getY() + anchor.y, pos.getZ() + anchor.z);
                 if (end == null) return;
                 dashes(g, cursor, end);
                 cursor = end;
@@ -419,7 +448,7 @@ public final class PowerLineOverlay {
         if (block instanceof PowerPlant plant) return plant.ratedW();
         if (block instanceof FeederGovernorBlock) return state.getValue(FeederGovernorBlock.BYPASS)
                 ? Electrical.CABLE_W : state.getValue(FeederGovernorBlock.LIMIT) * FeederShare.NOTCH_W;
-        return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
+        return Conduits.is(state) || block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
                 || block == ContentRegistry.THERMAL_BREAKER.get() || block == ContentRegistry.WIRE_BRIDGE.get()
                 || block == ContentRegistry.SUPPLY_YOKE.get()
                 || block == ContentRegistry.SPAN_MAST.get() || block == ContentRegistry.LINE_WINDING.get() || block == ContentRegistry.GRAVITY_WINCH.get()

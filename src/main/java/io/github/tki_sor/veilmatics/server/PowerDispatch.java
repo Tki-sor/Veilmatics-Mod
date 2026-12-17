@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock.Link;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,7 +30,8 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     final int coilMask;
     private final boolean charging;
     private final boolean commit;
-    private @Nullable Long2IntOpenHashMap preview, lowerPreview;
+    private @Nullable Long2IntOpenHashMap preview;
+    private @Nullable Int2ObjectOpenHashMap<Long2IntOpenHashMap> channelPreview;
     private int received;
     private boolean metGovernor;
     private long branch;
@@ -101,22 +103,24 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         return received;
     }
 
-    private int allowed(BlockPos pos, int limit, boolean protectedSpur, boolean lower) {
+    private int allowed(BlockPos pos, int limit, boolean protectedSpur, int lane) {
         int room = grid == null ? Math.min(limit, rating)
-                : protectedSpur ? grid.available(pos, now, branch, quota, limit, FeederShare.PROTECTED, lower)
-                : grid.available(pos, now, owner, rating, limit, priority, lower);
-        var debits = lower ? lowerPreview : preview;
+                : protectedSpur ? grid.available(pos, now, branch, quota, limit, FeederShare.PROTECTED, lane)
+                : grid.available(pos, now, owner, rating, limit, priority, lane);
+        var debits = lane == 0 ? preview : channelPreview == null ? null : channelPreview.get(lane);
         return debits == null ? room : Math.max(0, room - debits.get(pos.asLong()));
     }
 
-    private void book(BlockPos pos, int amount, boolean protectedSpur, boolean lower) {
+    private void book(BlockPos pos, int amount, boolean protectedSpur, int lane) {
         if (commit) {
-            if (protectedSpur) grid.record(pos, now, branch, quota, quota, amount, FeederShare.PROTECTED, lower);
-            else grid.record(pos, now, owner, rating, demand, amount, priority, lower);
+            if (protectedSpur) grid.record(pos, now, branch, quota, quota, amount, FeederShare.PROTECTED, lane);
+            else grid.record(pos, now, owner, rating, demand, amount, priority, lane);
         } else if (amount > 0 && received + amount < demand) {
-            if (lower) {
-                if (lowerPreview == null) lowerPreview = new Long2IntOpenHashMap();
-                lowerPreview.addTo(pos.asLong(), amount);
+            if (lane != 0) {
+                if (channelPreview == null) channelPreview = new Int2ObjectOpenHashMap<>();
+                var debits = channelPreview.get(lane);
+                if (debits == null) channelPreview.put(lane, debits = new Long2IntOpenHashMap());
+                debits.addTo(pos.asLong(), amount);
             } else {
                 if (preview == null) preview = new Long2IntOpenHashMap();
                 preview.addTo(pos.asLong(), amount);
@@ -135,10 +139,10 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                 : source.getBlock() instanceof PowerPlant plant ? plant.ceilingJ() : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
-        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource, false));
+        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource, 0));
         for (var step = link; step != null && step.length() > 0; step = step.previous()) {
             int capacity = metGovernor ? FeederGovernorBlock.limit(step.state()) : PowerWindow.LINE_J;
-            available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength, step.lower()));
+            available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength, step.lane()));
         }
         int supplied = 0;
         if (available > 0) {
@@ -162,11 +166,13 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                 if (wind && supplied > 0) RidgeDrive.delivered(level, pos, false);
                 GridObservers.paid(level, pos, link, supplied);
             }
-            book(pos, supplied, protectedSource, false);
+            book(pos, supplied, protectedSource, 0);
             BlockPos upstream = pos;
             for (var step = link; step != null && step.length() > 0; step = step.previous()) {
-                book(step.pos(), supplied, step.length() > governedLength, step.lower());
-                if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
+                book(step.pos(), supplied, step.length() > governedLength, step.lane());
+                if (commit && supplied > 0 && step.part() != null)
+                    step.live(level, upstream);
+                else if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
                     FeederGovernorBlock.paid(level, step.pos(), step.state());
                 else if (commit && supplied > 0 && step.state().getBlock() instanceof ThermalBreakerBlock)
                     ThermalBreakerBlock.paid(level, step.pos(), supplied);

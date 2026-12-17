@@ -25,6 +25,8 @@ import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.BeltLoom;
+import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.WorkshopBlockItem;
 import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
@@ -701,7 +703,8 @@ public final class PlanPlacement {
         var below = level.getBlockState(pos.below());
         if (below.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT) != Slope.FLAT) return Status.BLOCKED;
         if (current.is(state.getBlock())) return matches(current, state) ? Status.BUILT : Status.BLOCKED;
-        if (!current.canBeReplaced() || current.hasBlockEntity()) return Status.BLOCKED;
+        if ((!current.canBeReplaced() || current.hasBlockEntity())
+                && !(BeltLoom.supports(state) && BeltLoom.canCover(level, pos))) return Status.BLOCKED;
         var stack = player.getMainHandItem();
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || item.getBlock() != state.getBlock())
             return Status.MISSING;
@@ -730,9 +733,34 @@ public final class PlanPlacement {
                 player.blockInteractionRange() + Math.sqrt(3.0) / 2) ? Status.READY : Status.FAR;
     }
 
+    /// A low pipe bundle is itself the real support for a bridge belt.
+    /// Clip to a junction instead of clicking through it at the buried floor.
+    private static @Nullable Attempt cover(BlockPos pos, BlockState state) {
+        var mc = Minecraft.getInstance();
+        var level = mc.level;
+        var player = mc.player;
+        var stack = player.getMainHandItem();
+        if (!BeltLoom.canCover(level, pos) || !state.canSurvive(level, pos)
+                || !level.isUnobstructed(state, pos, CollisionContext.placementContext(player))) return null;
+        var eye = player.getEyePosition();
+        for (var pipe : Conduits.at(level, pos)) {
+            var point = Vec3.atLowerCornerOf(pos).add(pipe.x()/16., pipe.y()/16., pipe.z()/16.);
+            var hit = level.clip(new ClipContext(eye, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+            if (hit.getType() != HitResult.Type.BLOCK || hit.isInside() || !pos.equals(hit.getBlockPos())
+                    || !WorkshopPicking.inReach(eye, hit.getLocation(), player.blockInteractionRange())
+                    || !player.mayUseItemAt(pos, hit.getDirection(), stack)) continue;
+            var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit);
+            if (context.replacingClickedOnBlock() && context.canPlace() && context.getClickedPos().equals(pos))
+                return new Attempt(pos, state, hit, false);
+        }
+        return null;
+    }
+
     private static @Nullable Attempt find(BlockPos pos, @Nullable BlockState state) {
         var mc = Minecraft.getInstance();
         var held = mc.player.getMainHandItem();
+        if (state != null && BeltLoom.supports(state) && Conduits.is(mc.level.getBlockState(pos)))
+            return cover(pos, state);
         if (StockGateBlock.attaches(held)) {
             // Prefer an actual store over the floor; an already-pinned inlet must never swivel.
             if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK

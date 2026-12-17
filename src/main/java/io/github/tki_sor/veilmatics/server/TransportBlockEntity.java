@@ -47,10 +47,39 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /** 单件缓冲。只有上游能推入，下游不会从相邻输送块抽取。 */
-public final class TransportBlockEntity extends BlockEntity {
+public final class TransportBlockEntity extends BlockEntity implements ConduitHost {
+    private @Nullable LoomContents chase;
+    private BeltLoom.@Nullable Clearance clearance;
+
+    @Override public LoomContents conduits() {
+        if (chase == null) chase = new LoomContents(this);
+        return chase;
+    }
+
+    @Override public boolean triggerEvent(int type, int data) {
+        return (chase != null && chase.event(type, data)) || super.triggerEvent(type, data);
+    }
+
+    VoxelShape underDeckShape() {
+        if (chase == null) return BeltLoom.BRIDGE;
+        if (clearance == null) clearance = new BeltLoom.Clearance();
+        return clearance.outline(chase.shape());
+    }
+
+    @Override public void conduitsChanged() {
+        if (chase == null || isRemoved() || !(level instanceof ServerLevel server)) return;
+        var state = getBlockState();
+        if (!BeltLoom.supports(state)) return;
+        boolean fitted = !chase.parts().isEmpty();
+        if (state.getValue(TransportBlock.UNDER) != fitted && server.getBlockEntity(worldPosition) == this)
+            server.setBlock(worldPosition, state.setValue(TransportBlock.UNDER, fitted), Block.UPDATE_ALL);
+        if (!fitted) clearance = null;
+    }
+
     private static final String STATUS = "status.veilmatics.transport.";
     private static final int CHECK_CHUTE_FIRST = -1;
     private ItemStack cargo = ItemStack.EMPTY;
@@ -1824,6 +1853,7 @@ public final class TransportBlockEntity extends BlockEntity {
 
     @Override public void onLoad() {
         super.onLoad();
+        if (chase != null) chase.invalidate();
         if (sampleTrip != null && level instanceof ServerLevel server)
             sampleTrip = ResearchLedger.get(server).dispatch.resume(server, worldPosition, sampleTrip);
         if (stockOrder != null && level instanceof ServerLevel server) stockOrder.resume(server);
@@ -1834,6 +1864,7 @@ public final class TransportBlockEntity extends BlockEntity {
             ResearchLedger.get(server).dispatch.release(sampleTrip);
         if (stockOrder != null && level instanceof ServerLevel server) stockOrder.release(server);
         super.setRemoved();
+        if (chase != null) chase.invalidate();
     }
 
     @Override
@@ -1843,12 +1874,14 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = ItemStack.EMPTY;
             Block.popResource(server, pos, drop);
         }
+        if (chase != null && level instanceof ServerLevel server) chase.drop(server);
         super.preRemoveSideEffects(pos, state);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        if (chase != null || getBlockState().getValueOrElse(TransportBlock.UNDER, false)) conduits().load(input);
         telemetry = null;
         observation = null;
         inletWaiting = false;
@@ -1892,6 +1925,7 @@ public final class TransportBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (chase != null && !chase.parts().isEmpty()) chase.save(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
         if (sampleTrip != null && sampleTrip.cargo() == cargo) sampleTrip.save(output);
         if (stockOrder != null) stockOrder.save(output, cargo);

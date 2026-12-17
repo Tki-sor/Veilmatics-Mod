@@ -47,6 +47,7 @@ import org.jspecify.annotations.Nullable;
 /// 传送带沿箭头输出，滑道向下，机械提升机向上。
 public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
     public static final BooleanProperty OCCUPIED = BooleanProperty.create("occupied");
+    public static final BooleanProperty UNDER = BooleanProperty.create("underdeck");
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape PIPE = Block.box(2, 0, 2, 14, 16, 14);
@@ -138,6 +139,9 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             Direction facing = state.getValue(FACING);
             return RAMPS.get(slope == Slope.UP ? facing : facing.getOpposite());
         }
+        if (state.getValueOrElse(UNDER, false))
+            return level.getBlockEntity(pos) instanceof TransportBlockEntity belt
+                    ? belt.underDeckShape() : BeltLoom.BRIDGE;
         return state.hasProperty(FACING) ? TRACK : PIPE;
     }
 
@@ -148,6 +152,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         if (level.getBlockState(pos.below()).getValueOrElse(SLOPE, Slope.FLAT) != Slope.FLAT) {
             return null;
         }
+        if (this instanceof Lift && level.getBlockState(pos.above()).getValueOrElse(UNDER, false)) return null;
         BlockState state = previewPlacement(context);
         if (state.getValueOrElse(SLOPE, Slope.FLAT) != Slope.FLAT && !level.isEmptyBlock(pos.above())) {
             return null;
@@ -251,6 +256,13 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         }
 
         @Override
+        protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+            if (context.getLevel().getBlockState(context.getClickedPos()).getBlock() instanceof ConduitBlock)
+                return BeltLoom.cover(context, state);
+            return super.placeBlock(context, state);
+        }
+
+        @Override
         protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
             var plan = BeltOrder.consume(context);
             if (plan == null) return BeltOrder.missing(context) ? null : super.getPlacementState(context);
@@ -309,14 +321,22 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
 
     public static final class Belt extends Horizontal {
         public Belt(Properties properties) {
-            super(properties);
-            registerDefaultState(defaultBlockState().setValue(SLOPE, Slope.FLAT).setValue(UPGRADED, false));
+            super(properties.dynamicShape());
+            registerDefaultState(defaultBlockState().setValue(SLOPE, Slope.FLAT)
+                    .setValue(UPGRADED, false).setValue(UNDER, false));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             super.createBlockStateDefinition(builder);
-            builder.add(SLOPE, UPGRADED);
+            builder.add(SLOPE, UPGRADED, UNDER);
+        }
+
+        @Override
+        public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
+                                            ItemStack tool, boolean harvest, net.minecraft.world.level.material.FluidState fluid) {
+            if (state.getValue(UNDER)) return BeltLoom.uncover(level, pos);
+            return super.onDestroyedByPlayer(state, level, pos, player, tool, harvest, fluid);
         }
 
         private static boolean removeGesture(Player player) {

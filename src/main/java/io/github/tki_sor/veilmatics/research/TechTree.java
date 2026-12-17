@@ -25,9 +25,10 @@ public final class TechTree {
     private record Row(String id, String field, @Nullable String lane, int rank, int column,
                        List<String> needs, Map<String, BigInteger> cost,
                        BigInteger cycles, List<String> unlocks, String preview, String milestone) {}
-    private record Tree(List<String> fields, @Nullable List<String> lanes, List<Row> nodes) {}
+    private record Tree(List<String> fields, @Nullable List<String> lanes,
+                        Map<String,List<String>> sources, List<Row> nodes) {}
     private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
-                         Map<Item, Technology> products) {}
+                         Map<Item, Technology> products, Map<Item,List<Technology>> sources) {}
 
     private static final class Data {
         static final Index TREE = load();
@@ -37,6 +38,26 @@ public final class TechTree {
     public static List<String> fields() { return Data.TREE.fields(); }
     public static @Nullable Technology find(String id) { return Data.TREE.ids().get(id); }
     public static @Nullable Technology forItem(Item item) { return Data.TREE.products().get(item); }
+
+    /// Workbench products have a direct gate. For process-only samples
+    /// (such as etched crystals), an alternative working line is sufficient.
+    /// These links guide the player and never grant manufacturing permission.
+    public static @Nullable Technology missingSource(Item item, ResearchView view) {
+        var gate=forItem(item);
+        if (gate!=null) return view.known(gate.id()) ? null : gate;
+        var sources=Data.TREE.sources().get(item);
+        if (sources==null) return null;
+        for (var source:sources) if (view.known(source.id())) return null;
+        Technology nearest=sources.getFirst();
+        if (sources.size()>1) {
+            int length=Integer.MAX_VALUE;
+            for (var source:sources) {
+                int distance=ResearchRoute.to(source,view::known).size();
+                if (distance<length) { length=distance; nearest=source; }
+            }
+        }
+        return nearest;
+    }
 
     public static boolean ready(Technology technology, Predicate<String> known) {
         for (String id : technology.prerequisites()) if (!known.test(id)) return false;
@@ -87,7 +108,15 @@ public final class TechTree {
                     || data.fields().stream().anyMatch(f -> ids.values().stream().noneMatch(t -> t.field().equals(f)))) {
                 throw new IllegalStateException("Duplicate or empty research field");
             }
-            return new Index(List.copyOf(data.fields()), List.copyOf(ids.values()), Map.copyOf(ids), Map.copyOf(products));
+            var sources=new HashMap<Item,List<Technology>>();
+            data.sources().forEach((key,machines)->{
+                var routes=machines.stream().map(TechTree::item).map(products::get).distinct().toList();
+                if (routes.isEmpty() || routes.stream().anyMatch(java.util.Objects::isNull))
+                    throw new IllegalStateException("Unknown producer of " + key);
+                sources.put(item(key),routes);
+            });
+            return new Index(List.copyOf(data.fields()), List.copyOf(ids.values()), Map.copyOf(ids),
+                    Map.copyOf(products), Map.copyOf(sources));
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read " + path, exception);
         }

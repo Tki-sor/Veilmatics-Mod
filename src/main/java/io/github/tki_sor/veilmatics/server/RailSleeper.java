@@ -54,6 +54,10 @@ public final class RailSleeper {
         BlockPos pos = hit;
         BlockState next;
         if (floor) {
+            if (target.getBlock() instanceof ConduitBlock) {
+                boolean installed = target.getValue(ConduitBlock.DECK);
+                return new Preview(pos.immutable(), target.setValue(ConduitBlock.DECK, true), installed);
+            }
             if (!target.hasProperty(PLATED)) return null;
             if (target.getValue(PLATED)) return new Preview(pos, target, true);
             if (target.getValue(PipeBlock.UP)) return null;
@@ -74,7 +78,16 @@ public final class RailSleeper {
 
     /// Keeping a completed fit as a consumed target prevents a held click
     /// from placing a second block on the track immediately after installation.
-    public record Preview(BlockPos pos, BlockState state, boolean installed) {}
+    public record Preview(BlockPos pos, BlockState state, boolean installed) {
+        /// Elbows can enter the top three pixels even if both pipes are low.
+        /// Check actual neighbour offsets, not just the nominal centres.
+        public boolean blocked(Level level) {
+            if (!(state.getBlock() instanceof ConduitBlock)) return false;
+            var parts = Conduits.at(level, pos);
+            return parts.isEmpty() || !Conduits.fits(parts, true, false,
+                    side -> Conduits.at(level, pos.relative(side)));
+        }
+    }
 
     static @Nullable InteractionResult fit(UseOnContext context) {
         var actor = context.getPlayer();
@@ -86,11 +99,15 @@ public final class RailSleeper {
         if (preview == null) return null;
         var pos = preview.pos();
         var next = preview.state();
-        if (preview.installed() || !held.isComponentsPatchEmpty() || !actor.mayUseItemAt(pos, Direction.UP, held)
+        if (preview.installed() || preview.blocked(level) || !held.isComponentsPatchEmpty() || !actor.mayUseItemAt(pos, Direction.UP, held)
                 || !level.isUnobstructed(next, pos, CollisionContext.empty())) return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             if (!(actor instanceof ServerPlayer viewer) || !MachinePorts.permitted(viewer, server, pos)
-                    || !MachinePorts.permitted(viewer, server, hit) || !server.setBlockAndUpdate(pos, next))
+                    || !MachinePorts.permitted(viewer, server, hit))
+                return InteractionResult.FAIL;
+            if (next.getBlock() instanceof ConduitBlock
+                    ? !Conduits.set(server, pos, Conduits.at(server, pos), true)
+                    : !server.setBlockAndUpdate(pos, next))
                 return InteractionResult.FAIL;
             held.consume(1, actor);
             server.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .65f, 1.3f);

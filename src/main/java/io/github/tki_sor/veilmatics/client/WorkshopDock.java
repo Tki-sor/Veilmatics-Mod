@@ -54,7 +54,7 @@ public final class WorkshopDock {
 
         boolean enabled() {
             var mc = Minecraft.getInstance();
-            boolean editable = !WorkshopPlan.confirmed() && !mc.player.isSpectator()
+            boolean editable = !LoomDraft.submitted() && !WorkshopPlan.confirmed() && !mc.player.isSpectator()
                     && mc.player.getMainHandItem().getItem() instanceof BlockItem;
             boolean started = WorkshopPlan.anchorCount() > 0;
             var draft = Draft.current();
@@ -69,12 +69,12 @@ public final class WorkshopDock {
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
                 case FLIP -> editable && WorkshopPlan.belt() && (WorkshopPlan.preview().size() > 1
                         || WorkshopPlan.turnCandidate() || BeltTurnDraft.active());
-                case LATCH -> editable && WorkshopPlan.belt() && started && !BeltTurnDraft.active();
+                case LATCH -> editable && (WorkshopPlan.belt() || WorkshopPlan.loom()) && started && !BeltTurnDraft.active();
                 case LESS -> editable && (CanopyDraft.active() ? CanopyDraft.wide()
-                        : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1);
+                        : WorkshopPlan.loom() || !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1);
                 case MORE -> editable && (CanopyDraft.active() ? !CanopyDraft.wide()
-                        : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING);
-                case BUILD -> (started || editable && WorkshopPlan.belt() && BeltDrawing.single())
+                        : WorkshopPlan.loom() || !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING);
+                case BUILD -> !LoomDraft.submitted() && (LoomDraft.sketch() == null || LoomDraft.sketch().ready()) && (started || editable && WorkshopPlan.belt() && BeltDrawing.single())
                         && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow()
                         && !WorkshopPlan.running() && !PlacementAck.pending() && !WorkshopPlan.turned()
                         && CameraController.projectionReady()
@@ -417,7 +417,7 @@ public final class WorkshopDock {
         }
     }
 
-    static boolean submitted() { return Draft.current().submitted(); }
+    static boolean submitted() { return LoomDraft.submitted() || Draft.current().submitted(); }
 
     private record Context(boolean planning, boolean combat, ModulePlanner planner, Object source,
                            Object corner, Object pin, int slot, Object item, int anchors,

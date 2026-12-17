@@ -88,7 +88,7 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
         var span = BigInteger.ZERO;
         var lanes = BigInteger.valueOf(Math.max(1, view.busy()));
         boolean measured = view.status() == ResearchView.Status.WORKING && view.busy() > 0
-                && view.watts() > 0 && view.waiting() == 0 && view.offline() == 0;
+                && view.watts() > 0; // Empty neighbours do not invalidate an active lab's measured rate.
         for (var id : order) {
             var node = TechTree.find(id);
             if (node == null || view.known(id)) continue;

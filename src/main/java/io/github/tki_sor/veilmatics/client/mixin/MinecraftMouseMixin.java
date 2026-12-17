@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.tki_sor.veilmatics.client.WorkshopPicking;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
+import io.github.tki_sor.veilmatics.client.LoomDraft;
 import io.github.tki_sor.veilmatics.client.WorkshopMode;
 import io.github.tki_sor.veilmatics.client.WorkshopTarget;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,6 +26,10 @@ abstract class MinecraftMouseMixin {
     private boolean veilmatics$attack(Operation<Boolean> original) {
         var mc = (Minecraft) (Object) this;
         veilmatics$skipMining = false;
+        if (LoomDraft.attack(mc)) {
+            veilmatics$skipMining = true;
+            return false;
+        }
         if (!CameraController.active() || mc.player.isSpectator()) return original.call();
         if (!CameraController.worldPointer()) return false;
         if (!WorkshopMode.combat()) WorkshopPicking.update(mc);
@@ -62,6 +67,7 @@ abstract class MinecraftMouseMixin {
     @ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/MouseHandler;isMouseGrabbed()Z"))
     private boolean veilmatics$continueAttack(boolean grabbed) {
-        return CameraController.active() ? CameraController.worldPointer() && !WorkshopMode.combat() && !veilmatics$skipMining : grabbed;
+        return !veilmatics$skipMining && (CameraController.active()
+                ? CameraController.worldPointer() && !WorkshopMode.combat() : grabbed);
     }
 }

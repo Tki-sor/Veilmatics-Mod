@@ -42,7 +42,45 @@ public final class CircuitTraceTest {
         }
     }
 
+    private static void sameFacePairs() {
+        var batch = new CircuitTrace.Batch();
+        int segment = CircuitTrace.pack(0, 0, 0, 5, 750);
+        batch.add(segment, 1, 2);
+        batch.add(segment, 3, 4);
+        batch.add(segment, 1, 2);
+        check(batch.size() == 2 && CircuitTrace.joules(batch.snapshot()[0]) == 1500
+                && CircuitTrace.joules(batch.snapshot()[1]) == 750);
+        for (int i = 0; i < 512; ++i) batch.add(CircuitTrace.pack(21, 0, 1, 2, 777), i, 22);
+        for (int i = 1; i <= 60; ++i) batch.add(CircuitTrace.pack(3, 0, 0, 5, 250), i, 44);
+        batch.add(segment, 3, 4);
+        var pairs = batch.endpoints();
+        var samples = batch.snapshot();
+        check(pairs.length == samples.length && pairs.length == CircuitTrace.LIMIT);
+        int parallel = 0;
+        for (int i = 0; i < pairs.length; ++i) {
+            if (CircuitTrace.dx(samples[i]) == 0) {
+                check(CircuitTrace.joules(samples[i]) == 1500);
+                check(pairs[i] == ((1L << 32) | 2) || pairs[i] == ((3L << 32) | 4));
+                parallel++;
+            } else check((int) pairs[i] == (CircuitTrace.dx(samples[i]) == 3 ? 44 : 22));
+        }
+        check(parallel == 2);
+        batch.clear();
+        batch.add(segment);
+        check(batch.endpoints().length == 0);
+        var keys = new HashSet<Long>();
+        for (int x = -31; x <= 31; ++x) {
+            long pos = (long) x << 38;
+            check(keys.add(pos) && keys.add(CircuitTrace.lowerLane(pos)));
+            for (int i = 0; i < 6; ++i) check(keys.add(CircuitTrace.boundaryPort(pos, i)));
+            for (int id : new int[] {1, 2, 3, 32767, 32768, 65535, Integer.MAX_VALUE}) {
+                check(keys.add(CircuitTrace.channel(pos, id)));
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        sameFacePairs();
         independentCrossing();
         branches();
         loopedNetworks();

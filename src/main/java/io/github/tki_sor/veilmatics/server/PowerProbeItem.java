@@ -206,6 +206,19 @@ public final class PowerProbeItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
+    /// Called after the placement tool has resolved the hit to one specific
+    /// cable. Do not aggregate an adjacent fluid or another electrical lane.
+    public static Component cableStatus(ServerLevel level, BlockPos pos, int id, boolean locate) {
+        var line = message(PowerCableBlock.inspect(level, pos, id), locate ? pos : null);
+        if (locate) return line;
+        int paid = PowerCircuit.laneW(level, pos, id);
+        int requested = PowerCircuit.requestedW(level, pos, id);
+        if (requested > paid)
+            return Component.translatable(STATUS + "unmet", EngineeringUnits.power(paid),
+                    EngineeringUnits.power(requested), line);
+        return Component.translatable(STATUS + "meter", EngineeringUnits.power(paid), line);
+    }
+
     private static Component furnaceStatus(ServerLevel server, BlockPos pos, BlockState state, Player player) {
         if (!(TransportBlockEntity.present(server, pos) instanceof AbstractFurnaceBlockEntity furnace)
                 || furnace.getLevel() != server || !pos.equals(furnace.getBlockPos())

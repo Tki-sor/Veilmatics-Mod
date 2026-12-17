@@ -51,9 +51,14 @@ final class ProbeProjection {
     }
 
     PlantProjection.@Nullable Point screen(PlantProjection view, int node, BlockPos pos) {
+        return screen(view, node, pos, null);
+    }
+
+    PlantProjection.@Nullable Point screen(PlantProjection view, int node, BlockPos pos, @Nullable Vec3 anchor) {
         var point = projected[node];
         if (point == null) {
-            point = view.project(pos.getX() + .5, pos.getY() + height, pos.getZ() + .5);
+            point = anchor == null ? view.project(pos.getX() + .5, pos.getY() + height, pos.getZ() + .5)
+                    : view.project(pos.getX() + anchor.x, pos.getY() + anchor.y, pos.getZ() + anchor.z);
             projected[node] = point == null ? OUT : point;
         }
         return point == OUT ? null : point;

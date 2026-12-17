@@ -337,7 +337,7 @@ public final class ProcessBuffer extends EnergyBuffer {
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
-                ContentRegistry.FLUID_PIPE.get());
+                ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get());
     }
 
     /// Existing saves may have an old machine block without data. Never allocate storage for a probe.
@@ -779,11 +779,25 @@ public final class ProcessBuffer extends EnergyBuffer {
         return null;
     }
 
+    /// A specific lane has already selected its chamber. A generic capability
+    /// still exposes at most one resource per face, including on this machine.
+    @Nullable ResourceHandler<FluidResource> pipeHandler(Direction face, boolean hot) {
+        if (!hot) return handler(face, false);
+        if (core == null || !(level instanceof ServerLevel server) || isRemoved()) return null;
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        return ports.side(Role.MEDIUM) == face ? new Port(face, false, core, true) : null;
+    }
+
     private final class Port implements ResourceHandler<FluidResource> {
         final @Nullable Direction side;
         final boolean manual;
         final Chamber held;
+        final boolean bound;
         Port(@Nullable Direction side, boolean manual, Chamber held) {
+            this(side, manual, held, false);
+        }
+        Port(@Nullable Direction side, boolean manual, Chamber held, boolean bound) {
+            this.bound = bound;
             this.side = side;
             this.manual = manual;
             this.held = held;
@@ -794,7 +808,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (side == null) return true;
             var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
             var role = ((Host) getBlockState().getBlock()).tankPort();
-            return held.hot ? ports.side(Role.MEDIUM) == side && ports.side(role) != side : ports.side(role) == side;
+            return held.hot ? ports.side(Role.MEDIUM) == side && (bound || ports.side(role) != side) : ports.side(role) == side;
         }
         @Override public int size() { return 1; }
         private @Nullable Column tower() {

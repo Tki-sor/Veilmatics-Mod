@@ -78,8 +78,9 @@ public final class ConnectedBeltModel implements BlockStateModel {
         String track = state.getValue(TransportBlock.UPGRADED) ? "block/belt_run_" : "block/belt_move_";
         var drum = films(event, track, "drum");
         var rail = films(event, track, "idler");
-        var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side, rail.bed());
-        var head = state.getValue(TransportBlock.SLOPE) == Slope.DOWN ? null
+        boolean raised = high == null && state.getValue(TransportBlock.UNDER);
+        var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side, rail.bed(), raised);
+        var head = raised || state.getValue(TransportBlock.SLOPE) == Slope.DOWN ? null
                 : new LiftCrown(atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/hoist_works")),
                         facing.getClockWise());
         inspection = shell.skin(films(event, track, "0"), rail, 0, -.5F, null);
@@ -110,7 +111,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
     }
 
     private record Shell(BlockStateModel flat, List<BakedQuad> quads, Direction high, Direction right,
-                         TextureAtlasSprite top, TextureAtlasSprite side, TextureAtlasSprite end) {
+                         TextureAtlasSprite top, TextureAtlasSprite side, TextureAtlasSprite end, boolean raised) {
         Part skin(Films deck, Films rail, int mask, float rowOffset, @org.jspecify.annotations.Nullable LiftCrown head) {
             /// A lift column sits on four posts. Keep all four corners of its upper frame.
             var bend = head == null && (mask == 1 || mask == 2)
@@ -140,6 +141,12 @@ public final class ConnectedBeltModel implements BlockStateModel {
                     var inner = head.wall(q);
                     faces.add(high == null ? inner : shear(inner, high));
                 }
+            }
+            if (raised) {
+                // Curve cheeks and the animated idler film use the exact
+                // same clipped sill. A stopped junction has no phantom wall.
+                faces.replaceAll(ConnectedBeltModel::bridge);
+                films.replaceAll(ConnectedBeltModel::bridge);
             }
             return new Part(List.copyOf(faces), flat.particleMaterial(), flat.materialFlags(),
                     BeltSkin.bake(films, deck.tread(), rail.tread(), head != null, right, mask));
@@ -173,6 +180,18 @@ public final class ConnectedBeltModel implements BlockStateModel {
             return new Vector3f(.5F + edge * rail.getStepX() - along * rail.getStepZ(), p.y(),
                     .5F + edge * rail.getStepZ() + along * rail.getStepX());
         }
+    }
+
+    private static Vector3fc raise(Vector3fc point) {
+        // Never move the seven-pixel transport plane or the fitted drive.
+        if (point.y() >= 7F / 16F) return point;
+        return new Vector3f(point.x(), 5F / 16F + (2F / 7F) * point.y(), point.z());
+    }
+
+    private static BakedQuad bridge(BakedQuad quad) {
+        if (quad.direction() == Direction.UP && quad.position0().y() >= 7F / 16F) return quad;
+        return new BakedQuad(raise(quad.position0()), raise(quad.position1()), raise(quad.position2()), raise(quad.position3()),
+                quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), quad.materialInfo());
     }
 
     /// A shear leaves BOTH ends vertical. A rotated thick cuboid projects through its neighbour.

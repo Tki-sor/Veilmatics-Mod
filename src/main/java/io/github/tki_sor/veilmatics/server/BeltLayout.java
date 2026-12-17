@@ -116,7 +116,8 @@ public final class BeltLayout {
             if (ConveyorGeometry.slope(live) != step.grade()) return Fault.RAMP;
             if (!step.built() || live.getValue(TransportBlock.UPGRADED) != step.fast()) return Fault.STALE;
         } else if (step.built()) return Fault.STALE;
-        else if (!live.canBeReplaced()) return Fault.OCCUPIED;
+        else if (!live.canBeReplaced() && !(step.grade() == Slope.FLAT && BeltLoom.canCover(level, pos)))
+            return Fault.OCCUPIED;
         else if (inHoistWay(level, step.grade() == Slope.FLAT ? pos : pos.above())) return Fault.HOIST;
         return Fault.NONE;
     }

@@ -1,0 +1,175 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+
+/// M buys a conduit by the piece, not by the cubic metre. A belt above
+/// it is still a normal paid, filterable, upgradeable conveyor.
+final class ConduitModules implements ModuleRule {
+    private static final FactoryModules BELTS = new FactoryModules();
+    private static final Direction[] SIDES = Direction.values();
+    private static final int LINE = 10, SUPPLY = 11, DRAW = 12, HOT = 13, WATER = 14, STEAM = 15;
+
+    @Override public boolean matches(BlockState live) {
+        return live.getBlock() instanceof ConduitBlock || live.getValueOrElse(TransportBlock.UNDER, false);
+    }
+
+    @Override public BlockState shell(BlockState live) {
+        return live.getBlock() instanceof ConduitBlock ? ModuleRule.keep(live, ConduitBlock.DECK)
+                : BELTS.shell(live).setValue(TransportBlock.UNDER, true);
+    }
+
+    private static boolean deck(BlockState state) { return state.getValueOrElse(ConduitBlock.DECK, false); }
+    private static boolean belt(BlockState state) { return state.getValueOrElse(TransportBlock.UNDER, false); }
+
+    @Override public boolean complete(Source s) {
+        if (belt(s.live()) && !(BeltLoom.supports(s.live()) && BELTS.complete(s)
+                && BeltLoom.clearBelow(s.level(), s.pos()))) return false;
+        var parts = Conduits.at(s.level(), s.pos());
+        return !parts.isEmpty() && Conduits.fits(parts, deck(s.live()), belt(s.live()));
+    }
+
+    @Override public boolean removable(Source s) {
+        if (!complete(s) || belt(s.live()) && !BELTS.removable(s)) return false;
+        // A section that still carries a neighbour's service is not scrap.
+        var parts = Conduits.at(s.level(), s.pos());
+        for (var side : SIDES) {
+            var at = s.pos().relative(side);
+            if (s.inside(at)) continue;
+            for (var part : parts) if (contact(s.level(), at, parts, part, side) != 0) return false;
+        }
+        return true;
+    }
+
+    private static int contact(ServerLevel level, BlockPos at, List<LoomPart> here, LoomPart p, Direction side) {
+        if (!p.open(side)) return 0;
+        var live = PowerCableBlock.loaded(level, at);
+        if (live == null || live.isAir()) return 0;
+        var adjacent = Conduits.at(level, at);
+        if (!adjacent.isEmpty()) {
+            int target = LoomLinks.mate(here, adjacent, p, side);
+            for (var peer : adjacent) if (peer.id() == target) return LoomDrawing.pin(peer, side);
+            // The other layer may itself be a track, never a legacy wire.
+            return 0;
+        }
+        if (LoomLinks.entry(here, p.kind(), side) != p.id()) return 0;
+        var back = side.getOpposite();
+        return switch (p.kind()) {
+            case CABLE -> !PowerCableBlock.connects(level, at, side, live) ? 0
+                    : PowerCableBlock.isConductor(live) ? LINE : PowerCableBlock.isSource(live) ? SUPPLY : DRAW;
+            case WATER -> !FluidPipeBlock.inlet(level, at, live, back) ? 0 : PipeCut.pipe(live)
+                    ? LINE : live.getBlock() instanceof LavaLadleBlock ? HOT : WATER;
+            case STEAM -> !SteamDuctBlock.socket(level, at, live, back) ? 0
+                    : live.getBlock() instanceof SteamDuctBlock ? LINE : STEAM;
+        };
+    }
+
+    @Override public Note read(Source s) {
+        var parts = Conduits.at(s.level(), s.pos());
+        var masks = new ArrayList<Integer>(parts.size());
+        for (var p : parts) {
+            int mask = 0;
+            for (var side : SIDES) {
+                var at = s.pos().relative(side);
+                if (!s.inside(at)) mask |= contact(s.level(), at, parts, p, side) << (side.ordinal()*4);
+            }
+            masks.add(mask);
+        }
+        return new LoomDrawing(parts, masks).note(belt(s.live()) ? BELTS.read(s) : Note.EMPTY);
+    }
+
+    @Override public @Nullable Item material(BlockState shell, Note note) {
+        if (belt(shell)) return ContentRegistry.BELT_ITEM.get();
+        return deck(shell) ? ContentRegistry.MILL_FLOOR_ITEM.get() : null;
+    }
+
+    @Override public List<Cost> extras(BlockState shell, Note note) {
+        var loom = LoomDrawing.read(note);
+        boolean track = belt(shell);
+        if ((track && !BeltLoom.supports(shell)) || !Conduits.fits(loom.parts(), deck(shell), track)
+                || note.ids().size() > (track ? 1 : 0) || !track && (note.number(0) != 0 || note.number(1) != 0))
+            throw new IllegalArgumentException("Invalid conduit bill");
+        var bill = new ArrayList<Cost>();
+        if (track) bill.addAll(BELTS.extras(shell, note));
+        for (var p : loom.parts()) bill.add(new Cost(p.kind().item()));
+        return bill;
+    }
+
+    @Override public int sockets(BlockState shell, Note note) {
+        int open = belt(shell) ? BELTS.sockets(shell, note) : 0;
+        for (var p : LoomDrawing.read(note).parts()) open |= p.sides() & ~p.blocked();
+        return open;
+    }
+
+    static List<LoomPart> preview(Note note, Rotation turn) {
+        return LoomDrawing.read(note).turn(turn, Mirror.NONE).parts();
+    }
+
+    private static List<LoomPart> adjacent(Site s, Direction side) {
+        var at = s.pos().relative(side);
+        var next = s.planned(at);
+        if (next == null) return Conduits.preview(s.level(), at);
+        return next.getBlock() instanceof ConduitBlock || belt(next)
+                ? preview(s.plannedNote(at), s.rotation()) : List.of();
+    }
+
+    @Override public ModuleIssue readiness(Site s) {
+        if (belt(s.state())) {
+            var floor = s.planned(s.pos().below());
+            if (floor != null && floor.getBlock() instanceof TransportBlock.Lift
+                    || !BeltLoom.clearBelow(s.level(), s.pos())) return ModuleIssue.SUPPORT;
+        }
+        var parts = preview(s.note(), s.rotation());
+        if (!Conduits.fits(parts, deck(s.state()), belt(s.state()), face -> adjacent(s, face)))
+            return ModuleIssue.OBSTRUCTED;
+        for (var p : parts) if (!s.level().isUnobstructed(null, Conduits.form(parts, p, d -> adjacent(s, d)).outline().move(s.pos())))
+            return ModuleIssue.OBSTRUCTED;
+        return ModuleIssue.CLEAR;
+    }
+
+    /// A matching endpoint remains optional. A new branch on an unbound
+    /// pin, a different lateral lane or a supply in place of a load does not.
+    static int boundary(Site s, boolean joined) {
+        var drawing = LoomDrawing.read(s.note()).turn(s.rotation(), Mirror.NONE);
+        int mask = 0;
+        for (var face : SIDES) {
+            var at = s.pos().relative(face);
+            if (s.inside(at)) continue;
+            for (int i = 0; i < drawing.parts().size(); ++i) {
+                var part = drawing.parts().get(i);
+                int pin = contact(s.level(), at, drawing.parts(), part, face);
+                if (pin != 0 && (drawing.edge(i, face) == pin) == joined) {
+                    mask |= bit(face);
+                    break;
+                }
+            }
+        }
+        return mask;
+    }
+
+    @Override public int conflict(Site s) { return boundary(s, false); }
+
+    @Override public boolean install(Site s) {
+        if (!(s.level().getBlockEntity(s.pos()) instanceof ConduitHost host)
+                || !host.conduits().parts().isEmpty() || readiness(s) != ModuleIssue.CLEAR
+                || conflict(s) != 0 || belt(s.state()) && !BELTS.install(s)) return false;
+        var parts = preview(s.note(), s.rotation());
+        host.conduits().stage(parts);
+        return parts.equals(host.conduits().parts());
+    }
+
+    @Override public void ready(Site s) {
+        if (s.level().getBlockEntity(s.pos()) instanceof ConduitHost host) host.conduits().invalidate();
+    }
+}

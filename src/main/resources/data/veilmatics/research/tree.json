@@ -15,6 +15,11 @@
     "logistics",
     "lunar"
   ],
+  "sources": {
+    "etched_crystal": ["electrolysis_cell", "plating_bath"],
+    "copper_strip": ["roll_stand", "casting_trough"],
+    "silica_plate": ["crystal_retort"]
+  },
   "nodes": [
     {
       "id": "electrolysis",

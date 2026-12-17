@@ -601,6 +601,14 @@ public final class ElectricalRuleTest {
         check(Electrical.PUMP_J_PER_MB * 250 == 1_000);
         check(EngineeringUnits.power(1_250).equals("1.25 kW"));
         check(EngineeringUnits.energy(31_500).equals("31.5 kJ"));
+        check(EngineeringUnits.energy(4_500,24_000).equals("4.5 / 24 kJ"));
+        check(EngineeringUnits.power(350,2_000).equals("0.35 / 2 kW"));
+        check(EngineeringUnits.energy(1,1_000_000).equals("1 J / 1 MJ"));
+        check(EngineeringUnits.energy(999_999,1_000_000).equals("0.999 / 1 MJ"));
+        check(EngineeringUnits.energy(java.math.BigInteger.valueOf(341_500)).equals("341.5 kJ"));
+        check(EngineeringUnits.energy(java.math.BigInteger.TEN.pow(60)).equals("1e60 J"));
+        check(EngineeringUnits.clock(java.math.BigInteger.valueOf(20)).equals("00:20"));
+        check(EngineeringUnits.clock(java.math.BigInteger.valueOf(3610)).equals("01:00:10"));
         check(EngineeringUnits.volume(250).equals("250 mB"));
         check(EngineeringUnits.flow(1250).equals("1.25 B/s"));
         steadyBank();

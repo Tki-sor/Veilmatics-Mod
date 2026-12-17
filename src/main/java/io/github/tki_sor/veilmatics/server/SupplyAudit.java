@@ -131,12 +131,12 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
             for (var step = path; step != null && step.length() > 0; step = step.previous()) {
                 var state = step.state();
                 if (FeederGovernorBlock.regulates(state)) {
-                    if (PowerCircuit.laneW(level, step.pos(), step.lower()) >= 2 * FeederGovernorBlock.limit(state)) {
+                    if (PowerCircuit.laneW(level, step.pos(), step.lane()) >= 2 * FeederGovernorBlock.limit(state)) {
                         wire = Signal.LIMITER;
                         return;
                     }
                 } else if (wire == Signal.NONE
-                        && PowerCircuit.laneW(level, step.pos(), step.lower()) >= Electrical.CABLE_W)
+                        && PowerCircuit.laneW(level, step.pos(), step.lane()) >= Electrical.CABLE_W)
                     wire = Signal.TRUNK;
             }
         }
