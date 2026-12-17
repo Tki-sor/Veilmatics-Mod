@@ -721,6 +721,27 @@
       ]
     },
     {
+      "id": "casting",
+      "field": "materials",
+      "lane": "precision",
+      "column": 7,
+      "needs": [
+        "smelting",
+        "gear_hobbing"
+      ],
+      "cost": {
+        "steel_gear": 1,
+        "steel_plate": 1,
+        "fluid_pipe": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "continuous_caster",
+        "chill_roll",
+        "carbon_head"
+      ]
+    },
+    {
       "id": "timberworks",
       "field": "materials",
       "lane": "power",

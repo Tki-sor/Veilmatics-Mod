@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
+import io.github.tki_sor.veilmatics.simulation.CastingRun;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import net.minecraft.core.BlockPos;
@@ -46,7 +47,8 @@ final class WorkshopHatch {
         Block machine = owner.getBlockState().getBlock();
         boolean boiler = machine instanceof SteamGeneratorBlock;
         boolean alloy = machine instanceof AlloyFurnaceBlock;
-        boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock;
+        boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
+                || machine instanceof ContinuousCasterBlock;
         reagent = foundry ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
         trays = foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
                 : new Tray[]{feed, reagent, cell, main, side};
@@ -58,6 +60,15 @@ final class WorkshopHatch {
         private OutletWait lastWait = OutletWait.QUEUED;
         private @Nullable Direction exit;
         private long observed;
+
+        /// Called only after a completed blast-furnace transaction. A belt,
+        /// stockpile or manual deposit carries metal but not launder heat.
+        void pourHeat(int count) {
+            if (this != feed || owner.isRemoved() || !(owner.getLevel() instanceof ServerLevel level)
+                    || !(owner.getBlockState().getBlock() instanceof ContinuousCasterBlock)) return;
+            owner.casting = CastingRun.receive(owner.casting, level.getGameTime(), count);
+            owner.setChanged();
+        }
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
 
@@ -237,6 +248,14 @@ final class WorkshopHatch {
     private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
                                     ItemStack stack, boolean commit) {
         var state = target.getBlockState();
+        if (state.getBlock() instanceof ContinuousCasterBlock caster) {
+            var role = caster.accepts(stack.getItem()) ? FEED : BlastFoundryBlock.fuel(stack) ? FUEL : null;
+            if (role == null) return Admission.WRONG_RECIPE;
+            if (ports.side(role) != face) return Admission.WRONG_FACE;
+            if (role == FUEL && (!(target.getLevel() instanceof ServerLevel level)
+                    || !ContinuousCasterBlock.carbon(level, target.getBlockPos()))) return Admission.WRONG_RECIPE;
+            return collect(target, role, stack, role == FUEL ? 1 : CastingRun.INTAKE, commit);
+        }
         if (state.getBlock() instanceof WireMillBlock) {
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
             var level = target.getLevel();
@@ -354,7 +373,7 @@ final class WorkshopHatch {
         boolean paired = block instanceof MineralMillBlock mill && mill.reagent() != null;
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof SwageBlock || block instanceof BlastFoundryBlock
-                || block instanceof CharcoalKilnBlock
+                || block instanceof CharcoalKilnBlock || block instanceof ContinuousCasterBlock
                 || block instanceof CrystalRetortBlock || paired
                 || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
@@ -362,7 +381,7 @@ final class WorkshopHatch {
         var ports = MachinePorts.resolve(level, pos, state);
         var head = store.getItem(first);
         boolean justFirebox = false;
-        if (block instanceof BlastFoundryBlock || block instanceof CharcoalKilnBlock) {
+        if (block instanceof BlastFoundryBlock || block instanceof CharcoalKilnBlock || block instanceof ContinuousCasterBlock) {
             if (ports.side(FEED) != face || ports.side(FUEL) != face) return first;
         } else if (block instanceof SwageBlock || block instanceof CrystalRetortBlock || paired) {
             if (ports.side(FEED) != face || ports.side(REAGENT) != face) return first;
@@ -502,6 +521,15 @@ final class WorkshopHatch {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
             var decision = admission(level, receiver, face, item.getDefaultInstance(), false);
             if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
+            // A contiguous launder receives the entire pour or waits. No
+            // temporary ore form exists that a player could pick up twice.
+            if (role == PRODUCT && tank.getBlockState().getBlock() instanceof BlastFoundryBlock
+                    && receiver.getBlockState().getBlock() instanceof ContinuousCasterBlock caster
+                    && caster.accepts(item)) {
+                if (receiver.staged(FEED, item) + count > CastingRun.INTAKE)
+                    return refused(tank, role, target, OutletWait.FULL);
+                return receiver.workshop().feed;
+            }
             /// A bolted-on winder seats a whole draw in the same transaction.
             /// Keep the ordinary outlet if only half a strip fits: a leftover
             /// single wire from an ingot still has to be pairable.

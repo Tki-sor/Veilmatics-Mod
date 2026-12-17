@@ -8,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 
@@ -27,7 +26,7 @@ final class RestockCall {
     /// Two bins both low on the same part must never pass the last pieces
     /// back and forth. Only drawing against another floor keeps a reserve;
     /// local consumers and direct crafting remain free to use their stock.
-    static int surplus(ServerLevel server, Container source, Item part) {
+    private static int surplus(ServerLevel server, Container source, Item part) {
         if (!(source instanceof BarrelBlockEntity box)) return Integer.MAX_VALUE;
         int floor = 0;
         for (var side : SIDES) {
@@ -66,7 +65,7 @@ final class RestockCall {
                 fallback = Pull.stopped(Phase.CLOSED);
                 row.setValue(0);
             } else {
-                row.setValue(Math.min(Math.min(shortfall, room), surplus(level, source, part)));
+                row.setValue(Math.min(shortfall, room));
                 fallback = Pull.shortage(part, -1);
             }
         }
@@ -76,15 +75,13 @@ final class RestockCall {
             var stock = source.getItem(slot);
             if (stock.isEmpty() || !stock.isComponentsPatchEmpty()) continue;
             int units = goals.getOrDefault(stock.getItem(), 0);
-            // A carousel flattens three containers, possibly this same bin.
-            if (units <= 0 || holds(bin, stock)) continue;
+            if (units <= 0) continue;
+            var owner = StockCarouselEntity.owner(source, slot);
+            if (owner == bin) continue;
+            units = Math.min(units, surplus(level, owner, stock.getItem()));
+            if (units == 0) continue;
             return new Pull(Phase.SENT, slot, stock.getItem(), -1, null, bay, units);
         }
         return fallback;
-    }
-
-    private static boolean holds(Container bin, ItemStack candidate) {
-        for (int slot = 0; slot < bin.getContainerSize(); slot++) if (bin.getItem(slot) == candidate) return true;
-        return false;
     }
 }

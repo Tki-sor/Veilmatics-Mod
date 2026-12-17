@@ -24,6 +24,9 @@ import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
 import io.github.tki_sor.veilmatics.server.CrystalPanBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
+import io.github.tki_sor.veilmatics.server.ContinuousCasterBlock;
+import io.github.tki_sor.veilmatics.server.ChillRollBlock;
+import io.github.tki_sor.veilmatics.simulation.CastingRun;
 import io.github.tki_sor.veilmatics.server.TimberMillBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
@@ -77,7 +80,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -107,6 +110,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
         if (entity.getBlockState().getBlock() instanceof GlassKilnBlock) {
             int reach = GlassRun.rollers(entity.recipe());
+            return reach == 0 ? bounds : bounds.inflate(reach, 0, reach);
+        }
+        if (entity.getBlockState().getBlock() instanceof ContinuousCasterBlock) {
+            int reach = ChillRollBlock.size(CastingRun.rack(entity.recipe())) - 1;
             return reach == 0 ? bounds : bounds.inflate(reach, 0, reach);
         }
         if (entity.getBlockState().getBlock() instanceof GearLatheBlock) {
@@ -254,6 +261,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(CrystalPanBlock.FACING);
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             PanWorks.extract(entity, state);
+            return;
+        }
+        if (block.is(ContentRegistry.CONTINUOUS_CASTER.get())) {
+            state.kind = State.CASTER;
+            state.facing = block.getValue(ContinuousCasterBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            CasterWorks.extract(entity, state, world);
             return;
         }
         if (block.is(ContentRegistry.GEAR_LATHE.get())) {
@@ -584,6 +599,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.PAN) {
             PanWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.CASTER) {
+            CasterWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.LATHE) {

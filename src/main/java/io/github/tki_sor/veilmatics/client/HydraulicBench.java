@@ -46,7 +46,7 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.BUCKET_DOCK || machine == PortStencil.SAWMILL || machine == PortStencil.POLISHER || machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE || machine == PortStencil.PAN
+        return machine == PortStencil.BUCKET_DOCK || machine == PortStencil.SAWMILL || machine == PortStencil.POLISHER || machine == PortStencil.CASTER || machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE || machine == PortStencil.PAN
                 || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
@@ -92,6 +92,8 @@ final class HydraulicBench {
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
                 if (machine == PortStencil.PAN) {
                     tip = PanGauge.draw(g, m, mouseX, mouseY);
+                } else if (machine == PortStencil.CASTER) {
+                    tip = CastingGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.LATHE) {
                     tip = LatheGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.SAWMILL) {

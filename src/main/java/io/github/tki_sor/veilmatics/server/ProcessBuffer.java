@@ -64,6 +64,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Nullable WorkshopHatch hatch;
     @Nullable KilnCharge kiln;
+    long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
     int latheWidth; // Work already invoiced on this many spindles. Contents still belong to the intake.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
@@ -323,7 +324,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
-                ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
+                ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.CONTINUOUS_CASTER.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
@@ -842,6 +843,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
+        casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
+                ? Math.max(0L, input.getLongOr("cast_bank", 0L)) : 0L;
         brine = getBlockState().getBlock() instanceof CrystalPanBlock
                 ? CrystalPanBlock.restore(input.getIntOr("pan_brine", 0)) : 0;
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
@@ -882,6 +885,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
+        if (casting != 0 && getBlockState().getBlock() instanceof ContinuousCasterBlock)
+            output.putLong("cast_bank", casting);
         if (brine != 0 && getBlockState().getBlock() instanceof CrystalPanBlock)
             output.putInt("pan_brine", brine);
         if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)

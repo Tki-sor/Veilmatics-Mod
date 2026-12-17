@@ -9,9 +9,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 
 import static io.github.tki_sor.veilmatics.client.LiquidMesh.solid;
@@ -32,53 +30,19 @@ final class LatheWorks {
         float start = Math.clamp(GearLatheBlock.start(s.recipe) * .01f, 0, end);
         s.phase = !s.active || WorkshopMotion.reduced() ? end
                 : start + (end - start) * s.time / PowerWindow.TICKS;
-        int rack = GearLatheBlock.rack(s.recipe);
-        int present = 1;
-        for (int i = 1; i < IndexingHeadBlock.size(rack); i++) {
-            if ((present & 1 << IndexingHeadBlock.parent(rack, i)) == 0) continue;
-            var at = s.blockPos.offset(IndexingHeadBlock.x(rack, i), 0, IndexingHeadBlock.z(rack, i));
-            if (!ChunkView.loaded(level, at)) continue;
-            var state = level.getBlockState(at);
-            if (state.getBlock() instanceof IndexingHeadBlock
-                    && state.getValue(IndexingHeadBlock.FACING) == IndexingHeadBlock.offset(rack, i).getOpposite())
-                present |= 1 << i;
-        }
-        s.band = present;
+        ToolRackMesh.seats(s, level, GearLatheBlock.rack(s.recipe), IndexingHeadBlock.class);
     }
 
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
-        double distance = s.blockPos.distToCenterSqr(camera.pos);
-        if (distance > 56 * 56) return;
-        int rack = GearLatheBlock.rack(s.recipe);
-        boolean near = distance < 26 * 26;
-        double dx = camera.pos.x - s.blockPos.getX() - .5;
-        double dy = camera.pos.y - s.blockPos.getY() - .5;
-        double dz = camera.pos.z - s.blockPos.getZ() - .5;
-        poses.pushPose();
-        poses.scale(.0625f, .0625f, .0625f);
-        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, v) -> {
-            int slots = IndexingHeadBlock.size(rack);
-            int loaded = GearLatheBlock.active(s.recipe);
-            for (int i = 0; i < slots; ++i) {
-                if ((s.band & 1 << i) == 0) continue;
-                int x = IndexingHeadBlock.x(rack, i), z = IndexingHeadBlock.z(rack, i);
-                Direction face = i == 0 ? s.facing : IndexingHeadBlock.offset(rack, i).getOpposite();
-                var view = SolidView.facing(dx - x, dy, dz - z, face.getStepX(), face.getStepZ());
-                var frame = pose.copy();
-                frame.translate(8 + 16 * x, 0, 8 + 16 * z);
-                frame.rotate(Axis.YP, (float) Math.toRadians(switch (face) {
-                    case SOUTH -> 180;
-                    case EAST -> -90;
-                    case WEST -> 90;
-                    default -> 0;
-                }));
-                frame.translate(-8, 0, -8);
-                if (i == 0) lamp(s, frame, v, view);
-                cutter(s, frame, v, view, i < loaded, near);
-                if (i < loaded) cut(s, frame, v, view, near);
-            }
-        });
-        poses.popPose();
+        ToolRackMesh.submit(s, poses, out, camera, GearLatheBlock.rack(s.recipe), LatheWorks::draw);
+    }
+
+    private static void draw(VesselRenderer.State s, PoseStack.Pose frame, VertexConsumer v, SolidView view,
+                             int i, boolean near) {
+        int loaded = GearLatheBlock.active(s.recipe);
+        if (i == 0) lamp(s, frame, v, view);
+        cutter(s, frame, v, view, i < loaded, near);
+        if (i < loaded) cut(s, frame, v, view, near);
     }
 
     private static void lamp(VesselRenderer.State s, PoseStack.Pose p, VertexConsumer v, SolidView view) {

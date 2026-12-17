@@ -183,5 +183,29 @@ public final class PowerLeadTest {
         test.setBlock(site.west(6), Blocks.AIR);
         test.assertValueEqual(SupplyAudit.measure(level, tap, wire).signal(), SupplyAudit.Signal.SPAN_INPUT,
                 "Find the missing wire behind a valid mast");
+
+        // A working span carries a boiler's output, not another accumulator's charge.
+        var bank = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, Direction.EAST);
+        var load = tap.east();
+        var source = tap.west(7);
+        test.setBlock(site.east(), bank);
+        test.setBlock(site.west(6), wire);
+        test.setBlock(site.west(7), bank.setValue(PowerAccumulatorBlock.CHARGE, 6));
+        test.assertValueEqual(PowerCableBlock.transfer(level, load, Direction.WEST, 1000, 2000, false),
+                0, "Do not quote another accumulator through an overhead span");
+        test.assertValueEqual(PowerCableBlock.transfer(level, load, Direction.WEST, 1000, 2000, true),
+                0, "Never drain one store to fill another through the mast");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 24_000,
+                "The remote bank retains its energy");
+        test.setBlock(site.west(7), boiler.setValue(SteamGeneratorBlock.CHARGE, 3));
+        test.assertValueEqual(PowerCableBlock.transfer(level, load, Direction.WEST, 1000, 2000, false),
+                1000, "A remote boiler can charge the local accumulator");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 12_000,
+                "Quoting a remote source is free");
+        test.assertValueEqual(PowerCableBlock.transfer(level, load, Direction.WEST, 1000, 2000, true),
+                1000, "A live charging path delivers the quoted joules");
+        int paid = io.github.tki_sor.veilmatics.simulation.SpanLoss.request(1000, 4, 0, false);
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 12_000 - paid,
+                "The boiler pays the cable loss once");
     }
 }

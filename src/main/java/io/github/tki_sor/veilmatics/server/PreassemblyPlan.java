@@ -36,6 +36,7 @@ final class PreassemblyPlan {
     /// another complete gantry or another preassembly head. Expand a grip
     /// before its arm; this pools the bearings and shafts across both jobs.
     static int rank(Item part) {
+        if (part == Items.HOPPER) return 13;
         if (part == STOCK_GRIP_ITEM.get()) return 12;
         if (part == PICKER_ARM_ITEM.get()) return 11;
         if (part == KITTING_RAIL_ITEM.get()) return 10;

@@ -121,6 +121,11 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof MagneticSeparatorBlock separator) {
             return batch(separator.ratedWatts(), net.minecraft.world.item.Items.REDSTONE, 1, MagneticSeparatorBlock.CYCLE);
         }
+        if (block instanceof ContinuousCasterBlock caster) {
+            // Dimension for the cold start; only a working adjacent foundry
+            // can bring the draw below this figure. Copper may also pass.
+            return power(Math.clamp(note.number(0), 1, ChillRollBlock.MAX) * caster.ratedWatts());
+        }
         if (block instanceof GearLatheBlock lathe) {
             int width = Math.clamp(note.number(0), 1, IndexingHeadBlock.MAX);
             return batch(width * lathe.ratedWatts(), ContentRegistry.STEEL_GEAR.get(),

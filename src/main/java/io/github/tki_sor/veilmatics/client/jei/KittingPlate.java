@@ -52,10 +52,14 @@ final class KittingPlate extends ProcessPlate {
                 default -> "standard";
             }, name);
             else if (bill.product() == Items.RAIL) name = label("steel", name);
+            else if (bill.product() == Items.HOPPER) name = label("formed", name);
+            else if (bill.product() == Items.CHEST_MINECART) name = label("running_gear", name);
             else if (bill.product() == Items.POWERED_RAIL) name = label("induction", name);
             else if (bill.product() == Items.DETECTOR_RAIL) name = label("circuit", name);
             else if (bill.product() == CELL_DOCK_ITEM.get()) name = label("coils", name);
-            else if (bill.product() == SHAFT_CLUTCH_ITEM.get() || bill.product() == SHAFT_ELBOW_ITEM.get())
+            else if (bill.product() == SURGE_TANK_ITEM.get()) name = label("shell", name);
+            else if (bill.product() == RIVER_PUMP_ITEM.get() || bill.product() == SHAFT_CLUTCH_ITEM.get()
+                    || bill.product() == SHAFT_ELBOW_ITEM.get())
                 name = label("gears", name);
             return new MachineRecipe(KITTING.recipeId(bill.page()), name,
                     bill.slots().stream().map(cell -> new Stack(LEFT, cell, cell.isEmpty() ? 0 : 1)).toList(),

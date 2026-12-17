@@ -22,6 +22,7 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,6 +60,7 @@ public final class DieTicketTest {
 
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
+    private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
 
     private DieTicketTest() {}
@@ -76,11 +78,12 @@ public final class DieTicketTest {
             registry.register(SAG, t -> supply(t, SAG));
             registry.register(COPY, DieTicketTest::copyStock);
             registry.register(TRACK, DieTicketTest::railway);
+            registry.register(CART, DieTicketTest::carriage);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -449,6 +452,52 @@ public final class DieTicketTest {
         return new Shop(bed, jig, head, power, store, out);
     }
 
+    private static void carriage(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var drum = t.getBlockEntity(shop.head(), DieDrumEntity.class);
+        var orders = List.of(new KitOrder(Items.HOPPER, 2), new KitOrder(Items.CHEST_MINECART, 2));
+        var store = shop.store();
+        store.setItem(0, new ItemStack(IRON_PLATE.get(), 8));
+        store.setItem(1, new ItemStack(STEEL_PLATE.get()));
+        store.setItem(2, new ItemStack(MACHINE_CASING.get(), 3));
+        store.setItem(3, new ItemStack(PRECISION_BEARING.get(), 4));
+        store.setItem(4, new ItemStack(SHAFT_ITEM.get(), 2));
+        store.setItem(5, new ItemStack(Items.BIRCH_PLANKS, 2));
+        store.setItem(6, new ItemStack(Items.MANGROVE_PLANKS, 2));
+        shop.energize(t);
+        drum.mount(level, new KitDocketItem.Bill(orders));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.DONE,
+                "Cut two hoppers and two chest minecarts")).thenExecute(() -> {
+            for (var order : orders)
+                t.assertValueEqual(shop.out().countItem(order.item()), order.target(), "Physical shipment");
+            t.assertTrue(store.isEmpty(), "No unbilled stock remains");
+            int remaining = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
+            t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - remaining,
+                    3 * JigTableEntity.WORK_J, "One hopper batch and two cart cycles");
+            var worker = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "freight"));
+            var box = new ItemStack(SITE_CASE.get());
+            var bag = worker.getInventory();
+            var slots = worker.inventoryMenu.slots.stream().filter(s -> s.container == bag
+                    && (s.getContainerSlot() == 0 || s.getContainerSlot() == 1)).toList();
+            for (int i = 0; i < shop.out().getContainerSize(); i++) {
+                if (!shop.out().getItem(i).is(Items.CHEST_MINECART)) continue;
+                var cart = shop.out().removeItemNoUpdate(i);
+                t.assertValueEqual(cart.getCount(), 1, "Each shipping slot holds a single cart");
+                bag.setItem(slots.getFirst().getContainerSlot(), cart);
+                t.assertTrue(SITE_CASE.get().overrideStackedOnOther(box, slots.getFirst(),
+                        ClickAction.SECONDARY, worker) && slots.getFirst().getItem().isEmpty(), "Pack a real cart");
+            }
+            t.assertValueEqual(SiteCaseItem.filled(box), 2, "Two carts in the parts case");
+            for (int i : List.of(0, 1)) {
+                t.assertTrue(SITE_CASE.get().overrideStackedOnOther(box, slots.get(i),
+                        ClickAction.SECONDARY, worker), "Unpack the next legal stack");
+                t.assertTrue(slots.get(i).getItem().is(Items.CHEST_MINECART) && slots.get(i).getItem().getCount() == 1
+                        && SiteCaseItem.filled(box) == 1 - i, "No cart lost, duplicated or merged");
+            }
+        }).thenSucceed();
+    }
+
     private static void railway(GameTestHelper t) {
         var level = t.getLevel();
         var shop = shop(t);
@@ -468,17 +517,22 @@ public final class DieTicketTest {
         var store = shop.store();
         store.setItem(0, new ItemStack(STEEL_PLATE.get(), 4));
         store.setItem(1, new ItemStack(Items.SPRUCE_PLANKS, 2));
-        store.setItem(2, new ItemStack(Items.RAIL, 6));
-        store.setItem(3, new ItemStack(COPPER_WIRE.get()));
-        store.setItem(4, new ItemStack(INDUCTION_SPECIMEN.get()));
-        store.setItem(5, new ItemStack(Items.REDSTONE, 2));
-        store.setItem(6, new ItemStack(CONTROL_CIRCUIT.get()));
+        // The finished lot itself supplies the two retrofit dies. Reach
+        // across the press to the outlet, with no staged vanilla rails.
+        var arm = shop.jig().above();
+        t.setBlock(arm, KitTrussBlock.frame(level, t.absolutePos(arm), KITTING_RAIL.get().defaultBlockState()));
+        t.setBlock(arm.east(), KitTrussBlock.frame(level, t.absolutePos(arm.east()), STOCK_GRIP.get().defaultBlockState()));
+        store.setItem(2, new ItemStack(COPPER_WIRE.get()));
+        store.setItem(3, new ItemStack(INDUCTION_SPECIMEN.get()));
+        store.setItem(4, new ItemStack(Items.REDSTONE, 2));
+        store.setItem(5, new ItemStack(CONTROL_CIRCUIT.get()));
         shop.energize(t);
         drum.mount(level, new KitDocketItem.Bill(orders));
         t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.DONE,
                 "Cycle rail, powered rail and detector dies")).thenExecute(() -> {
-            for (var order : orders)
-                t.assertValueEqual(shop.out().countItem(order.item()), order.target(), "Real shipment");
+            t.assertValueEqual(shop.out().countItem(Items.RAIL), 10, "Leave the other ten rails on the shelf");
+            t.assertValueEqual(shop.out().countItem(Items.POWERED_RAIL), 4, "Convert four rails for traction");
+            t.assertValueEqual(shop.out().countItem(Items.DETECTOR_RAIL), 2, "Fit two more rails with detectors");
             t.assertTrue(store.isEmpty(), "Only the three drawings' exact stock was consumed");
             int remaining = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
             t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - remaining,

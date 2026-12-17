@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.simulation;
 
 public final class HotBlastTest {
     public static void main(String[] args) {
+        launder();
         int n = 0;
         for (int height = 0; height <= 4; ++height) {
             for (int low = 0; low < 2; ++low) {
@@ -57,6 +58,37 @@ public final class HotBlastTest {
                 check(load.after(credit) >= 0 && load.after(credit) <= HotBlast.MAX_CREDIT);
                 if (load.alloy()) check(load.after(credit) == credit && load.coal(credit) == Math.ceilDiv(load.size(), 4));
                 else check(load.after(credit) + load.heat() == credit + load.coal(credit) * furnace.castsPerFuel());
+            }
+        }
+    }
+
+    /// Vary roll count, thermal credit, and steel/copper alternation independently.
+    private static void launder() {
+        long time = 1L << 33;
+        int available = CastingRun.INTAKE;
+        long full = CastingRun.receive(0, time, available + 8);
+        check(CastingRun.warm(full, time) == available);
+        check(CastingRun.warm(full, time + 99) == available);
+        check(CastingRun.warm(full, time + 100) == available - 1);
+        check(CastingRun.warm(full, time + 1_600) == 0);
+        for (int i = 1; i <= 4; ++i) for (int h = 0; h <= i; ++h) {
+            for (int material = 1; material <= 3; ++material) for (int c = 0; c < 4; ++c) {
+                var run = new CastingRun(material, i, h, c);
+                check(run.watts() <= 8_000 && run.joules() * 20 == run.watts() * run.ticks());
+                check(run.water() == i * (material == CastingRun.STEEL ? 250 : 125));
+                long state = CastingRun.latch(CastingRun.receive(c, time, h), i);
+                check(CastingRun.latched(state) == i && CastingRun.warm(state, time) == h);
+                // Another hot ingot during the stroke must not widen an already paid pour.
+                state = CastingRun.receive(state, time + 1, 1);
+                check(CastingRun.latched(state) == i);
+                var done = run.settle(state, time + 2);
+                check(CastingRun.latched(done) == 0 && CastingRun.warm(done, time + 2) == 1);
+                check(CastingRun.fuelLeft(done) == c + run.fuel() * 4
+                        - (material == CastingRun.STEEL ? i : 0));
+                int program = run.program(0xaf4, run.joules() / 2, false, c);
+                check(CastingRun.count(program) == i && CastingRun.rack(program) == 0xaf4
+                        && CastingRun.material(program) == material && CastingRun.start(program) == 50
+                        && CastingRun.warmCount(program) == h && CastingRun.paidCarbon(program) == c);
             }
         }
     }

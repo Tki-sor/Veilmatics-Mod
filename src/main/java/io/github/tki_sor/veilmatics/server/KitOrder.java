@@ -96,22 +96,26 @@ public record KitOrder(Item item, int target) {
             GEAR_LATHE_ITEM, INDEXING_HEAD_ITEM, TIMBER_MILL_ITEM, PULP_SCREEN_ITEM,
             OPTICAL_POLISHER_ITEM, LENS_BLANK, FREIGHT_DISPATCHER_ITEM, CRYSTAL_PAN_ITEM, BUCKET_DOCK_ITEM, CAPACITOR_BANK_ITEM,
             RESTOCK_GAUGE_ITEM, WAYSIDE_LOADER_ITEM,
-            () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL);
+            () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL,
+            CONTINUOUS_CASTER_ITEM, CHILL_ROLL_ITEM, CARBON_HEAD_ITEM,
+            () -> Items.HOPPER, () -> Items.CHEST_MINECART);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to
     /// draw from nearby bins. Do not offer the entire vanilla recipe book.
-    private static final Map<Identifier, Identifier> RAILS = Map.of(
+    private static final Map<Identifier, Identifier> SHOP_DRAWINGS = Map.of(
             Identifier.withDefaultNamespace("rail"), drawing("rails_from_steel"),
             Identifier.withDefaultNamespace("powered_rail"), drawing("powered_rails_from_induction"),
-            Identifier.withDefaultNamespace("detector_rail"), drawing("detector_rails_from_circuit"));
+            Identifier.withDefaultNamespace("detector_rail"), drawing("detector_rails_from_circuit"),
+            Identifier.withDefaultNamespace("hopper"), drawing("hoppers_from_casing"),
+            Identifier.withDefaultNamespace("chest_minecart"), drawing("chest_minecart_from_bearings"));
 
     private static Identifier drawing(String name) {
         return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);
     }
 
     static Identifier standard(Identifier product) {
-        return RAILS.getOrDefault(product, product);
+        return SHOP_DRAWINGS.getOrDefault(product, product);
     }
 
     public static boolean workshopItem(Item item) {
@@ -119,10 +123,9 @@ public record KitOrder(Item item, int target) {
     }
 
     static Identifier productOf(Identifier standard) {
-        for (var entry : RAILS.entrySet()) if (entry.getValue().equals(standard)) return entry.getKey();
+        for (var entry : SHOP_DRAWINGS.entrySet()) if (entry.getValue().equals(standard)) return entry.getKey();
         return standard;
     }
-
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();

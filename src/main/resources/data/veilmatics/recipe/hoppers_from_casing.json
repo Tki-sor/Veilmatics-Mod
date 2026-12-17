@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:machine_casing",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "I I",
+    "ICI",
+    " S "
+  ],
+  "result": {
+    "id": "minecraft:hopper",
+    "count": 2
+  }
+}

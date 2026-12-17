@@ -81,6 +81,27 @@ public final class StockCarouselEntity extends BlockEntity {
                 && head.getBlockState().getValue(DemandFeederBlock.FACING) == nose;
     }
 
+    /// A flattened offer keeps each slot's owner. A local reserve on the
+    /// first shelf must not hide the same part on another shelf.
+    private static final class Shelves extends CompoundContainer {
+        private final Container first;
+        private final Container second;
+
+        private Shelves(Container first, Container second) {
+            super(first, second);
+            this.first = first;
+            this.second = second;
+        }
+    }
+
+    static Container owner(Container offer, int slot) {
+        while (offer instanceof Shelves shelves) {
+            if (slot >= shelves.first.getContainerSize()) return shelves.second;
+            offer = shelves.first;
+        }
+        return offer;
+    }
+
     /// The consumer ranks available stock in one pass. Flatten up to three
     /// loaded, unlocked stores for the quote only. Removal is always against
     /// the actual bay, so that its own comparator remains authoritative.
@@ -93,7 +114,7 @@ public final class StockCarouselEntity extends BlockEntity {
             var bay = FreightBay.find(server, bay(index));
             if (bay == null) continue;
             stores[index] = bay;
-            combined = combined == null ? bay : new CompoundContainer(combined, bay);
+            combined = combined == null ? bay : new Shelves(combined, bay);
         }
         if (combined == null) {
             stage = Stage.EMPTY;
@@ -119,8 +140,6 @@ public final class StockCarouselEntity extends BlockEntity {
         if (source == null || slot < 0 || slot >= source.getContainerSize()) return OBSTRUCTED;
         var pos = bay(index);
         var part = source.getItem(slot);
-        if (choice.callTarget() != null && RestockCall.installed(server, choice.callTarget())
-                && RestockCall.surplus(server, source, choice.sample()) == 0) return Pull.READY;
         if (!PickerRoute.matches(part, choice.sample()) || !ComparatorOutput.canSetItem(server, pos, source, slot)
                 || !belt.receivePick(server, head.getBlockPos(), nose, part.copyWithCount(1), false))
             return Pull.stopped(Phase.CLOSED);

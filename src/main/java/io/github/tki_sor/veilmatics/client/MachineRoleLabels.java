@@ -159,6 +159,15 @@ public final class MachineRoleLabels {
             var item = io.github.tki_sor.veilmatics.server.CrystalPanBlock.product(program);
             if (item != null) return item.getDefaultInstance().getHoverName();
         }
+        if (machine == PortStencil.CASTER) {
+            int metal = program & 3;
+            if (role == Role.FEED) return Component.translatable(metal == 2
+                    ? "item.minecraft.copper_ingot" : metal == 0
+                    ? "status.veilmatics.continuous_caster.feed" : "item.minecraft.iron_ingot");
+            if (role == Role.FUEL) return ForgingBench.line("kiln.coal");
+            if (role == Role.PRODUCT) return io.github.tki_sor.veilmatics.server.ContinuousCasterBlock
+                    .plate(metal == 0 && (program & 0x4000) != 0 ? 3 : metal).getDefaultInstance().getHoverName();
+        }
         if (machine == PortStencil.LATHE) {
             if (role == Role.FEED) return Component.translatable("item.veilmatics.steel_plate");
             if (role == Role.PRODUCT) return Component.translatable("item.veilmatics.steel_gear");

@@ -155,6 +155,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "power_grid/capacitor" -> "capacitor_storage";
             case "warehousing/wayside_loader" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
+            case "casting/steel", "casting/iron", "casting/copper" -> "casting";
             case "gearwork/steel" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
             case "carbonization/heat", "carbonization/fuel" -> "thermal_recovery";

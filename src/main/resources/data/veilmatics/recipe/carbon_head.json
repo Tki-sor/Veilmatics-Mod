@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "G": "veilmatics:steel_gear",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CGC",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:carbon_head",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/chill_roll"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/chill_roll",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/chill_roll",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/chill_roll",
+      "y": 270
+    }
+  }
+}

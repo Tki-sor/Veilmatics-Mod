@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "SAC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:chill_roll",
+    "count": 1
+  }
+}

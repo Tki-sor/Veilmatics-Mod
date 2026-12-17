@@ -412,6 +412,12 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof WireMillBlock || state.getBlock() instanceof GearLatheBlock)
                 data.set(PROGRAM, buffer == null ? 0 : buffer.recipe());
+            if (state.getBlock() instanceof ContinuousCasterBlock) {
+                int code = buffer == null ? 0 : buffer.recipe();
+                int rack = io.github.tki_sor.veilmatics.simulation.CastingRun.rack(code);
+                data.set(PROGRAM, (code & 0x7ff) | ChillRollBlock.size(rack) << 11
+                        | (ContinuousCasterBlock.carbon(level, site) ? 0x4000 : 0));
+            }
             // Leave the low recipe bits intact for the material labels.
             // Only the kiln renderer needs the intervening path bits.
             if (state.getBlock() instanceof GlassKilnBlock)

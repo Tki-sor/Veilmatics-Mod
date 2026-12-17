@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/continuous_caster"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/continuous_caster",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/continuous_caster",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/continuous_caster",
+      "y": 270
+    }
+  }
+}

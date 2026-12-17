@@ -107,6 +107,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new HoistSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.MAGNET)
             return List.of(new MagnetSnapshot(menu.waterMb(), menu.faultPort()));
+        if (menu.machine() == PortStencil.CASTER)
+            return List.of(new CastingSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.LATHE)
             return List.of(new LatheSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.SAWMILL)
@@ -240,6 +242,17 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.MINING.recipeId("magnet"), page -> {
                 if (page instanceof MagnetPlate drum) drum.inspect(water, fault);
+            });
+        }
+    }
+
+    private record CastingSnapshot(int setting) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            int metal = setting & 3;
+            if (metal == 0 && (setting & 0x4000) != 0) metal = 3;
+            MachineBook.open(Machine.CASTING.recipeId(CastingPlate.page(metal)), page -> {
+                if (page instanceof CastingPlate caster)
+                    caster.inspect(Math.clamp(setting >>> 11 & 7, 1, 4), setting >>> 6 & 7);
             });
         }
     }

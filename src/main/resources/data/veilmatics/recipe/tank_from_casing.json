@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "M": "veilmatics:machine_casing",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "PGP",
+    "GMG",
+    "CGC"
+  ],
+  "result": {
+    "id": "veilmatics:surge_tank",
+    "count": 2
+  }
+}

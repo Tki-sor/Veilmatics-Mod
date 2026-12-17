@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "G": "veilmatics:steel_gear",
+    "M": "veilmatics:electric_motor",
+    "E": "minecraft:glass",
+    "S": "veilmatics:steel_plate",
+    "W": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "PGP",
+    "GME",
+    "SWS"
+  ],
+  "result": {
+    "id": "veilmatics:continuous_caster",
+    "count": 1
+  }
+}

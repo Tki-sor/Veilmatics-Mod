@@ -155,7 +155,7 @@ public final class SiteCaseItem extends Item {
     }
 
     /// Right-click in the player's pack can load a spare component without
-    /// opening a menu, or return one row to an empty slot. Never touch output
+    /// opening a menu, or empty up to one legal stack. Never touch output
     /// slots, other people's stores, or a container with filtered slots.
     @Override public boolean overrideStackedOnOther(ItemStack box, Slot slot, ClickAction action, Player player) {
         if (action != ClickAction.SECONDARY || player.isSpectator() || !player.isAlive()
@@ -171,9 +171,12 @@ public final class SiteCaseItem extends Item {
         var parts = rows(box);
         if (parts.isEmpty()) return false;
         var row = parts.getFirst();
-        var item = new ItemStack(row.item(), row.target());
-        if (!slot.mayPlace(item) || slot.getMaxStackSize(item) < item.getCount()) return false;
-        adjust(box, row.item(), -row.target());
+        var item = new ItemStack(row.item());
+        int amount = Math.min(row.target(), Math.min(item.getMaxStackSize(), slot.getMaxStackSize(item)));
+        if (amount <= 0) return false;
+        item.setCount(amount);
+        if (!slot.mayPlace(item)) return false;
+        adjust(box, row.item(), -amount);
         slot.setByPlayer(item, ItemStack.EMPTY);
         return true;
     }

@@ -87,6 +87,7 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
+            case "chill_roll", "carbon_head" -> "continuous_caster";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "winding_head" -> "wire_mill";
@@ -145,6 +146,7 @@ final class ResearchScene {
             case "capacitor_bank" -> new Layout(29, 30, 2, 2, 2, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
+            case "continuous_caster", "chill_roll", "carbon_head" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
@@ -174,6 +176,7 @@ final class ResearchScene {
             default -> new Layout(-34, 30, 1, 1, 1);
         };
         stand = switch (exhibit) {
+            case "continuous_caster" -> new BenchStand(2, 2, -.78);
             case "gear_lathe" -> new BenchStand(2, 2, -.5);
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> new BenchStand(2, 1, -.92);
@@ -319,6 +322,13 @@ final class ResearchScene {
             case "electric_motor", "mechanical_press", "steam_engine" ->
                     DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
             case "river_pump" -> DrivePreview.pumping(canvas, tick);
+            case "continuous_caster" -> {
+                var roll = ContentRegistry.CHILL_ROLL.get().defaultBlockState();
+                canvas.block(roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST), .5, -.28, .5, 1);
+                canvas.block(roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), .5, -.28, -.5, 1);
+                canvas.block(ContentRegistry.CARBON_HEAD.get().defaultBlockState(), -.5, .72, .5, 1);
+                machine(canvas, ContentRegistry.CONTINUOUS_CASTER.get().defaultBlockState(), -.5f, -.28f, .5f, tick);
+            }
             case "gear_lathe" -> {
                 var head = ContentRegistry.INDEXING_HEAD.get().defaultBlockState();
                 var side = head.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
@@ -584,6 +594,15 @@ final class ResearchScene {
                 s.ejecting = turn >= cycle - 10;
                 s.time = turn % 10;
                 CoppiceWorks.submit(s, poses, out, camera);
+            }
+            case "continuous_caster" -> {
+                var pour = new io.github.tki_sor.veilmatics.simulation.CastingRun(3, 3, 0, 0);
+                // One roll east of the ladle, the next bends north.
+                s.recipe = pour.program(0x52, 0, false, 0);
+                s.band = 7;
+                s.phase = tick % pour.ticks() / pour.ticks();
+                s.ejecting = s.phase >= .9f;
+                CasterWorks.submit(s, poses, out, camera);
             }
             case "gear_lathe" -> {
                 int cycle = io.github.tki_sor.veilmatics.server.GearLatheBlock.CYCLE;

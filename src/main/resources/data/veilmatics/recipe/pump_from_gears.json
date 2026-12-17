@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "veilmatics:etched_crystal",
+    "C": "veilmatics:copper_strip",
+    "G": "veilmatics:steel_gear",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:fluid_pipe",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    "ECE",
+    "GSG",
+    "PMP"
+  ],
+  "result": {
+    "id": "veilmatics:river_pump",
+    "count": 2
+  }
+}

@@ -37,7 +37,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof AnnealingRollBlock
-                || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof IndexingHeadBlock
+                || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock || b instanceof CarbonHeadBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
@@ -228,6 +228,11 @@ final class FactoryModules implements ModuleRule {
                     ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
         }
         if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock) return WetBlueprint.rolls(source);
+        if (b instanceof ContinuousCasterBlock) {
+            int rack = ChillRollBlock.rack(source.level(), source.pos(), source::inside);
+            boolean cap = source.inside(source.pos().above()) && ContinuousCasterBlock.carbon(source.level(), source.pos());
+            return Note.of(ChillRollBlock.size(rack), cap ? 1 : 0);
+        }
         if (b instanceof GearLatheBlock) {
             int rack = IndexingHeadBlock.rack(source.level(), source.pos(), source::inside);
             return Note.of(IndexingHeadBlock.size(rack));
