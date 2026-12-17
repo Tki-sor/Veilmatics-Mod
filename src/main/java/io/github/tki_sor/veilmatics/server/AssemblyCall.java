@@ -63,7 +63,7 @@ final class AssemblyCall {
         if (jig == null || level.hasNeighborSignal(jig.getBlockPos())) return Pull.IDLE;
         var die = bed.intake(level);
         boolean queued = die == null || die.cycles() == 0;
-        var jobs = queued ? pending(level, jig) : List.of(die.die().product());
+        var jobs = queued ? pending(level, jig) : List.of(new KitOrder(die.die().product(), 1));
         if (jobs.isEmpty() || !queued && jig.stalled(level)) return Pull.IDLE;
         var ports = MachinePorts.resolve(level, origin, bed.getBlockState());
         var reach = bed.track(level, level.getBlockState(owner));
@@ -97,11 +97,12 @@ final class AssemblyCall {
             }
         }
         Pull fallback = Pull.IDLE;
-        for (var product : jobs) {
-            var preferred = jig.drawing(level, product);
+        for (var job : jobs) {
+            var product = job.item();
+            var preferred = job.tool() == 0 ? jig.drawing(level, product) : DieMark.resolve(level, job);
             if (preferred == null) continue;
             var due = AssemblyCosts.quote(level, preferred, stock, shelf, tooling);
-            if (queued && (due == null || due.count() != 0)) {
+            if (queued && job.tool() == 0 && (due == null || due.count() != 0)) {
                 for (var alternative : jig.alternatives(level, product)) {
                     var price = AssemblyCosts.quote(level, alternative, stock, shelf, tooling);
                     if (price != null && price.betterThan(due)) due = price;
@@ -138,8 +139,8 @@ final class AssemblyCall {
     /// A stock drum deliberately leaves the table blank when no complete
     /// kit is available. Read that dry call without turning the drum or
     /// signing its ticket. Conflicting controllers cannot share a request.
-    private static List<Item> pending(ServerLevel level, JigTableEntity table) {
-        List<Item> orders = List.of();
+    private static List<KitOrder> pending(ServerLevel level, JigTableEntity table) {
+        List<KitOrder> orders = List.of();
         for (var direction : KitTrussBlock.SIDES) {
             var pos = table.getBlockPos().relative(direction);
             if (!(TransportBlockEntity.present(level, pos) instanceof DieDrumEntity drum)) continue;

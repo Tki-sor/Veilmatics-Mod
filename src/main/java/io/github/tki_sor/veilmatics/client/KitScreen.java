@@ -353,6 +353,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             int i = Math.floorMod(selected + hover - 2, bill.size());
             var target = bill.get(i);
             var name = target.item().getDefaultInstance().getHoverName();
+            if (target.tool() != 0) name = Component.translatable(KIT + "dieProduct", name, KitOrder.drawingLabel(target.tool()));
             var title = Component.translatable(KIT + "line", i + 1, bill.size(), name);
             var supply = Component.translatable(KIT + "stock", target.target(), target.count(pack));
             Component tap = Component.translatable(KIT + (hover != 2 ? "turn" : need == 0 ? "complete" : "tap"),

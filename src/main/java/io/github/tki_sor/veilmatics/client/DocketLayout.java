@@ -13,14 +13,28 @@ import net.minecraft.world.item.Item;
 final class DocketLayout {
     private static final int HISTORY = 24;
     private final LinkedHashMap<Integer, Integer> lines = new LinkedHashMap<>();
-    private record State(LinkedHashMap<Integer, Integer> lines, int selected) {}
+    private final Map<Integer, Integer> tools = new LinkedHashMap<>();
+    private record State(LinkedHashMap<Integer, Integer> lines, Map<Integer, Integer> tools, int selected) {}
     private final ArrayDeque<State> undo = new ArrayDeque<>();
     private int selected;
     private boolean typing;
 
     DocketLayout(List<KitOrder> source) {
-        for (var row : source) lines.put(row.catalogIndex(), row.target());
+        for (var row : source) {
+            lines.put(row.catalogIndex(), row.target());
+            if (row.tool() != 0) tools.put(row.catalogIndex(), row.tool());
+        }
         if (!lines.isEmpty()) selected = lines.firstEntry().getKey();
+    }
+
+    int tool(int id) { return tools.getOrDefault(id, 0); }
+
+    void stamp(int id, int code) {
+        if (!lines.containsKey(id) || code == tool(id)) return;
+        checkpoint();
+        if (code == 0) tools.remove(id);
+        else tools.put(id, code);
+        select(id);
     }
 
     int quantity(int id) { return lines.getOrDefault(id, 0); }
@@ -48,7 +62,7 @@ final class DocketLayout {
 
     private void checkpoint() {
         if (undo.size() == HISTORY) undo.removeFirst();
-        undo.addLast(new State(new LinkedHashMap<>(lines), selected));
+        undo.addLast(new State(new LinkedHashMap<>(lines), Map.copyOf(tools), selected));
     }
 
     boolean fits(List<KitOrder> bill) {
@@ -86,6 +100,8 @@ final class DocketLayout {
         var last = undo.removeLast();
         lines.clear();
         lines.putAll(last.lines());
+        tools.clear();
+        tools.putAll(last.tools());
         select(last.selected());
     }
 
@@ -93,6 +109,7 @@ final class DocketLayout {
         if (lines.isEmpty()) return;
         checkpoint();
         lines.clear();
+        tools.clear();
         typing = false;
     }
 
@@ -114,13 +131,16 @@ final class DocketLayout {
     private void set(int value) {
         if (value == quantity(selected) || (value > 0 && full(selected))) return;
         if (!typing) checkpoint(); // a sequence of typed digits is a single undo
-        if (value == 0) lines.remove(selected);
-        else lines.put(selected, value);
+        if (value == 0) {
+            lines.remove(selected);
+            tools.remove(selected);
+        } else lines.put(selected, value);
     }
 
     List<KitOrder> seal() {
         Map<Item, Integer> needs = new LinkedHashMap<>();
         lines.forEach((id, count) -> needs.put(KitOrder.catalog(id), count));
-        return KitOrder.forEquipment(needs);
+        return KitOrder.forEquipment(needs).stream()
+                .map(row -> new KitOrder(row.item(), row.target(), tool(row.catalogIndex()))).toList();
     }
 }

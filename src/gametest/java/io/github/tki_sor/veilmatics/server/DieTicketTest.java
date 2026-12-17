@@ -64,6 +64,7 @@ public final class DieTicketTest {
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
     private static final Identifier EXTRA = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_extra_delivery");
+    private static final Identifier SIGN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_signed_tooling");
     private static final Identifier WOOD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_timber_stock");
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
@@ -86,11 +87,12 @@ public final class DieTicketTest {
             registry.register(CART, DieTicketTest::carriage);
             registry.register(WOOD, DieTicketTest::timber);
             registry.register(EXTRA, DieTicketTest::extra);
+            registry.register(SIGN, DieTicketTest::drawings);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -457,6 +459,71 @@ public final class DieTicketTest {
         var store = t.getBlockEntity(bed.west(), BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
         return new Shop(bed, jig, head, power, store, out);
+    }
+
+    private static KitOrder named(Item item, int target, String key) {
+        var drawing = DieMark.forItem(item).stream().filter(mark -> mark.recipe().getPath().equals(key))
+                .findFirst().orElseThrow();
+        return new KitOrder(item, target, drawing.code());
+    }
+
+    /// A two-die ticket lives on the paper, not on the machine. Wire and
+    /// plate are the only inputs to be used even though both ordinary bills
+    /// can also be met, including after saving between the two shipments.
+    private static void drawings(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var cable = named(POWER_CABLE_ITEM.get(), 16, "cable_from_wire");
+        var axles = named(SHAFT_ITEM.get(), 8, "shaft_from_plates");
+        var standard = named(POWER_CABLE_ITEM.get(), 8, "power_cable");
+        var bill = new KitDocketItem.Bill(List.of(cable, axles));
+        var ticket = KitDocketItem.issue(bill);
+        t.assertTrue(bill.equals(ticket.get(EQUIPMENT_BILL.get())), "Paper identifies both cuts");
+        var max = axles.resize(KitOrder.AMOUNT);
+        t.assertTrue(max.equals(KitOrder.parse(max.button())), "Full range survives signed cuts");
+        t.assertTrue(KitOrder.parse(0x6ff00001) == null && KitOrder.parse(0x60000001) == null,
+                "Unknown and missing tooling are not interpreted as products");
+        var part = PickSheet.find(level, cable, 1);
+        t.assertTrue(part != null && part.result() == 16 && part.plan()[0].test(new ItemStack(COPPER_WIRE.get())),
+                "Picking reads the same copper wire as the drawing");
+        var plain = PickSheet.find(level, standard, 1);
+        t.assertTrue(plain != null && plain.result() == 8 && plain.plan()[0].test(new ItemStack(Items.COPPER_INGOT)),
+                "An explicit standard die remains distinct from the station setting");
+        t.assertTrue(bill.page(0).stock().rows().stream().allMatch(row -> row.tool() == 0),
+                "The shipping case only contains finished goods");
+
+        shop.store().setItem(0, new ItemStack(IRON_PLATE.get(), 3));
+        shop.store().setItem(1, new ItemStack(Items.COPPER_INGOT, 8));
+        shop.store().setItem(2, new ItemStack(COPPER_WIRE.get(), 4));
+        shop.store().setItem(3, new ItemStack(Items.IRON_INGOT, 4));
+        shop.energize(t);
+        var head = t.getBlockEntity(shop.head(), DieDrumEntity.class);
+        head.mount(level, bill);
+        t.startSequence().thenWaitUntil(() -> t.assertValueEqual(head.line(), 1, "First signed batch"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(shop.out().countItem(cable.item()), 16, "Full wire batch");
+                    t.assertValueEqual(shop.store().countItem(COPPER_WIRE.get()), 0, "Selected copper wire");
+                    reload(t, shop.head(), false, false);
+                })
+                .thenWaitUntil(() -> t.assertTrue(t.getBlockEntity(shop.head(), DieDrumEntity.class).phase()
+                        == DieDrumEntity.Phase.DONE, "Read the second die after reload"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(shop.out().countItem(axles.item()), 8, "Eight plate-cut shafts");
+                    t.assertValueEqual(shop.store().countItem(IRON_PLATE.get()), 0, "Exactly three plates");
+                    t.assertValueEqual(shop.store().countItem(Items.IRON_INGOT), 4, "Raw iron untouched");
+                    t.assertValueEqual(shop.store().countItem(Items.COPPER_INGOT), 7, "Copper for the shafts only");
+                    var table = t.getBlockEntity(shop.jig(), JigTableEntity.class);
+                    var stamp = KitDocketItem.issue(new KitDocketItem.Bill(List.of(
+                            named(SHAFT_ITEM.get(), 4, "shaft"))));
+                    table.setSample(level, stamp, true);
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(shop.out().countItem(axles.item()), 12, "Standard die restored"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(shop.store().countItem(Items.IRON_INGOT), 2, "Only the new hand-signed delivery");
+                    int left = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                            3 * JigTableEntity.WORK_J, "Two industrial strokes and one ordinary stroke");
+                }).thenSucceed();
     }
 
     /// A replacement delivery must not require emptying the recipient's

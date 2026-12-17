@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -16,7 +17,25 @@ import org.jspecify.annotations.Nullable;
 /// A work ticket is a requested number of finished goods, not a grant
 /// of materials. The server supplies the item, reads the player's current
 /// inventory and resolves the active recipe independently at every press.
-public record KitOrder(Item item, int target) {
+public record KitOrder(Item item, int target, int tool) {
+    public KitOrder(Item item, int target) { this(item, target, 0); }
+
+    public KitOrder {
+        if (tool != 0 && !DieMark.valid(item, tool))
+            throw new IllegalArgumentException("Unknown drawing for this product");
+    }
+
+    public boolean hasDrawings() { return !DieMark.forItem(item).isEmpty(); }
+
+    public static Component drawingLabel(int tool) {
+        return Component.translatable("screen.veilmatics.kit.die." + DieMark.label(tool));
+    }
+
+    public KitOrder resize(int quantity) { return new KitOrder(item, quantity, tool); }
+
+    // A named drawing already identifies a single product. Use the spare
+    // 0x6 range rather than taking bits away from large order quantities.
+    private static final int MARKED = 0x60000000;
     private static final int TOKEN = 0x4B000000;
     public static final int AMOUNT = (1 << 20) - 1;
     // Keep all twelve original 0x4B ticket codes unchanged; the unused
@@ -98,7 +117,7 @@ public record KitOrder(Item item, int target) {
             RESTOCK_GAUGE_ITEM, WAYSIDE_LOADER_ITEM,
             () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL,
             CONTINUOUS_CASTER_ITEM, CHILL_ROLL_ITEM, CARBON_HEAD_ITEM,
-            () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM);
+            () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM, SURPLUS_COIL_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to
@@ -172,12 +191,14 @@ public record KitOrder(Item item, int target) {
     public int button() {
         int id = catalogIndex();
         if (target <= 0 || target > AMOUNT || id < 0) return -1;
+        if (tool != 0) return MARKED | tool << 20 | target;
         int tag = id < ORIGINAL ? TOKEN | (id << 20) : EXTENDED | ((id - ORIGINAL) << 20);
         return tag | target;
     }
 
     static @Nullable KitOrder parse(int packet) {
         int id;
+        if ((packet & 0xF0000000) == MARKED) return DieMark.decode(packet >>> 20 & 255, packet & AMOUNT);
         if ((packet & 0xFF000000) == TOKEN) {
             id = packet >>> 20 & 15;
             if (id >= ORIGINAL) return null;

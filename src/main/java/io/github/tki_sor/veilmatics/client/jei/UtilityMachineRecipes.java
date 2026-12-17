@@ -122,7 +122,12 @@ final class UtilityMachineRecipes {
                         List.of(stack(REAR, cell, 1)), List.of(stack(TOP, etched, 1)),
                         List.of(stack(FRONT, fullCell, 1)),
                         new ProcessStats(Power.GRID_IN, MoonCycle.resonanceJ(), MoonCycle.resonanceTicks(true), 0),
-                        text("resonance.tuned_drive", MoonCycle.RESONANCE_STEPS))
+                        text("resonance.tuned_drive", MoonCycle.RESONANCE_STEPS)),
+                card(Machine.RESONANCE, "surplus_cell", "resonance.surplus",
+                        List.of(stack(REAR, cell, 1)), List.of(stack(LEFT, ContentRegistry.SURPLUS_COIL_ITEM.get(), 1)),
+                        List.of(stack(FRONT, fullCell, 1)),
+                        new ProcessStats(Power.GRID_IN, MoonCycle.resonanceJ(), MoonCycle.resonanceTicks(true), 0),
+                        text("surplus.seat"), text("surplus.priority"))
         );
     }
 

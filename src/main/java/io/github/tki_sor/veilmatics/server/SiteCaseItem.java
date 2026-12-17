@@ -39,18 +39,25 @@ public final class SiteCaseItem extends Item {
 
     public record Contents(KitDocketItem.Bill stock) implements TooltipComponent {
         public Contents {
-            if (stock.total() > LIMIT) throw new IllegalArgumentException("Parts tray exceeds its carrying limit");
+            // A case describes its physical contents, not their production history.
+            if (!valid(stock)) throw new IllegalArgumentException("Invalid parts tray");
+        }
+
+        private static boolean valid(KitDocketItem.Bill stock) {
+            if (stock.total() > LIMIT) return false;
+            for (var row : stock.rows()) if (row.tool() != 0) return false;
+            return true;
         }
 
         public int size() { return stock.total(); }
 
         private static Contents network(KitDocketItem.Bill bill) {
-            if (bill.total() > LIMIT) throw new DecoderException("Oversize site case");
+            if (!valid(bill)) throw new DecoderException("Invalid site case");
             return new Contents(bill);
         }
 
         public static final Codec<Contents> CODEC = KitDocketItem.Bill.CODEC.comapFlatMap(
-                bill -> bill.total() > LIMIT ? DataResult.error(() -> "Oversize site case")
+                bill -> !valid(bill) ? DataResult.error(() -> "Invalid site case")
                         : DataResult.success(new Contents(bill)), Contents::stock);
         public static final StreamCodec<ByteBuf, Contents> STREAM =
                 KitDocketItem.Bill.STREAM.map(Contents::network, Contents::stock);
@@ -210,7 +217,7 @@ public final class SiteCaseItem extends Item {
     /// swap a held tool or infer the count from an untrusted client stack.
     private static void supply(ServerPlayer worker, int token) {
         var stock = KitOrder.parse(token);
-        if (stock == null || !worker.getMainHandItem().isEmpty() || worker.hasInfiniteMaterials()
+        if (stock == null || stock.tool() != 0 || !worker.getMainHandItem().isEmpty() || worker.hasInfiniteMaterials()
                 || !worker.mayBuild() || stock.target() > LIMIT
                 || stock.target() > stock.item().getDefaultInstance().getMaxStackSize()) return;
         var inventory = worker.getInventory();

@@ -105,17 +105,17 @@ record StockSchedule(Direction side, Container bay) {
     /// A supplier of one component can still help the second workshop
     /// order when the first is waiting on a different mine or material.
     /// This does not authorize a swap: only the drum may select a die.
-    List<Item> requests(ServerLevel server, KitDocketItem.Bill bill, int cursor, @Nullable ReturnLoop loop) {
+    List<KitOrder> requests(ServerLevel server, KitDocketItem.Bill bill, int cursor, @Nullable ReturnLoop loop) {
         var rows = bill.rows();
         int mask = survey(rows, new int[rows.size()]);
-        var open = new ArrayList<Item>(rows.size());
+        var open = new ArrayList<KitOrder>(rows.size());
         for (int k = 0; k < rows.size(); k++) {
             int i = (cursor + k) % rows.size();
             if ((mask & 1 << i) != 0) continue;
             var part = rows.get(i).item();
             if (loop != null && loop.returning(part)) continue;
             if (Manufacturing.missing(server, part) == null && FreightBay.capacity(bay, part.getDefaultInstance()) > 0)
-                open.add(part);
+                open.add(rows.get(i));
         }
         return open;
     }
@@ -142,8 +142,9 @@ record StockSchedule(Direction side, Container bay) {
             else if (loop != null && loop.returning(item)) reason = Phase.RETURNING;
             else if (Manufacturing.missing(server, item) != null) reason = Phase.RESEARCH;
             else {
-                var pattern = table.drawing(server, item);
-                boolean leftovers = table.product() == item && table.slide() > 0;
+                var pattern = line.tool() == 0 ? table.drawing(server, item) : DieMark.resolve(server, line);
+                boolean leftovers = table.product() == item && table.slide() > 0
+                        && (line.tool() == 0 || pattern != null && table.holds(pattern));
                 if (pattern == null) reason = Phase.UNSUPPORTED;
                 else {
                     JigPattern change = null;
@@ -151,7 +152,7 @@ record StockSchedule(Direction side, Container bay) {
                     if (gap != null) {
                         // Only a standing stock order may select another die.
                         // A belt-fed or manually stocked bed has no survey.
-                        if (gap.phase() == Phase.DRY || gap.phase() == Phase.SHELF) {
+                        if (line.tool() == 0 && (gap.phase() == Phase.DRY || gap.phase() == Phase.SHELF)) {
                             for (var candidate : table.alternatives(server, item)) {
                                 var other = stocked.missing(candidate);
                                 if (other == null) {

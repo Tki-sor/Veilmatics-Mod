@@ -589,6 +589,8 @@ public final class PowerCableBlock extends PipeBlock {
         boolean directAccumulatorCooling = false;
         boolean directCableCooling = false;
         boolean probingLoad = request == Request.PROBE && isConsumer(start.state);
+        boolean surplus = flow == null && start.state.getBlock() instanceof MoonResonatorBlock
+                && SurplusCoilBlock.mounts(level, start.pos) != 0;
         boolean partial = request == Request.PROBE && !(start.state.getBlock() instanceof ElectricMotorBlock);
         boolean noContact = probingLoad;
         Reading fallback = NO_SOURCE;
@@ -693,6 +695,7 @@ public final class PowerCableBlock extends PipeBlock {
                     }
                     continue;
                 }
+                if (surplus && !SurplusCoilBlock.accepts(state)) continue;
                 if (request != Request.PROBE && !PowerCircuit.idle(level, pos)) continue;
                 /// The motor needs a whole stroke. A meter on a cable or incremental
                 /// load must still find the last joules when the comparator reads zero.

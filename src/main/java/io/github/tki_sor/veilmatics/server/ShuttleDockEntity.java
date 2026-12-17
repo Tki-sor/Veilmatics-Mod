@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.RailBill;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -120,6 +121,18 @@ public final class ShuttleDockEntity extends BlockEntity {
         double along = velocity.x * facing.getStepX() + velocity.z * facing.getStepZ();
         return along * along <= 0.0001 && velocity.lengthSqr() < .0004;
     }
+
+    /// A terminal behind a buffer stop may work directly on a specified
+    /// cargo in a stationary wagon. It must check the berth immediately
+    /// before committing, never retain the cart, and return STROKE only
+    /// after a successful handoff. Null selects the usual freight bay.
+    interface Service {
+        @Nullable State exchange(ServerLevel level, BlockPos pos, BlockState state, Direction front,
+                                 MinecartChest cart, Item article, boolean load,
+                                 BooleanSupplier charge, BooleanSupplier intact);
+    }
+
+    @Nullable Item ticket() { return sample.isEmpty() ? null : sample.getItem(); }
 
     private boolean accepts(ItemStack stack) {
         Item type = sample.isEmpty() ? CraneManifest.direct(stack) : CraneManifest.article(stack);
@@ -432,6 +445,31 @@ public final class ShuttleDockEntity extends BlockEntity {
             return;
         }
         var rear = worldPosition.relative(facing.getOpposite());
+        var rearState = PowerCableBlock.loaded(server, rear);
+        var article = ticket();
+        if (article != null && rearState != null && rearState.getBlock() instanceof Service service) {
+            int order = dial;
+            var result = service.exchange(server, rear, rearState, facing, cart, article, load,
+                    () -> charge(server),
+                    () -> live(server) && face() == facing && dial == order && ticket() == article
+                            && PowerCableBlock.loaded(server, rear) == rearState && berth(server, rail, facing)
+                            && roomAbove(server, rail) && !server.hasNeighborSignal(worldPosition)
+                            && aligned(cart, rail, facing) && count(cart) == n);
+            if (result != null) {
+                if (result == State.STROKE) {
+                    badge = new ItemStack(article);
+                    outward = load;
+                    moved = server.getGameTime();
+                    wallet = 0;
+                    if (!load) received = cart.getUUID();
+                    if (!live(server)) return;
+                    int after = count(cart);
+                    show(server, result, after, RailBill.indication(after, limit(),
+                            load ? after >= limit() : after == 0), true);
+                } else if (live(server)) show(server, result, n, meter, false);
+                return;
+            }
+        }
         var bay = FreightBay.find(server, rear);
         if (bay == null) {
             show(server, State.BAY, n, meter, false);

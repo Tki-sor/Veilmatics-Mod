@@ -295,6 +295,8 @@ final class WorkshopHatch {
             if (need != null && stack.is(need.item())) return ports.side(REAGENT) == face
                     ? collect(target, REAGENT, stack, need.count(), commit) : Admission.WRONG_FACE;
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
+            if (mill instanceof BucketDockBlock && target.getLevel() instanceof ServerLevel level
+                    && RailWater.attached(level, target.getBlockPos(), ports) != null) return Admission.WRONG_FACE;
             return mill.accepts(stack.getItem())
                     ? collect(target, FEED, stack, mill.feedCount(), commit) : Admission.WRONG_RECIPE;
         }

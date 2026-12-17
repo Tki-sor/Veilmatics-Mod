@@ -36,7 +36,7 @@ final class BucketGauge {
 
     static @Nullable List<Component> draw(GuiGraphicsExtractor g, MachinePortsMenu m, int mx, int my, double now) {
         int program = m.recipe() & (FILL | POUR);
-        boolean bulk = large(m.recipe());
+        boolean bulk = large(m.recipe()), train = (m.recipe() & ON_RAIL) != 0;
         int volume = volumeMb(m.recipe()), cost = workJ(m.recipe()), time = cycleTicks(m.recipe());
         var dry = bulk ? DRY_CAN : EMPTY;
         var wetCan = bulk ? WET_CAN : FULL;
@@ -48,7 +48,7 @@ final class BucketGauge {
         int lamp = jam ? GOLD : run ? MINT : m.mode() == ProcessBuffer.UNPOWERED ? INK : SILVER;
         g.fill(0, 0, 204, 122, 0xff172c34);
         g.fill(0, 0, 204, 19, 0xff12232b);
-        header(g, m, title(!ready ? "auto" : fill ? "load" : "unload"));
+        header(g, m, title(train ? fill ? "train_fill" : "train_drain" : !ready ? "auto" : fill ? "load" : "unload"));
         g.fill(8, 27, 31, 77, INK);
         g.fill(10, 29, 29, 75, 0xff214050);
         int head = Math.ceilDiv(46 * wet, volume);
@@ -86,6 +86,8 @@ final class BucketGauge {
         var role = target(PortStencil.BUCKET_DOCK, mx, my);
         if (role == null) return null;
         if (role == Role.WATER) return explain(m, role, cost, time, budget, title(bulk ? "bulk" : "limit"));
+        if (train && (role == Role.FEED || role == Role.PRODUCT)) return explain(m, role, cost, time,
+                Component.translatable("tooltip.veilmatics.bucket_dock.wagon"));
         if (role == Role.FEED) return explain(m, role, cost, time,
                 Component.translatable("tooltip.veilmatics.bucket_dock.feed"));
         return explain(m, role, cost, time);

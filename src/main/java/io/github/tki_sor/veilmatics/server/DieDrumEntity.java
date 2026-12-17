@@ -146,7 +146,7 @@ public final class DieDrumEntity extends BlockEntity {
             return Component.translatable(KEY + "no_bin");
         if (!bin.fits(sheet)) return Component.translatable(KEY + "capacity");
         for (var line : sheet.rows()) {
-            if (JigPattern.find(server, line.item(), null) == null)
+            if (drawing(server, line) == null)
                 return Component.translatable(KEY + "no_pattern", line.item().getDefaultInstance().getHoverName());
         }
         mount(server, sheet, "", bin.side(), false);
@@ -224,13 +224,17 @@ public final class DieDrumEntity extends BlockEntity {
 
     Item shortage() { return phase == Phase.DRY && shortBy > 0 ? needed : Items.AIR; }
 
-    List<Item> requests(ServerLevel server, JigTableEntity table) {
+    List<KitOrder> requests(ServerLevel server, JigTableEntity table) {
         if (phase != Phase.DRY || busy || bill == null || warehouse == null || !monitors(server, table)
                 || server.hasNeighborSignal(worldPosition)
                 || table.booked() || !table.isEmpty()
                 || !table.canReturnOffcut(server, worldPosition.relative(side().getOpposite()))) return List.of();
         var at = StockSchedule.at(server, table, warehouse);
         return at == null ? List.of() : at.requests(server, bill, row, loop(server));
+    }
+
+    private static @Nullable JigPattern drawing(ServerLevel server, KitOrder row) {
+        return row.tool() == 0 ? JigPattern.find(server, row.item(), null) : DieMark.resolve(server, row);
     }
 
     private Phase inspect(ServerLevel server, KitOrder line) {
@@ -275,7 +279,7 @@ public final class DieDrumEntity extends BlockEntity {
                 engage(server);
                 return Phase.TURN;
             }
-            line = new KitOrder(sign, next.target());
+            line = line.resize(next.target());
             change = next.change();
         } else if (issued) {
             if (table.dialGoal() != line.target() || table.product() != line.item()) return Phase.LOST;
@@ -302,8 +306,9 @@ public final class DieDrumEntity extends BlockEntity {
         // Leave the previous offcut in its slide until the change can start.
         if (!inherited && table.product() != line.item() && Manufacturing.missing(server, line.item()) != null)
             return Phase.RESEARCH;
-        if (JigPattern.find(server, line.item(), null) == null) return Phase.UNSUPPORTED;
-        if (table.product() != line.item()) {
+        var pattern = drawing(server, line);
+        if (pattern == null) return Phase.UNSUPPORTED;
+        if (table.product() != line.item() || line.tool() != 0 && !table.holds(pattern)) {
             if (!table.isEmpty()) return Phase.CLEAR;
             if (table.slide() > 0 && !table.returnOffcut(server, worldPosition.relative(forward.getOpposite())))
                 return Phase.SPARES;
@@ -392,7 +397,9 @@ public final class DieDrumEntity extends BlockEntity {
     ModuleRule.Note blueprint(ModuleRule.Source source) {
         if (bill == null || studyOrder()) return ModuleRule.Note.EMPTY;
         var limits = new java.util.ArrayList<Integer>(bill.rows().size() + 1);
-        for (var row : bill.rows()) limits.add(row.target());
+        // The product id is already in the plan. Carry only the chosen
+        // whitelist index above the quantity; old zero-prefixed plans stand.
+        for (var row : bill.rows()) limits.add(row.target() | row.tool() << 20);
         if (warehouse != null) {
             var press = worldPosition.relative(side());
             if (!source.inside(press) || !source.inside(press.relative(warehouse))
@@ -443,7 +450,10 @@ public final class DieDrumEntity extends BlockEntity {
         var rows = new java.util.ArrayList<KitOrder>();
         KitDocketItem.Bill roll;
         try {
-            for (int i = 0; i < note.ids().size(); i++) rows.add(new KitOrder(AssemblyModules.item(note, i), note.number(i)));
+            for (int i = 0; i < note.ids().size(); i++) {
+                int word = note.number(i);
+                rows.add(new KitOrder(AssemblyModules.item(note, i), word & KitOrder.AMOUNT, word >>> 20));
+            }
             roll = new KitDocketItem.Bill(rows);
         } catch (IllegalArgumentException invalid) {
             return false;

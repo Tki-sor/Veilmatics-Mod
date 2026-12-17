@@ -103,12 +103,15 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        Cycle cycle = evaluate(level, pos, state, DriveIntent.RUN);
+        int coils = SurplusCoilBlock.mounts(level, pos);
+        Cycle cycle = evaluate(level, pos, state, DriveIntent.RUN, coils != 0);
+        if (coils != 0) SurplusCoilBlock.indicate(level, pos, coils);
         if (TransportBlockEntity.present(level, pos) instanceof ResonatorSlide slide)
             slide.observe(level, cycle.phase, cycle.reservation != null);
         int delay = cycle.reservation != null || cycle.phase.equals("power") || cycle.phase.equals("staged")
                 ? PowerWindow.TICKS : INTERVAL;
-        var priority = cycle.steps == STEPS_PER_PULSE ? TickPriority.LOW : TickPriority.NORMAL;
+        var priority = coils != 0 ? TickPriority.VERY_LOW
+                : cycle.steps == STEPS_PER_PULSE ? TickPriority.LOW : TickPriority.NORMAL;
         level.scheduleTick(pos, this, delay, priority);
         if (cycle.reservation == null) return;
         boolean electric = cycle.steps == STEPS_PER_PULSE && cycle.bridge == null;
@@ -148,7 +151,7 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
     }
 
     static boolean tuned(ServerLevel level, BlockPos pos) {
-        return tuning(level, pos) != Tuning.WATER_ONLY;
+        return tuning(level, pos) != Tuning.WATER_ONLY || SurplusCoilBlock.mounts(level, pos) != 0;
     }
 
     private enum Tuning { WATER_ONLY, ELECTRIC_FIRST, WATER_FIRST }
@@ -171,7 +174,7 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
         return tuned ? Tuning.ELECTRIC_FIRST : Tuning.WATER_ONLY;
     }
 
-    private static Cycle evaluate(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
+    private static Cycle evaluate(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent, boolean surplus) {
         if (!PowerCableBlock.activePosition(level, pos)) return new Cycle("unloaded");
         Direction front = state.getValue(FACING);
         var rear = pos.relative(front.getOpposite());
@@ -213,6 +216,7 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
         if (remaining == 1 && !canFinish) return new Cycle("unloaded");
 
         Tuning mode = tuning(level, pos);
+        if (surplus && mode == Tuning.WATER_ONLY) mode = Tuning.ELECTRIC_FIRST;
         boolean waterFirst = mode == Tuning.WATER_FIRST;
         if (mode != Tuning.ELECTRIC_FIRST) {
             Drive drive = MechanicalPressBlock.drive(level, pos, front);
@@ -293,11 +297,14 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
 
     private static Component summary(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
         Direction front = state.getValue(FACING);
-        String phase = evaluate(level, pos, state, intent).phase;
+        boolean surplus = SurplusCoilBlock.mounts(level, pos) != 0;
+        String phase = evaluate(level, pos, state, intent, surplus).phase;
         if (phase.equals("full") && MechanicalPressBlock.inventory(level, pos.relative(front)) == null) {
             phase = "outlet";
         } else if (phase.equals("power") && disconnected(level, pos)) {
             phase = "disconnected";
+        } else if (surplus && (phase.equals("power") || phase.equals("staged"))) {
+            phase = PowerCircuit.actualW(level, pos) > 0 ? "surplus" : "waiting_surplus";
         }
         return Component.translatable(STATUS + "status", state.getValue(PROGRESS), Component.translatable(STATUS + phase));
     }

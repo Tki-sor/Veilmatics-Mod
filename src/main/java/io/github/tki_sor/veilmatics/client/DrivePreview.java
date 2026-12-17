@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
+import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -212,7 +213,8 @@ final class DrivePreview {
                 s.ore = s.turns >= .42f && s.turns < .95f ? 1 : 0;
                 moving(c, s, 0, 0, 0);
             }
-            case "moon_resonator", "moon_cell_generator", "moon_carousel" -> exchange(c, tick, s);
+            case "moon_resonator", "moon_cell_generator", "moon_carousel", "surplus_coil" ->
+                    exchange(c, tick, s, model.equals("surplus_coil"));
             case "roll_stand" -> {
                 var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH);
                 for (int z = -1; z <= 1; z++) c.belt(belt, Direction.NORTH, Direction.SOUTH, 0, -.34, -z);
@@ -241,20 +243,34 @@ final class DrivePreview {
     private static final int READY = PhaseWheel.index(0x2F, 3, true, false);
     private static final int RETURNED = PhaseWheel.index(READY, 1, false, false);
 
-    private static void exchange(Canvas c, float tick, HydroKinetics.State slide) {
+    private static void exchange(Canvas c, float tick, HydroKinetics.State slide, boolean surplus) {
         int pulse = MoonCycle.STEPS_PER_PULSE;
         int period = MoonCycle.RESONANCE_STEPS / pulse * PowerWindow.TICKS;
-        float t = tick % period;
+        /// Pause on a winding boundary after the last discharge. A working
+        /// machine wins the next three windows; neither the ratchet nor the
+        /// in-flight cell replays the last pulse when spare power returns.
+        int holdAt = (MoonCellGeneratorBlock.PULSES_PER_CELL + 1) * PowerWindow.TICKS;
+        int rest = surplus ? 3 * PowerWindow.TICKS : 0;
+        float lap = tick % (period + rest);
+        boolean yielding = lap >= holdAt && lap < holdAt + rest;
+        float t = yielding ? holdAt : lap >= holdAt + rest ? lap - rest : lap;
         int step = (int) (t / PowerWindow.TICKS) * pulse;
         var camera = ResearchScene.observer(c).pos;
         var eye = camera.subtract(.5, .5, .5);
         var resonator = MOON_RESONATOR.get().defaultBlockState()
                 .setValue(MoonResonatorBlock.FACING, Direction.WEST).setValue(MoonResonatorBlock.PROGRESS, step);
         c.block(resonator, 1, 0, 0, 1);
+        if (surplus) {
+            c.block(SURPLUS_COIL.get().defaultBlockState().setValue(SurplusCoilBlock.FACING, Direction.SOUTH)
+                    .setValue(SurplusCoilBlock.LIT, !yielding), 1, 0, 1, 1);
+            c.block(POWER_CABLE.get().defaultBlockState().setValue(BlockStateProperties.NORTH, true)
+                    .setValue(BlockStateProperties.DOWN, true), 1, 0, -1, 1);
+        }
         slide.resonator = true;
+        slide.live = !yielding;
         slide.yaw = 90;
         slide.eye = SolidView.facing(eye.x + 1, eye.y, eye.z, -1, 0).relativeTo(8, 8, 8);
-        slide.slideLamp = RunLight.WORK.still();
+        slide.slideLamp = yielding ? null : RunLight.WORK.still();
         slide.contactZ = ResonanceWorks.position(step, pulse, t % PowerWindow.TICKS);
         moving(c, slide, -1, 0, 0);
 

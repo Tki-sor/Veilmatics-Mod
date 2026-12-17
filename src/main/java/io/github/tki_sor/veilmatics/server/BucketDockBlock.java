@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,17 +31,18 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 
 /// A dock is a line terminal, not another reservoir. Every stroke exchanges
 /// one real container with the pressure network; no virtual bucket inventory.
-public final class BucketDockBlock extends MineralMillBlock {
+public final class BucketDockBlock extends MineralMillBlock implements ShuttleDockEntity.Service {
     public static final int WATER_MB = ProcessWater.BUCKET_MB;
     public static final int WATTS = 1000, CYCLE = 2 * Electrical.TICKS_PER_SECOND;
     public static final int WORK_J = WATTS * CYCLE / Electrical.TICKS_PER_SECOND;
-    public static final int FILL = 1, POUR = 2, CANISTER = 8, PROGRAM = FILL | POUR | CANISTER;
+    public static final int FILL = 1, POUR = 2, CANISTER = 8, ON_RAIL = 16, PROGRAM = FILL | POUR | CANISTER;
 
     public static boolean large(int program) { return (program & CANISTER) != 0; }
     public static int volumeMb(int program) { return large(program) ? ProcessWater.CANISTER_MB : WATER_MB; }
@@ -63,6 +66,16 @@ public final class BucketDockBlock extends MineralMillBlock {
     }
 
     @Override public int tankCapacity() { return 0; }
+
+    @Override void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
+        if (!RailWater.parked(level, pos, tank, ports)) super.stroke(level, pos, state, tank, ports);
+    }
+
+    @Override public ShuttleDockEntity.@Nullable State exchange(ServerLevel level, BlockPos pos, BlockState state,
+            Direction front, MinecartChest cart, Item article, boolean load,
+            BooleanSupplier charge, BooleanSupplier intact) {
+        return RailWater.exchange(this, level, pos, state, front, cart, article, load, charge, intact);
+    }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
@@ -108,6 +121,11 @@ public final class BucketDockBlock extends MineralMillBlock {
     }
 
     @Override boolean settle(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, int program, Batch live) {
+        return handoff(level, pos, state, ports, program, live, () -> true);
+    }
+
+    boolean handoff(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, int program,
+                    Batch live, BooleanSupplier intact) {
         if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
         // Re-read after charging: an adjacent boiler or pump may have
         // moved water. A short stroke rolls back every tank AND flow meter.
@@ -117,7 +135,7 @@ public final class BucketDockBlock extends MineralMillBlock {
         try (var tx = Transaction.openRoot()) {
             int volume = volumeMb(program);
             int moved = (program & FILL) != 0 ? pipe.draw(volume, tx) : pipe.supply(volume, tx);
-            if (moved != volume || !live.matches(stock) || !ports.holds(level, pos, state)
+            if (moved != volume || !intact.getAsBoolean() || !live.matches(stock) || !ports.holds(level, pos, state)
                     || level.hasNeighborSignal(pos) || EnergyBuffer.storedJ(level, pos, state) < workJ(program)) return false;
             super.settle(level, pos, state, ports, program, live);
             tx.commit();

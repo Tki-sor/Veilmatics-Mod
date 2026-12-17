@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,7 +31,12 @@ public final class KitDocketInk {
 
     private record Preview(KitDocketItem.Bill order) implements ClientTooltipComponent {
         @Override public int getWidth(Font font) { return 162; }
-        @Override public int getHeight(Font font) { return 17 + 23 * Math.ceilDiv(order.rows().size(), 2); }
+        private int lineHeight() {
+            for (var row : order.rows()) if (row.tool() != 0) return 33;
+            return 23;
+        }
+
+        @Override public int getHeight(Font font) { return 17 + lineHeight() * Math.ceilDiv(order.rows().size(), 2); }
 
         @Override public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor g) {
             int h = getHeight(font) - 3;
@@ -40,14 +46,19 @@ public final class KitDocketInk {
             g.fill(x + 3, y + 3, x + 159, y + 12, 0xFF273C40);
             WorkshopHud.text(g, Component.translatable("screen.veilmatics.kit.entries"), x + 6, y + 4, 149, 0xFFFDEBC7);
             var player = Minecraft.getInstance().player;
+            int pitch = lineHeight();
             for (int i = 0; i < order.rows().size(); i++) {
-                int a = x + 4 + 80 * (i & 1), b = y + 14 + 23 * (i / 2);
+                int a = x + 4 + 80 * (i & 1), b = y + 14 + pitch * (i / 2);
                 var row = order.rows().get(i);
                 int goal = row.target();
                 int held = player == null ? 0 : row.count(player.getInventory());
                 int done = Math.min(goal, held);
                 int ink = done == goal ? 0xFF126454 : 0xFF8B4621;
                 g.item(row.item().getDefaultInstance(), a, b + 1);
+                if (row.tool() != 0) {
+                    g.fill(a, b + 22, a + 2, b + 30, 0xFF996E4E);
+                    WorkshopHud.text(g, KitOrder.drawingLabel(row.tool()), a + 4, b + 22, 69, 0xFF13584F);
+                }
                 g.fill(a, b + 19, a + 72, b + 20, 0xFFDDBD80);
                 if (done != 0) g.fill(a, b + 19, a + Math.max(1, done * 72 / goal), b + 20, ink);
                 WorkshopHud.text(g, Component.literal("× " + goal), a + 21, b, 51, 0xFF313D45);

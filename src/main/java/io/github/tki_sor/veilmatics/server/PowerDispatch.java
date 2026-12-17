@@ -25,7 +25,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int demand;
     private final int rating;
     private final int priority;
-    private final boolean windOnly, steamOnly;
+    private final boolean windOnly, steamOnly, surplusOnly;
     private final boolean charging;
     private final boolean commit;
     private @Nullable Long2IntOpenHashMap preview, lowerPreview;
@@ -82,7 +82,10 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
         this.steamOnly = destination instanceof PowerAccumulatorBlock
                 || client != null && client.getBlock() instanceof PowerAccumulatorBlock;
-        this.priority = windOnly || steamOnly ? -1 : 0;
+        this.surplusOnly = (destination instanceof MoonResonatorBlock
+                || client != null && client.getBlock() instanceof MoonResonatorBlock)
+                && SurplusCoilBlock.mounts(level, inventoryOwner) != 0;
+        this.priority = windOnly || steamOnly || surplusOnly ? -1 : 0;
         this.commit = commit;
     }
 
@@ -90,7 +93,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         if (commit && !charging) {
             grid.record(load, now, owner, rating, demand, received, priority);
             if (received > 0) ShiftClockEntity.joules(level, load, received);
-            if (received < demand) GridObservers.shortfall(level, load, demand - received);
+            if (received < demand && !surplusOnly) GridObservers.shortfall(level, load, demand - received);
         }
         return received;
     }
@@ -123,6 +126,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         if (steamOnly && !PowerCableBlock.chargingSource(source)) return false;
+        if (surplusOnly && !SurplusCoilBlock.accepts(source)) return false;
         int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))
                 : source.getBlock() instanceof ExhaustTurbineBlock ? ExhaustTurbineBlock.limitJ(level, pos)
                 : source.getBlock() instanceof PowerPlant plant ? plant.ceilingJ() : PowerWindow.LINE_J;

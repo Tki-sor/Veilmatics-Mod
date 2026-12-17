@@ -42,6 +42,8 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import net.minecraft.network.chat.Component;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
+import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -83,6 +85,7 @@ public final class HydraulicGameTests {
     private static final Identifier RUNNER = id("hydraulic_head_runner");
     private static final Identifier WEIR = id("hydraulic_spill_weir");
     private static final Identifier HIGH = id("hydraulic_penstock");
+    private static final Identifier SURPLUS = id("surplus_charging");
     private static final Identifier WET = id("hydraulic_wet_tower");
     private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier TOWER = id("hydraulic_header_stack");
@@ -120,6 +123,7 @@ public final class HydraulicGameTests {
             registry.register(RUNNER, HydraulicGameTests::headRunner);
             registry.register(WEIR, HydraulicGameTests::spillWeir);
             registry.register(HIGH, HydraulicGameTests::penstock);
+            registry.register(SURPLUS, HydraulicGameTests::surplusCharging);
             registry.register(WET, HydraulicGameTests::wetTower);
             registry.register(FINS, HydraulicGameTests::fins);
             registry.register(TOWER, HydraulicGameTests::tower);
@@ -140,7 +144,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, QUENCH_LAMP, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, HIGH, WET, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, QUENCH_LAMP, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, HIGH, WET, FINS, CAPTURE, TOWER, SURPLUS)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) || test.equals(QUENCH_LAMP) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -1031,6 +1035,66 @@ public final class HydraulicGameTests {
         }).thenExecuteAfter(12, () -> {
             t.assertValueEqual(stored(t,inlet),14_500,"colocated outlets fail closed");
             t.assertValueEqual(stored(t,primary),1500,"same line never drawn twice");
+        }).thenSucceed();
+    }
+
+    /// Real water alone contributes 4 kJ. Two half-second industrial bids
+    /// consume 1 kJ first. The nearby boiler has coal but no right to charge.
+    private static void surplusCharging(GameTestHelper t) {
+        var level = t.getLevel();
+        var host = PIPE.east().south();
+        var line = host.south();
+        var runner = line.south();
+        var turbine = t.absolutePos(runner);
+        var crest = runner.above(5);
+        var bath = runner.east();
+        var source = host.north();
+        var cell = t.absolutePos(host);
+        t.setBlock(runner, HEAD_RUNNER.get());
+        t.setBlock(crest, SURGE_TANK.get());
+        for (int i = 1; i <= 4; i++) t.setBlock(runner.above(i), PENSTOCK.get());
+        t.setBlock(bath, ELECTROLYSIS_CELL.get());
+        var wet = t.getBlockState(bath);
+        var inlet = t.absolutePos(bath);
+        t.assertTrue(MachinePorts.resolve(level, inlet, wet).with(MachinePorts.Role.MEDIUM, WEST)
+                .write(level, inlet, wet), "feed the bath from the runner");
+        insert(t, tap(t, crest, DOWN), water(), 16_000, 16_000);
+        t.setBlock(line, POWER_CABLE.get());
+        t.setBlock(line.west(), ELECTROLYSIS_CELL.get());
+        t.setBlock(host, MOON_RESONATOR.get().defaultBlockState().setValue(MoonResonatorBlock.FACING, EAST));
+        for (var bin : List.of(host.west(), host.east(), source.north(), source.above())) t.setBlock(bin, Blocks.BARREL);
+        var fuel = t.getBlockEntity(source.above(), BarrelBlockEntity.class);
+        fuel.setItem(0, new ItemStack(Items.COAL));
+        t.getBlockEntity(source.north(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.setBlock(source, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, SOUTH));
+        t.setBlock(host.above(), SURPLUS_COIL.get());
+        var work = t.absolutePos(line.west());
+        var station = t.getBlockState(line.west());
+        t.assertTrue(MachinePorts.resolve(level, work, station).with(MachinePorts.Role.POWER, EAST)
+                .write(level, work, station), "use the cable at the east side of the industrial load");
+        Runnable take = () -> t.assertValueEqual(PowerCableBlock.transfer(level, work, null, 500, 500, true),
+                500, "industrial load takes a full window");
+        t.startSequence().thenExecuteAfter(13, () -> {
+            t.assertValueEqual(EnergyBuffer.storedJ(level, turbine, t.getBlockState(runner)), 500, "no empty charging");
+            t.getBlockEntity(host.west(), BarrelBlockEntity.class).setItem(0, new ItemStack(MOON_CELL.get()));
+            take.run();
+        }).thenExecuteAfter(10, take).thenExecuteAfter(10, () -> {
+            t.assertValueEqual(EnergyBuffer.storedJ(level, cell, t.getBlockState(host)), 0, "let production go first");
+            t.assertBlockProperty(host.above(), SurplusCoilBlock.LIT, false);
+        }).thenExecuteAfter(20, () -> {
+            t.assertBlockProperty(host.above(), SurplusCoilBlock.LIT, true);
+        }).thenExecuteAfter(60, () -> {
+            t.assertValueEqual(stored(t, bath), 4_000, "four real buckets");
+            t.assertValueEqual(EnergyBuffer.storedJ(level, cell, t.getBlockState(host)), 3_000, "bank only the excess");
+            t.assertBlockProperty(host.above(), SurplusCoilBlock.LIT, false);
+            t.assertBlockProperty(host, MoonResonatorBlock.PROGRESS, 0);
+            t.assertValueEqual(fuel.countItem(Items.COAL), 1, "the coil cannot light the boiler");
+            t.setBlock(host.above(), Blocks.BARREL);
+            t.getBlockEntity(host.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        }).thenExecuteAfter(24, () -> {
+            t.assertTrue(t.getBlockState(host).getValue(MoonResonatorBlock.PROGRESS) > 0,
+                    "removing the coil restores normal electric tuning");
+            t.assertValueEqual(fuel.countItem(Items.COAL), 0, "normal tuning may spend fuel");
         }).thenSucceed();
     }
 

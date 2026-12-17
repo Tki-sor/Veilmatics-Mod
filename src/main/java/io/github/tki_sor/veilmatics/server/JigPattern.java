@@ -157,15 +157,24 @@ final class JigPattern {
         if (routes == null) return List.of();
         var result = new ArrayList<JigPattern>(routes.size());
         for (var key : routes) {
-            var sample = industrial(level, product, key);
-            if (sample == null) continue;
-            var imprint = new Item[PickSheet.AREA];
-            for (int i = 0; i < imprint.length; i++) imprint[i] = sample.getItem(i).getItem();
-            var route = find(level, product, imprint);
-            if (route != null && route.key().equals(key) && !route.proof(level, sample).isEmpty())
-                result.add(route);
+            var route = named(level, product, key);
+            if (route != null) result.add(route);
         }
         return result;
+    }
+
+    static @Nullable JigPattern named(ServerLevel level, Item product, Identifier key) {
+        var sample = industrial(level, product, key);
+        if (sample == null) return null;
+        var imprint = new Item[PickSheet.AREA];
+        for (int i = 0; i < imprint.length; i++) imprint[i] = sample.getItem(i).getItem();
+        var route = find(level, product, imprint);
+        return route != null && route.key().equals(key) && !route.proof(level, sample).isEmpty() ? route : null;
+    }
+
+    PickSheet pick(int quantity) {
+        int copies = Math.ceilDiv(Math.clamp(quantity, 1, 64), amount());
+        return new PickSheet(product(), copies * amount(), copies, sheet.plan());
     }
 
     Identifier key() { return authority.id().identifier(); }

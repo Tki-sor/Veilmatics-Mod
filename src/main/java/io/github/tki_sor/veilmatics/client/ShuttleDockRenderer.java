@@ -84,11 +84,8 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         }
         if (station.state() != ShuttleDockEntity.State.STROKE) return;
         // Extension covers the open track. Above a cart, raise the grab to clear the lid.
-        s.stroke = true;
-        float u = time < .62f ? time / .62f : (1 - time) / .38f;
+        stroke(s, time);
         boolean carry = station.outward() == (time <= .62f);
-        s.distance = 17 * ease(u);
-        s.height = 7 * ease(Math.min(1, 5 * Math.min(u, 1 - u))) + ease(u);
         if (!carry || camera.distanceToSqr(Vec3.atCenterOf(station.getBlockPos())) > 28 * 28) return;
         var payload = station.badge();
         if (payload.isEmpty()) return;
@@ -106,6 +103,30 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
     private static float ease(float f) { return f * f * (3 - 2 * f); }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        render(s, poses, out);
+    }
+
+    static void stroke(State s, float time) {
+        s.stroke = true;
+        float u = time < .62f ? time / .62f : (1 - time) / .38f;
+        s.distance = 17 * ease(u);
+        s.height = 7 * ease(Math.min(1, 5 * Math.min(u, 1 - u))) + ease(u);
+    }
+
+    static void wagon(PoseStack.Pose p, VertexConsumer mesh, int light, float x) {
+        int steel = 0xFF677581, dark = 0xFF273843, trim = 0xFF94A0AC;
+        // Rolling tub, four flanges and the cargo box ride as one.
+        for (int i = -1; i <= 1; i += 2) {
+            float axle = x + 5*i;
+            box(p,mesh,light,axle-1,1,10,axle+1,3.3F,22,steel,dark);
+        }
+        box(p,mesh,light,x-7,2.4F,10,x+7,7.5F,22,steel,dark);
+        box(p,mesh,light,x-7.5F,7,9.5F,x+7.5F,8,22.5F,trim,steel);
+        box(p,mesh,light,x-5,8,11,x+5,12.8F,21,0xFFBE8756,0xFF824C34);
+        box(p,mesh,light,x-1,9,20.8F,x+1,12,21.4F,0xFFEDD9BE,0xFFC1BAB1);
+    }
+
+    static void render(State s, PoseStack poses, SubmitNodeCollector out) {
         if (!s.active) return;
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
@@ -189,17 +210,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         pose.translate(0, -1, 0);
         pose.scale(1/16f, 1/16f, 1/16f);
         canvas.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, mesh) -> {
-            float x = 16 * cartX;
-            int steel = 0xFF677581, dark = 0xFF273843, trim = 0xFF94A0AC;
-            // Rolling tub, four flanges and the cargo box ride as one.
-            for (int i = -1; i <= 1; i += 2) {
-                float axle = x + 5*i;
-                box(p,mesh,light,axle-1,1,10,axle+1,3.3F,22,steel,dark);
-            }
-            box(p,mesh,light,x-7,2.4F,10,x+7,7.5F,22,steel,dark);
-            box(p,mesh,light,x-7.5F,7,9.5F,x+7.5F,8,22.5F,trim,steel);
-            box(p,mesh,light,x-5,8,11,x+5,12.8F,21,0xFFBE8756,0xFF824C34);
-            box(p,mesh,light,x-1,9,20.8F,x+1,12,21.4F,0xFFEDD9BE,0xFFC1BAB1);
+            wagon(p, mesh, light, 16 * cartX);
             int lamp = serving ? 0xFF79DBC4 : 0xFF577181;
             arm(p, mesh, light, lamp, 0xFF67D9C1, active, reach * 17, 8 * reach, 0);
         });

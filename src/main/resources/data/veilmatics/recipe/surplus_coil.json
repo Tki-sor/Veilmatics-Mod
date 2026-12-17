@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:moon_steel",
+    "W": "veilmatics:motor_coil",
+    "C": "veilmatics:power_cable",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "LW",
+    "CE"
+  ],
+  "result": {
+    "id": "veilmatics:surplus_coil",
+    "count": 1
+  }
+}

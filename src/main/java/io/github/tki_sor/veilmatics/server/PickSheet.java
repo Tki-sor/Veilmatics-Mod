@@ -34,6 +34,12 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     private static final Direction[] NEIGHBORS = Direction.values();
     static final int AREA = 9;
 
+    static @Nullable PickSheet find(ServerLevel server, KitOrder line, int requested) {
+        if (line.tool() == 0) return find(server, line.item(), requested);
+        var route = DieMark.resolve(server, line);
+        return route == null ? null : route.pick(requested);
+    }
+
     static @Nullable PickSheet find(ServerLevel server, Item output, int requested) {
         var id = KitOrder.standard(BuiltInRegistries.ITEM.getKey(output));
         if (!id.getNamespace().equals(Veilmatics.MOD_ID)) return null;

@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /// with this message. A result can never be redeemed for goods.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formulas,
-                       List<Cut> tools) implements CustomPacketPayload {
+                       List<Cut> tools, List<Plate> plates) implements CustomPacketPayload {
     private static final String CHANNEL = "kit_estimate";
     static final int ALTERNATIVES = 64;
     private static final int AREA = 9, TOOLS = 32;
@@ -54,8 +54,8 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
         public Formula { input = List.copyOf(input); }
         public static final Formula ABSENT = new Formula(0, List.of());
 
-        private static Formula resolve(ServerLevel level, Item item) {
-            var sheet = PickSheet.find(level, item, 1);
+        private static Formula resolve(ServerLevel level, KitOrder line) {
+            var sheet = PickSheet.find(level, line, 1);
             if (sheet == null || sheet.result() > 64) return ABSENT;
             var cells = new ArrayList<Choice>();
             for (var ingredient : sheet.plan()) {
@@ -102,16 +102,38 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
         return List.copyOf(table);
     }
 
+    /// Only a single-line quote includes the drawing carousel. Keep the
+    /// positions of empty squares: the sketch matches what the player will
+    /// see on the workbench, even when no external recipe viewer is present.
+    public record Plate(int code, int yield, List<Item> squares) {
+        public Plate { squares = List.copyOf(squares); }
+        public boolean standard() { return (code & 1) != 0; }
+    }
+
+    private static List<Plate> plates(ServerLevel level, KitDocketItem.Bill bill) {
+        if (bill.rows().size() != 1) return List.of();
+        var product = bill.rows().getFirst().item();
+        var result = new ArrayList<Plate>();
+        for (var mark : DieMark.forItem(product)) {
+            var template = DieMark.resolve(level, new KitOrder(product, 1, mark.code()));
+            if (template == null) continue;
+            var cells = new ArrayList<Item>(AREA);
+            for (int i = 0; i < AREA; i++) cells.add(template.icon(i));
+            result.add(new Plate(mark.code(), template.amount(), cells));
+        }
+        return List.copyOf(result);
+    }
+
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("3")
+        event.registrar("4")
                 .playToServer(Ask.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
                         Ask::menuId, KitDocketItem.Bill.STREAM, Ask::bill, Ask::new), (query, context) -> {
                     if (context.player() instanceof ServerPlayer worker
                             && PickingEntity.mayQuote(worker, query.menuId())) {
                         var recipes = query.bill().rows().stream()
-                                .map(row -> Formula.resolve(worker.level(), row.item())).toList();
+                                .map(row -> Formula.resolve(worker.level(), row)).toList();
                         PacketDistributor.sendToPlayer(worker, new KitQuote(query.menuId(), query.bill(),
-                                recipes, tools(worker.level(), recipes)));
+                                recipes, tools(worker.level(), recipes), plates(worker.level(), query.bill())));
                     }
                 })
                 .playToClient(TYPE, CODEC);
@@ -132,6 +154,12 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             ITEM.encode(buffer, cut.product());
             buffer.writeByte(cut.yield());
             writeCells(buffer, cut.blanks());
+        }
+        buffer.writeByte(plates.size());
+        for (var plate : plates) {
+            buffer.writeByte(plate.code());
+            buffer.writeByte(plate.yield());
+            for (var item : plate.squares()) ITEM.encode(buffer, item);
         }
     }
 
@@ -186,6 +214,19 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             int output = bounded(buffer, 1, 64);
             tools.add(new Cut(part, output, readCells(buffer, tier)));
         }
-        return new KitQuote(id, bill, List.copyOf(formulas), List.copyOf(tools));
+        var product = bill.rows().getFirst().item();
+        int limit = bill.rows().size() == 1 ? DieMark.forItem(product).size() : 0;
+        var pages = new ArrayList<Plate>();
+        var seen = new HashSet<Integer>();
+        for (int n = bounded(buffer, 0, limit); n > 0; --n) {
+            int code = buffer.readUnsignedByte();
+            if (!DieMark.valid(product, code) || !seen.add(code))
+                throw new DecoderException("Unknown or repeated Work Order drawing");
+            int yield = bounded(buffer, 1, 64);
+            var squares = new ArrayList<Item>(AREA);
+            for (int i = 0; i < AREA; i++) squares.add(ITEM.decode(buffer));
+            pages.add(new Plate(code, yield, squares));
+        }
+        return new KitQuote(id, bill, List.copyOf(formulas), List.copyOf(tools), List.copyOf(pages));
     }
 }

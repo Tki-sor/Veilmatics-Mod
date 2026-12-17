@@ -783,6 +783,27 @@
         "optical_polisher",
         "lens_blank"
       ]
+    },
+    {
+      "id": "surplus_charging",
+      "rank": 1,
+      "field": "lunar",
+      "lane": "logistics",
+      "column": 3,
+      "needs": [
+        "resonance",
+        "wire_drawing",
+        "storage"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "moon_steel": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "surplus_coil"
+      ]
     }
   ]
 }

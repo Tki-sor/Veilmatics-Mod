@@ -380,6 +380,8 @@ public final class JigTableEntity extends AssemblyBed {
         return busy || charge > 0 || quota > 0 && !idle();
     }
 
+    boolean holds(JigPattern pattern) { return pattern.sameAs(die); }
+
     @Nullable JigPattern drawing(ServerLevel level, Item item) {
         if (product != item) return JigPattern.find(level, item, null);
         return die != null && die.current(level) ? die : JigPattern.find(level, item, imprint);
@@ -404,7 +406,17 @@ public final class JigTableEntity extends AssemblyBed {
     boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket, String topic,
                   @Nullable Direction warehouse, @Nullable JigPattern change, boolean extra) {
         if (serial == 0 || !active(server) || booked()) return false;
-        if (change != null) {
+        if (next.tool() != 0) {
+            // A signed row is independent of the station's last die. No
+            // fallback to a cheaper recipe, not even in a stock loop.
+            var request = DieMark.resolve(server, next);
+            if (request == null || change != null) return false;
+            if (!holds(request)) {
+                industrial(server, new ItemStack(next.item()), request.key());
+                if (!active(server) || !holds(request)) return false;
+            }
+            stockTool = false;
+        } else if (change != null) {
             if (warehouse == null || !batch.isEmpty() || !change.current(server)
                     || alternatives(server, next.item()).stream().noneMatch(change::sameAs)) return false;
             if (change.imprinted()) industrial(server, new ItemStack(next.item()), change.key());
@@ -461,7 +473,18 @@ public final class JigTableEntity extends AssemblyBed {
     Component setSample(ServerLevel server, ItemStack sample, boolean extra) {
         if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
             var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
-            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0, "", null, extra);
+            if (bill == null) return Component.translatable(KEY + "select");
+            for (var row : bill.rows()) {
+                if (row.tool() == 0 || (blank() ? bill.rows().size() != 1 : row.item() != product)) continue;
+                if (booked() || isLocked()) return read();
+                var request = DieMark.resolve(server, row);
+                if (request == null) return Component.translatable(KEY + "unsupported");
+                if (!holds(request)) {
+                    var result = industrial(server, new ItemStack(row.item()), request.key());
+                    if (!active(server) || !holds(request)) return result;
+                }
+            }
+            return order(server, bill, 0, "", null, extra);
         }
         if (quota > 0 && !idle()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);

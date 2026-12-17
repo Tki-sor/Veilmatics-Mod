@@ -30,7 +30,7 @@ final class PowerModules implements ModuleRule {
                 || live.is(ContentRegistry.WATER_WHEEL.get()) || block instanceof ShaftClutchBlock
                 || block instanceof ShaftElbowBlock || block instanceof ShaftForkBlock
                 || block instanceof ElectricMotorBlock || block instanceof PowerAccumulatorBlock
-                || block instanceof CapacitorBankBlock
+                || block instanceof CapacitorBankBlock || block instanceof SurplusCoilBlock
                 || block instanceof DemandWatchBlock || block instanceof FlywheelStarterBlock
                 || block instanceof MoonCellGeneratorBlock;
     }
@@ -51,6 +51,7 @@ final class PowerModules implements ModuleRule {
         if (block instanceof WireBridgeBlock)
             return state.getValue(WireBridgeBlock.OVER) == 0 && state.getValue(WireBridgeBlock.UNDER) == 0;
         if (block instanceof FeederGovernorBlock) return state.getValue(FeederGovernorBlock.LOAD) == 0;
+        if (block instanceof SurplusCoilBlock) return true;
         if (block instanceof CapacitorBankBlock) return state.getValue(CapacitorBankBlock.CHARGE) == 0;
         if (block instanceof PowerAccumulatorBlock) {
             return state.getValue(PowerAccumulatorBlock.CHARGE) == 0
@@ -77,6 +78,7 @@ final class PowerModules implements ModuleRule {
             return keep(live, HORIZONTAL_FACING, SupplyYokeBlock.SECOND);
         if (block instanceof ShaftForkBlock) return keep(live, HORIZONTAL_FACING, ShaftForkBlock.PAWL);
         if (block instanceof CapacitorBankBlock) return block.defaultBlockState();
+        if (block instanceof SurplusCoilBlock) return keep(live, SurplusCoilBlock.FACING);
         if (block instanceof PowerAccumulatorBlock) return PowerAccumulatorBlock.layout(live);
         if (block instanceof DemandWatchBlock) return keep(live, DemandWatchBlock.OUTPUT);
         return keep(live, AXIS, HORIZONTAL_FACING);

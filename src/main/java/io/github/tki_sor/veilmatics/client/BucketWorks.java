@@ -19,7 +19,7 @@ final class BucketWorks {
     static void read(ProcessBuffer tank, VesselRenderer.State s) {
         s.recipe = tank.recipe();
         s.ejecting = (s.recipe & PAID) != 0;
-        if (s.ejecting && !s.active) s.recipe = 0;
+        if (!s.active && (s.ejecting || (s.recipe & ON_RAIL) != 0)) s.recipe = 0;
         float end = s.ejecting ? 1 : Math.min(1, (float)tank.joules() / workJ(s.recipe));
         float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
         s.phase = s.active && !WorkshopMotion.reduced() ? start + (end - start) * s.time / PowerWindow.TICKS : end;

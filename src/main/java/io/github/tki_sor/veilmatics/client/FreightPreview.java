@@ -286,53 +286,119 @@ final class FreightPreview {
     /// back on the far lane. One cycle always moves exactly one bucket.
     private static final int CROSSING = 3 * BeltTransfer.STANDARD_TICKS;
 
-    static float waterFrame(boolean bulk) {
-        return BucketDockBlock.cycleTicks(bulk ? BucketDockBlock.CANISTER : 0) + CROSSING * .5f;
+    static float waterFrame() {
+        return BucketDockBlock.cycleTicks(0) + CROSSING * .5f;
     }
 
-    void water(float tick, boolean bulk) {
-        int recipe = bulk ? BucketDockBlock.CANISTER : 0;
+    private void dock(float x, float z, Direction face, int recipe, boolean drawing, float t) {
+        var camera = ResearchScene.observer(c);
+        int cycle = BucketDockBlock.cycleTicks(recipe);
+        var dock = BUCKET_DOCK.get().defaultBlockState().setValue(BucketDockBlock.FACING, face);
+        c.block(dock, -x, 0, -z, 1);
+        start(x, 0, z);
+        var s = new VesselRenderer.State();
+        s.facing = face;
+        s.blockPos = BlockPos.ZERO;
+        s.lightCoords = LIGHT;
+        s.active = t >= 0 && t < cycle;
+        s.pilot = (s.active ? RunLight.WORK : RunLight.IDLE).still();
+        s.recipe = s.active ? recipe | (drawing ? BucketDockBlock.FILL : BucketDockBlock.POUR) : 0;
+        s.phase = s.active ? t / cycle : 0;
+        BucketWorks.submit(s, c.pose(), c.out(), camera);
+        c.pose().popPose();
+    }
+
+    private void tank(float x, float z, float level) {
+        var camera = ResearchScene.observer(c);
+        c.block(SURGE_TANK.get().defaultBlockState(), -x, 0, -z, 1);
+        start(x, 0, z);
+        var view = new SolidView(camera.pos.x - x, camera.pos.y, camera.pos.z - z);
+        c.out().submitCustomGeometry(c.pose(), RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                (pose, sink) -> ReserveWindow.draw(view, pose, sink, LIGHT, level, 0, true, false));
+        c.pose().popPose();
+    }
+
+    private static final int PUMP = BucketDockBlock.cycleTicks(BucketDockBlock.CANISTER);
+    private static final int RUN = 10;
+    private static final int CALL = PUMP + RailBill.PERIOD;
+    private static final int HALF = CALL + RUN;
+    private static final int START = PUMP - 8;
+
+    static float railFrame() { return 2 * HALF + CALL + RUN * .5f - START; }
+
+    /// One circulating canister. The origin loses four buckets when its
+    /// clamp seats; the other tank gains them only after its own paid stroke.
+    void waterTrain(float tick) {
+        int visits = ProcessWater.RESERVE_MB / ProcessWater.CANISTER_MB;
+        int leg = (int)((tick + START) / HALF) % (visits * 2);
+        float t = (tick + START) % HALF;
+        int from = (leg & 1) == 0 ? 1 : -1;
+        float cart = from * (1 - 2 * Math.clamp((t - CALL) / RUN, 0, 1));
+        float phase = (t - PUMP) / RailBill.PERIOD;
+        var track = net.minecraft.world.level.block.Blocks.RAIL.defaultBlockState()
+                .setValue(RailBlock.SHAPE, RailShape.EAST_WEST);
+        for (int x = -1; x <= 1; x++) c.block(track, x, 0, .5, 1);
+
+        for (int side = 1; side >= -1; side -= 2) {
+            var face = side == 1 ? WEST : EAST;
+            boolean here = from == side, drawing = side == 1;
+            var terminal = SHUTTLE_DOCK.get().defaultBlockState().setValue(TransportBlock.FACING, face);
+            c.block(terminal, -2 * side, 0, .5, 1);
+            start(2 * side, 0, -.5f);
+            var station = new ShuttleDockRenderer.State();
+            station.active = true;
+            station.flag = here && t < CALL ? 0xFF60DAC3 : 0xFF547284;
+            station.loading = drawing;
+            station.yaw = -face.toYRot();
+            station.lightCoords = LIGHT;
+            if (here && phase >= 0 && phase < 1) ShuttleDockRenderer.stroke(station, phase);
+            ShuttleDockRenderer.render(station, c.pose(), c.out());
+            c.pose().popPose();
+            dock(3 * side, -.5f, face, BucketDockBlock.CANISTER | BucketDockBlock.ON_RAIL,
+                    drawing, here ? t : -1);
+            int moved = leg / 2 + (drawing && from < 0 || here && t >= PUMP ? 1 : 0);
+            tank(3 * side, .5f, (drawing ? visits - moved : moved) / (float)visits);
+            var feed = POWER_CABLE.get().defaultBlockState().setValue(PROPERTY_BY_DIRECTION.get(DOWN), true)
+                    .setValue(PROPERTY_BY_DIRECTION.get(NORTH), true);
+            c.block(feed, -2 * side, 0, -.5, 1);
+        }
+
+        var pose = c.pose();
+        pose.pushPose();
+        pose.translate(0, -.5f, -.5f);
+        pose.scale(1/16f, 1/16f, 1/16f);
+        c.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                (p, mesh) -> ShuttleDockRenderer.wagon(p, mesh, LIGHT, -16 * cart));
+        pose.popPose();
+        if (phase >= 0) {
+            float u = Math.min(1, phase / .62f);
+            float reach = u * u * (3 - 2 * u);
+            stock(BucketDockBlock.vessel(BucketDockBlock.CANISTER, from > 0),
+                    cart + from * (1 - reach), .31f + .32f * (1 - reach), -.5f, 0);
+        }
+    }
+
+    void water(float tick) {
+        int recipe = 0;
         int cycle = BucketDockBlock.cycleTicks(recipe);
         int lap = cycle + CROSSING;
         float t = tick % lap;
-        int done = (int) (tick / lap) % (bulk ? 4 : 8);
-        var camera = ResearchScene.observer(c);
+        int done = (int) (tick / lap) % 8;
         for (int side = 1; side >= -1; side -= 2) {
             boolean drawing = side > 0;
             var face = drawing ? NORTH : SOUTH;
             var line = drawing ? WEST : EAST;
-            var dock = BUCKET_DOCK.get().defaultBlockState().setValue(BucketDockBlock.FACING, face);
-            c.block(dock, -side, 0, 0, 1);
-            start(side, 0, 0);
-            var s = new VesselRenderer.State();
-            s.facing = face;
-            s.blockPos = BlockPos.ZERO;
-            s.lightCoords = LIGHT;
-            s.active = t < cycle;
-            s.pilot = (s.active ? RunLight.WORK : RunLight.IDLE).still();
-            s.recipe = s.active ? recipe | (drawing ? BucketDockBlock.FILL : BucketDockBlock.POUR) : 0;
-            s.phase = s.active ? t / cycle : 0;
-            BucketWorks.submit(s, c.pose(), c.out(), camera);
-            c.pose().popPose();
-
-            // A half-bucket mark would falsely imply a partial transfer.
-            // Step the gauge at handoff, not at the first hint of movement.
-            int sent = done + (s.active ? 0 : 1);
-            int received = (bulk ? 0 : ProcessWater.RESERVE_MB / 4) + sent * BucketDockBlock.volumeMb(recipe);
-            float level = (drawing ? ProcessWater.RESERVE_MB - received : received) / (float) ProcessWater.RESERVE_MB;
-            c.block(SURGE_TANK.get().defaultBlockState(), -2 * side, 0, 0, 1);
-            start(2 * side, 0, 0);
-            var view = new SolidView(camera.pos.x - 2 * side, camera.pos.y, camera.pos.z);
-            c.out().submitCustomGeometry(c.pose(), RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (pose, sink) -> ReserveWindow.draw(view, pose, sink, LIGHT, level, 0, true, false));
-            c.pose().popPose();
+            dock(side, 0, face, recipe, drawing, t);
+            int sent = done + (t < cycle ? 0 : 1);
+            int received = ProcessWater.RESERVE_MB / 4 + sent * BucketDockBlock.volumeMb(recipe);
+            tank(2 * side, 0, (drawing ? ProcessWater.RESERVE_MB - received : received) / (float)ProcessWater.RESERVE_MB);
 
             var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, line);
             c.belt(belt, line, face.getOpposite(), -side, 0, side);
             c.belt(belt, line, line.getOpposite(), 0, 0, side);
             c.belt(belt.setValue(TransportBlock.FACING, face.getOpposite()), face.getOpposite(),
                     line.getOpposite(), side, 0, side);
-            if (s.active) continue;
+            if (t < cycle) continue;
             float u = (t - cycle) / BeltTransfer.STANDARD_TICKS;
             float x, z, yaw = -face.toYRot();
             if (u < 1) {

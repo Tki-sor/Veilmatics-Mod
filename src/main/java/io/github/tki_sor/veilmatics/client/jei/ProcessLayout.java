@@ -40,6 +40,7 @@ enum ProcessLayout {
     SKY("skylight", SkyPlate::slots, SkyPlate::new),
     MOON("infusion", InfusionPlate::slots, InfusionPlate::new),
     RESONATOR("resonance", ResonancePlate::slots, ResonancePlate::new),
+    SURPLUS(SurplusPlate::paint, SurplusPlate::slots, SurplusPlate::new),
     DISCHARGE("discharge", CellPowerPlate::slots, CellPowerPlate::new),
     TURBINE("steam", SteamPlate::slots, SteamPlate::new),
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
@@ -201,6 +202,7 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "moon_room/carousel" -> ORRERY;
+            case "resonance/surplus_cell" -> SURPLUS;
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;

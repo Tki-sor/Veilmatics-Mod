@@ -347,11 +347,16 @@ public final class PickingEntity extends BlockEntity {
             var server = worker.level();
             int needed = order.needed(worker.getInventory());
             if (needed <= 0 || !canPrepare(worker, server, order.item())) return false;
-            var sheet = PickSheet.find(server, order.item(), needed);
+            // The picker verifies the live crafting match again when all
+            // ingredients are present. Carry the signed authority through
+            // that check, not just its list of parts.
+            var drawing = order.tool() != 0 ? DieMark.resolve(server, order) : null;
+            if (order.tool() != 0 && drawing == null) return false;
+            var sheet = drawing != null ? drawing.pick(needed) : PickSheet.find(server, order.item(), needed);
             if (sheet == null) return false;
             bench.busy = true;
             try {
-                var ticket = sheet.read(server, bench.worldPosition, worker);
+                var ticket = sheet.read(server, bench.worldPosition, worker, null, drawing, null);
                 if (!stillValid(worker) || worker.containerMenu != this || !craftSlots.isEmpty()) return false;
                 var sources = ticket.take(server, bench.held);
                 if (sources == null) {

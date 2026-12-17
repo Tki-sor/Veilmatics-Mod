@@ -93,7 +93,7 @@ final class ResearchScene {
             case "winding_head" -> "wire_mill";
             case "annealing_roll" -> "glass_kiln";
             case "lens_blank" -> "optical_polisher";
-            case "empty_canister", "water_canister" -> "bucket_dock";
+            case "empty_canister", "water_canister" -> "water_train";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
@@ -152,6 +152,7 @@ final class ResearchScene {
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
+            case "surplus_coil" -> new Layout(-25, 35, 3, 1, 2, .04f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
             case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
@@ -164,7 +165,8 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
-            case "empty_canister", "water_canister", "bucket_dock" -> new Layout(-12, 39, 5, 1, 3, .03f);
+            case "empty_canister", "water_canister" -> new Layout(-13, 36, 7, 1.35f, 2, .04f);
+            case "bucket_dock" -> new Layout(-12, 39, 5, 1, 3, .03f);
             case "optical_polisher", "lens_blank" -> new Layout(-26, 45, 1, 1, 1, .06f);
             case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
@@ -189,6 +191,7 @@ final class ResearchScene {
                     : name.equals("makeup_valve") ? -.775 : -.5);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
+            case "water_train" -> new BenchStand(7, 2, -.5);
             case "bucket_dock" -> new BenchStand(5, 3, -.5);
             case "restock_gauge" -> new BenchStand(5, 1, -1);
             case "wayside_loader" -> new BenchStand(5, 3, -1);
@@ -235,7 +238,8 @@ final class ResearchScene {
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "restock_gauge" -> 20;
-            case "bucket_dock" -> FreightPreview.waterFrame(!name.equals(exhibit));
+            case "water_train" -> FreightPreview.railFrame();
+            case "bucket_dock" -> FreightPreview.waterFrame();
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "wayside_loader" -> 20;
@@ -250,6 +254,7 @@ final class ResearchScene {
             case "steam_duct", "steam_drum" -> 53;
             case "crystal_retort", "power_accumulator" -> 54;
             case "moon_resonator", "moon_carousel", "moon_cell_generator" -> 8;
+            case "surplus_coil" -> 23;
             default -> 0;
         };
     }
@@ -276,8 +281,12 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "water_train" -> {
+                new FreightPreview(canvas, icons).waterTrain(tick);
+                return;
+            }
             case "bucket_dock" -> {
-                new FreightPreview(canvas, icons).water(tick, !name.equals(exhibit));
+                new FreightPreview(canvas, icons).water(tick);
                 return;
             }
             case "optical_polisher" -> {
@@ -358,7 +367,7 @@ final class ResearchScene {
             case "steam_duct", "steam_drum" -> pressure(canvas, tick);
             case "capacitor_bank" -> CapacitorPreview.draw(canvas, tick);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
-            case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator" ->
+            case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator", "surplus_coil" ->
                     DrivePreview.shaft(canvas, name, tick, icons);
             case "hydro_hoist" -> {
                 canvas.block(ContentRegistry.HOIST_FRAME.get().defaultBlockState(), 0, .5, 0, 1);

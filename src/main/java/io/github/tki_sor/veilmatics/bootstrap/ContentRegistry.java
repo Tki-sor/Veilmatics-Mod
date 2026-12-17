@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
 import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
+import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagEntity;
@@ -400,6 +401,9 @@ public final class ContentRegistry {
             "moon_resonator", MoonResonatorBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(3.5F, 6.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE));
     public static final DeferredItem<BlockItem> MOON_RESONATOR_ITEM = ITEMS.registerSimpleBlockItem(MOON_RESONATOR);
+    public static final DeferredBlock<SurplusCoilBlock> SURPLUS_COIL = BLOCKS.registerBlock(
+            "surplus_coil", SurplusCoilBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SURPLUS_COIL_ITEM = ITEMS.registerSimpleBlockItem(SURPLUS_COIL);
 
     public static final DeferredBlock<SluiceBlock> SLUICE = BLOCKS.registerBlock(
             "sluice", SluiceBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)

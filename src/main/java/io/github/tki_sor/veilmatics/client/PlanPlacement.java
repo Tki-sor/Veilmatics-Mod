@@ -130,6 +130,11 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
+        } else if (state.is(ContentRegistry.SURPLUS_COIL.get())) {
+            Direction back = Direction.DOWN;
+            if (Minecraft.getInstance().hitResult instanceof BlockHitResult hit && !hit.isInside()
+                    && pos.equals(hit.getBlockPos().relative(hit.getDirection()))) back = hit.getDirection().getOpposite();
+            return ContentRegistry.SURPLUS_COIL.get().layout(player.level(), pos, back);
         } else if (state.is(ContentRegistry.CAPACITOR_BANK.get())) {
             return io.github.tki_sor.veilmatics.server.CapacitorBankBlock.fit(player.level(), pos, state);
         } else if (state.getBlock() instanceof KitTrussBlock) {
@@ -324,7 +329,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
-                || held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get())
+                || held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()) || held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())
                 || held.is(ContentRegistry.CELL_DOCK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
@@ -374,6 +379,7 @@ public final class PlanPlacement {
                     && (base.is(ContentRegistry.FREIGHT_HUB.get())
                     || (base.is(ContentRegistry.FREIGHT_GATE.get()) || base.is(ContentRegistry.ROPE_LOADER.get()))
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
+        if (held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())) return base.is(ContentRegistry.MOON_RESONATOR.get());
         if (held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()))
             return base.is(ContentRegistry.CAPACITOR_BANK.get()) || base.is(ContentRegistry.POWER_ACCUMULATOR.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
@@ -611,6 +617,8 @@ public final class PlanPlacement {
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
         if (planned.is(ContentRegistry.SADDLE_PIPE.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
+        if (planned.is(ContentRegistry.SURPLUS_COIL.get()))
+            return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         if (planned.getBlock() instanceof ShuttleValveBlock) {
             return actual.setValue(ShuttleValveBlock.POWERED, planned.getValue(ShuttleValveBlock.POWERED)) == planned;
         }
