@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
+import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
@@ -133,6 +134,7 @@ final class ResearchScene {
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
+            case "plating_bath" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "phase_lens" -> new Layout(-22, 24, 2, 2.03f, 1, -.45f);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
@@ -185,6 +187,7 @@ final class ResearchScene {
             case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
             case "phase_lens" -> 9;
+            case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "industrial_analyzer" -> 5;
             case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
             case "electric_motor", "mechanical_press", "steam_engine" -> 46;
@@ -424,6 +427,13 @@ final class ResearchScene {
                 s.recipe = column.pack(4, HotBlast.IRON, s.ejecting, false) | s.stoveCaps << HotBlast.BANK_SHIFT;
                 s.crownLight = s.lightCoords;
                 BlastWorks.submit(s, poses, out, camera);
+            }
+            case "plating_bath" -> {
+                s.recipe = PlatingBathBlock.FILM;
+                s.phase = tick % PlatingBathBlock.CYCLE / PlatingBathBlock.CYCLE;
+                s.ejecting = s.phase >= .875f;
+                s.level = .625f;
+                PlatingWorks.submit(s, poses, out, camera);
             }
             case "crystal_retort" -> {
                 s.recipe = GARDEN.size() << 3;

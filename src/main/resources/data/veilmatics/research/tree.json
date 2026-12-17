@@ -150,7 +150,8 @@
       },
       "cycles": 3,
       "unlocks": [
-        "powered_mine"
+        "powered_mine",
+        "lode_gauge"
       ],
       "milestone": "MINE"
     },
@@ -441,6 +442,24 @@
       "milestone": "SORTED"
     },
     {
+      "id": "plating",
+      "field": "precision",
+      "lane": "mechanics",
+      "column": 4,
+      "needs": [
+        "circuits"
+      ],
+      "cost": {
+        "induction_specimen": 1,
+        "silica_plate": 1,
+        "minecraft:copper_nugget": 3
+      },
+      "cycles": 3,
+      "unlocks": [
+        "plating_bath"
+      ]
+    },
+    {
       "id": "phase_analysis",
       "rank": 1,
       "field": "lunar",
@@ -457,7 +476,8 @@
       },
       "cycles": 3,
       "unlocks": [
-        "phase_lens"
+        "phase_lens",
+        "cell_rack"
       ]
     }
   ]

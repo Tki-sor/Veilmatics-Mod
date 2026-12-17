@@ -121,6 +121,7 @@ final class WaterDrawing {
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;
+            case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));
                 int water = tank != null && tank.shape().getBlock() instanceof SurgeTankBlock

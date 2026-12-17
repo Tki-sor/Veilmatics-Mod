@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PhaseWheel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -84,6 +85,7 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
 
     public static final class Rotor extends BlockEntity {
         private int seats;
+        private final CellRackBus.Tap tap = new CellRackBus.Tap();
         private long last = -1;
 
         public Rotor(BlockPos pos, BlockState state) {
@@ -98,7 +100,10 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
         }
 
         private void change(ServerLevel level, int next, boolean step) {
-            boolean filling = PhaseWheel.charged(next) > PhaseWheel.charged(seats);
+            change(level, next, step, PhaseWheel.charged(next) > PhaseWheel.charged(seats));
+        }
+
+        private void change(ServerLevel level, int next, boolean step, boolean filling) {
             seats = next;
             last = step ? level.getGameTime() : -1;
             setChanged();
@@ -142,15 +147,22 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
 
     /// Created only for a legal stroke. The resonator rechecks after it
     /// draws power, since a generator on this very wheel may have supplied it.
-    record Stroke(ServerLevel level, Rotor rotor, int before, int after, boolean charging) implements Runnable {
+    record Stroke(ServerLevel level, Rotor rotor, int before, int after, boolean charging,
+                  CellRackBus.@Nullable Pulse remote) implements Runnable {
         boolean valid() {
             return rotor.seats == before && !rotor.isRemoved()
                     && !PhaseWheel.moving(rotor.last, level.getGameTime())
                     && (charging || !held(level, rotor.getBlockPos()))
-                    && level.getBlockEntity(rotor.getBlockPos()) == rotor;
+                    && level.getBlockEntity(rotor.getBlockPos()) == rotor
+                    && (remote == null || remote.valid(level, charging));
         }
 
-        @Override public void run() { rotor.change(level, after, true); }
+        @Override public void run() {
+            // Publish both states before waking adjacent comparators.
+            if (remote != null) remote.shelf().move(level, remote.after());
+            rotor.change(level, after, true, charging);
+            if (remote != null) remote.shelf().publish(level);
+        }
     }
 
     static boolean fitted(ServerLevel level, BlockPos pos) {
@@ -168,8 +180,12 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
                 || PhaseWheel.moving(rotor.last, level.getGameTime()) || !ComparatorOutput.canNotify(level, pos))
             return null;
         int start = sector(machine.getX() - pos.getX(), machine.getZ() - pos.getZ());
-        int next = PhaseWheel.index(rotor.seats, start, charging, !charging && held(level, pos));
-        return next == rotor.seats ? null : new Stroke(level, rotor, rotor.seats, next, charging);
+        if (!charging && held(level, pos)) return null;
+        int next = PhaseWheel.index(rotor.seats, start, charging, false);
+        if (next != rotor.seats) return new Stroke(level, rotor, rotor.seats, next, charging, null);
+        var remote = rotor.tap.prepare(level, pos, start, charging);
+        return remote == null ? null : new Stroke(level, rotor, rotor.seats,
+                PhaseWheel.advance(rotor.seats), charging, remote);
     }
 
     private static int sector(double x, double z) {
@@ -181,7 +197,7 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
         return sector(hit.getLocation().x - center.x, hit.getLocation().z - center.z);
     }
 
-    private static ItemStack cartridge(boolean full) {
+    static ItemStack cartridge(boolean full) {
         return (full ? ContentRegistry.CHARGED_MOON_CELL : ContentRegistry.MOON_CELL).get().getDefaultInstance();
     }
 
@@ -233,9 +249,16 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!(level.getBlockEntity(pos) instanceof Rotor rotor) || rotor.seats == 0)
-            return Component.translatable(STATUS + "empty");
+        if (!(level.getBlockEntity(pos) instanceof Rotor rotor)) return Component.translatable(STATUS + "empty");
         int charged = PhaseWheel.charged(rotor.seats);
+        var bank = rotor.tap.read(level, pos);
+        if (bank.racks() > 0) {
+            int full = charged + bank.full();
+            int ready = held(level, pos) ? 0 : full - bank.held();
+            return Component.translatable(STATUS + "bank", bank.racks(), full, bank.cells() + PhaseWheel.cells(rotor.seats),
+                    ready * Electrical.CELL_BATCH_J / 1_000);
+        }
+        if (rotor.seats == 0) return Component.translatable(STATUS + "empty");
         return Component.translatable(STATUS + (held(level, pos) ? "held" : "ready"), charged,
                 PhaseWheel.cells(rotor.seats) - charged);
     }

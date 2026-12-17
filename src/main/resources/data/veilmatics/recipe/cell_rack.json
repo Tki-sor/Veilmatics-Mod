@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "Q": "veilmatics:silica_plate",
+    "M": "veilmatics:moon_steel",
+    "W": "veilmatics:induction_specimen"
+  },
+  "pattern": [
+    "C C",
+    "QWQ",
+    "M M"
+  ],
+  "result": {
+    "id": "veilmatics:cell_rack",
+    "count": 2
+  }
+}

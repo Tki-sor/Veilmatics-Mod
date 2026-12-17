@@ -38,6 +38,8 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof PlatingBathBlock)
+            return batch(PlatingBathBlock.WATTS, ContentRegistry.ETCHED_CRYSTAL.get(), 1, PlatingBathBlock.CYCLE);
         if (block instanceof CrystalRetortBlock) {
             int beds = note.number(0);
             int ticks = CrystalRetortBlock.cycle(beds);

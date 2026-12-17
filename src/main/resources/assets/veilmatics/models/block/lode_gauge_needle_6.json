@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle": "veilmatics:block/crusher_casting", "steel": "veilmatics:block/crusher_casting", "dial": "veilmatics:block/lode_gauge_dial"},
+  "elements": [
+    {"from":[6.5625,8,5],"to":[7.5625,8.665,9.25],"faces":{"north":{"uv":[0,8,2,10],"texture":"#steel"},"south":{"uv":[0,8,2,10],"texture":"#steel"},"west":{"uv":[0,8,2,10],"texture":"#steel"},"east":{"uv":[0,8,2,10],"texture":"#steel"},"up":{"uv":[11,5,14,6],"texture":"#dial"},"down":{"uv":[2,4,6,6],"texture":"#steel"}}},
+    {"from":[6.3875,8,8.625],"to":[7.7375,8.975,9.75],"faces":{"north":{"uv":[1,9,3,11],"texture":"#steel"},"south":{"uv":[1,9,3,11],"texture":"#steel"},"west":{"uv":[1,9,3,11],"texture":"#steel"},"east":{"uv":[1,9,3,11],"texture":"#steel"},"up":{"uv":[1,8,3,9],"texture":"#steel"},"down":{"uv":[2,4,6,6],"texture":"#steel"}}}
+  ]
+}

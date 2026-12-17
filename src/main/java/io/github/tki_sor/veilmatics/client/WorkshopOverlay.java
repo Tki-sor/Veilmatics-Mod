@@ -454,7 +454,7 @@ public final class WorkshopOverlay {
             Direction nose = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             facingArrow(center, nose.getClockWise(), style.stroke());
             facingArrow(center, nose.getCounterClockWise(), style.stroke());
-        } else if (state.is(ContentRegistry.MOON_CAROUSEL.get())) {
+        } else if (state.is(ContentRegistry.MOON_CAROUSEL.get()) || state.is(ContentRegistry.CELL_RACK.get())) {
             profile(pos, state, style, false);
         } else if (state.is(ContentRegistry.DUSK_GLASS.get()) || state.is(ContentRegistry.DEMAND_WATCH.get())
                 || state.is(ContentRegistry.MOON_LENS.get())) {

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle": "veilmatics:block/crusher_casting", "steel": "veilmatics:block/crusher_casting"},
+  "elements": [
+    {"from":[2.8125,8,5],"to":[3.8125,8.665,9.25],"faces":{"north":{"uv":[0,8,2,10],"texture":"#steel"},"south":{"uv":[0,8,2,10],"texture":"#steel"},"west":{"uv":[0,8,2,10],"texture":"#steel"},"east":{"uv":[0,8,2,10],"texture":"#steel"},"up":{"uv":[8,13,10,15],"texture":"#steel"},"down":{"uv":[2,4,6,6],"texture":"#steel"}}},
+    {"from":[2.6375,8,8.625],"to":[3.9875,8.975,9.75],"faces":{"north":{"uv":[1,9,3,11],"texture":"#steel"},"south":{"uv":[1,9,3,11],"texture":"#steel"},"west":{"uv":[1,9,3,11],"texture":"#steel"},"east":{"uv":[1,9,3,11],"texture":"#steel"},"up":{"uv":[1,8,3,9],"texture":"#steel"},"down":{"uv":[2,4,6,6],"texture":"#steel"}}}
+  ]
+}

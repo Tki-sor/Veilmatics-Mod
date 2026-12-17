@@ -86,8 +86,8 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         return store != null && (store instanceof PalletRackEntity || WorksCrateBlock.accepts(level.getBlockState(pos)));
     }
 
-    private void sample(ServerLevel server, BlockPos pos, @Nullable Player operator, boolean mounted,
-                        Map<Item, Stock> stores) {
+    private static void sample(ServerLevel server, BlockPos pos, @Nullable Player operator, boolean mounted,
+                               int copies, Map<Item, Stock> stores) {
         var bay = FreightBay.find(server, pos);
         if (bay == null || operator != null && !server.mayInteract(operator, pos)) return;
         if (mounted && !(bay instanceof PalletRackEntity) && !WorksCrateBlock.accepts(server.getBlockState(pos))) return;
@@ -99,16 +99,41 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         }
     }
 
+    /// Unlike a kit, a sample is a real item already in storage. Use the
+    /// same protected warehouse scan and single-owner handoff as crafting,
+    /// without inventing a recipe for ores, plate stock, or chemical products.
+    static Ticket assay(ServerLevel server, BlockPos origin, Player operator, List<Item> materials,
+                        java.util.function.ToIntBiFunction<Item, Integer> request) {
+        var stores = new LinkedHashMap<Item, Stock>();
+        for (Direction face : NEIGHBORS) sample(server, origin.relative(face), operator, true, 1, stores);
+        var stacks = new ItemStack[AREA];
+        var icons = new Item[AREA];
+        Arrays.fill(icons, Items.AIR);
+        Arrays.fill(stacks, ItemStack.EMPTY);
+        for (int i = 0; i < materials.size(); i++) {
+            var item = materials.get(i);
+            var stock = stores.get(item);
+            int count = request.applyAsInt(item, stock == null ? 0 : stock.units);
+            if (count == 0) continue;
+            if (stock == null || stock.due != 0 || count < 0 || count > stock.units
+                    || count > stock.sample.getMaxStackSize()) throw new IllegalArgumentException("Invalid assay request");
+            icons[i] = item;
+            stacks[i] = stock.sample.copyWithCount(count);
+            stock.due = count;
+        }
+        return new Ticket(icons, 0, true, List.copyOf(stores.values()), List.of(stacks));
+    }
+
     Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator, @Nullable MachinePorts feeder,
                 @Nullable JigPattern die, @Nullable KitReach reach) {
         Map<Item, Stock> stores = new LinkedHashMap<>();
         for (Direction direction : NEIGHBORS) {
             if (feeder != null && !LocatorTableEntity.input(feeder, direction)) continue;
-            sample(server, origin.relative(direction), operator, feeder != null, stores);
+            sample(server, origin.relative(direction), operator, feeder != null, copies, stores);
         }
         if (reach != null) for (var pos : reach.paths().keySet()) {
             if (origin.distManhattan(pos) <= 1 || !KitReach.live(server, pos)) continue;
-            sample(server, pos, null, true, stores);
+            sample(server, pos, null, true, copies, stores);
         }
         List<Stock> kinds = List.copyOf(stores.values());
         int[][] options = new int[AREA][];

@@ -38,6 +38,7 @@ final class MachineRecipes {
             case CELL_POWER -> UtilityMachineRecipes.cellPower();
             case STEAM_POWER -> UtilityMachineRecipes.steamPower();
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
+            case PLATING -> List.of(PlatingPlate.card());
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();

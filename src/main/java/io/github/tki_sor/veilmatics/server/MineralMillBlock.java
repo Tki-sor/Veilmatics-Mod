@@ -24,10 +24,10 @@ import org.jspecify.annotations.Nullable;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 
-/// Dry crushing and wet separation share one feeder and two independently routed cuts.
-/// Charge can wait in the drive, but material never leaves until both cuts fit.
+/// Dry crushing, wet separation and copper plating share a feeder and drive.
+/// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -44,8 +44,22 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
 
     record Cuts(int program, Item product, int count, @Nullable Item residue, int residueCount) {}
 
+    record Reagent(Item item, int count) {}
+
+    @Nullable Reagent reagent() { return null; }
+
+    private boolean reserveReagent(Batch batch, BlockPos pos, MachinePorts ports) {
+        var need = reagent();
+        if (need == null) return true;
+        var side = pos.relative(ports.side(REAGENT));
+        var stock = WorkshopHatch.input(batch.level(), pos, REAGENT, side);
+        return stock != null && ComparatorOutput.canNotify(batch.level(), side)
+                && batch.reserve(stock, need.item(), -need.count());
+    }
+
     abstract boolean accepts(Item material);
     abstract Cuts cuts(BlockState state, Item material);
+    int strokeMark(int beforeJ, int endPercent) { return endPercent; }
     abstract void delivered(ServerLevel level, int program);
 
     @Override
@@ -117,6 +131,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                 || cuts.residue() != null && !ComparatorOutput.canNotify(level, tail)) return;
         var plan = new Batch(level);
         if (!plan.reserve(source, material, -1)) return;
+        if (!reserveReagent(plan, pos, ports)) {
+            report(level, pos, ports, NO_STOCK, recipe, progress(tank), REAGENT);
+            return;
+        }
         if (!plan.publish(pos, PRODUCT, main, cuts.product(), cuts.count())) {
             report(level, pos, ports, JAMMED, recipe, progress(tank), PRODUCT);
             return;
@@ -132,7 +150,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         if (stage != GridWork.READY) {
             boolean working = tank.joules() > before;
             if (working) WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), 0, true);
-            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, progress(tank), working ? null : POWER);
+            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, strokeMark(before, progress(tank)), working ? null : POWER);
             return;
         }
 
@@ -143,6 +161,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             var current = WorkshopHatch.input(level, pos, FEED, input);
             var live = new Batch(level);
             if (current == null || !live.reserve(current, material, -1)
+                    || !reserveReagent(live, pos, ports)
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
                     || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < work) return;
@@ -153,7 +172,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         delivered(level, recipe);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);
-        report(level, pos, ports, RUNNING, recipe | PAID, 100, null);
+        report(level, pos, ports, RUNNING, recipe | PAID, strokeMark(before, 100), null);
     }
 
     final int progress(ProcessBuffer tank) {

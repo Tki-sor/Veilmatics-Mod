@@ -257,6 +257,27 @@ public final class PickingEntity extends BlockEntity {
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.9F);
     }
 
+    static void pickSamples(ServerPlayer worker, StudyIssue.Ask ask) {
+        if (!(worker.containerMenu instanceof DeskGrid desk) || desk.containerId != ask.menuId()
+                || !desk.stillValid(worker) || !desk.samples.accepts(ask, worker.tickCount)) return;
+        var bench = desk.bench;
+        if (bench.busy) return;
+        boolean ready = desk.readyForPrint(worker);
+        bench.busy = true;
+        try {
+            var reply = desk.samples.fill(worker, bench.worldPosition, ask, ready);
+            if (reply.status() == StudyIssue.Status.TAKEN) {
+                desk.edition = ++bench.edition;
+                bench.lastStroke = worker.level().getGameTime();
+                if (bench.linked(worker.level())) bench.sync(worker.level());
+                desk.broadcastChanges();
+            }
+            if (worker.containerMenu == desk) PacketDistributor.sendToPlayer(worker, reply);
+        } finally {
+            bench.busy = false;
+        }
+    }
+
     /// Vanilla's result slot, permission checks, recipe book and close
     /// handling all remain in force. Item ownership moves, never copies.
     private static final class DeskGrid extends CraftingMenu {
@@ -264,6 +285,7 @@ public final class PickingEntity extends BlockEntity {
         private long edition;
         private int nextPrint;
         private int nextEstimate;
+        private final StudyIssue.Counter samples = new StudyIssue.Counter();
 
         private boolean canEstimate(ServerPlayer worker) {
             return worker == owner() && worker.tickCount >= nextEstimate

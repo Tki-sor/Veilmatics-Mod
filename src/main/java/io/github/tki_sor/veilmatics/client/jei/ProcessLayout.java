@@ -51,6 +51,7 @@ enum ProcessLayout {
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
+    COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
@@ -66,6 +67,7 @@ enum ProcessLayout {
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
+    LODE_RELAY(LodePlate::paint, LodePlate::slots, LodePlate::new),
     SURVEY(SurveyPlate::paint, SurveyPlate::slots, SurveyPlate::new),
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
@@ -150,6 +152,7 @@ enum ProcessLayout {
             case STEAM_POWER -> TURBINE;
             case LAVA_BUCKETING -> MAGMA;
             case CRYSTALLIZING -> CRYSTAL;
+            case PLATING -> COATING;
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
@@ -184,6 +187,7 @@ enum ProcessLayout {
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
             case "mining/survey" -> SURVEY;
+            case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;
             case "warehousing/sample_bank" -> SAMPLE_BANK;
             case "warehousing/belt_spur" -> BELT_SPUR;

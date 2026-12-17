@@ -86,6 +86,7 @@ import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.WindingBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
+import io.github.tki_sor.veilmatics.server.LodeGaugeBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
@@ -191,6 +192,7 @@ import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
+import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -221,6 +223,7 @@ import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonLensBlock;
+import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
@@ -438,6 +441,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MOON_LENS_ITEM = ITEMS.registerSimpleBlockItem(MOON_LENS);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonLensBlock.Eye>> MOON_EYE =
             ENTITIES.register("moon_eye", () -> new BlockEntityType<>(MoonLensBlock.Eye::new, MOON_LENS.get()));
+    public static final DeferredBlock<CellRackBlock> CELL_RACK = BLOCKS.registerBlock(
+            "cell_rack", CellRackBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CELL_RACK_ITEM = ITEMS.registerSimpleBlockItem(CELL_RACK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CellRackBlock.Shelf>> CELL_SHELF =
+            ENTITIES.register("cell_shelf", () -> new BlockEntityType<>(CellRackBlock.Shelf::new, CELL_RACK.get()));
     public static final DeferredBlock<MoonCarouselBlock> MOON_CAROUSEL = BLOCKS.registerBlock(
             "moon_carousel", MoonCarouselBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> MOON_CAROUSEL_ITEM = ITEMS.registerSimpleBlockItem(MOON_CAROUSEL);
@@ -489,6 +497,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> POWERED_MINE_ITEM = ITEMS.registerSimpleBlockItem(POWERED_MINE);
+
+    public static final DeferredBlock<LodeGaugeBlock> LODE_GAUGE = BLOCKS.registerBlock(
+            "lode_gauge", LodeGaugeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> LODE_GAUGE_ITEM = ITEMS.registerSimpleBlockItem(LODE_GAUGE);
 
     public static final DeferredBlock<TallyCounterBlock> TALLY_COUNTER = BLOCKS.registerBlock(
             "tally_counter", TallyCounterBlock::new, p -> machine(p).noOcclusion());
@@ -805,6 +817,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CrystalRetortBlock> CRYSTAL_RETORT = BLOCKS.registerBlock(
             "crystal_retort", CrystalRetortBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_RETORT_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_RETORT);
+    public static final DeferredBlock<PlatingBathBlock> PLATING_BATH = BLOCKS.registerBlock(
+            "plating_bath", PlatingBathBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PLATING_BATH_ITEM = ITEMS.registerSimpleBlockItem(PLATING_BATH);
     public static final DeferredBlock<CrystalBedBlock> CRYSTAL_BED = BLOCKS.registerBlock(
             "crystal_bed", CrystalBedBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_BED_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_BED);
@@ -1008,7 +1023,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    CRYSTAL_RETORT.get(),
+                    CRYSTAL_RETORT.get(), PLATING_BATH.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

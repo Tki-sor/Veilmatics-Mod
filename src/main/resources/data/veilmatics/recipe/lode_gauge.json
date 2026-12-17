@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "E": "veilmatics:etched_crystal",
+    "I": "veilmatics:iron_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " G ",
+    "CEC",
+    "IRI"
+  ],
+  "result": {
+    "id": "veilmatics:lode_gauge",
+    "count": 1
+  }
+}

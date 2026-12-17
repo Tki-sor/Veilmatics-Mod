@@ -640,6 +640,28 @@ final class WaterDies {
             "43333333abbbbbba");
     }
 
+    /// Dip tank in two broad enamel bands. The separate narrow strips map
+    /// to the lift guides, copper return and toothed screw respectively.
+    private void plating() throws IOException {
+        plate("plating_bath",
+            "5666655555556654",
+            "3444444444444443",
+            "2333333433333332",
+            "1222222222222221",
+            "1000000000000001",
+            "6554444444444556",
+            "3444433333344443",
+            "2322233333322222",
+            "1111111111111111",
+            "25421462cedb2edb",
+            "25421462cddb1ba1",
+            "25421462cddb2edb",
+            "25421462cddb1ba1",
+            "25421462cddb2edb",
+            "25421462cddb1ba1",
+            "13211341bccb2edb");
+    }
+
     public static void main(String[] args) throws IOException {
         WaterDies paint = new WaterDies(args.length == 0 ? DEFAULT : Path.of(args[0]));
         paint.cistern();
@@ -649,5 +671,6 @@ final class WaterDies {
         paint.gallery();
         paint.bridge();
         paint.exchange();
+        paint.plating();
     }
 }

@@ -103,11 +103,4 @@ final class RetortGauge {
             default -> explain(m, role, WORK_J, period);
         };
     }
-
-    private static void socket(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, ItemStack item, int x, int y) {
-        g.fill(x - 2, y - 2, x + 18, y + 18, INK);
-        g.fill(x, y + 17, x + 16, y + 18, m.faultPort() == role ? RED : 0xff63848f);
-        g.item(item, x, y);
-        text(g, face(m, role), x + 8, y + 20, 32, m.faultPort() == role ? RED : SILVER);
-    }
 }

@@ -173,7 +173,7 @@ final class ResearchShelf {
         Component purpose=tech.description();
         if (id.getNamespace().equals(Veilmatics.MOD_ID)) {
             String key = switch (id.getPath()) {
-                case "crystal_bed", "crystal_retort" -> "tooltip.veilmatics."+id.getPath();
+                case "crystal_bed", "crystal_retort", "plating_bath" -> "tooltip.veilmatics."+id.getPath();
                 case "steam_engine" -> "tooltip.veilmatics.item.steam_engine.drive";
                 default -> "tooltip.veilmatics.item."+id.getPath()+".purpose";
             };

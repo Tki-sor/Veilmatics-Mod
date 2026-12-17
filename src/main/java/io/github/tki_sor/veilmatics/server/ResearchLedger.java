@@ -257,6 +257,20 @@ public final class ResearchLedger extends SavedData {
         return queuedParts.contains(part);
     }
 
+    /// A worker packing a satchel wants the same physical count shown in
+    /// the research book, including specimens at unpowered benches. Automatic
+    /// feeders instead keep a live lab supplied even if another is disabled.
+    int carryShort(Item item) {
+        int slot = ingredients.indexOf(item);
+        if (slot < 0) return 0;
+        long due = (long) requested(item) - dispatch.scheduled(item);
+        for (var station : stations.values()) {
+            if (due <= 0) return 0;
+            if (station.project == technology) due -= station.slides[slot];
+        }
+        return (int) Math.max(due, 0L);
+    }
+
     public int requested(Item item) {
         var left = need.get(item);
         return left == null ? 0 : left.min(LIMIT).intValue();

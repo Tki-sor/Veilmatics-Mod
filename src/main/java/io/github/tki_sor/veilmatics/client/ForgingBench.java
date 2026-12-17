@@ -13,6 +13,7 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /// The drawing and its hit targets use the same coordinates. A press only
@@ -44,12 +45,12 @@ final class ForgingBench {
             if (y < 20) return null;
             if (x < 56) return Role.FEED;
             if (x >= 135) return y < 58 ? Role.PRODUCT : Role.BYPRODUCT;
-        } else if (type == PortStencil.RETORT) {
+        } else if (type == PortStencil.RETORT || type == PortStencil.PLATING) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;
             if (x < 74) return y < 61 ? Role.FEED : Role.REAGENT;
-            if (x >= 140) return y < 58 ? Role.COOLING : Role.PRODUCT;
+            if (x >= 140) return type == PortStencil.RETORT && y < 58 ? Role.COOLING : Role.PRODUCT;
         } else if (type == PortStencil.RIFFLE) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
@@ -118,6 +119,13 @@ final class ForgingBench {
         for (Component detail : extra) result.add(detail);
         result.add(line("inspect").copy().withColor(SILVER));
         return result;
+    }
+
+    static void socket(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, ItemStack item, int x, int y) {
+        g.fill(x - 2, y - 2, x + 18, y + 18, INK);
+        g.fill(x, y + 17, x + 16, y + 18, m.faultPort() == role ? RED : 0xff63848f);
+        g.item(item, x, y);
+        text(g, face(m, role), x + 8, y + 20, 32, m.faultPort() == role ? RED : SILVER);
     }
 
     static void glass(GuiGraphicsExtractor g, int wet, int cost) {

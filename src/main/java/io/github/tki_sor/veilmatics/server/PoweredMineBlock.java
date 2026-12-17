@@ -540,7 +540,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         return stack.getComponentsPatch().isEmpty() ? route : null;
     }
 
-    private static boolean canOperate(ServerLevel level, BlockPos pos, Player player) {
+    static boolean canOperate(ServerLevel level, BlockPos pos, Player player) {
         return player.level() == level && !player.isSpectator() && player.mayBuild()
                 && player.isWithinBlockInteractionRange(pos, 0.0) && available(level, pos) && level.mayInteract(player, pos);
     }
@@ -696,29 +696,59 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
                                  BlockPos bore, Player player) {
         Component message = Component.translatable(STATUS + "main_selected");
         if (next.getValue(REAR_BORE)) {
-            Idle fault = rearFault(level, pos, bore);
-            if (fault != null) return Component.translatable(STATUS + fault.name().toLowerCase(Locale.ROOT));
             var note = SurveyNotes.rearNote(player.getMainHandItem(), level, bore);
+            var failure = certifyRear(level, pos, bore, player.getMainHandItem(), note);
+            if (failure != null) return failure;
             if (note == null) return Component.translatable(STATUS + "rear_note");
-            if (note.spent()) return Component.translatable(STATUS + "rear_old_spent");
-            var observation = DeepLodeReserves.observe(level, bore);
-            if (observation == null) return Component.translatable(STATUS + "unloaded");
-            if (observation.lode().material() != note.material()) return Component.translatable(STATUS + "rear_note");
-            if (observation.remaining() == 0) {
-                boolean marked = note.markSpent(player.getMainHandItem(), observation);
-                return Component.translatable(STATUS + (marked ? "rear_marked_spent" : "rear_spent"));
-            }
             message = Component.translatable(STATUS + "rear_selected",
                     Component.translatable("deposit.veilmatics." + note.material().id()));
         }
+        return engage(level, pos, state, next) ? message : Component.translatable(STATUS + "unloaded");
+    }
+
+    static @Nullable Component certifyRear(ServerLevel level, BlockPos pos, BlockPos bore, ItemStack sampler,
+                                           SurveyNotes.@Nullable RearNote note) {
+        Idle fault = rearFault(level, pos, bore);
+        if (fault != null) return Component.translatable(STATUS + fault.name().toLowerCase(Locale.ROOT));
+        if (note == null) return Component.translatable(STATUS + "rear_note");
+        if (note.spent()) return Component.translatable(STATUS + "rear_old_spent");
+        var observation = DeepLodeReserves.observe(level, bore);
+        if (observation == null) return Component.translatable(STATUS + "unloaded");
+        if (observation.lode().material() != note.material()) return Component.translatable(STATUS + "rear_note");
+        if (observation.remaining() == 0) {
+            boolean marked = note.markSpent(sampler, observation);
+            return Component.translatable(STATUS + (marked ? "rear_marked_spent" : "rear_spent"));
+        }
+        return null;
+    }
+
+    static @Nullable Observation mountedReading(ServerLevel level, BlockPos head, BlockState state) {
+        var bore = activeBore(head, state);
+        var fault = state.getValue(REAR_BORE) ? rearFault(level, head, bore) : columnFault(level, head, false);
+        return fault == null ? DeepLodeReserves.observe(level, bore) : null;
+    }
+
+    /// An armed gauge can only move a fully exhausted primary shaft to the
+    /// same ore. Honor a redstone stop, preserve the filter, and never mine
+    /// either column here. The next regular mine tick performs the transfer.
+    @Nullable Observation engageRear(ServerLevel level, BlockPos pos, BlockState state, DeepLodes.Material kind) {
+        if (state.getValue(REAR_BORE) || !state.getValue(SPENT) || !level.isAreaLoaded(pos, 2)
+                || level.hasNeighborSignal(pos) || PowerCableBlock.loaded(level, pos) != state) return null;
+        var next = state.setValue(REAR_BORE, true).setValue(SPENT, false);
+        var rear = mountedReading(level, pos, next);
+        if (rear == null || rear.remaining() <= 0 || rear.lode().material() != kind) return null;
+        return engage(level, pos, state, next) ? rear : null;
+    }
+
+    private boolean engage(ServerLevel level, BlockPos pos, BlockState state, BlockState next) {
         /// 只撤下旧井的标记。新井的耗尽信号仍由计划刻确认。
         boolean clear = state.getValue(SPENT);
         if ((clear && !ComparatorOutput.canNotify(level, pos))
                 || !level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE))
-            return Component.translatable(STATUS + "unloaded");
+            return false;
         if (clear) level.updateNeighbourForOutputSignal(pos, this);
         if (!level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, INTERVAL);
-        return message;
+        return true;
     }
 
     @Override

@@ -95,6 +95,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.SPILL_WEIR.get())
                 || state.is(ContentRegistry.LAVA_LADLE.get())
                 || state.is(ContentRegistry.CRYSTAL_RETORT.get())
+                || state.is(ContentRegistry.PLATING_BATH.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
                 || state.is(ContentRegistry.FOLDWING_TURBINE.get()) || state.getBlock() instanceof PowerPlant
@@ -306,7 +307,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
-                || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get())
+                || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
@@ -340,8 +341,11 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
+            return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get());
         if (held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))
-            return base.is(ContentRegistry.MOON_INFUSER.get()) || base.is(ContentRegistry.MOON_RESONATOR.get())
+            return base.is(ContentRegistry.CELL_RACK.get())
+                    || base.is(ContentRegistry.MOON_INFUSER.get()) || base.is(ContentRegistry.MOON_RESONATOR.get())
                     || base.is(ContentRegistry.MOON_CELL_GENERATOR.get());
         if (held.is(ContentRegistry.MOON_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.MOON_INFUSER.get());
@@ -602,7 +606,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
                 || planned.is(ContentRegistry.DEMAND_WATCH.get()) || planned.is(ContentRegistry.INDUSTRIAL_ANALYZER.get())
                 || planned.is(ContentRegistry.MOON_LENS.get())
-                || planned.is(ContentRegistry.MOON_CAROUSEL.get())
+                || planned.is(ContentRegistry.MOON_CAROUSEL.get()) || planned.is(ContentRegistry.CELL_RACK.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
                 || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())

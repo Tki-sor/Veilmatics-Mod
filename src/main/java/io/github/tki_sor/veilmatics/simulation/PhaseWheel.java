@@ -42,11 +42,19 @@ public final class PhaseWheel {
     /// The cam never invents a cell and cannot charge a second time.
     public static int index(int state, int start, boolean filling, boolean hold) {
         if (!filling && hold) return state;
+        int flipped = transfer(state, start, filling);
+        return flipped == state ? state : advance(flipped);
+    }
+
+    /// Fixed racks use the same contacts, but their cells do not rotate.
+    public static int transfer(int state, int start, boolean filling) {
         int full = state >>> SEATS;
         int seat = next(filling ? state & ~full : full, start);
-        if (seat < 0) return state;
-        int flipped = state ^ 0x10 << seat;
-        return ((flipped & 0x77) << 1) | ((flipped & 0x88) >>> 3);
+        return seat < 0 ? state : state ^ (0x10 << seat);
+    }
+
+    public static int advance(int state) {
+        return ((state & 0x77) << 1) | ((state & 0x88) >>> 3);
     }
 
     public static boolean moving(long last, long now) {

@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import io.github.tki_sor.veilmatics.server.KitShort;
+import io.github.tki_sor.veilmatics.server.StudyIssue;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -116,7 +117,8 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         g.pose().translate(leftPos, topPos);
         g.blit(GuiPipeline.TEXTURED, PANEL, 0, 0, 0, 0, 176, 166, 176, 166);
         WorkshopHud.text(g, title, 30, 5, canRequest() ? 56 : 100, PAPER);
-        WorkshopHud.text(g, TRAY, 9, 74, 67, 0xFFB6CBD0);
+        if (sampling()) samples(g);
+        else WorkshopHud.text(g, TRAY, 9, 74, 67, 0xFFB6CBD0);
 
         int squares = 0, sets = Integer.MAX_VALUE;
         for (int i = 0; i < 9; i++) {
@@ -163,6 +165,9 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
 
 
     @SubscribeEvent public static void slips(RegisterClientPayloadHandlersEvent event) {
+        event.register(StudyIssue.TYPE, (parcel, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof SampleSlip sample) sample.accept(parcel);
+        });
         event.register(KitQuote.TYPE, (quote, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof DocketDesk editor) editor.accept(quote);
         });
@@ -191,7 +196,24 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         return true;
     }
 
+    private boolean sampling() {
+        var state = ResearchClient.view();
+        return idle() && !state.paused() && !state.project().isEmpty();
+    }
+
+    private void samples(GuiGraphicsExtractor g) {
+        boolean over = action(g.mouseX() - leftPos, g.mouseY() - topPos) == 7;
+        g.fill(5, 72, 76, 83, over ? 0xFF375252 : 0xFF132830);
+        g.fill(5, 72, 7, 83, over ? PAPER : 0xFFE19E68);
+        WorkshopHud.text(g, SampleSlip.tr("title"), 10, 74 + (over && pressed == 7 ? 1 : 0), 55, over ? PAPER : MINT);
+        for (int i = -2; i <= 2; i++)
+            g.fill(70 - Math.abs(i), 77 + i, 72 - Math.abs(i), 78 + i, over ? PAPER : MINT);
+        if (over) g.setComponentTooltipForNextFrame(font, List.of(SampleSlip.tr("title"), SampleSlip.tr("open")),
+                g.mouseX(), g.mouseY());
+    }
+
     private int action(double x, double y) {
+        if (x >= 5 && x < 76 && y >= 72 && y < 84 && sampling()) return 7;
         if (x >= 78 && x < 169 && y >= 72 && y < 84 && idle()) return 5;
         if (!canRequest()) return 0;
         if (x >= 146 && x < 173 && y >= 28 && y < 53 && ModulePackScreen.batch(bill) > 0) return 6;
@@ -215,6 +237,10 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         int key = pressed;
         pressed = 0;
         if (key != action(event.x() - leftPos, event.y() - topPos)) return true;
+        if (key == 7) {
+            minecraft.gui.pushScreenLayer(new SampleSlip(this));
+            return true;
+        }
         if (key == 6) {
             ModulePackScreen.open(this,bill);
             return true;

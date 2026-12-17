@@ -245,6 +245,9 @@ final class WorkshopHatch {
             return collect(target, role, stack, role == FUEL ? Math.ceilDiv(size, 4) : size, commit);
         }
         if (state.getBlock() instanceof MineralMillBlock mill) {
+            var need = mill.reagent();
+            if (need != null && stack.is(need.item())) return ports.side(REAGENT) == face
+                    ? collect(target, REAGENT, stack, need.count(), commit) : Admission.WRONG_FACE;
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
             return mill.accepts(stack.getItem())
                     ? receive(target, FEED, 0, stack, commit) : Admission.WRONG_RECIPE;
@@ -321,9 +324,10 @@ final class WorkshopHatch {
         if (receiver.hatch == null) return first;
         var state = receiver.getBlockState();
         var block = state.getBlock();
+        boolean paired = block instanceof MineralMillBlock mill && mill.reagent() != null;
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof SwageBlock || block instanceof BlastFoundryBlock
-                || block instanceof CrystalRetortBlock
+                || block instanceof CrystalRetortBlock || paired
                 || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
@@ -332,7 +336,7 @@ final class WorkshopHatch {
         boolean justFirebox = false;
         if (block instanceof BlastFoundryBlock) {
             if (ports.side(FEED) != face || ports.side(FUEL) != face) return first;
-        } else if (block instanceof SwageBlock || block instanceof CrystalRetortBlock) {
+        } else if (block instanceof SwageBlock || block instanceof CrystalRetortBlock || paired) {
             if (ports.side(FEED) != face || ports.side(REAGENT) != face) return first;
         } else if (block instanceof MoonInfuserBlock) {
             if (ports.side(FEED) != face || ports.side(CELL) != face) return first;

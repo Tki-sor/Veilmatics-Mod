@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "S": "veilmatics:silica_plate",
+    "C": "veilmatics:control_circuit",
+    "P": "veilmatics:steel_plate",
+    "K": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "RFR",
+    "SCS",
+    "PKP"
+  ],
+  "result": {
+    "id": "veilmatics:plating_bath",
+    "count": 1
+  }
+}

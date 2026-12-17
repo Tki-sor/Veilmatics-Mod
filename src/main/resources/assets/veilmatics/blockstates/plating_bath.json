@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/plating_bath"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/plating_bath",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/plating_bath",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/plating_bath",
+      "y": 270
+    }
+  }
+}

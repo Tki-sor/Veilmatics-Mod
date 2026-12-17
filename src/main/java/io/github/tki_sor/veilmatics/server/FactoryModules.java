@@ -24,13 +24,14 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
+        return b instanceof CellRackBlock || b instanceof MoonCarouselBlock
+                || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
                 || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
                 || b instanceof CrystalRetortBlock || b instanceof CrystalBedBlock
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
-                || b instanceof SluiceBlock || b instanceof PoweredMineBlock
+                || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
@@ -60,11 +61,13 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof MeteredFeederBlock)
             return keep(live, HORIZONTAL_FACING, MeteredFeederBlock.BATCH, property(live,"filter"), property(live,"restock"));
         if (b instanceof SluiceBlock) return keep(live, SluiceBlock.UNPACK, property(live,"sift"));
+        if (b instanceof LodeGaugeBlock) return keep(live, LodeGaugeBlock.FACING);
         if (b instanceof PoweredMineBlock)
             return keep(live, HORIZONTAL_FACING, PoweredMineBlock.REAR_BORE, PoweredMineBlock.SORTING, PoweredMineBlock.SORTING_ROUTE);
         if (b instanceof RiffleBlock) return keep(live, HORIZONTAL_FACING, PoweredMineBlock.SORTING_ROUTE);
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
+        if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock) return b.defaultBlockState();
         if (b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
         if (b instanceof CrystalBedBlock) return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
@@ -152,6 +155,13 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean removable(Source source) {
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof CellRackBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof CellRackBlock.Shelf shelf
+                    && shelf.getBlockState() == state && shelf.seats() == 0;
+        if (state.getBlock() instanceof MoonCarouselBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof MoonCarouselBlock.Rotor wheel
+                    && wheel.getBlockState() == state && wheel.seats() == 0
+                    && wheel.progress(source.level().getGameTime(), 0) == 1;
         if (state.getBlock() instanceof SampleCarouselBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof SampleCarouselEntity table
                     && table.getBlockState() == state && table.clearForRemoval();

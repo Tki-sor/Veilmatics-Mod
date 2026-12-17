@@ -16,11 +16,11 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "ore_crusher", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "crystal_retort", "crystal_bed",
-          "industrial_analyzer", "sample_carousel", "phase_lens", "mill_floor", "bay_panel", "azimuth_tile",
+          "crystal_retort", "crystal_bed", "plating_bath",
+          "industrial_analyzer", "sample_carousel", "phase_lens", "cell_rack", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
           "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
@@ -452,6 +452,7 @@ def check_blockstates():
     horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
     horizontal("crystal_retort", lambda: ["crystal_retort"])
+    horizontal("plating_bath", lambda: ["plating_bath"])
     compare("crystal_bed", lambda up, down, **sides: [
         rotation("crystal_bed"),
         *(rotation("crystal_bed_joint", y=90 * DIRECTIONS.index(side)) for side in DIRECTIONS if sides[side]),
@@ -581,6 +582,13 @@ def check_blockstates():
         "belt" + ("_" + slope if slope != "flat" else ""), occupied, upgraded
     ), slope=("flat", "up", "down"), occupied=boolean, upgraded=boolean)
 
+    compare("lode_gauge", lambda facing, power, catch: [
+        rotation("lode_gauge"),
+        rotation("lode_gauge_contact", y=90 * DIRECTIONS.index(facing))
+        if facing in DIRECTIONS else rotation("lode_gauge_" + facing),
+        *([rotation("lode_gauge_armed")] if catch != "off" else []),
+        rotation("lode_gauge_needle_" + str(power))
+    ], facing=(*DIRECTIONS, "up", "down"), power=range(16), catch=("off", *DIRECTIONS))
     horizontal("powered_mine", lambda spent, rear_bore, sorting: [
         "powered_mine" + ("_spent" if spent else ""),
         *(["powered_mine_rear_yoke"] if rear_bore else []),
@@ -613,6 +621,7 @@ def check_blockstates():
     horizontal("blueprint_bench", lambda: ["blueprint_bench"])
     horizontal("industrial_analyzer", lambda: ["industrial_analyzer"])
     compare("phase_lens", lambda: [rotation("phase_lens")])
+    compare("cell_rack", lambda: [rotation("cell_rack")])
     compare("sample_carousel", lambda: [rotation("sample_carousel")])
     horizontal("picking_bench", lambda: ["picking_bench"])
     horizontal("pallet_rack", lambda bays: [
@@ -1182,6 +1191,8 @@ def check_recipes(client_files):
                                          "veilmatics:water_wheel", "veilmatics:shaft"}),
         ("veilmatics:etched_crystal", {"veilmatics:steam_generator", "veilmatics:electrolysis_cell",
                                      "minecraft:copper_ingot", "minecraft:amethyst_shard"}),
+        ("veilmatics:etched_crystal", {"veilmatics:steam_generator", "veilmatics:plating_bath",
+                                     "veilmatics:silica_plate", "minecraft:copper_nugget"}),
         ("veilmatics:arcane_chip", {"veilmatics:arcane_assembler", "veilmatics:etched_crystal",
                                    "veilmatics:moon_steel", "veilmatics:power_cable", "veilmatics:steam_generator"}),
     ]
@@ -1224,6 +1235,7 @@ def check_recipes(client_files):
         "induction_specimen": ("veilmatics:induction_specimen", 2),
         "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
+        "cell_rack": ("veilmatics:cell_rack", 2),
         "rain_trough": ("veilmatics:rain_trough", 4),
         "blast_stove": ("veilmatics:blast_stove", 2),
         "hoist_frame": ("veilmatics:hoist_frame", 2), "return_tray": ("veilmatics:return_tray", 4),
@@ -1368,6 +1380,9 @@ def check_recipes(client_files):
                                                "veilmatics:silica_plate": 2, "minecraft:amethyst_shard": 1}),
         "crystal_bed": Counter({"minecraft:glass": 2, "minecraft:amethyst_shard": 1,
                                  "veilmatics:copper_strip": 2, "veilmatics:silica_plate": 1, "veilmatics:iron_plate": 1}),
+        "plating_bath": Counter({"veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1,
+                                  "veilmatics:silica_plate": 2, "veilmatics:control_circuit": 1,
+                                  "veilmatics:steel_plate": 2, "veilmatics:power_cable": 1}),
         "crystal_retort": Counter({"veilmatics:steel_plate": 2, "veilmatics:fluid_pipe": 1,
                                     "minecraft:glass": 2, "veilmatics:etched_crystal": 1,
                                     "minecraft:copper_ingot": 2, "veilmatics:power_cable": 1}),
@@ -1393,6 +1408,8 @@ def check_recipes(client_files):
         "mill_floor": Counter({"minecraft:stone": 6, "veilmatics:iron_plate": 2}),
         "azimuth_tile": Counter({"veilmatics:mill_floor": 8, "minecraft:copper_ingot": 1}),
         "bay_panel": Counter({"veilmatics:mill_floor": 4, "veilmatics:steel_plate": 1}),
+        "cell_rack": Counter({"veilmatics:copper_strip": 2, "veilmatics:silica_plate": 2,
+                               "veilmatics:moon_steel": 2, "veilmatics:induction_specimen": 1}),
         "phase_lens": Counter({"veilmatics:copper_strip": 2, "veilmatics:silica_plate": 1,
                                "veilmatics:moon_steel": 2, "veilmatics:control_circuit": 1,
                                "veilmatics:iron_plate": 1}),
@@ -1507,6 +1524,7 @@ def check_recipes(client_files):
                 and unlock["requirements"] == [["has_part", "crafted"]], f"Unreachable unlock: {name}")
         routes.append((output, inputs))
 
+    routes.append(("minecraft:copper_nugget", {"minecraft:copper_ingot"}))
     routes.append(("minecraft:iron_trapdoor", {"minecraft:iron_ingot"}))
     routes.append(("minecraft:smooth_stone", {"minecraft:stone", "minecraft:furnace"}))
     routes.append(("minecraft:blast_furnace", {"minecraft:smooth_stone", "minecraft:furnace", "minecraft:iron_ingot"}))
@@ -1659,6 +1677,7 @@ def check_language():
         "status.veilmatics.moon_resonator.status": {1, 2},
         "status.veilmatics.steam_generator.summary": {1, 2, 3},
         "status.veilmatics.power_accumulator.summary": {1, 2, 3, 4, 5},
+        **{f"status.veilmatics.lode_gauge.{mode}": {1, 2, 3, 4} for mode in ("front", "auto", "back")},
         "status.veilmatics.powered_mine.sorting_fixed": {1, 2},
         "status.veilmatics.powered_mine.sort_front_batch": {1, 2},
         "status.veilmatics.powered_mine.sort_top_batch": {1, 2},

@@ -48,7 +48,9 @@ public final class MachineSeats {
         var seats = new MachineSeats(new Material.Baked(sprite, false));
         var models = event.getBakingResult().blockStateModels();
         models.computeIfPresent(ContentRegistry.RETURN_CASING.get().defaultBlockState(),
-                (state, model) -> new ReturnHousing(model, seats));
+                (state, model) -> FittedHousing.jacket(model, seats));
+        models.computeIfPresent(ContentRegistry.CELL_RACK.get().defaultBlockState(),
+                (state, model) -> FittedHousing.shelf(model, seats));
         seats.attach(event, ContentRegistry.INDUSTRIAL_ANALYZER.get(), Mill.ANALYZER);
         seats.attach(event, ContentRegistry.RIFFLE_TABLE.get(), Mill.RIFFLE);
         seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);

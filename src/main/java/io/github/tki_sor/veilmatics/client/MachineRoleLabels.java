@@ -38,6 +38,8 @@ public final class MachineRoleLabels {
     private static final Component REAGENT = lamp("check_reagent");
 
     static Component status(PortStencil type, int mode, @Nullable Role checked) {
+        if (type == PortStencil.PLATING && mode == ProcessBuffer.NO_STOCK)
+            return ForgingBench.line(checked == Role.REAGENT ? "plating.copper" : "plating.blank");
         if (type == PortStencil.RETORT && mode == ProcessBuffer.NO_STOCK)
             return Component.translatable(checked == Role.REAGENT
                     ? "machine_ports.veilmatics.gauge.retort.seed" : "machine_ports.veilmatics.gauge.retort.sand");
@@ -146,6 +148,11 @@ public final class MachineRoleLabels {
             return Component.translatable("machine_ports.veilmatics.role.hoist_shaft");
         if (machine == PortStencil.TWIN)
             return Component.translatable("machine_ports.veilmatics.role.twin_" + role.name().toLowerCase(Locale.ROOT));
+        if (machine == PortStencil.PLATING) {
+            if (role == Role.FEED) return Component.translatable("item.veilmatics.silica_plate");
+            if (role == Role.REAGENT) return Component.translatable("item.minecraft.copper_nugget");
+            if (role == Role.PRODUCT) return Component.translatable("item.veilmatics.etched_crystal");
+        }
         if (machine == PortStencil.RETORT) {
             if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
             if (role == Role.REAGENT) return Component.translatable("item.minecraft.amethyst_shard");

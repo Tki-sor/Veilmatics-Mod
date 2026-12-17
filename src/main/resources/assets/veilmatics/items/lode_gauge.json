@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/lode_gauge"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/lode_gauge_contact"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/lode_gauge_needle_11"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/lode_gauge_armed"
+      }
+    ]
+  }
+}
