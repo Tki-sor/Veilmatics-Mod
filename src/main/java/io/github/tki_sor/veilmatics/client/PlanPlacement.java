@@ -308,6 +308,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
+                || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
@@ -345,6 +346,8 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
             return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get());
         if (held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))
@@ -612,7 +615,6 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
                 || planned.is(ContentRegistry.DEMAND_WATCH.get()) || planned.is(ContentRegistry.INDUSTRIAL_ANALYZER.get())
                 || planned.is(ContentRegistry.MOON_LENS.get())
-                || planned.is(ContentRegistry.MOON_CAROUSEL.get()) || planned.is(ContentRegistry.CELL_RACK.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
                 || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())

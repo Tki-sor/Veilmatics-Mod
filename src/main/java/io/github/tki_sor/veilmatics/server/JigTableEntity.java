@@ -56,6 +56,7 @@ public final class JigTableEntity extends AssemblyBed {
     private boolean busy;
     private long token;
     private String project = "";
+    private @Nullable Direction replenishing;
     private StudyFeed supply = StudyFeed.OPEN;
 
     public JigTableEntity(BlockPos pos, BlockState state) {
@@ -154,6 +155,7 @@ public final class JigTableEntity extends AssemblyBed {
         quota = stocked = shipped = 0;
         token = 0;
         project = "";
+        replenishing = null;
         supply = StudyFeed.OPEN;
     }
     int signal() { return isLocked() ? 0 : !batch.isEmpty() || finished() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
@@ -204,6 +206,13 @@ public final class JigTableEntity extends AssemblyBed {
 
     boolean stalled(ServerLevel server) {
         if (phase == Phase.BLOCKED) return true;
+        // A power transfer can update a neighbouring stock control or move
+        // the outlet. Recheck before the head takes actual ingredients.
+        if (replenishing != null) {
+            var stock = StockSchedule.at(server, this, replenishing);
+            return stock == null || stock.stored(product) >= quota
+                    || FreightBay.capacity(stock.bay(), new ItemStack(product)) <= 0;
+        }
         if (!batch.isEmpty() || !isEmpty() || phase == Phase.SENT || blank()) return false;
         var out = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
         return !route(server, out, new ItemStack(product));
@@ -282,7 +291,8 @@ public final class JigTableEntity extends AssemblyBed {
     /// A one-shot call-off. Count only ordinary goods already at this
     /// outlet when accepting the paper. A downstream crane taking a part
     /// later does not reopen the job indefinitely.
-    private Component order(ServerLevel server, KitDocketItem.Bill bill, long serial, String topic) {
+    private Component order(ServerLevel server, KitDocketItem.Bill bill, long serial, String topic,
+                            @Nullable Direction warehouse) {
         if (busy || isLocked()) return read();
         if (blank() && bill.rows().size() == 1) {
             var set = program(server, bill.rows().getFirst().item(), null);
@@ -300,6 +310,7 @@ public final class JigTableEntity extends AssemblyBed {
             if (stack.is(product) && stack.getComponentsPatch().isEmpty()) before = Math.min(target, before + stack.getCount());
         }
         token = serial;
+        replenishing = warehouse;
         project = topic;
         supply = topic.isEmpty() ? StudyFeed.OPEN : StudyFeed.quote(server, worldPosition, side, topic, product).status();
         quota = target;
@@ -326,14 +337,20 @@ public final class JigTableEntity extends AssemblyBed {
         return busy || charge > 0 || quota > 0 && !finished();
     }
 
-    boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket, String topic) {
+    @Nullable JigPattern drawing(ServerLevel level, Item item) {
+        if (product != item) return JigPattern.find(level, item, null);
+        return die != null && die.current(level) ? die : JigPattern.find(level, item, imprint);
+    }
+
+    boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket, String topic,
+                  @Nullable Direction warehouse) {
         if (serial == 0 || !active(server) || booked()) return false;
         if (next.item() != product) {
             if (!batch.isEmpty() || !isEmpty()) return false;
             program(server, next.item(), null, this, previousTicket);
             if (next.item() != product || !active(server)) return false;
         }
-        order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial, topic);
+        order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial, topic, warehouse);
         return signed(serial);
     }
 
@@ -363,7 +380,7 @@ public final class JigTableEntity extends AssemblyBed {
     Component setSample(ServerLevel server, ItemStack sample) {
         if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
             var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
-            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0, "");
+            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0, "", null);
         }
         if (quota > 0 && !finished()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);
@@ -413,6 +430,34 @@ public final class JigTableEntity extends AssemblyBed {
         return read();
     }
 
+    /// Each refill stroke is bound to the original outlet. Co-workers can
+    /// fill the bin between setup and delivery: never send those units again.
+    /// A real kit already paid for remains clamped until a slot is free.
+    private boolean reserve(ServerLevel server) {
+        var stock = StockSchedule.at(server, this, replenishing);
+        if (stock == null) {
+            phase = Phase.BLOCKED;
+            return false;
+        }
+        int live = stock.stored(product);
+        int room = FreightBay.capacity(stock.bay(), new ItemStack(product));
+        if (live >= quota) {
+            var bed = LocatorTableEntity.aheadOf(server, this);
+            if (isEmpty() && charge == 0 && (bed == null || bed.isEmpty() && bed.charge() == 0)) {
+                stocked = quota - shipped;
+                phase = Phase.FILLED;
+            } else phase = Phase.BLOCKED;
+            return false;
+        }
+        if (room == 0) {
+            phase = Phase.BLOCKED;
+            return false;
+        }
+        stocked = Math.max(stocked, live - shipped);
+        quota = Math.min(quota, dialFilled() + room);
+        return true;
+    }
+
     private boolean route(ServerLevel server, Direction out, ItemStack stack) {
         if (!server.hasChunkAt(worldPosition.relative(out))) return false;
         if (TransportBlockEntity.present(server, worldPosition.relative(out)) instanceof TwinOutfeedEntity tray)
@@ -444,7 +489,7 @@ public final class JigTableEntity extends AssemblyBed {
             end.setItem(slot, cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount()));
             end.setChanged();
             observe(server, count);
-        } else if (route(server, out, batch)) {
+        } else if (replenishing == null && route(server, out, batch)) {
             ItemStack one = batch.split(1);
             var delivered = PickerRoute.offer(server, worldPosition, out, -1, one, true);
             if (delivered != null) {
@@ -474,6 +519,7 @@ public final class JigTableEntity extends AssemblyBed {
         }
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         Direction out = ports.side(Role.PRODUCT);
+        if (replenishing != null && !reserve(server)) return;
         SampleIntake lab = null;
         if (!project.isEmpty()) {
             var quote = StudyFeed.quote(server, worldPosition, out, project, product);
@@ -561,6 +607,7 @@ public final class JigTableEntity extends AssemblyBed {
         }
         long oldStamp = stamp;
         int old = signal(), stored = charge, before = batch.getCount(), priorIssue = issue;
+        int counted = stocked, goal = quota;
         Phase prior = phase;
         var previous = supply;
         busy = true;
@@ -582,7 +629,8 @@ public final class JigTableEntity extends AssemblyBed {
                 if (!active(server)) return;
             }
             if (oldStamp != stamp || transferred == now) publish(server);
-            if (oldStamp != stamp || transferred == now || prior != phase || stored != charge
+            if (oldStamp != stamp || transferred == now || counted != stocked || goal != quota
+                    || prior != phase || stored != charge
                     || before != slide || priorIssue != issue || priorStop != refused || previous != supply)
                 show(server);
             if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
@@ -627,7 +675,7 @@ public final class JigTableEntity extends AssemblyBed {
     /// Die identity is the operator's setting; individual workpieces,
     /// call-off receipts and work already paid for belong to the old table.
     ModuleRule.Note blueprint(ModuleRule.Source source, boolean paired) {
-        if (blank() || isLocked() || !project.isEmpty()) return ModuleRule.Note.EMPTY;
+        if (blank() || isLocked() || !project.isEmpty() || replenishing != null) return ModuleRule.Note.EMPTY;
         var server = source.level();
         if (token != 0) for (var side : Direction.values()) {
             var neighbour = worldPosition.relative(side);
@@ -693,6 +741,7 @@ public final class JigTableEntity extends AssemblyBed {
         if (quota > 0) {
             output.putInt("goal", quota);
             if (token != 0) output.putLong("claim", token);
+            if (replenishing != null) output.store("tidy", Direction.CODEC, replenishing);
             if (!project.isEmpty()) {
                 output.putString("study", project);
                 if (supply == StudyFeed.SETTLED) output.putBoolean("settled", true);
@@ -721,6 +770,7 @@ public final class JigTableEntity extends AssemblyBed {
         quota = blank() ? 0 : Math.clamp(input.getIntOr("goal", 0), 0, (1 << 20) - 1);
         token = quota > 0 ? input.getLongOr("claim", 0) : 0;
         project = quota > 0 ? input.getStringOr("study", "") : "";
+        replenishing = token != 0 && project.isEmpty() ? input.read("tidy", Direction.CODEC).orElse(null) : null;
         supply = !project.isEmpty() && input.getBooleanOr("settled", false)
                 ? StudyFeed.SETTLED : StudyFeed.read(input.getIntOr("supply", 0));
         stocked = Math.clamp(input.getIntOr("booked", 0), 0, quota);

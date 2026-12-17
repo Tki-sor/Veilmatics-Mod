@@ -199,6 +199,32 @@ public final class LocatorTableEntity extends AssemblyBed {
         return true;
     }
 
+    /// Polling a restock roll must not start preassembly or claim inputs.
+    /// Without a bridge, manually stocked and belt-fed beds still work.
+    boolean supplied(ServerLevel server, JigPattern die) {
+        var head = worldPosition.above();
+        var bridge = server.getBlockState(head);
+        if (!bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get())) return true;
+        if (server.hasNeighborSignal(head) || server.hasNeighborSignal(worldPosition)) return false;
+        if (!isEmpty() || charge > 0) return die.product() == product;
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        reach = AssemblyGantryBlock.linked(bridge) ? KitReach.read(server, head, reach) : null;
+        var ticket = die.collect(server, worldPosition, ports, reach);
+        if (ticket.missing() == 0) return ticket.valid();
+        if (reach == null || reach.tools().isEmpty()) return false;
+        var cut = new PreassemblyPlan(server, ticket).next(die);
+        if (cut == null) return false;
+        var lot = new ItemStack(cut.product(), cut.amount());
+        for (var tool : reach.tools()) {
+            var store = tool.below();
+            if (!KitReach.live(server, store) || !PickSheet.stockroom(server, store)
+                    || !PreassemblyHeadEntity.reachable(worldPosition, store, ports)) continue;
+            var bay = FreightBay.find(server, store);
+            if (bay != null && FreightBay.landing(bay, lot) >= 0) return true;
+        }
+        return false;
+    }
+
     /// One paid half-stroke picks a complete kit. The second clamps and
     /// advances it. An incomplete kit stays in stock, not in a hidden buffer.
     private Phase collect(ServerLevel server, JigTableEntity jig, JigPattern die) {

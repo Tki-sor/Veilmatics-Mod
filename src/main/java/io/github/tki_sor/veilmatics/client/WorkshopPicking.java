@@ -89,15 +89,17 @@ public final class WorkshopPicking {
                 if (!loaded(level, pos)) return null;
                 return level.getBlockState(pos).getShape(level, pos, context);
             });
-            // The crown sits at Y+1 but the visible belt is lower than a
-            // full block. At shallow angles the ray can reach an adjacent
-            // cell first. Never step past the first actual outline.
-            if (hit == null && player.getMainHandItem().is(ContentRegistry.ROLL_STAND_ITEM.get())) {
+            /// 浅俯视角下，传送带、解析台与电池架的低顶面可能投影到邻格。只取切层下第一处可见支点。
+            var tool = player.getMainHandItem();
+            boolean crown = tool.is(ContentRegistry.ROLL_STAND_ITEM.get());
+            if (hit == null && (crown || tool.is(ContentRegistry.PHASE_LENS_ITEM.get())
+                    || tool.is(ContentRegistry.CELL_RACK_ITEM.get()) || tool.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))) {
                 var deck = lowerFace(ray, point, p -> loaded(level, p)
                         ? level.getBlockState(p).getShape(level, p, context) : null);
                 if (deck != null && deck.getType() == HitResult.Type.BLOCK && deck.getDirection() == Direction.UP
                         && !deck.isInside() && deck.getBlockPos().getY() == layer - 1
-                        && io.github.tki_sor.veilmatics.server.RollPermit.bed(level.getBlockState(deck.getBlockPos()))
+                        && (crown ? io.github.tki_sor.veilmatics.server.RollPermit.bed(level.getBlockState(deck.getBlockPos()))
+                                  : PlanPlacement.frameMount(level.getBlockState(deck.getBlockPos()), tool, Direction.UP))
                         && level.getBlockState(deck.getBlockPos().above()).isAir()) {
                     hit = deck;
                     mountedTarget = deck.getBlockPos().above();

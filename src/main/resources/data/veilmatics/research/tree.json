@@ -519,6 +519,24 @@
       "unlocks": [
         "sample_sorter"
       ]
+    },
+    {
+      "id": "thermal_recovery",
+      "field": "materials",
+      "column": 5,
+      "needs": [
+        "smelting"
+      ],
+      "cost": {
+        "blast_stove": 1,
+        "steel_plate": 1,
+        "load_specimen": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "charcoal_kiln",
+        "kiln_chamber"
+      ]
     }
   ]
 }

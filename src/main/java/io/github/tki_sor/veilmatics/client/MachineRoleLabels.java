@@ -38,6 +38,8 @@ public final class MachineRoleLabels {
     private static final Component REAGENT = lamp("check_reagent");
 
     static Component status(PortStencil type, int mode, @Nullable Role checked) {
+        if (type == PortStencil.KILN && mode == ProcessBuffer.UNPOWERED)
+            return ForgingBench.line("kiln.cold");
         if (type == PortStencil.PLATING && mode == ProcessBuffer.NO_STOCK)
             return ForgingBench.line(checked == Role.REAGENT ? "plating.copper" : "plating.blank");
         if (type == PortStencil.RETORT && mode == ProcessBuffer.NO_STOCK)

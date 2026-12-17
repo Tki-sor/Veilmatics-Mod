@@ -61,6 +61,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
+    @Nullable KilnCharge kiln;
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
     // One small receiver update replaces individual network updates for all mirrors.
@@ -102,6 +103,11 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (kiln != null && level instanceof ServerLevel server) {
+            var load = kiln;
+            kiln = null;
+            load.drop(server, pos);
+        }
         if (hatch != null && level instanceof ServerLevel) hatch.collect(null);
         super.preRemoveSideEffects(pos, state);
     }
@@ -824,6 +830,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
+        kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
@@ -859,6 +866,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
+        if (kiln != null) kiln.save(output);
         if (blastCredit > 0 && getBlockState().getBlock() instanceof BlastFoundryBlock)
             output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {

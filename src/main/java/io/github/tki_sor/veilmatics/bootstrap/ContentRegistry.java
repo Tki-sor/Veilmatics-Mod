@@ -91,6 +91,8 @@ import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
+import io.github.tki_sor.veilmatics.server.KilnChamberBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
@@ -470,6 +472,12 @@ public final class ContentRegistry {
             "swage_mill", SwageBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SWAGE_MILL_ITEM = ITEMS.registerSimpleBlockItem(SWAGE_MILL);
 
+    public static final DeferredBlock<CharcoalKilnBlock> CHARCOAL_KILN = BLOCKS.registerBlock(
+            "charcoal_kiln", CharcoalKilnBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CHARCOAL_KILN_ITEM = ITEMS.registerSimpleBlockItem(CHARCOAL_KILN);
+    public static final DeferredBlock<KilnChamberBlock> KILN_CHAMBER = BLOCKS.registerBlock(
+            "kiln_chamber", KilnChamberBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> KILN_CHAMBER_ITEM = ITEMS.registerSimpleBlockItem(KILN_CHAMBER);
     public static final DeferredBlock<BlastFoundryBlock> BLAST_FOUNDRY = BLOCKS.registerBlock(
             "blast_foundry", BlastFoundryBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BLAST_FOUNDRY_ITEM = ITEMS.registerSimpleBlockItem(BLAST_FOUNDRY);
@@ -1040,7 +1048,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 

@@ -312,9 +312,9 @@ final class WorkcellLabels {
         String key = "status.veilmatics.die_drum.";
         int mode = switch (drum.phase()) {
             case TURN, WORK -> ProcessBuffer.RUNNING;
-            case EMPTY, BUSY, DONE -> ProcessBuffer.IDLE;
+            case EMPTY, BUSY, DONE, READY, DRY -> ProcessBuffer.IDLE;
             case STOP, RESEARCH -> ProcessBuffer.PAUSED;
-            case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED -> ProcessBuffer.JAMMED;
+            case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED, NO_ROOM, NO_BIN -> ProcessBuffer.JAMMED;
         };
         if (drum.supply() != StudyFeed.OPEN) mode = switch (drum.supply()) {
             case FULL, LINE -> ProcessBuffer.JAMMED;

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "P": "veilmatics:fluid_pipe",
+    "B": "veilmatics:blast_stove",
+    "F": "minecraft:furnace",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "SPS",
+    "BFB",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:charcoal_kiln",
+    "count": 1
+  }
+}

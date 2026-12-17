@@ -1,0 +1,480 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/charcoal_kiln",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "sealed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_seal",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "sealed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_door",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "recovery_only": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_recovery",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "recovery_only": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_coal",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_3",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_5",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "6"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_6",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "7"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_7",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/charcoal_kiln",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "sealed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_seal",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "sealed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_door",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "recovery_only": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_recovery",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "recovery_only": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_coal",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "6"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "7"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/charcoal_kiln",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "sealed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_seal",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "sealed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_door",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recovery_only": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_recovery",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recovery_only": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_coal",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "6"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "7"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/charcoal_kiln",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "sealed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_seal",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "sealed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_door",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recovery_only": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_recovery",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recovery_only": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_coal",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "6"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "7"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_heat_7",
+        "y": 270
+      }
+    }
+  ]
+}

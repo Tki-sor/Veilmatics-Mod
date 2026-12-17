@@ -31,7 +31,63 @@ final class CrushingDies {
         ImageIO.write(image, "PNG", file.toFile());
     }
 
+    /// Copper throttle, firebrick courses and pressed retort jackets share a short ramp.
+    private static void kiln() throws IOException {
+        cut("block/kiln_shell",
+                "6666555555555543",
+                "4444444444444433",
+                "4333333333333332",
+                "3333333333322222",
+                "3333333323222222",
+                "3233222222222222",
+                "2222222222222221",
+                "1111111111111110",
+                "5443444433333222",
+                "3333333333322221",
+                "3222222222222221",
+                "2112111222211111",
+                "1111111111111100",
+                "0120120120120120",
+                "0010010010010010",
+                "0000000000000000");
+        cut("block/kiln_brick",
+                "ijiiiiiigiiiiiih",
+                "ihhhhhhggihhhhhh",
+                "hhhhhhhhhihhhhgg",
+                "hhhhhhggghhhhhgg",
+                "gghggggggggggggg",
+                "iiiigiiiiiihhiii",
+                "ihhhgihhhhhhghhh",
+                "hhhhghhhhhhhghhh",
+                "hhhggghhhhhgghhh",
+                "gggggggggggggggg",
+                "hiihiihhgiiihhhh",
+                "hhhhhghhghhhhhhg",
+                "ghhhhhhggghhhggg",
+                "gggggggggggggggg",
+                "agagaagggggagaga",
+                "aaaaagaaaaaaaaaa");
+        cut("block/kiln_rim",
+                "feeeeeeeeeddddcd",
+                "edddddddddddcccb",
+                "dcccccccccccccbc",
+                "bbbccbcbbbbbbbba",
+                "aabaaaaaaaaaaaaa",
+                "8998888777777665",
+                "6666666666666554",
+                "4455555554444443",
+                "2222222222222211",
+                "onnnonnnnnonnnnm",
+                "mmmmnnmmmmmmnmmm",
+                "giiiiggghhiihhgg",
+                "aabcdeddccdecbaa",
+                "abdeffdedeeedcba",
+                "abcdeedeefedccba",
+                "aabbbccdcccbbaaa");
+    }
+
     public static void main(String[] args) throws IOException {
+        kiln();
         cut("block/crusher_casting",
                 "5666666555554443",
                 "3444444444443332",

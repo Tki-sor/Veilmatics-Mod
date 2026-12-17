@@ -13,6 +13,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,7 +43,7 @@ public final class WorkshopItemTooltips {
         var mc = Minecraft.getInstance();
         var lines = event.getToolTip();
         int width = Math.clamp(mc.getWindow().getGuiScaledWidth() / 2, 120, 220);
-        add(lines, mc.font, Component.translatable(guide.prefix + ".purpose"), PURPOSE, width);
+        add(lines, mc.font, Component.translatable(guide.purpose), PURPOSE, width);
         if (guide.details.isEmpty()) return;
         if (!(InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))) {
             lines.add(Component.translatable(KEY + "shift").withColor(PROMPT));
@@ -82,10 +83,23 @@ public final class WorkshopItemTooltips {
         lines.addAll(WorkshopNotes.lines(font, text, color, width));
     }
 
-    private record Guide(String prefix, List<String> details) {}
+    private record Guide(String prefix, String purpose, List<String> details) {}
+
+    /// Both item hovers and the research shelf describe the same machine.
+    static @Nullable String purpose(Item item) {
+        var guide = Entries.BY_ITEM.get(item);
+        return guide == null ? null : guide.purpose;
+    }
 
     private static Map.Entry<Item, Guide> about(DeferredItem<?> item, String... details) {
-        return Map.entry(item.get(), new Guide(KEY + item.getId().getPath(), List.of(details)));
+        var prefix = KEY + item.getId().getPath();
+        return Map.entry(item.get(), new Guide(prefix, prefix + ".purpose", List.of(details)));
+    }
+
+    /// Some machine descriptions already live under the shorter process key.
+    private static Map.Entry<Item, Guide> direct(DeferredItem<?> item, String... details) {
+        var key = "tooltip.veilmatics." + item.getId().getPath();
+        return Map.entry(item.get(), new Guide(key, key, List.of(details)));
     }
 
     private static final class Entries {
@@ -157,7 +171,7 @@ public final class WorkshopItemTooltips {
                 about(PALLET_RACK_ITEM, "doors", "ticket"),
                 about(DEMAND_FEEDER_ITEM, "route", "meter", "line"),
                 about(STOCK_CAROUSEL_ITEM, "stores", "power", "recover"),
-                about(DIE_DRUM_ITEM, "mount", "study", "return", "drive", "release"),
+                about(DIE_DRUM_ITEM, "mount", "study", "restock", "return", "drive", "release"),
                 about(JIG_TABLE_ITEM, "program", "alternates", "supply", "order", "out", "limits", "align"),
                 about(LOCATOR_TABLE_ITEM, "pair", "supply", "rate"),
                 about(ASSEMBLY_GANTRY_ITEM, "mount", "program", "stock", "extend"),
@@ -196,7 +210,7 @@ public final class WorkshopItemTooltips {
                 about(STEAM_ENGINE_ITEM, "drive", "rates", "stop"),
                 about(POWER_CABLE_ITEM),
                 about(ELECTROLYSIS_CELL_ITEM, "setup"),
-                about(SILICA_PLATE),
+                direct(SILICA_PLATE),
                 about(ETCHED_CRYSTAL),
                 about(ARCANE_CHIP),
                 about(RESONANT_FLUX),
@@ -232,6 +246,8 @@ public final class WorkshopItemTooltips {
                 about(RIFFLE_TABLE_ITEM, "setup", "flow", "casing"),
                 about(BLAST_FOUNDRY_ITEM, "inlet", "sample", "fuel", "rate", "flow"),
                 about(BLAST_SECTION_ITEM, "height", "charge", "feed"),
+                about(CHARCOAL_KILN_ITEM, "rate", "fuel", "hold"),
+                about(KILN_CHAMBER_ITEM, "mount"),
                 about(BLAST_STOVE_ITEM, "shape", "rich", "steel"),
                 about(SWAGE_MILL_ITEM, "setup", "cycle", "casing"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
@@ -268,11 +284,11 @@ public final class WorkshopItemTooltips {
                 about(RIVER_PUMP_ITEM, "drive", "relay"),
                 about(RELAY_PUMP_ITEM, "gear", "casing"),
                 about(HEAD_RUNNER_ITEM, "seat", "bypass", "limit"),
-                about(CRYSTAL_RETORT_ITEM, "feed", "loop"),
-                about(PLATING_BATH_ITEM, "feed", "cycle"),
-                about(COPPICE_MILL_ITEM, "orchard", "cycle"),
-                about(COPPICE_BED_ITEM, "crown", "cut"),
-                about(CRYSTAL_BED_ITEM, "layout", "batch"),
+                direct(CRYSTAL_RETORT_ITEM, "feed", "loop"),
+                direct(PLATING_BATH_ITEM, "feed", "cycle"),
+                direct(COPPICE_MILL_ITEM, "orchard", "cycle"),
+                direct(COPPICE_BED_ITEM, "crown", "cut"),
+                direct(CRYSTAL_BED_ITEM, "layout", "batch"),
                 about(ROCK_CONDENSER_ITEM, "material", "couple"),
                 about(THERMOPILE_ITEM, "supply", "control", "casing"),
                 about(SPILL_WEIR_ITEM, "connect", "adjust", "topoff"),

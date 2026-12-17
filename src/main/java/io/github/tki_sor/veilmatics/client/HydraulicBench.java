@@ -47,6 +47,7 @@ final class HydraulicBench {
 
     static boolean supports(@Nullable PortStencil machine) {
         return machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
+                || machine == PortStencil.KILN
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
                 || machine == PortStencil.HOIST || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
@@ -89,7 +90,9 @@ final class HydraulicBench {
             } else {
                 double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
-                if (machine == PortStencil.BLAST) {
+                if (machine == PortStencil.KILN) {
+                    tip = KilnGauge.draw(g, m, mouseX, mouseY);
+                } else if (machine == PortStencil.BLAST) {
                     tip = BlastGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.HOIST) {
                     tip = HoistGauge.draw(g,m,mouseX,mouseY);

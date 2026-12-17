@@ -63,8 +63,53 @@ public final class FreightGateEntity extends BlockEntity {
                 && !belt.cargo().isEmpty() && !belt.waitingForOutput(server.getGameTime());
     }
 
+    /// A mixed crate may ask about many slots in one tick. Walk the last
+    /// mile once per quote, never keep a chunk or a receiver alive. An
+    /// actual discharge always checks the complete path again.
+    private record Spur(@Nullable BlockPos end, int length, Item[] traffic) {
+        private static final Item[] EMPTY = {};
+        private static final Spur ORDINARY = new Spur(null, 0, EMPTY);
+        private static final Spur SUSPENDED = new Spur(null, -1, EMPTY);
+
+        static Spur read(SupplyLine line) {
+            if (line == SupplyLine.UNKNOWN || line == SupplyLine.CLOSED) return SUSPENDED;
+            if (!(line.endpoint() instanceof SampleIntake lab)) return ORDINARY;
+            var occupied = line.traffic();
+            Item[] goods = occupied.isEmpty() ? EMPTY : new Item[occupied.size()];
+            for (int i = 0; i < goods.length; i++) {
+                var item = occupied.get(i).plainCargo();
+                goods[i] = item == null ? Items.AIR : item;
+            }
+            return new Spur(lab.getBlockPos(), line.length(), goods);
+        }
+
+        @Nullable SampleIntake target(ServerLevel level) {
+            return end != null && TransportBlockEntity.present(level, end) instanceof SampleIntake lab ? lab : null;
+        }
+
+        int free(ServerLevel level, SampleIntake lab, Item wanted) {
+            if (length > 0 && (lab.room(level) <= traffic.length || level.hasNeighborSignal(lab.getBlockPos()))) return 0;
+            int local = lab.deficit(level, wanted);
+            for (Item carried : traffic) if (carried == wanted) local--;
+            return Math.max(0, local);
+        }
+    }
+
+    private long seen = Long.MIN_VALUE;
+    private Direction lastFace = Direction.UP;
+    private Spur spur = Spur.ORDINARY;
+
+    private Spur quote(ServerLevel server) {
+        if (seen != server.getGameTime() || lastFace != face()) {
+            seen = server.getGameTime();
+            lastFace = face();
+            spur = Spur.read(SupplyLine.follow(server, worldPosition, lastFace));
+        }
+        return spur;
+    }
+
     @Nullable SampleIntake laboratory(ServerLevel server) {
-        return TransportBlockEntity.present(server, worldPosition.relative(face())) instanceof SampleIntake lab ? lab : null;
+        return quote(server).target(server);
     }
 
     int room(ServerLevel server, ItemStack stack) {
@@ -74,13 +119,19 @@ public final class FreightGateEntity extends BlockEntity {
         var store = FreightBay.find(server, out);
         int capacity = Math.min(stack.getMaxStackSize(), RopeSpan.BATCH);
         if (store != null) return Math.min(capacity, FreightBay.capacity(store, stack));
-        if (TransportBlockEntity.present(server, out) instanceof SampleIntake lab) {
+        var branch = quote(server);
+        if (branch == Spur.SUSPENDED) return 0;
+        if (branch.end != null) {
+            var lab = branch.target(server);
+            if (lab == null) return 0;
             var ledger = ResearchLedger.get(server);
             if (ledger.dispatch.boundFor(server, lab, stack)) return Math.min(capacity, stack.getCount());
             var item = stack.getItem();
             int open = ledger.dispatch.uncovered(item, ledger.requested(item));
             if (open == 0 || !lab.receive(server, stack, false)) return 0;
-            return Math.min(capacity, Math.min(open, lab.deficit(server, item)));
+            if (branch.length > 0 && !sendOne(server, out, stack.copyWithCount(1), false)) return 0;
+            // Local traffic and the factory ledger overlap; never deduct both.
+            return Math.min(capacity, Math.min(open, branch.free(server, lab, item)));
         }
         return sendOne(server, out, stack.copyWithCount(1), false) ? capacity : 0;
     }
@@ -141,15 +192,31 @@ public final class FreightGateEntity extends BlockEntity {
             return true;
         }
         var one = stock.copyWithCount(1);
-        var lab = laboratory(level);
+        seen = Long.MIN_VALUE;
+        var branch = quote(level);
+        if (branch == Spur.SUSPENDED) return false;
+        var lab = branch.target(level);
         boolean reserved = lab != null && samples.boundFor(level, lab, stock);
-        if (!reserved && !sendOne(level, out, one, false)) return false;
+        boolean forward = lab != null && branch.length > 0;
+        // The previous order may have expired during a prolonged jam,
+        // or the player may have pointed this outlet at a different lab.
+        // Treat each unbooked piece as a new offer, not as a paid sample.
+        if (forward && !reserved) {
+            var book = ResearchLedger.get(level);
+            var item = one.getItem();
+            if (!one.isComponentsPatchEmpty() || book.dispatch.covered(item, book.requested(item))
+                    || branch.free(level, lab, item) <= 0) return false;
+        }
+        if ((!reserved || forward) && !sendOne(level, out, one, false)) return false;
         var saved = stock;
         stock = saved.copyWithCount(pieces() - 1);
-        if (reserved) {
+        if (reserved && !forward) {
             if (samples.deliver(level, lab, one, stock, face().getOpposite())) return true;
         } else if (sendOne(level, out, one, true)) {
-            samples.clear(level);
+            if (reserved) samples.split(level, stock);
+            else samples.clear(level);
+            if (forward && TransportBlockEntity.present(level, out) instanceof TransportBlockEntity belt)
+                belt.sampleSent(level, lab);
             return true;
         }
         stock = saved;

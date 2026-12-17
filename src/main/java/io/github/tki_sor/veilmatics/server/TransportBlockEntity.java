@@ -687,6 +687,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
                 || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof CoppiceMillBlock
+                || state.getBlock() instanceof CharcoalKilnBlock
                 || state.getBlock() instanceof BlastFoundryBlock
                 || state.getBlock() instanceof ElectricWorkshopBlock
                 || state.getBlock() instanceof CrystalRetortBlock
@@ -782,6 +783,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
+                || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock

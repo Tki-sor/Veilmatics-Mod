@@ -94,7 +94,7 @@ public final class PreassemblyHeadEntity extends BlockEntity {
         else level.scheduleTick(worldPosition, getBlockState().getBlock(), LEASE - (int) age);
     }
 
-    private static boolean reachable(BlockPos origin, BlockPos store, MachinePorts ports) {
+    static boolean reachable(BlockPos origin, BlockPos store, MachinePorts ports) {
         if (store.distManhattan(origin) > 1) return true;
         for (var side : KitTrussBlock.SIDES) if (origin.relative(side).equals(store))
             return LocatorTableEntity.input(ports, side);

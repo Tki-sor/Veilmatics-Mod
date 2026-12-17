@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#shell",
+    "shell": "veilmatics:block/kiln_shell",
+    "rim": "veilmatics:block/kiln_rim"
+  },
+  "elements": [
+    {"name":"Cold arch","from":[4.02,4.45,0.32],"to":[11.98,9.92,1.08],"faces":{"north":{"texture":"#shell","uv":[1,8,15,12]},"west":{"texture":"#shell","uv":[1,8,15,12]},"east":{"texture":"#shell","uv":[1,8,15,12]},"up":{"texture":"#rim","uv":[0,6,16,9]},"down":{"texture":"#shell","uv":[0,11,16,13]}}},
+    {"name":"Inspection slot","from":[5.12,6.05,0.17],"to":[10.88,7.82,0.36],"faces":{"north":{"texture":"#shell","uv":[4,14,12,16]},"west":{"texture":"#shell","uv":[1,10,15,13]},"east":{"texture":"#shell","uv":[1,10,15,13]},"up":{"texture":"#shell","uv":[1,10,15,13]},"down":{"texture":"#shell","uv":[0,11,16,13]}}},
+    {"name":"Released keeper","from":[4.3,9.36,0.06],"to":[11.7,10.22,0.55],"faces":{"north":{"texture":"#rim","uv":[1,0,15,5]},"west":{"texture":"#rim","uv":[0,2,14,5]},"east":{"texture":"#rim","uv":[0,2,14,5]},"up":{"texture":"#rim","uv":[0,0,16,3]},"down":{"texture":"#shell","uv":[0,11,16,13]}}}
+  ]
+}

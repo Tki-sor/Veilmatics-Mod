@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "R": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    " S ",
+    "C C",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:kiln_chamber",
+    "count": 2
+  }
+}

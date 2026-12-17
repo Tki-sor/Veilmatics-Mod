@@ -70,6 +70,7 @@ enum ProcessLayout {
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
     LODE_RELAY(LodePlate::paint, LodePlate::slots, LodePlate::new),
     SURVEY(SurveyPlate::paint, SurveyPlate::slots, SurveyPlate::new),
+    CELL_BANK(CellBankPlate::paint, CellBankPlate::slots, CellBankPlate::new),
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
@@ -192,6 +193,7 @@ enum ProcessLayout {
             case "mining/survey" -> SURVEY;
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;
+            case "moon_room/cell_rack" -> CELL_BANK;
             case "warehousing/sample_bank" -> SAMPLE_BANK;
             case "warehousing/sample_sorter" -> SAMPLE_SORTER;
             case "warehousing/belt_spur" -> BELT_SPUR;

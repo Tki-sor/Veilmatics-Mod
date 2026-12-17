@@ -41,7 +41,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         SolidView eye;
         RunLight.Lens lens;
         Direction throat;
-        int done, length;
+        int done, length, filled;
         float degrees;
         boolean draw, near, upright;
     }
@@ -62,18 +62,19 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         s.throat = head.phase() == DieDrumEntity.Phase.SPARES ? face.getOpposite() : face;
         s.length = head.length();
         s.done = head.line();
+        s.filled = head.restocking() ? head.shutters() : -1;
         long now = level.getGameTime();
         float f = switch (head.phase()) {
             case EMPTY, DONE -> 0;
             case TURN -> Math.clamp((now - head.enteredAt() + partial) / DieDrumEntity.TURN, 0F, 1F);
             default -> 1;
         };
-        s.degrees = (s.done + (WorkshopMotion.reduced() ? Math.round(f) : f * f * (3 - 2 * f))) * 45F;
+        s.degrees = (head.sector() + (WorkshopMotion.reduced() ? Math.round(f) : f * f * (3 - 2 * f))) * 45F;
         var light = switch (head.phase()) {
             case TURN -> f < 1 ? RunLight.WORK : RunLight.IDLE;
-            case SPARES, CLEAR -> RunLight.BLOCKED;
-            case NO_TABLE, UNSUPPORTED, BUSY, LOST, RESEARCH -> RunLight.FULL;
-            case EMPTY, DONE, WORK -> RunLight.IDLE;
+            case SPARES, CLEAR, NO_ROOM -> RunLight.BLOCKED;
+            case NO_TABLE, UNSUPPORTED, BUSY, LOST, RESEARCH, NO_BIN -> RunLight.FULL;
+            case EMPTY, DONE, WORK, READY, DRY -> RunLight.IDLE;
             case STOP -> RunLight.OFF;
         };
         s.lens = light.at(now, partial, pos);
@@ -102,7 +103,8 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
             if (!s.near || s.eye.y() <= 5.04) return;
             for (int i = 0; i < s.length; i++) {
                 float along = i % 6 * 1.5F - 4.25F, edge = i < 6 ? 6.07F : -6.93F;
-                int ink = i < s.done ? 0xFFC59261 : i == s.done ? s.lens.top() : 0xFF233B4B;
+                boolean full = s.filled < 0 ? i < s.done : (s.filled & 1 << i) != 0;
+                int ink = full ? 0xFFC59261 : i == s.done ? s.lens.top() : 0xFF233B4B;
                 if (axis == Direction.Axis.Z)
                     LiquidMesh.cap(m, out, light, edge, 5.04F, along, edge + .84F, along + 1, ink);
                 else LiquidMesh.cap(m, out, light, along, 5.04F, edge, along + 1, edge + .84F, ink);
@@ -155,7 +157,10 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
                     LiquidMesh.cap(m, out, light, u - .46F, 11.98F, -.42F, u + .46F, .42F, 0xFFD09052);
                 }
                 LiquidMesh.cap(m, out, light, -1.07F, 11.96F, u - .88F, 1.07F, u + .88F, 0xFF253B4B);
-                LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, 0xFF667F87);
+                // A pair of copper catches distinguishes the repeating
+                // roll from a one-shot ticket without another HUD badge.
+                int clip = s.filled >= 0 && first ? 0xffdda15f : 0xff667f87;
+                LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, clip);
             }
         });
         pose.popPose();

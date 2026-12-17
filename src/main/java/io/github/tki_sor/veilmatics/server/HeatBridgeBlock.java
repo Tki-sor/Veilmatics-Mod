@@ -106,13 +106,16 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
         BlockState sender = level.getBlockState(source);
         /// 拆走锅炉后，已存满的蒸汽热仍能给合金炉起一批。
         if (sender.is(Blocks.AIR) && bridge.getValue(HEAT) == CAPACITY && bridge.getValue(STEAM_HEAT)) {
-            if (registeredFurnaceSide(level.getBlockState(target), flow)) return Phase.STORED_STEAM;
+            var receiver = level.getBlockState(target);
+            if (registeredFurnaceSide(receiver, flow) || receiver.getBlock() instanceof CharcoalKilnBlock)
+                return Phase.STORED_STEAM;
         }
         boolean steam = sender.is(ContentRegistry.STEAM_GENERATOR.get())
                 && sender.getValue(SteamGeneratorBlock.FACING).getAxis() != flow.getAxis();
         if (!steam && !sideOfFurnace(sender, flow)) return Phase.SOURCE;
         BlockState receiver = level.getBlockState(target);
-        if (!sideOfFurnace(receiver, flow) && !sideOfPress(receiver, flow)) {
+        if (!sideOfFurnace(receiver, flow) && !sideOfPress(receiver, flow)
+                && !(receiver.getBlock() instanceof CharcoalKilnBlock)) {
             if (!receiver.is(ContentRegistry.MOON_RESONATOR.get())
                     || receiver.getValue(MoonResonatorBlock.FACING).getAxis() == flow.getAxis()) return Phase.TARGET;
             if (steam || bridge.getValue(STEAM_HEAT)) return Phase.RESONATOR_PURE;
@@ -194,6 +197,12 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
 
     static @Nullable Link preheat(ServerLevel level, BlockPos receiver, Direction front) {
         return find(level, receiver, front, Phase.WARM);
+    }
+
+    /// A kiln's radial firebox accepts either grade from any horizontal socket.
+    static @Nullable Link kilnHeat(ServerLevel level, BlockPos pos) {
+        var across = preheat(level, pos, Direction.NORTH);
+        return across != null ? across : preheat(level, pos, Direction.EAST);
     }
 
     static @Nullable Link reduction(ServerLevel level, BlockPos press, Direction front) {
@@ -279,9 +288,12 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
         return switch (phase) {
             case WARM, HOT -> {
                 BlockState receiver = level.getBlockState(pos.relative(flow));
+                if (receiver.getBlock() instanceof CharcoalKilnBlock) yield "kiln_ready";
                 if (receiver.is(ContentRegistry.MOON_RESONATOR.get())) yield "resonator_ready";
                 yield sideOfPress(receiver, flow) ? phase == Phase.HOT ? "press_ready" : "press_warm" : "ready";
             }
+            case STORED_STEAM -> level.getBlockState(pos.relative(flow)).getBlock() instanceof CharcoalKilnBlock
+                    ? "kiln_ready" : "stored_steam";
             case CHARGING -> state.getValue(STEAM_HEAT) ? "mixed" : "charging";
             default -> phase.name().toLowerCase(Locale.ROOT);
         };

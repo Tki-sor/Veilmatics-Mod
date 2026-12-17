@@ -98,15 +98,24 @@ final class SampleDispatch {
                     && ResearchLedger.get(level).dispatch.boundFor(level, target, stack);
         }
 
+        /// The remainder keeps its original deadline. A piece on a belt
+        /// gets its own shorter lease only after the real belt took it.
+        void split(ServerLevel level, ItemStack rest) {
+            var old = trip;
+            if (old == null) return;
+            var dispatch = ResearchLedger.get(level).dispatch;
+            dispatch.release(old);
+            trip = rest.isEmpty() ? null : dispatch.register(
+                    new Trip(rest, old.part, old.target, old.sentAt, rest.getCount()));
+        }
+
         /// Deliver one already booked unit even if the project was paused
         /// mid-flight. A full intake leaves every remaining unit on the gate.
         boolean deliver(ServerLevel level, SampleIntake target, ItemStack one, ItemStack rest, Direction from) {
             var old = trip;
             if (old == null || !target.canPark(level)) return false;
             var dispatch = ResearchLedger.get(level).dispatch;
-            dispatch.release(old);
-            trip = rest.isEmpty() ? null : dispatch.register(
-                    new Trip(rest, old.part, old.target, old.sentAt, rest.getCount()));
+            split(level, rest);
             var piece = dispatch.sent(level, target, one);
             if (piece != null) {
                 try {
@@ -148,9 +157,9 @@ final class SampleDispatch {
     @Nullable Trip resume(ServerLevel level, BlockPos belt, Trip saved) {
         long now = level.getServer().overworld().getGameTime();
         // A cable car can be at the opposite end of a sloping span from
-        // the hub, followed by a winding 24-block gallery and its gate.
-        int reach = saved.batch > 0 ? RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST + 27
-                : 2 * DemandFeederEntity.REACH + 1;
+        // the hub, a winding 24-block gallery and up to 16 graded belts.
+        int reach = 2 * DemandFeederEntity.REACH + 1;
+        if (saved.batch > 0) reach += RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST + 26;
         if (saved.target.dimension() != level.dimension() || now < saved.sentAt || now > saved.deadline()
                 || !saved.target.pos().closerThan(belt, reach)) return null;
         return register(saved);

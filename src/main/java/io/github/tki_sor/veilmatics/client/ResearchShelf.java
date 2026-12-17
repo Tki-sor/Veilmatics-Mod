@@ -172,11 +172,8 @@ final class ResearchShelf {
         var id=BuiltInRegistries.ITEM.getKey(stack.getItem());
         Component purpose=tech.description();
         if (id.getNamespace().equals(Veilmatics.MOD_ID)) {
-            String key = switch (id.getPath()) {
-                case "crystal_bed", "crystal_retort", "plating_bath", "coppice_mill", "coppice_bed" -> "tooltip.veilmatics."+id.getPath();
-                case "steam_engine" -> "tooltip.veilmatics.item.steam_engine.drive";
-                default -> "tooltip.veilmatics.item."+id.getPath()+".purpose";
-            };
+            var key = WorkshopItemTooltips.purpose(stack.getItem());
+            if (key == null) key = "tooltip.veilmatics.item."+id.getPath()+".purpose";
             if (Language.getInstance().has(key)) purpose=Component.translatable(key);
         }
         var tip = new ArrayList<Component>();

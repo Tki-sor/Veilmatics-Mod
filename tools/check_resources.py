@@ -17,7 +17,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed",
           "industrial_analyzer", "sample_carousel", "phase_lens", "cell_rack", "mill_floor", "bay_panel", "azimuth_tile",
@@ -613,6 +613,15 @@ def check_blockstates():
         "blast_foundry", *(["blast_mark_iron"] if ore == 1 else ["blast_mark_copper"] if ore == 2 else []),
         *(["blast_bypass"] if gentle else [])
     ], ore=range(3), gentle=boolean)
+    horizontal("charcoal_kiln", lambda sealed, recovery_only, heat: [
+        "charcoal_kiln", "kiln_seal" if sealed else "kiln_door",
+        "kiln_recovery" if recovery_only else "kiln_coal",
+        *([f"kiln_heat_{heat}"] if heat else [])
+    ], sealed=boolean, recovery_only=boolean, heat=range(8))
+    compare("kiln_chamber", lambda facing: [
+        rotation("kiln_chamber", y=90 * DIRECTIONS.index(facing)) if facing in DIRECTIONS
+        else rotation("kiln_chamber", x=270 if facing == "up" else 90)
+    ], facing=(*DIRECTIONS, "up", "down"))
     horizontal("blast_stove", lambda hood, heel: [
         "blast_stove", "blast_stove_hood" if hood else "blast_stove_neck",
         "blast_stove_heel" if heel else "blast_stove_lock"
@@ -1248,6 +1257,7 @@ def check_recipes(client_files):
         "cell_rack": ("veilmatics:cell_rack", 2),
         "rain_trough": ("veilmatics:rain_trough", 4),
         "blast_stove": ("veilmatics:blast_stove", 2),
+        "kiln_chamber": ("veilmatics:kiln_chamber", 2),
         "hoist_frame": ("veilmatics:hoist_frame", 2), "return_tray": ("veilmatics:return_tray", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
@@ -1336,6 +1346,10 @@ def check_recipes(client_files):
         "blast_foundry": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 1,
                                   "veilmatics:electric_motor": 2, "minecraft:blast_furnace": 1,
                                   "veilmatics:power_cable": 1}),
+        "charcoal_kiln": Counter({"veilmatics:steel_plate": 2, "veilmatics:fluid_pipe": 1,
+                                    "veilmatics:blast_stove": 2, "minecraft:furnace": 1, "veilmatics:copper_strip": 1}),
+        "kiln_chamber": Counter({"veilmatics:steel_plate": 1, "veilmatics:copper_strip": 2,
+                                  "minecraft:smooth_stone": 1}),
         "blast_stove": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 2,
                                  "veilmatics:precision_bearing": 1, "minecraft:smooth_stone": 2}),
         "blast_section": Counter({"minecraft:smooth_stone": 3, "minecraft:copper_ingot": 3,
@@ -1632,6 +1646,32 @@ def arguments(value, key):
     return indices
 
 
+def workshop_guide_keys():
+    """Read the two guide formats, including Shift details with fully qualified keys."""
+    code = ROOT.parent / "java/io/github/tki_sor/veilmatics"
+    registry = (code / "bootstrap/ContentRegistry.java").read_text(encoding="utf-8")
+    guide = (code / "client/WorkshopItemTooltips.java").read_text(encoding="utf-8")
+    paths = dict(re.findall(r'(\w+)\s*=\s*(?:ITEMS|BLOCKS)\.register(?:SimpleItem|Item|Block)?\(\s*"([a-z_0-9]+)"', registry))
+    for item, block in re.findall(r'(\w+)\s*=\s*ITEMS\.registerSimpleBlockItem\(\s*(\w+)', registry):
+        if block in paths:
+            paths[item] = paths[block]
+    # Item IDs are not Java field names; e.g. block items share a block's registered ID.
+    shared = dict(re.findall(r'(\w+)\s*=\s*"(tooltip\.[^"]+)"', guide))
+    guides = re.findall(r'\b(about|direct)\(\s*(\w+)\b([^)]*)\)', guide.split("Map.ofEntries(", 1)[-1])
+    require(guides, "No workshop item descriptions found")
+    required = set()
+    for kind, name, details in guides:
+        require(name in paths, f"Cannot resolve workshop guide: {name}")
+        prefix = ("tooltip.veilmatics.item." if kind == "about" else "tooltip.veilmatics.") + paths[name]
+        required.add(prefix + ".purpose" if kind == "about" else prefix)
+        for part in details.split(",")[1:]:
+            part = part.strip()
+            key = part[1:-1] if part.startswith('"') and part.endswith('"') else shared.get(part)
+            require(key, f"Cannot resolve Shift hint: {name} {part}")
+            required.add(key if "." in key else prefix + "." + key)
+    return required
+
+
 def check_language():
     en, zh = (load(ASSETS / f"lang/{lang}.json") for lang in ("en_us", "zh_cn"))
     statuses = ("no_power", "no_input", "ready", "working", "output_full", "output_ready",
@@ -1674,6 +1714,7 @@ def check_language():
         key = f"hud.veilmatics.{name}"
         require(key in en and en[key].count("%s") == count, f"Check HUD arguments: {key}")
     require(en.get("dock.veilmatics.selected", "").count("%s") == 1, "Check selected device label")
+    required.update(workshop_guide_keys())
     missing = (required | en.keys() | zh.keys()) - (en.keys() & zh.keys())
     require(not missing, f"Missing or mismatched translation keys: {sorted(missing)}")
     format_keys = {}
@@ -1696,6 +1737,8 @@ def check_language():
         "status.veilmatics.moon_resonator.status": {1, 2},
         "status.veilmatics.steam_generator.summary": {1, 2, 3},
         "status.veilmatics.power_accumulator.summary": {1, 2, 3, 4, 5},
+        **{f"status.veilmatics.charcoal_kiln.{mode}": {1, 2} for mode in ("seated", "next", "empty")},
+        "status.veilmatics.charcoal_kiln.active": {1, 2, 3},
         **{f"status.veilmatics.lode_gauge.{mode}": {1, 2, 3, 4} for mode in ("front", "auto", "back")},
         "status.veilmatics.powered_mine.sorting_fixed": {1, 2},
         "status.veilmatics.powered_mine.sort_front_batch": {1, 2},

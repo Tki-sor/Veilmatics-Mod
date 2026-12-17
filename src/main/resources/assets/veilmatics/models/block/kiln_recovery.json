@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#shell",
+    "shell": "veilmatics:block/kiln_shell",
+    "rim": "veilmatics:block/kiln_rim"
+  },
+  "elements": [
+    {"name":"Combustion selector","from":[3.85,12.58,2.15],"to":[6.27,13.48,3.4],"faces":{"north":{"texture":"#rim","uv":[1,6,15,8]},"west":{"texture":"#shell","uv":[1,0,15,6]},"east":{"texture":"#shell","uv":[1,0,15,6]},"up":{"texture":"#rim","uv":[0,9,15,11]}}}
+  ]
+}

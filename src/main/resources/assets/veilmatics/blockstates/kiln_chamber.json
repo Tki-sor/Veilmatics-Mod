@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/kiln_chamber",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/kiln_chamber",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/kiln_chamber",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/kiln_chamber",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "veilmatics:block/kiln_chamber",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "veilmatics:block/kiln_chamber",
+      "x": 90
+    }
+  }
+}

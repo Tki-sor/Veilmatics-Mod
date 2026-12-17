@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
+import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -67,7 +68,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25, COPPICE = 26;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -102,6 +103,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             if (lift == null) return bounds;
             return bounds.expandTowards(0, lift.tiers() + .0625, 0).inflate(lift.trays() > 0 ? 2 : 0, 0, lift.trays() > 0 ? 2 : 0);
         }
+        if (entity.getBlockState().getBlock() instanceof CharcoalKilnBlock) return bounds.inflate(1);
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
         bounds = bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
         return HotBlast.banks(entity.recipe()) != 0 ? bounds.inflate(1, 0, 1) : bounds;
@@ -178,6 +180,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.active &= entity.assemblyTicks() == 1;
             state.recipe = Math.clamp(entity.recipe(), 0, 99);
             state.boosted = entity.accelerated();
+            return;
+        }
+        if (block.is(ContentRegistry.CHARCOAL_KILN.get())) {
+            double range = state.blockPos.distToCenterSqr(camera);
+            if (range > 48 * 48) return;
+            state.kind = State.KILN;
+            state.facing = block.getValue(CharcoalKilnBlock.FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            KilnWorks.sample(entity, state, world, range < 28 * 28);
             return;
         }
         if (block.is(ContentRegistry.BLAST_FOUNDRY.get())) {
@@ -433,6 +444,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (state.kind == State.SWAGE) {
             SwageWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.KILN) {
+            KilnWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.BLAST) {

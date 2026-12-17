@@ -92,10 +92,12 @@ public final class WorkshopMeter {
         }
         boolean furnace = block instanceof AlloyFurnaceBlock;
         boolean table = block instanceof CrystalRetortBlock
+                || block instanceof CharcoalKilnBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock || block instanceof CoppiceMillBlock
                 || block instanceof MineralMillBlock || block instanceof SwageBlock || block instanceof RollStandBlock;
         if (!furnace && !table && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
-        int selected = table ? 0 : furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())
+        int selected = block instanceof CharcoalKilnBlock ? Item.getId(net.minecraft.world.item.Items.CHARCOAL)
+                : table ? 0 : furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())
                 : ((ElectricWorkshopBlock) block).lockedProductId(state);
         if (!meter && selected != 0) return name(selected);
         var buffer = TransportBlockEntity.present(level, pos);
@@ -104,6 +106,7 @@ public final class WorkshopMeter {
             history = null;
         int product = history == null ? selected : history.itemId();
         if (!meter) return name(product);
+        if (block instanceof CharcoalKilnBlock) return reading(product, -1, now, history, false);
         int watts = PowerCircuit.actualW(level, pos);
         // Fuel, waste heat and a charged moon cell are not a grid at zero load.
         // An induction coil actually drawing current wins over its last recorded drive.

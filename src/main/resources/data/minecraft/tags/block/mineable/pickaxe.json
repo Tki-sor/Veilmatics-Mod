@@ -115,6 +115,8 @@
     "veilmatics:blast_foundry",
     "veilmatics:blast_section",
     "veilmatics:blast_stove",
+    "veilmatics:charcoal_kiln",
+    "veilmatics:kiln_chamber",
     "veilmatics:steam_duct",
     "veilmatics:steam_drum",
     "veilmatics:steam_engine",

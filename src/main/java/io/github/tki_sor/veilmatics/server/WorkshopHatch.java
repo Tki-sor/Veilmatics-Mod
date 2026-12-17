@@ -46,7 +46,7 @@ final class WorkshopHatch {
         Block machine = owner.getBlockState().getBlock();
         boolean boiler = machine instanceof SteamGeneratorBlock;
         boolean alloy = machine instanceof AlloyFurnaceBlock;
-        boolean foundry = machine instanceof BlastFoundryBlock;
+        boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock;
         reagent = foundry ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
         trays = foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
                 : new Tray[]{feed, reagent, cell, main, side};
@@ -233,6 +233,16 @@ final class WorkshopHatch {
             if (ports.side(role) != face) return Admission.WRONG_FACE;
             return collect(target, role, stack, SwageBlock.PIECES, commit);
         }
+        if (state.getBlock() instanceof CharcoalKilnBlock) {
+            var role = CharcoalKilnBlock.timber(stack) ? FEED : FurnaceFuelPort.ordinary(stack) ? FUEL : null;
+            if (role == null) return Admission.WRONG_RECIPE;
+            if (ports.side(role) != face) return Admission.WRONG_FACE;
+            if (role == FUEL && state.getValue(CharcoalKilnBlock.RECOVERY)) return Admission.PAUSED;
+            var level = target.getLevel();
+            if (level == null) return Admission.UNLOADED;
+            int room = role == FUEL ? 1 : 1 + Integer.bitCount(KilnChamberBlock.sockets(level, target.getBlockPos()));
+            return collect(target, role, stack, room, commit);
+        }
         if (state.getBlock() instanceof BlastFoundryBlock) {
             if (!(target.getLevel() instanceof ServerLevel level)) return Admission.UNLOADED;
             int size = BlastFoundryBlock.capacity(level, target.getBlockPos(), state);
@@ -327,6 +337,7 @@ final class WorkshopHatch {
         boolean paired = block instanceof MineralMillBlock mill && mill.reagent() != null;
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof SwageBlock || block instanceof BlastFoundryBlock
+                || block instanceof CharcoalKilnBlock
                 || block instanceof CrystalRetortBlock || paired
                 || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
@@ -334,7 +345,7 @@ final class WorkshopHatch {
         var ports = MachinePorts.resolve(level, pos, state);
         var head = store.getItem(first);
         boolean justFirebox = false;
-        if (block instanceof BlastFoundryBlock) {
+        if (block instanceof BlastFoundryBlock || block instanceof CharcoalKilnBlock) {
             if (ports.side(FEED) != face || ports.side(FUEL) != face) return first;
         } else if (block instanceof SwageBlock || block instanceof CrystalRetortBlock || paired) {
             if (ports.side(FEED) != face || ports.side(REAGENT) != face) return first;
@@ -485,6 +496,7 @@ final class WorkshopHatch {
                 || tank.getBlockState().getBlock() instanceof HydroHoistBlock
                 || tank.getBlockState().getBlock() instanceof CoppiceMillBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
+                || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
@@ -562,6 +574,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof HydroHoistBlock)
                 && !(owner.getBlockState().getBlock() instanceof CoppiceMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof BlastFoundryBlock)
+                && !(owner.getBlockState().getBlock() instanceof CharcoalKilnBlock)
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;

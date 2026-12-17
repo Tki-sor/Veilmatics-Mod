@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 /// this offer, not across ticks: a slope, receiver or upstream arm can move.
 record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, List<TransportBlockEntity> traffic) {
     static final SupplyLine MISSING = new SupplyLine(null, Direction.UP, 0, List.of());
+    static final SupplyLine UNKNOWN = new SupplyLine(null, Direction.UP, -2, List.of());
     static final SupplyLine CLOSED = new SupplyLine(null, Direction.UP, -1, List.of());
 
     int count(Item part) {
@@ -28,17 +29,26 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
         List<TransportBlockEntity> traffic = List.of();
         boolean descending = false, processing = false;
         for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
-            if (!TransportBlockEntity.available(level, pos)) return MISSING;
+            if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
             if (!descending && (node instanceof AssemblyBed || node instanceof SampleIntake)) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.
-                if (node.isRemoved() || processing && node instanceof SampleIntake
-                        || !ComparatorOutput.canNotify(level, pos)) return MISSING;
+                if (processing && node instanceof SampleIntake) return MISSING;
+                if (node.isRemoved() || !ComparatorOutput.canNotify(level, pos)) return UNKNOWN;
                 return new SupplyLine(node, flow, n, traffic);
             }
-            if (n == DemandFeederEntity.REACH || !(node instanceof TransportBlockEntity belt)
-                    || belt.isRemoved()) return MISSING;
+            if (n == DemandFeederEntity.REACH) return MISSING;
+            if (!(node instanceof TransportBlockEntity belt) || belt.isRemoved()) {
+                // A roof over a down-ramp occupies the exact cell where
+                // we would normally look for an air gap. Do not mistake
+                // that obstruction for the end of an unrestricted branch.
+                if (node == null && !descending && n > 0
+                        && TransportBlockEntity.present(level, pos.below()) instanceof TransportBlockEntity ramp
+                        && ramp.getBlockState().is(ContentRegistry.BELT.get())
+                        && ConveyorGeometry.admits(ramp.getBlockState(), flow, true, false)) return CLOSED;
+                return MISSING;
+            }
             var state = belt.getBlockState();
             if (!state.is(ContentRegistry.BELT.get())
                     || !ConveyorGeometry.admits(state, flow, descending, false)) return MISSING;
@@ -52,7 +62,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 return CLOSED;
             flow = TransportBlock.output(state);
             pos = ConveyorGeometry.outlet(pos, flow, slope);
-            if (!TransportBlockEntity.available(level, pos)) return MISSING;
+            if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             descending = level.isEmptyBlock(pos);
             if (descending) pos = pos.below();
         }

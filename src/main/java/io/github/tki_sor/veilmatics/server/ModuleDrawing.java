@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 final class ModuleDrawing {
     private static final List<ModuleRule> RULES = List.of(new FreightModules(), new LiftModules(), new AssemblyModules(),
             new WaterModules(), new PowerModules(), new SolarModules(), new StructureModules(), new BlastModules(),
-            new HoistModules(), new FactoryModules());
+            new HoistModules(), new FactoryModules(), new KilnModules());
 
     record Part(BlockPos offset, ModuleRule rule, BlockState shape, Note note,
                 @Nullable MachinePorts ports, int open, int links) {

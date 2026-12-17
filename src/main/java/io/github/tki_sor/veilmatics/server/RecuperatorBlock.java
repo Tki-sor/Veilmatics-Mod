@@ -82,6 +82,7 @@ public final class RecuperatorBlock extends Block implements PowerProbeItem.Loca
 
     public static boolean receiver(@Nullable BlockState target, Direction flow) {
         if (target == null || !flow.getAxis().isHorizontal()) return false;
+        if (target.getBlock() instanceof CharcoalKilnBlock) return true;
         return (target.is(ContentRegistry.ALLOY_FURNACE.get()) || target.is(ContentRegistry.MECHANICAL_PRESS.get()))
                 && target.getValue(FACING).getAxis() != flow.getAxis();
     }
@@ -182,6 +183,7 @@ public final class RecuperatorBlock extends Block implements PowerProbeItem.Loca
         int plates = state.getValue(HEAT);
         String phase;
         if (!open(level, pos)) phase = "held";
+        else if (plates == CAPACITY && target != null && target.getBlock() instanceof CharcoalKilnBlock) phase = "kiln";
         else if (plates == CAPACITY) phase = receiver(target, flow) ? "ready" : "full";
         else if (source == null || !(source.getBlock() instanceof SurgeTankBlock)) phase = "missing";
         else phase = receiver(target, flow) ? "charging" : "collect";

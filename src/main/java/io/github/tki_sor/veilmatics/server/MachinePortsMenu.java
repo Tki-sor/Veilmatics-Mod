@@ -305,6 +305,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     || state.getBlock() instanceof SwageBlock
                     || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof CoppiceMillBlock
+                    || state.getBlock() instanceof CharcoalKilnBlock
                     || state.getBlock() instanceof BlastFoundryBlock
                     || state.getBlock() instanceof CrystalRetortBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
@@ -377,6 +378,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
+            if (state.getBlock() instanceof CharcoalKilnBlock) {
+                var charge = buffer == null ? null : buffer.kiln;
+                data.set(PROGRAM, charge == null ? 0 : charge.stage());
+                data.set(AIR, KilnChamberBlock.sockets(level, site)
+                        | (state.getValue(CharcoalKilnBlock.HEAT) << 6)
+                        | (state.getValue(CharcoalKilnBlock.RECOVERY) ? 512 : 0)
+                        | (charge == null ? 0 : 1024));
+            }
             if (state.getBlock() instanceof BlastFoundryBlock) {
                 var hot = BlastFoundryBlock.column(level, site, state);
                 int ends = hot.ready() ? BlastStoveBlock.banks(level, site, hot.courses()) : 0;
@@ -411,6 +420,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private int read(int index) {
         return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
     }
+
+    public int kilnSockets() { return machine() == PortStencil.KILN ? data.get(AIR) & 63 : 0; }
+    public int kilnHeat() { return machine() == PortStencil.KILN ? data.get(AIR) >>> 6 & 7 : 0; }
+    public boolean kilnRecoveryOnly() { return machine() == PortStencil.KILN && (data.get(AIR) & 512) != 0; }
+    public boolean kilnOccupied() { return machine() == PortStencil.KILN && (data.get(AIR) & 1024) != 0; }
 
     public int initialRow() { return (data.get(MODEL) >>> 8) & 0x3F; }
 

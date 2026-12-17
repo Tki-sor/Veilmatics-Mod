@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/charcoal_kiln"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/kiln_door"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/kiln_coal"
+      }
+    ]
+  }
+}
