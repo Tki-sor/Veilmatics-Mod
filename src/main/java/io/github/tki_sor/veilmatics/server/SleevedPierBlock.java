@@ -77,7 +77,7 @@ public final class SleevedPierBlock extends PierColumnBlock implements EntityBlo
         super.neighborChanged(state,level,pos,block,orientation,moved);
     }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext ctx) {
-        var frame = BODIES[mask(state)];
+        var frame = frame(state);
         return world.getBlockEntity(pos) instanceof ConduitEntity e ? e.around(frame) : frame;
     }
 
@@ -91,22 +91,12 @@ public final class SleevedPierBlock extends PierColumnBlock implements EntityBlo
         return ContentRegistry.CONDUIT.get().useItemOn(stack,state,level,pos,player,hand,hit);
     }
 
-    private static int pick(Level level, BlockPos pos, BlockState state, Player player) {
-        var from = player.getEyePosition();
-        var to = from.add(player.getViewVector(1).scale(player.blockInteractionRange()+1));
-        int id = Conduits.select(level,pos,from,to,0);
-        var pipe = Conduits.find(level,pos,id);
-        if (pipe == null) return 0;
-        var body = BODIES[mask(state)].clip(from,to,pos);
-        if (body == null) return id;
-        var hit = Conduits.shape(level,pos,pipe).clip(from,to,pos);
-        return hit != null && from.distanceToSqr(hit.getLocation()) < from.distanceToSqr(body.getLocation()) ? id : 0;
-    }
+    static VoxelShape frame(BlockState state) { return BODIES[mask(state)]; }
 
     @Override public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
                                                  boolean data, Player player) {
         if (level instanceof Level world) {
-            var pipe = Conduits.find(world,pos,pick(world,pos,state,player));
+            var pipe = Conduits.find(world,pos,Conduits.pick(world,pos,player));
             if (pipe != null) return pipe.kind().item().getDefaultInstance();
         }
         return ContentRegistry.PIER_COLUMN_ITEM.get().getDefaultInstance();
@@ -117,7 +107,7 @@ public final class SleevedPierBlock extends PierColumnBlock implements EntityBlo
     @Override public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player actor,
                                                  ItemStack tool, boolean harvest, FluidState fluid) {
         if (!(level instanceof ServerLevel server) || !(actor instanceof ServerPlayer player)) return false;
-        int id = pick(server,pos,state,player);
+        int id = Conduits.pick(server,pos,player);
         if (id > 0 && Conduits.mine(player,pos,id)) return true;
         if (id == 0 && MachinePorts.permitted(player,server,pos) && expose(server,pos,state)) {
             if (harvest && !player.hasInfiniteMaterials())

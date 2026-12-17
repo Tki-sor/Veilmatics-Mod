@@ -249,6 +249,8 @@ public final class ConduitPowerTest {
         sample.run(); dispatch.run();
         test.assertTrue(!level.hasNeighborSignal(feeder) && SignalLanes.held(level,feeder),
                 "Remote stock sensor holds feeder without leaking redstone from the belt");
+        test.assertValueEqual(SignalLanes.origin(level,test.absolutePos(bend),1),probe,
+                "Meter under the belt identifies the stock sensor that stopped delivery");
         test.assertValueEqual(supply.getItem(0).getCount(),4,"Full warehouse stops real material delivery");
         dest.removeItem(0,1);
         sample.run(); dispatch.run();
@@ -282,6 +284,10 @@ public final class ConduitPowerTest {
         test.assertTrue(!PowerDisconnectBlock.closed(level,first,level.getBlockState(first))
                 && PowerDisconnectBlock.closed(level,second,level.getBlockState(second)),
                 "First signal opens only its knife switch; isolated lines do not share the carrier");
+        test.assertValueEqual(SignalLanes.origin(level,test.absolutePos(rack),w1.id()),test.absolutePos(source),
+                "Meter follows the actual powered strand across the rack");
+        test.assertTrue(SignalLanes.origin(level,test.absolutePos(rack),w2.id()) == null,
+                "Dark parallel strand does not borrow the other source");
         test.assertTrue(!level.hasNeighborSignal(first) && !level.hasNeighborSignal(second),
                 "Carrier never emits vanilla redstone into the adjacent room");
         test.assertTrue(level.getBlockState(first).getValue(PowerDisconnectBlock.OPEN)

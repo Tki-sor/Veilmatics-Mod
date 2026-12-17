@@ -294,21 +294,32 @@ public final class Conduits {
         return hits.get(Math.floorMod(cycle,hits.size())).id();
     }
 
+    /// Hands can reach a second pipe along the same sightline, but not through the
+    /// tread or a support post. A probe can deliberately inspect the entire rack.
+    public static boolean exposedToRay(Level level, BlockPos pos, LoomPart part, Vec3 start, Vec3 end) {
+        var pipe = shape(level, pos, part).clip(start, end, pos);
+        if (pipe == null) return false;
+        var surface = obstruction(level, pos, start, end);
+        return start.distanceToSqr(pipe.getLocation()) < surface;
+    }
+
+    private static double obstruction(Level level, BlockPos pos, Vec3 start, Vec3 end) {
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null) return 0;
+        VoxelShape shell = state.getBlock() instanceof SleevedPierBlock ? SleevedPierBlock.frame(state)
+                : state.getValueOrElse(TransportBlock.UNDER, false) ? BeltLoom.BRIDGE
+                : deck(state) ? ConduitBlock.COVER : null;
+        var shellHit = shell == null ? null : shell.clip(start, end, pos);
+        return shellHit == null ? Double.POSITIVE_INFINITY : start.distanceToSqr(shellHit.getLocation());
+    }
+
     static int pick(Level level, BlockPos pos, Player player) {
         var start = player.getEyePosition();
         var end = start.add(player.getViewVector(1).scale(player.blockInteractionRange()+1));
-        int id = select(level,pos,start,end,0);
-        var state = PowerCableBlock.loaded(level,pos);
-        if (state != null && deck(state)) {
-            var cover = ConduitBlock.COVER.clip(start,end,pos);
-            var p = find(level,pos,id);
-            if (cover != null) {
-                var pipe = p == null ? null : shape(level,pos,p).clip(start,end,pos);
-                if (pipe == null || start.distanceToSqr(cover.getLocation()) < start.distanceToSqr(pipe.getLocation()))
-                    return 0;
-            }
-        }
-        return id;
+        int id = select(level, pos, start, end, 0);
+        var part = find(level, pos, id);
+        if (part == null) return Double.isFinite(obstruction(level, pos, start, end)) ? 0 : -1;
+        return exposedToRay(level, pos, part, start, end) ? id : 0;
     }
 
     public static boolean valid(Level level, BlockPos pos, int id, @Nullable LoomPart replacement) {

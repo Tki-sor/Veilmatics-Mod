@@ -174,7 +174,7 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
             report(level, pos, ports, IDLE, UNLOADED, 0, null);
             return;
         }
-        if (level.hasNeighborSignal(pos) || source(program) == STOPPED) {
+        if (SignalLanes.held(level,pos) || source(program) == STOPPED) {
             report(level, pos, ports, PAUSED, program, progress, null);
             return;
         }
@@ -205,7 +205,7 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
         }
 
         /// A synchronous power transfer may have moved a port, a frame or a receiver.
-        if (level.hasNeighborSignal(pos) || survey(level, pos, ports) != program) return;
+        if (SignalLanes.held(level,pos) || survey(level, pos, ports) != program) return;
         try (var water = ProcessBuffer.reserveWater(level, pos, lift.waterMb())) {
             if (water == null) return;
             var batch = new Batch(level);
@@ -237,6 +237,7 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        if (SignalLanes.held(level,pos)) return Component.translatable(KEY + "held");
         int program = survey(level, pos, MachinePorts.resolve(level, pos, state));
         var lift = profile(program);
         var ore = ore(program);

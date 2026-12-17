@@ -134,15 +134,15 @@ public class BlastStoveBlock extends Block implements PowerProbeItem.LocalReadou
 
     /// Read only the outward terminal of fitted windings; signal propagation
     /// itself is event-driven and does not run a new network search here.
-    static boolean interlocked(ServerLevel level, BlockPos base, int mask) {
+    static int heldJacket(ServerLevel level, BlockPos base, int mask) {
         while (mask != 0) {
             int bit = Integer.numberOfTrailingZeros(mask);
             mask &= mask - 1;
             var face = radial(bit);
             var jacket = base.above(1 + bit / 4).relative(face);
-            if (SignalLanes.held(level,jacket,face)) return true;
+            if (SignalLanes.held(level,jacket,face)) return bit;
         }
-        return false;
+        return -1;
     }
 
     static void drawAtJackets(ServerLevel level, BlockPos base, BlockState body, int mask, PowerDispatch bill) {

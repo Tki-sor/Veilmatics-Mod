@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.List;
+import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -197,12 +198,37 @@ public final class HotBlastGameTests {
             tx.commit();
         }
         t.setBlock(sideFeed.north(),Blocks.REDSTONE_BLOCK);
+        int[] stored = new int[2];
         t.startSequence().thenExecuteAfter(26, () -> {
             var unit = t.getBlockEntity(CELL,ProcessBuffer.class);
             t.assertValueEqual(unit.mode(),ProcessBuffer.PAUSED,"独立控制线通过炉套暂停炉底");
             t.assertValueEqual(unit.joules(),0,"控制保持不耗电");
             t.assertValueEqual(unit.waterMb(),750,"控制保持不耗冷却液");
             t.assertValueEqual(inlet.countItem(CRUSHED_IRON.get()),4,"控制保持保留原料");
+            t.setBlock(sideFeed.north(), Blocks.AIR);
+        }).thenWaitUntil(() -> {
+            var bodyNow = t.getBlockEntity(CELL,ProcessBuffer.class);
+            t.assertTrue(bodyNow.joules() > 0 && bodyNow.joules() < 8_280,"暂停前已有实际预付电");
+        }).thenExecute(() -> {
+            stored[0] = t.getBlockEntity(CELL,ProcessBuffer.class).joules();
+            stored[1] = EnergyBuffer.storedJ(t.getLevel(),t.absolutePos(upperBoiler),t.getBlockState(upperBoiler));
+            t.setBlock(sideFeed.north(),Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(40,() -> {
+            var bodyNow = t.getBlockEntity(CELL,ProcessBuffer.class);
+            t.assertValueEqual(bodyNow.mode(),ProcessBuffer.PAUSED,"三线炉套批次中暂停");
+            t.assertValueEqual(bodyNow.joules(),stored[0],"已付电未丢失或重复计入");
+            t.assertValueEqual(EnergyBuffer.storedJ(t.getLevel(),t.absolutePos(upperBoiler),t.getBlockState(upperBoiler)),stored[1],"停机不向电源继续取电");
+            t.assertValueEqual(bodyNow.waterMb(),750,"结算前继续保有冷却水");
+            t.assertValueEqual(inlet.countItem(CRUSHED_IRON.get()),4,"批次中断没有吞矿砂");
+            t.assertTrue(output.isEmpty(),"停机未提前交付");
+            t.assertTrue((bodyNow.recipe() & HotBlast.CRUSHED) != 0,"暂停期间保留实际炉料类型");
+            var jacketState=t.getBlockState(jacketPos);
+            var reading=((BlastStoveBlock)jacketState.getBlock()).readStatus(t.getLevel(),t.absolutePos(jacketPos),jacketState);
+            var expected=net.minecraft.network.chat.Component.translatable(BlastFoundryBlock.KEY + "hold_jacket",2,
+                    net.minecraft.network.chat.Component.translatable("machine_ports.veilmatics.world.west"),
+                    io.github.tki_sor.veilmatics.simulation.EngineeringUnits.energy(stored[0]));
+            t.assertTrue(reading.equals(expected),"真实炉套指出接收停机信号的二层西口和已付热量");
+            System.out.println("INDUCTION_MID_PAUSE: paid="+stored[0]+" J, source="+stored[1]+" J unchanged for 40 ticks, ore=4 water=750mB output=0");
             t.setBlock(sideFeed.north(), Blocks.AIR);
         }).thenExecuteAfter(68, () -> {
             var bed = t.getBlockEntity(CELL, ProcessBuffer.class);

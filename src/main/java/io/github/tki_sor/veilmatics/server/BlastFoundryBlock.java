@@ -204,7 +204,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
                               MachinePorts ports, HotBlast furnace) {
         int banks = furnace.ready() ? BlastStoveBlock.mounts(level, pos, furnace.courses()) : 0;
         if (banks < 0) return;
-        if (!furnace.ready() || level.hasNeighborSignal(pos) || BlastStoveBlock.interlocked(level,pos,banks >>> 12)) {
+        if (!furnace.ready() || level.hasNeighborSignal(pos) || BlastStoveBlock.heldJacket(level,pos,banks >>> 12) >= 0) {
             report(level, pos, unit, ports, furnace, banks, null, furnace.ready() ? PAUSED : IDLE, null, false);
             return;
         }
@@ -243,7 +243,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         }
 
         // Relays on the same grid may change both the ports and the attached stoves.
-        if (level.hasNeighborSignal(pos) || BlastStoveBlock.interlocked(level,pos,banks >>> 12) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
+        if (level.hasNeighborSignal(pos) || BlastStoveBlock.heldJacket(level,pos,banks >>> 12) >= 0 || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
                 || banks != BlastStoveBlock.mounts(level, pos, furnace.courses())) return;
         try (var water = ProcessBuffer.reserveWater(level, pos, batch.waterMb())) {
             if (water == null) return;
@@ -275,8 +275,13 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
 
     private static void report(ServerLevel level, BlockPos pos, ProcessBuffer unit, MachinePorts ports, HotBlast furnace,
                                int banks, @Nullable Supply ore, int mode, @Nullable Role fault, boolean poured) {
-        int code = furnace.pack(unit.blastCredit, ore == null ? 0 : ore.code(), poured, ore != null && ore.upper())
-                | HotBlast.equipment(banks);
+        int material = ore == null ? 0 : ore.code();
+        boolean upper = ore != null && ore.upper();
+        if (mode == PAUSED && unit.joules() > 0) {
+            material = unit.recipe() & (HotBlast.METAL | HotBlast.CRUSHED);
+            upper = (unit.recipe() & HotBlast.DROP) != 0;
+        }
+        int code = furnace.pack(unit.blastCredit, material, poured, upper) | HotBlast.equipment(banks);
         ProcessBuffer.signal(level, pos, mode, code, false, ports.side(PRODUCT).ordinal() | ports.side(WATER).ordinal() << 3,
                 poured ? 100 : Math.clamp(unit.joules() * 100 / HotBlast.load(code).workJ(), 0, 100), fault);
         BlastSectionBlock.light(level, pos, furnace.courses(), mode == RUNNING);
@@ -321,6 +326,13 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         if (!blast.ready()) return Component.translatable(KEY + "missing");
         var tank = ProcessBuffer.get(level, pos, false);
         int banks = BlastStoveBlock.mounts(level, pos, blast.courses());
+        if (level.hasNeighborSignal(pos))
+            return Component.translatable(KEY + "hold_base", energy(tank == null ? 0 : tank.joules()));
+        int terminal = banks > 0 ? BlastStoveBlock.heldJacket(level,pos,banks >>> 12) : -1;
+        if (terminal >= 0) {
+            var side = Component.translatable("machine_ports.veilmatics.world." + BlastStoveBlock.radial(terminal).getName());
+            return Component.translatable(KEY + "hold_jacket", 1 + terminal / 4, side, energy(tank == null ? 0 : tank.joules()));
+        }
         if (banks > 0) {
             var load = new HotBlast.Load(blast, Integer.bitCount(banks & 0xfff), tank == null ? 0 : tank.recipe(),
                     Integer.bitCount(banks >>> 12), tank == null ? 0 : tank.blastCredit);

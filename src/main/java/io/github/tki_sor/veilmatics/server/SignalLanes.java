@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jspecify.annotations.Nullable;
 
 /// An insulated control pair. Only matching conductors share a signal;
 /// the carrier itself is never a redstone source.
@@ -41,6 +42,7 @@ public final class SignalLanes {
     static boolean receiver(BlockState state) {
         var block = state.getBlock();
         return block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
+                || block instanceof PoweredMineBlock || block instanceof HydroHoistBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof BlastStoveBlock.Jacket || PowerDisconnectBlock.automatic(state)
                 || block instanceof EqualizingValveBlock || block instanceof MakeupValveBlock
                 || block instanceof MeteredFeederBlock || block instanceof DemandFeederBlock
@@ -118,15 +120,10 @@ public final class SignalLanes {
                     if (Conduits.is(state)) {
                         var peer = Conduits.get(level,near);
                         if (peer == null || !peer.hasSignal()) continue;
-                        var parts = peer.parts();
-                        int mate = LoomLinks.mate(here,parts,wire,face);
-                        for (int k=0; k<parts.size(); k++) if (parts.get(k).id()==mate) {
-                            if (parts.get(k).sends(face.getOpposite())) value=Math.max(value,peer.signal(k)-1);
-                            break;
-                        }
+                        int k = upstream(here, wire, face, peer);
+                        if (k >= 0) value = Math.max(value, peer.signal(k) - 1);
                     } else if (contact(here,wire,face,state)==2) {
-                        int strength=state.is(Blocks.REDSTONE_BLOCK)?15:state.getSignal(level,near,face);
-                        value=Math.max(value,Math.clamp(strength,0,15));
+                        value = Math.max(value, strength(level, near, state, face));
                     }
                     if (value==15) break;
                 }
@@ -151,7 +148,8 @@ public final class SignalLanes {
 
     }
 
-    static boolean held(Level level, BlockPos pos) {
+    /// Shared mechanical brake state; renderers read the already-synced on/off bit.
+    public static boolean held(Level level, BlockPos pos) {
         if (level.hasNeighborSignal(pos)) return true;
         var device=PowerCableBlock.loaded(level,pos);
         if (device==null || !receiver(device)) return false;
@@ -179,12 +177,66 @@ public final class SignalLanes {
             if (parts.get(i).id()==id && parts.get(i).sends(toward) && lanes.signal(i)>0) return true;
         return false;
     }
+    private static int upstream(List<LoomPart> here, LoomPart wire, Direction face, LoomContents peer) {
+        var parts = peer.parts();
+        int mate = LoomLinks.mate(here, parts, wire, face);
+        for (int i = 0; i < parts.size(); i++)
+            if (parts.get(i).id() == mate && parts.get(i).sends(face.getOpposite())) return i;
+        return -1;
+    }
+
+    private static int strength(Level level, BlockPos at, BlockState source, Direction face) {
+        return source.is(Blocks.REDSTONE_BLOCK) ? 15 : Math.clamp(source.getSignal(level, at, face), 0, 15);
+    }
+
+    /// An inspection walks up the measured strength gradient, never across a neighbouring channel.
+    static @Nullable BlockPos origin(Level level, BlockPos at, int id) {
+        var live = Conduits.get(level, at);
+        if (live == null) return null;
+        var first = Conduits.find(live.parts(), id);
+        if (first == null || first.kind() != LoomPart.Kind.SIGNAL) return null;
+        int index = live.parts().indexOf(first);
+        for (int value = live.signal(index); value > 0 && value <= 15; value++) {
+            var here = live.parts();
+            var wire = here.get(index);
+            BlockPos next = null;
+            LoomContents nextLive = null;
+            int nextIndex = -1;
+            for (var face : Conduits.FACES) {
+                if (!wire.accepts(face)) continue;
+                var near = at.relative(face);
+                var state = PowerCableBlock.loaded(level, near);
+                if (state == null) continue;
+                if (!Conduits.is(state)) {
+                    if (contact(here, wire, face, state) == 2 && strength(level, near, state, face) == value) return near;
+                } else if (next == null && value < 15) {
+                    var peer = Conduits.get(level, near);
+                    if (peer == null || !peer.hasSignal()) continue;
+                    int k = upstream(here, wire, face, peer);
+                    if (k >= 0 && peer.signal(k) == value + 1) {
+                        next = near; nextLive = peer; nextIndex = k;
+                    }
+                }
+            }
+            if (next == null || nextLive == null) break;
+            at = next; live = nextLive; index = nextIndex;
+        }
+        return null;
+    }
+
     public static Component reading(Level level, BlockPos pos, int id) {
-        var live=Conduits.get(level,pos);
-        if (live!=null) for (int i=0; i<live.parts().size(); i++)
-            if(live.parts().get(i).id()==id && live.parts().get(i).kind()==LoomPart.Kind.SIGNAL)
-                return live.signal(i)==0 ? Component.translatable("meter.veilmatics.signal.off")
-                        : Component.translatable("meter.veilmatics.signal.on",live.signal(i));
+        var live = Conduits.get(level,pos);
+        if (live != null) for (int i = 0; i < live.parts().size(); i++) {
+            var wire = live.parts().get(i);
+            if (wire.id() != id || wire.kind() != LoomPart.Kind.SIGNAL) continue;
+            int strength = live.signal(i);
+            if (strength == 0) return Component.translatable("meter.veilmatics.signal.off");
+            var at = origin(level, pos, id);
+            var block = at == null ? null : PowerCableBlock.loaded(level, at);
+            if (block != null) return Component.translatable("meter.veilmatics.signal.source",
+                    strength, block.getBlock().getName(), at.getX(), at.getY(), at.getZ());
+            return Component.translatable("meter.veilmatics.signal.on", strength);
+        }
         return Component.empty();
     }
 }

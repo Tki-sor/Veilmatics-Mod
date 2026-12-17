@@ -115,7 +115,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 if (ports.side(Role.FEED) != flow.getOpposite()) return MISSING;
                 flow = ports.side(Role.PRODUCT);
                 if (!flow.getAxis().isHorizontal() || flow == ports.side(Role.FEED)) return MISSING;
-                pass = pass.alloy(chamber.getBlockState(), level.hasNeighborSignal(pos));
+                pass = pass.alloy(chamber.getBlockState(), SignalLanes.held(level, pos));
                 processing = tempered = true;
                 flat = false;
                 pos = pos.relative(flow);

@@ -157,6 +157,17 @@ public final class ConduitModuleTest {
         var water = new LoomPart(11,WATER,8,3,13,sides,0,63,63,true);
         t.assertTrue(Conduits.set(level,pos,List.of(wire,water),false),"Two separately targetable utilities");
         var state = level.getBlockState(pos);
+        var sideEye = Vec3.atLowerCornerOf(pos).add(.5, 2.5/16, 2);
+        var along = sideEye.add(0, 0, -3);
+        t.assertTrue(Conduits.exposedToRay(level,pos,wire,sideEye,along)
+                && Conduits.exposedToRay(level,pos,water,sideEye,along), "A side view can cycle both visible runs");
+        var above = Vec3.atLowerCornerOf(pos).add(.5, 2, 13.0/16);
+        t.assertFalse(Conduits.exposedToRay(level,pos,water,above,above.add(0,-3,0)),
+                "A previous probe selection cannot put a bucket through the belt");
+        var near = Vec3.atLowerCornerOf(pos).add(-1, 2.5/16, 13.0/16);
+        t.assertTrue(Conduits.exposedToRay(level,pos,water,near,near.add(3,0,0))
+                && !Conduits.exposedToRay(level,pos,wire,near,near.add(3,0,0)),
+                "Looking along one pipe cannot silently select the parallel cable");
         var tank = pos.east();
         level.setBlockAndUpdate(tank,SURGE_TANK.get().defaultBlockState());
         var vessel = level.getBlockState(tank);
@@ -176,7 +187,7 @@ public final class ConduitModuleTest {
         worker.setYHeadRot(-90);
         worker.setXRot(0);
         worker.setPos(pos.getX()-.5,pos.getY()+3/16d-worker.getEyeHeight(worker.getPose()),pos.getZ()+13/16d);
-        t.assertValueEqual(BeltLoom.pick(level,pos,worker),11,"A side view reaches the water pipe first");
+        t.assertValueEqual(Conduits.pick(level,pos,worker),11,"A side view reaches the water pipe first");
         t.assertTrue(state.getBlock().getCloneItemStack(level,pos,state,false,worker).is(FLUID_PIPE_ITEM.get()),
                 "Pick block copies the exposed pipe instead of its host");
         worker.gameMode.destroyBlock(pos);
@@ -189,7 +200,7 @@ public final class ConduitModuleTest {
         }
         worker.setXRot(90);
         worker.setPos(pos.getX()+.5,pos.getY()+2-worker.getEyeHeight(worker.getPose()),pos.getZ()+3/16d);
-        t.assertValueEqual(BeltLoom.pick(level,pos,worker),0,"The deck occludes the remaining cable from above");
+        t.assertValueEqual(Conduits.pick(level,pos,worker),0,"The deck occludes the remaining cable from above");
         t.assertTrue(state.getBlock().getCloneItemStack(level,pos,state,false,worker).is(BELT_ITEM.get()),
                 "Pick block still copies the conveyor from above");
         worker.gameMode.destroyBlock(pos);

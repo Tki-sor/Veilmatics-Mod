@@ -323,7 +323,8 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
                                     @Nullable SortedOutput sorted) {
         if (!available(level, pos) || (!bore.equals(pos) && !available(level, bore))) return false;
         var mine = PowerCableBlock.loaded(level, pos);
-        return mine != null && mine.getBlock() instanceof PoweredMineBlock && mine.getValue(FACING) == front
+        return mine != null && mine.getBlock() instanceof PoweredMineBlock && !SignalLanes.held(level,pos)
+                && mine.getValue(FACING) == front
                 && mine.getValue(SORTING) == (sorted != null) && activeBore(pos, mine).equals(bore)
                 && (sorted == null || mine.getValue(SORTING_ROUTE) == sorted.route);
     }
@@ -456,7 +457,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         var bore = activeBore(head, state);
         var fault = state.getValue(REAR_BORE) ? rearFault(level, head, bore) : columnFault(level, head, false);
         if (fault != null) return fault == Idle.UNLOADED ? HydroHoistBlock.UNLOADED : HydroHoistBlock.DISCONNECTED;
-        if (level.hasNeighborSignal(head)) return HydroHoistBlock.STOPPED;
+        if (SignalLanes.held(level,head)) return HydroHoistBlock.STOPPED;
         return switch (DeepLodes.at(level.getSeed(), bore.getX(), bore.getZ()).material()) {
             case IRON -> HydroHoistBlock.IRON;
             case COPPER -> HydroHoistBlock.COPPER;
@@ -481,7 +482,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         if (amount == 0) return Idle.SPENT;
 
         if (!level.isAreaLoaded(pos, 2)) return Idle.UNLOADED;
-        if (level.hasNeighborSignal(pos)) return Idle.PAUSED;
+        if (SignalLanes.held(level,pos)) return Idle.PAUSED;
         if (!state.getValue(REAR_BORE)) {
             Idle fault = columnFault(level, pos, false);
             if (fault != null) return fault;
@@ -570,7 +571,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
 
     private static boolean stoppedMainBore(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.getValue(REAR_BORE)) return false;
-        if (level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos)) return true;
+        if (level.isAreaLoaded(pos, 2) && SignalLanes.held(level,pos)) return true;
         if (!state.getValue(SPENT)) return false;
         var observed = DeepLodeReserves.observe(level, pos);
         return observed != null && observed.lode().present() && observed.remaining() == 0;
@@ -733,7 +734,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     /// either column here. The next regular mine tick performs the transfer.
     @Nullable Observation engageRear(ServerLevel level, BlockPos pos, BlockState state, DeepLodes.Material kind) {
         if (state.getValue(REAR_BORE) || !state.getValue(SPENT) || !level.isAreaLoaded(pos, 2)
-                || level.hasNeighborSignal(pos) || PowerCableBlock.loaded(level, pos) != state) return null;
+                || SignalLanes.held(level,pos) || PowerCableBlock.loaded(level, pos) != state) return null;
         var next = state.setValue(REAR_BORE, true).setValue(SPENT, false);
         var rear = mountedReading(level, pos, next);
         if (rear == null || rear.remaining() <= 0 || rear.lode().material() != kind) return null;

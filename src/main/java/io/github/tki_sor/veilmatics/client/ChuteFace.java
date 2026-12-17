@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.SignalLanes;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import java.util.WeakHashMap;
@@ -72,7 +73,7 @@ record ChuteFace(SolidView eye, Gate gate, @Nullable ItemStackRenderState sample
                                     @Nullable Item mark, boolean loaded, long now) {
             if (mark == Items.AIR || loaded && mark != null && !chute.matchesChuteMark(mark)) return Gate.REJECTED;
             if (!ChunkView.loaded(level, p, 2)) return Gate.UNKNOWN;
-            if (level.hasNeighborSignal(p)) return Gate.BRAKED;
+            if (SignalLanes.held(level, p)) return Gate.BRAKED;
             if (loaded) {
                 var down = level.getBlockState(p.below());
                 return down.is(ContentRegistry.CHUTE.get()) && down.getValue(TransportBlock.OCCUPIED)
@@ -88,7 +89,7 @@ record ChuteFace(SolidView eye, Gate gate, @Nullable ItemStackRenderState sample
                 if (level.getBlockEntity(from) instanceof TransportBlockEntity source
                         && source.waitingForOutput(now - TransportBlock.INTERVAL)
                         && !source.matchesChuteMark(mark)
-                        && (side != Direction.UP || !level.hasNeighborSignal(from)))
+                        && (side != Direction.UP || !SignalLanes.held(level, from)))
                     return Gate.REJECTED;
             }
             return Gate.CLEAR;

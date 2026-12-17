@@ -343,7 +343,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                 return false;
             // Construction camera hits are resolved by LoomDraft; vanilla digging
             // there means the belt. The player's first-person ray is unrelated.
-            int id = WorkshopReach.bearing(player) == null ? BeltLoom.pick(server, pos, player) : 0;
+            int id = WorkshopReach.bearing(player) == null ? Conduits.pick(server, pos, player) : 0;
             if (id == 0) return BeltLoom.uncover(server, pos);
             if (id > 0) Conduits.mine(actor, pos, id);
             // The belt itself wasn't mined. In particular, never run its loot table.
@@ -354,7 +354,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override public ItemStack getCloneItemStack(LevelReader level, BlockPos pos,
                                                       BlockState state, boolean data, Player player) {
             if (state.getValue(UNDER) && level instanceof Level world) {
-                var pipe = Conduits.find(world, pos, BeltLoom.pick(world, pos, player));
+                var pipe = Conduits.find(world, pos, Conduits.pick(world, pos, player));
                 if (pipe != null) return pipe.kind().item().getDefaultInstance();
             }
             return super.getCloneItemStack(level, pos, state, data, player);

@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -18,19 +17,6 @@ public final class BeltLoom {
     static final VoxelShape BRIDGE = Block.box(0, 5, 0, 16, 7, 16);
 
     private BeltLoom() {}
-
-    /// -1 misses the whole assembly, 0 is the belt, positive ids are exposed services.
-    static int pick(Level level, BlockPos pos, Player actor) {
-        var start = actor.getEyePosition();
-        var end = start.add(actor.getViewVector(1).scale(actor.blockInteractionRange() + 1));
-        int id = Conduits.select(level, pos, start, end, 0);
-        var track = BRIDGE.clip(start, end, pos);
-        if (track == null) return id;
-        var part = Conduits.find(level, pos, id);
-        if (part == null) return 0;
-        var pipe = Conduits.shape(level, pos, part).clip(start, end, pos);
-        return pipe != null && start.distanceToSqr(pipe.getLocation()) < start.distanceToSqr(track.getLocation()) ? id : 0;
-    }
 
     public static boolean supports(BlockState state) {
         return state.getBlock() instanceof TransportBlock.Belt

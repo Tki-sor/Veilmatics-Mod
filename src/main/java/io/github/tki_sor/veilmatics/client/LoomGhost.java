@@ -148,17 +148,26 @@ final class LoomGhost {
             var contents = host.conduits();
             int index = contents.parts().indexOf(part);
             if (index < 0) return false;
-            var form = contents.geometry().forms().get(index);
+            var geometry = contents.geometry();
+            var form = geometry.forms().get(index);
             var picked = new ArrayList<Ribbon>(3);
             add(picked,pos,part,form,SELECT);
             for (var visual:picked)
                 Gizmos.cuboid(visual.box().inflate(.003),SELECT).setAlwaysOnTop();
             if (LoomDraft.probe(mc)) {
+                // Reuse the exact mating result used by the model. A nearby line
+                // on another peg is not a continuation, even at the same face.
+                int openEnds = geometry.joints().get(index);
                 for (var leg : form.legs()) {
                     if (!leg.last()) continue;
                     var side=leg.socket();
                     var center=world(pos,leg.from());
                     var port=world(pos,leg.to());
+                    if (part.open(side) && (openEnds & LoomPart.bit(side)) == 0) {
+                        var next = port.add(side.getStepX()*.125, side.getStepY()*.125, side.getStepZ()*.125);
+                        Gizmos.line(port,next,0xc38dc7bb,1.6f).setAlwaysOnTop();
+                        Gizmos.point(next,SOFT,3).setAlwaysOnTop();
+                    }
                     if (!part.open(side)) Gizmos.point(port, WARN, 5).setAlwaysOnTop();
                     else if (part.sends(side) == part.accepts(side)) Gizmos.point(port,MINT,4).setAlwaysOnTop();
                     else if (part.sends(side)) Gizmos.arrow(center,port,GOLD,2).setAlwaysOnTop();

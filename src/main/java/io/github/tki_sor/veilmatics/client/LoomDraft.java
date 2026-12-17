@@ -142,7 +142,10 @@ public final class LoomDraft {
             var ray = part == null ? null : Conduits.shape(mc.level,p,part).clip(eye,end,p);
             if (ray == null || eye.distanceToSqr(hit.getLocation()) + .0001 < eye.distanceToSqr(ray.getLocation())) return null;
         }
-        if (selectedPart != null) return selectedPart;
+        if (selectedPart != null) {
+            if (probe(mc) || Conduits.exposedToRay(mc.level, p, selectedPart.part(), eye, end)) return selectedPart;
+            selectedPart = null;
+        }
         for (var part : rack) if (part.id() == front) return new Focus(p.immutable(), part, rack);
         return null;
     }
@@ -237,8 +240,16 @@ public final class LoomDraft {
             var selected = pick(mc);
             if (selected != null) {
                 var rack = selected.rack();
-                int next = (rack.indexOf(selected.part()) + 1) % rack.size();
-                focus = selectedPart = new Focus(selected.pos(), rack.get(next), rack);
+                int current = rack.indexOf(selected.part());
+                var eye = mc.gameRenderer.mainCamera().position();
+                var end = eye.add(ray(mc).scale(eye.distanceTo(Vec3.atCenterOf(selected.pos())) + 2));
+                for (int offset = 1; offset < rack.size(); offset++) {
+                    var next = rack.get((current + offset) % rack.size());
+                    if (probe(mc) || Conduits.exposedToRay(mc.level, selected.pos(), next, eye, end)) {
+                        focus = selectedPart = new Focus(selected.pos(), next, rack);
+                        break;
+                    }
+                }
                 return true;
             }
             // A service cover may hide every bore at this angle. The probe
