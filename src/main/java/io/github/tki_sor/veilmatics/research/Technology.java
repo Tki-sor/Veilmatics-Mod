@@ -16,17 +16,20 @@ public final class Technology {
     }
 
     private final String id, field, preview, milestone;
-    private final int lane;
+    private final int lane, rank, column;
     private final List<String> prerequisites;
     private final List<Cost> costs;
     private final List<Item> unlocks;
     private final BigInteger samples, joules;
 
-    Technology(String id, String field, int lane, List<String> prerequisites, List<Cost> costs,
+    Technology(String id, String field, int lane, int rank, int column, List<String> prerequisites, List<Cost> costs,
                List<Item> unlocks, String preview, String milestone) {
         this.id = id;
         this.field = field;
         this.lane = lane;
+        if (rank < 0 || rank > 2) throw new IllegalArgumentException("Unknown research rank: " + id);
+        this.rank = rank;
+        this.column = column;
         this.preview = preview;
         this.milestone = milestone;
         this.prerequisites = List.copyOf(prerequisites);
@@ -42,6 +45,10 @@ public final class Technology {
     public String id() { return id; }
     public String field() { return field; }
     public int lane() { return lane; }
+    /// Visual prominence only. Research never costs more because its icon is larger.
+    public int rank() { return rank; }
+    /// Minimum chart column, not a research tier. Dependencies may push a node farther right.
+    public int column() { return column; }
     public String preview() { return preview; }
     public String milestone() { return milestone; }
     public List<String> prerequisites() { return prerequisites; }

@@ -64,9 +64,9 @@ final class ResearchScene {
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
 
-    ResearchScene(String techId, ItemStack stack) {
+    ResearchScene(String techId, ItemStack stack, boolean explicit) {
         icon = stack.copy();
-        item = specimen(techId, icon);
+        item = explicit ? icon : specimen(techId, icon);
         var key = BuiltInRegistries.ITEM.getKey(item.getItem());
         name = key.getNamespace().equals(Veilmatics.MOD_ID) ? key.getPath() : key.toString();
         analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
@@ -95,7 +95,7 @@ final class ResearchScene {
 
     /// Use the catalog's display model independently of the map icon and unlock
     /// order. A removed optional model must never make a technology unreadable.
-    private static ItemStack specimen(String techId, ItemStack icon) {
+    static ItemStack specimen(String techId, ItemStack icon) {
         var tech = TechTree.find(techId);
         if (tech == null) return icon;
         var ref = tech.preview();
@@ -107,6 +107,7 @@ final class ResearchScene {
     }
 
     boolean displays(ItemStack other) { return ItemStack.isSameItemSameComponents(icon, other); }
+    boolean presents(ItemStack other) { return ItemStack.isSameItemSameComponents(item, other); }
     Layout layout() { return layout; }
 
     /// Open on an identifiable operation, including when motion is disabled:

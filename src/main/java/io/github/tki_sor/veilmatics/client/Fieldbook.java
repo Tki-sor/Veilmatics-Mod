@@ -181,8 +181,11 @@ public final class Fieldbook {
         if (recentProbe!=null && !recentProbe.current(mc)) recentProbe=null;
         while (KEY.consumeClick()) {
             if (mc.level==null || mc.player==null || mc.gui.screen()!=null) continue;
-            String id="";
-            if (recentProbe!=null && recentProbe.current(mc)) {
+            String id=ResearchDispatch.shortcut();
+            if (!id.isEmpty()) {
+                ResearchDispatch.clear();
+                recentProbe=null;
+            } else if (recentProbe!=null && recentProbe.current(mc)) {
                 id=recentProbe.guide==Journal.HEAT?"smelting":"storage";
                 recentProbe=null;
             }

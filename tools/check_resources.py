@@ -1130,6 +1130,10 @@ def check_research(routes, starting, client_files):
     require(not missing, f"Research blocks its own starting equipment: {sorted(missing)}")
     for entry in nodes:
         name = entry["id"]
+        require(type(entry.get("column", 0)) is int and entry.get("column", 0) in range(len(nodes)),
+                f"Invalid research column: {name}")
+        require(type(entry.get("rank", 0)) is int and entry.get("rank", 0) in range(3),
+                f"Unknown research rank: {name}")
         missing = set(map(key, entry["cost"])) - reachable(paths[name])
         require(not missing, f"Research {name} needs unavailable samples: {sorted(missing)}")
         missing = set(map(key, entry["unlocks"])) - reachable(paths[name] | {name})
@@ -1165,6 +1169,8 @@ def check_recipes(client_files):
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
     shaped = {*CRAFTED_BLOCKS, "site_case", "rotary_gripper", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+              "motor_from_windings",
+              "sampler_from_lens",
               "jig_from_casing",
               "locator_from_casing",
               "picker_from_casing",
@@ -1181,6 +1187,8 @@ def check_recipes(client_files):
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
+        "motor_from_windings": ("veilmatics:electric_motor", 1),
+        "sampler_from_lens": ("veilmatics:geologic_sampler", 1),
         "jig_from_casing": ("veilmatics:jig_table", 1),
         "locator_from_casing": ("veilmatics:locator_table", 1),
         "picker_from_casing": ("veilmatics:picker_arm", 1),
@@ -1289,6 +1297,11 @@ def check_recipes(client_files):
         "cable_from_strip": Counter({"veilmatics:copper_strip": 1, "veilmatics:iron_plate": 1}),
         "blueprint_bench": Counter({"minecraft:copper_ingot": 2, "minecraft:paper": 1, "veilmatics:shaft": 2,
                                     "veilmatics:transfer_tray": 1, "veilmatics:iron_plate": 2, "minecraft:crafting_table": 1}),
+        "motor_from_windings": Counter({"veilmatics:steel_plate": 2, "minecraft:redstone": 1,
+                                        "minecraft:copper_ingot": 2, "veilmatics:shaft": 1,
+                                        "veilmatics:power_cable": 3}),
+        "sampler_from_lens": Counter({"veilmatics:moon_lens": 1, "veilmatics:steel_plate": 1,
+                                      "minecraft:copper_ingot": 3}),
         "steam_engine": Counter({"veilmatics:steel_plate": 2, "veilmatics:steam_duct": 1, "minecraft:piston": 2,
                                  "veilmatics:shaft": 1, "minecraft:copper_ingot": 3}),
         "steam_drum": Counter({"veilmatics:steel_plate": 4, "veilmatics:steam_duct": 1, "minecraft:piston": 1,

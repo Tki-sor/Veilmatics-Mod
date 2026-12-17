@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:moon_lens",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " L ",
+    "CSC",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:geologic_sampler",
+    "count": 1
+  }
+}

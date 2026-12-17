@@ -70,7 +70,8 @@ public final class PlantRoute {
         event.register(PlantMilestone.Snapshot.TYPE,(snapshot,context)->{
             long now=snapshot.records();
             if (joined) for (Mark mark:MARKS) {
-                if (!mark.at(records) && mark.at(now)) announcements.addLast(mark);
+                // A discovery already announces the first successful study.
+                if (mark != Mark.SCIENCE && !mark.at(records) && mark.at(now)) announcements.addLast(mark);
             }
             records=now;
             joined=true;
@@ -88,7 +89,7 @@ public final class PlantRoute {
 
     @SubscribeEvent
     public static void celebrate(RenderHudEvent.Post event) {
-        if (announcements.isEmpty()) return;
+        if (ResearchDispatch.draw(event.getGuiGraphics()) || announcements.isEmpty()) return;
         var mc=Minecraft.getInstance();
         if (mc.level==null || mc.gui.screen()!=null || mc.gui.hud.isHidden()) return;
         int tick=mc.gui.hud.getGuiTicks();

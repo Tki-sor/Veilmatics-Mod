@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.research.ResearchRoute;
 import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.ResearchView.Book;
 import io.github.tki_sor.veilmatics.research.ResearchView.Meter;
@@ -34,7 +35,7 @@ import org.jspecify.annotations.Nullable;
 /// overworld's knowledge. Only deliveries made by a real analyzer count.
 public final class ResearchLedger extends SavedData {
     public static final int SAMPLE_J = ResearchView.SAMPLE_J;
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final BigInteger LIMIT = BigInteger.valueOf(Integer.MAX_VALUE);
     private static final SavedDataType<ResearchLedger> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "research"),
@@ -42,7 +43,7 @@ public final class ResearchLedger extends SavedData {
 
     public record Sample(String tech, Item item, int joules) {}
     private record Station(long time, @Nullable Sample sample, int charged, int watts, boolean paused,
-                           @Nullable Technology project, int[] slides) {}
+                           boolean supplied, @Nullable Technology project, int[] slides) {}
 
     private static final Comparator<Station> LEAD = Comparator
             .comparingInt((Station station) -> station.watts > 0 ? 1 : 0)
@@ -54,6 +55,7 @@ public final class ResearchLedger extends SavedData {
     private final Map<String, Map<String, BigInteger>> receipts = new LinkedHashMap<>();
     private final Map<Item, BigInteger> need = new LinkedHashMap<>();
     private final Map<GlobalPos, Station> stations = new HashMap<>();
+    final SampleDispatch dispatch = new SampleDispatch();
     private final Map<Item, Set<GlobalPos>> powering = new HashMap<>();
     private long lastSweep;
     private int version;
@@ -68,21 +70,25 @@ public final class ResearchLedger extends SavedData {
         version = book.version();
         known.addAll(book.known());
         book.samples().forEach((id, counts) -> receipts.put(id, new LinkedHashMap<>(counts)));
+        if (version == 1) {
+            ResearchInheritance.restore(book.known(), known, receipts);
+            version = 2;
+        }
         // A definition may have acquired a prerequisite while this world
         // was closed. Keep the player's destinations and insert only missing
         // steps, rather than throwing out the route or resuming a paused lab.
         var order = new LinkedHashSet<String>();
         var project = TechTree.find(book.project());
-        if (project != null) collect(project, order);
+        if (project != null) ResearchRoute.include(project, known::contains, order);
         for (String id : book.queue()) {
             var step = TechTree.find(id);
-            if (step != null) collect(step, order);
+            if (step != null) ResearchRoute.include(step, known::contains, order);
         }
         queue.addAll(order);
         advance();
         paused = technology != null && book.paused();
-        if (!awards.isEmpty() || !book.project().equals(project()) || !book.queue().equals(queue)
-                || paused != book.paused()) controlsChanged();
+        if (version != book.version() || !awards.isEmpty() || !book.project().equals(project())
+                || !book.queue().equals(queue) || paused != book.paused()) controlsChanged();
     }
 
     public static ResearchLedger get(ServerLevel level) {
@@ -108,19 +114,20 @@ public final class ResearchLedger extends SavedData {
     /// Prior factories prove what they could build. Run exactly once, before
     /// new milestones can be mistaken for research on a subsequent login.
     void migrate(ServerPlayer player) {
-        if (version >= VERSION) return;
+        if (version != 0) return;
         long past = PlantMilestone.records(player.level()) | FrontierOrders.plantHistory(player);
         if (past != 0) {
             for (var tech : TechTree.all()) {
                 for (var mark : PlantMilestone.values()) {
                     if (mark.name().equals(tech.milestone()) && mark.done(past)) {
-                        for (var id : path(tech)) known.add(id);
+                        known.addAll(ResearchRoute.to(tech, known::contains));
                         break;
                     }
                 }
             }
         }
         version = VERSION;
+        prune();
         advance();
         controlsChanged();
         announce(player.level());
@@ -142,21 +149,6 @@ public final class ResearchLedger extends SavedData {
         var already = receipts.getOrDefault(value.id(), Map.of());
         need.replaceAll((item, total) -> total.subtract(already.getOrDefault(ResearchView.key(item), BigInteger.ZERO)));
         need.values().removeIf(number -> number.signum() <= 0);
-    }
-
-    private List<String> path(Technology end) {
-        var path = new LinkedHashSet<String>();
-        collect(end, path);
-        return List.copyOf(path);
-    }
-
-    private void collect(Technology tech, Set<String> path) {
-        if (known.contains(tech.id()) || path.contains(tech.id())) return;
-        for (var id : tech.prerequisites()) {
-            var parent = TechTree.find(id);
-            if (parent != null) collect(parent, path);
-        }
-        path.add(tech.id());
     }
 
     /// Removing one prerequisite affects its dependants, not unrelated branches.
@@ -210,12 +202,18 @@ public final class ResearchLedger extends SavedData {
             case ENQUEUE, PLAN -> {
                 var selected = TechTree.find(id);
                 if (selected == null || known.contains(id) || id.equals(project()) || queue.contains(id)) return false;
-                var steps = path(selected);
+                var steps = ResearchRoute.to(selected, known::contains);
                 for (var step : steps) {
                     if (step.equals(project()) || queue.contains(step)) continue;
                     if (action == Action.ENQUEUE && !step.equals(id)) return false;
                     queue.add(step);
                 }
+            }
+            case EARLIER, LATER -> {
+                int delta = action == Action.EARLIER ? -1 : 1;
+                if (!ResearchRoute.movable(queue, id, delta)) return false;
+                int at = queue.indexOf(id);
+                java.util.Collections.swap(queue, at, at + delta);
             }
             case REMOVE -> {
                 if (!queue.remove(id)) return false;
@@ -322,14 +320,47 @@ public final class ResearchLedger extends SavedData {
         var old = stations.get(key);
         // Sample at the existing power cadence. Do not keep the block entity
         // alive or discover distant storage by traversing the delivery network.
-        int[] slides = old != null && old.project == technology ? old.slides : new int[ingredients.size()];
-        for (int i = 0; i < slides.length; i++) slides[i] = bench.available(this, ingredients.get(i));
+        boolean current = old != null && old.project == technology;
+        if (old != null && !current) releaseTray(old);
+        int[] slides = current ? old.slides : new int[ingredients.size()];
+        // Reserve live stock across a global pause. A locally disabled or
+        // unpowered bench, on the other hand, must not starve its neighbors.
+        boolean supplied = held ? paused : sample == null || watts > 0;
         var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), held,
-                technology, slides);
+                supplied, technology, slides);
+        recount(bench, reading, current && old.supplied);
         stations.put(key, reading);
         if (old != null && (watts <= 0 || !java.util.Objects.equals(sample, old.sample))) release(key, old);
         if (watts > 0 && sample != null && active(sample))
             powering.computeIfAbsent(sample.item(), ignored -> new HashSet<>()).add(key);
+    }
+
+    /// Close the gap between accepting a piece and the next power reading.
+    /// Another feeder can run on the very same tick, even in another dimension.
+    void inventoryChanged(ServerLevel level, AnalyzerEntity bench) {
+        if (technology == null || bench.isRemoved()) return;
+        var recorded = stations.get(GlobalPos.of(level.dimension(), bench.getBlockPos()));
+        if (recorded == null || recorded.project != technology) {
+            record(level, bench, null, 0, 0, level.hasNeighborSignal(bench.getBlockPos()));
+        } else recount(bench, recorded, recorded.supplied);
+    }
+
+    private void recount(AnalyzerEntity bench, Station station, boolean wasAvailable) {
+        for (int i = 0; i < ingredients.size(); i++) {
+            Item item = ingredients.get(i);
+            int before = wasAvailable ? station.slides[i] : 0;
+            int count = bench.available(this, item);
+            station.slides[i] = count;
+            dispatch.stored(item, (station.supplied ? count : 0) - before);
+        }
+    }
+
+    /// Keep the previous physical count through a rapid A -> B -> A until
+    /// the bench has actually reported what it can offer the new project.
+    private void releaseTray(Station station) {
+        if (!station.supplied || station.project == null) return;
+        for (int i = 0; i < station.slides.length; i++)
+            dispatch.stored(station.project.costs().get(i).item(), -station.slides[i]);
     }
 
     private void release(GlobalPos pos, Station station) {
@@ -343,10 +374,12 @@ public final class ResearchLedger extends SavedData {
     private void expire(long now) {
         if (now >= lastSweep && now - lastSweep < 10) return;
         lastSweep = now;
+        dispatch.expire(now);
         stations.entrySet().removeIf(entry -> {
             var station = entry.getValue();
             if (now >= station.time && now - station.time <= 20) return false;
             release(entry.getKey(), station);
+            releaseTray(station);
             return true;
         });
     }
@@ -397,7 +430,7 @@ public final class ResearchLedger extends SavedData {
                 } else if (requestedW > 0) offline++;
             }
             int active = busy - before;
-            supply.add(new Supply(active, Math.max(0, present[cost] - active)));
+            supply.add(new Supply(active, Math.max(0, present[cost] - active), dispatch.scheduled(item)));
         }
         var status = paused || held == loaded ? Status.PAUSED : busy > 0 ? Status.WORKING
                 : offline > 0 ? Status.OFFLINE : waiting > 0 ? Status.MISSING : Status.PAUSED;

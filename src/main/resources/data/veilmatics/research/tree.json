@@ -18,7 +18,9 @@
   "nodes": [
     {
       "id": "electrolysis",
-      "field": "mechanics",
+      "rank": 1,
+      "field": "power",
+      "lane": "mechanics",
       "needs": [],
       "cost": {
         "iron_plate": 2,
@@ -35,6 +37,7 @@
     {
       "id": "handling",
       "field": "logistics",
+      "lane": "precision",
       "needs": [],
       "cost": {
         "shaft": 1,
@@ -50,8 +53,56 @@
       ]
     },
     {
+      "id": "steamworks",
+      "rank": 1,
+      "field": "mechanics",
+      "lane": "power",
+      "needs": [],
+      "cost": {
+        "shaft": 1,
+        "fluid_pipe": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "steam_engine",
+        "steam_duct",
+        "steam_drum",
+        "electric_motor"
+      ]
+    },
+    {
+      "id": "survey",
+      "field": "materials",
+      "needs": [],
+      "cost": {
+        "steel_plate": 1,
+        "minecraft:amethyst_shard": 1
+      },
+      "cycles": 2,
+      "unlocks": [
+        "geologic_sampler"
+      ]
+    },
+    {
+      "id": "lunar_motion",
+      "field": "lunar",
+      "lane": "logistics",
+      "needs": [],
+      "cost": {
+        "moon_steel": 1,
+        "moon_cell": 1
+      },
+      "cycles": 2,
+      "unlocks": [
+        "moon_resonator",
+        "moon_carousel"
+      ]
+    },
+    {
       "id": "motors",
       "field": "mechanics",
+      "lane": "precision",
+      "column": 2,
       "needs": [
         "electrolysis"
       ],
@@ -61,7 +112,6 @@
       },
       "cycles": 3,
       "unlocks": [
-        "electric_motor",
         "picker_arm",
         "rotary_gripper",
         "stock_carousel"
@@ -70,6 +120,7 @@
     {
       "id": "storage",
       "field": "power",
+      "lane": "mechanics",
       "needs": [
         "electrolysis"
       ],
@@ -90,6 +141,7 @@
       "id": "prospecting",
       "field": "materials",
       "needs": [
+        "survey",
         "electrolysis"
       ],
       "cost": {
@@ -98,8 +150,7 @@
       },
       "cycles": 3,
       "unlocks": [
-        "powered_mine",
-        "geologic_sampler"
+        "powered_mine"
       ],
       "milestone": "MINE"
     },
@@ -122,8 +173,11 @@
     },
     {
       "id": "resonance",
+      "rank": 2,
       "field": "lunar",
+      "lane": "logistics",
       "needs": [
+        "lunar_motion",
         "electrolysis"
       ],
       "cost": {
@@ -132,22 +186,21 @@
       },
       "cycles": 3,
       "unlocks": [
-        "moon_resonator",
         "moon_cell_generator",
-        "moon_carousel",
         "moon_post"
       ]
     },
     {
       "id": "rolling",
       "field": "mechanics",
+      "lane": "power",
       "needs": [
-        "motors"
+        "steamworks"
       ],
       "cost": {
         "shaft": 1,
         "steel_plate": 1,
-        "arcane_chip": 1
+        "power_cable": 1
       },
       "cycles": 4,
       "unlocks": [
@@ -156,10 +209,11 @@
     },
     {
       "id": "steam_bank",
+      "rank": 1,
       "field": "power",
+      "column": 2,
       "needs": [
-        "motors",
-        "storage"
+        "steamworks"
       ],
       "cost": {
         "shaft": 1,
@@ -168,19 +222,19 @@
       },
       "cycles": 5,
       "unlocks": [
-        "impulse_turbine",
-        "steam_duct",
-        "steam_drum",
-        "steam_engine"
+        "impulse_turbine"
       ],
       "milestone": "TURBINE"
     },
     {
       "id": "cranes",
+      "rank": 1,
       "field": "logistics",
+      "column": 3,
       "needs": [
+        "steamworks",
         "handling",
-        "motors"
+        "electrolysis"
       ],
       "cost": {
         "shaft": 2,
@@ -199,8 +253,7 @@
       "id": "milling",
       "field": "materials",
       "needs": [
-        "rolling",
-        "prospecting"
+        "rolling"
       ],
       "cost": {
         "copper_strip": 1,
@@ -236,6 +289,7 @@
     {
       "id": "circuits",
       "field": "precision",
+      "column": 3,
       "needs": [
         "substrates",
         "rolling"
@@ -255,9 +309,12 @@
     },
     {
       "id": "ropeway",
+      "rank": 1,
       "field": "logistics",
+      "column": 2,
       "needs": [
-        "cranes"
+        "steamworks",
+        "handling"
       ],
       "cost": {
         "shaft": 2,
@@ -275,6 +332,7 @@
     },
     {
       "id": "recovery",
+      "rank": 1,
       "field": "power",
       "needs": [
         "steam_bank",
@@ -293,10 +351,10 @@
     },
     {
       "id": "smelting",
+      "rank": 2,
       "field": "materials",
       "lane": "mechanics",
       "needs": [
-        "milling",
         "bearings"
       ],
       "cost": {
@@ -314,9 +372,10 @@
     },
     {
       "id": "deep_mining",
+      "rank": 2,
       "field": "materials",
       "needs": [
-        "milling",
+        "prospecting",
         "bearings"
       ],
       "cost": {
@@ -335,11 +394,12 @@
     },
     {
       "id": "assembly",
+      "rank": 1,
       "field": "precision",
       "needs": [
-        "handling",
         "bearings",
-        "circuits"
+        "circuits",
+        "motors"
       ],
       "cost": {
         "control_circuit": 1,
@@ -359,11 +419,11 @@
     },
     {
       "id": "freight",
+      "rank": 2,
       "field": "logistics",
       "needs": [
-        "ropeway",
-        "circuits",
-        "bearings"
+        "bearings",
+        "circuits"
       ],
       "cost": {
         "control_circuit": 1,

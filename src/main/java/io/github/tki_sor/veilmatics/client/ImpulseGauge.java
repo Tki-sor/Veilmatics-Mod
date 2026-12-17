@@ -22,11 +22,11 @@ final class ImpulseGauge {
         var stage = ExhaustTurbineBlock.Stage.read(code);
         int heads = (code >>> 4) & 31, air = code >>> 9;
         int watts = menu.stationW(), load = menu.stationDemandW(), installed = menu.installedW();
-        int reserve = menu.storedJ(), capacity = ExhaustTurbineBlock.CAPACITY_J;
+        int reserve = menu.storedJ(), capacity = menu.exhaustCapacityJ();
         String key = "status.veilmatics.exhaust_turbine.";
         int ink = stage.vents() == 2 && load <= watts ? COOL : COPPER;
         var message = stage == ExhaustTurbineBlock.Stage.READY
-                ? Component.translatable(key + (load > watts ? "deficit" : watts > 0 ? "flow" : reserve == capacity ? "full" : "idle"))
+                ? Component.translatable(key + (load > watts ? "deficit" : watts > 0 ? "flow" : reserve >= capacity ? "full" : "idle"))
                 : stage.label();
         g.fill(x, y, x + 109, y + 59, DARK);
         WorkshopHud.text(g, message, x+5, y+4, 99, ink);
@@ -73,14 +73,19 @@ final class ImpulseGauge {
                 EngineeringUnits.power(installed)), x+5, y+25, 99, PAPER);
         g.fill(x+5,y+39,x+104,y+42,0xff29434c);
         if (reserve > 0) g.fill(x+5,y+39,x+5+Math.clamp(reserve*99/capacity,1,99),y+42,COPPER);
-        WorkshopHud.text(g, Component.translatable(key+"stored", EngineeringUnits.energy(reserve)), x+5, y+46, 99, COPPER);
+        if (capacity > ExhaustTurbineBlock.CAPACITY_J) {
+            int boundary = x+5+ExhaustTurbineBlock.CAPACITY_J*99/capacity;
+            g.fill(boundary,y+38,boundary+1,y+43,PAPER);
+        }
+        WorkshopHud.text(g, Component.literal(EngineeringUnits.energy(reserve) + " / " + EngineeringUnits.energy(capacity)),
+                x+5, y+46, 99, COPPER);
         if (detail != null) g.setComponentTooltipForNextFrame(font, detail, g.mouseX(), g.mouseY());
         else if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)
             g.setComponentTooltipForNextFrame(font, List.of(stage.label(),
                     Component.translatable(key+"parts", heads, air),
                     Component.translatable(key+"grid", EngineeringUnits.power(load), EngineeringUnits.power(Math.max(0, installed-watts))),
                     Component.translatable(key+"output", EngineeringUnits.power(menu.watts())),
-                    Component.translatable(key+"buffer", EngineeringUnits.energy(reserve), EngineeringUnits.energy(capacity))),
+                    Component.translatable(key+(reserve > capacity ? "coast" : "buffer"), EngineeringUnits.energy(reserve), EngineeringUnits.energy(capacity))),
                     g.mouseX(), g.mouseY());
     }
 

@@ -326,8 +326,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(PROCESS, buffer == null ? 0 : processWord(current.type(), buffer));
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
-            data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
             if (!(state.getBlock() instanceof ExhaustTurbineBlock)) {
+                data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
                 put(INTAKE, buffer == null ? 0 : buffer.recent(level.getGameTime(), true));
                 put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
             }
@@ -365,6 +365,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 nextReading = level.getGameTime() + 5;
                 var bank = ExhaustBank.inspect(level, site);
                 data.set(PROGRAM, bank.code());
+                data.set(FLOOR, bank.capacityJ());
                 put(HEAT, bank.grossNameplate());
                 var station = bank.meter(level, turbines());
                 put(INTAKE, 2 * station.actualJ());
@@ -661,6 +662,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
     public @Nullable TurbineSurvey turbines() { return editable() ? turbines : null; }
     public int installedW() { return machine() == PortStencil.EXHAUST ? read(HEAT) : 0; }
+    public int exhaustCapacityJ() {
+        return machine() == PortStencil.EXHAUST ? Math.max(ExhaustTurbineBlock.CAPACITY_J, data.get(FLOOR)) : 0;
+    }
     public int stationW() { return machine() == PortStencil.EXHAUST ? read(INTAKE) : 0; }
     public int stationDemandW() { return machine() == PortStencil.EXHAUST ? read(DELIVERY) : 0; }
     public int programCode() {

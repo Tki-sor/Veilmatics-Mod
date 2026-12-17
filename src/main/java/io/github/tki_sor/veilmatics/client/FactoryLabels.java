@@ -143,6 +143,7 @@ public final class FactoryLabels {
             space.reserve(guide, header.guideY(guide), w - guide, height);
         }
         WorkshopNotices.reserve(space);
+        ResearchDispatch.reserve(space);
         if (header.measured() != null) space.reserve(header.measured());
         else if (header.jade()) space.reserve(header.left(), 0, header.span(), 58);
         return space;

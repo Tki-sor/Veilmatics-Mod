@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 public final class TechTree {
     private TechTree() {}
 
-    private record Row(String id, String field, @Nullable String lane, List<String> needs, Map<String, BigInteger> cost,
+    private record Row(String id, String field, @Nullable String lane, int rank, int column,
+                       List<String> needs, Map<String, BigInteger> cost,
                        BigInteger cycles, List<String> unlocks, String preview, String milestone) {}
     private record Tree(List<String> fields, @Nullable List<String> lanes, List<Row> nodes) {}
     private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
@@ -68,7 +69,10 @@ public final class TechTree {
                         costs.add(new Technology.Cost(item(key), amount.multiply(row.cycles()))));
                 int lane = lanes.indexOf(row.lane() == null ? row.field() : row.lane());
                 if (lane < 0) throw new IllegalStateException("Unknown research lane: " + row.lane());
-                var tech = new Technology(row.id(), row.field(), lane, row.needs(), costs,
+                if (row.column() < 0 || row.column() >= data.nodes().size()) {
+                    throw new IllegalStateException("Invalid research column: " + row.id());
+                }
+                var tech = new Technology(row.id(), row.field(), lane, row.rank(), row.column(), row.needs(), costs,
                         row.unlocks().stream().map(TechTree::item).toList(),
                         row.preview() != null ? row.preview() : row.unlocks().getFirst(),
                         row.milestone() != null ? row.milestone() : "");

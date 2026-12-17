@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
-/// A work ticket is a requested number of finished machines, not a grant
+/// A work ticket is a requested number of finished goods, not a grant
 /// of materials. The server supplies the item, reads the player's current
 /// inventory and resolves the active recipe independently at every press.
 public record KitOrder(Item item, int target) {
@@ -22,7 +22,7 @@ public record KitOrder(Item item, int target) {
     private static final int ORIGINAL = 12;
     public static final int LINES = 12;
     // Persisted device numbers: append only. These entries are stackable
-    // machine blocks with a matching workbench recipe, never an item container.
+    // equipment or parts with a matching workbench recipe, never an item container.
     private static final List<Supplier<? extends Item>> PRODUCTS = List.of(
             // Steam and electrolysis
             ELECTROLYSIS_CELL_ITEM, RIVER_PUMP_ITEM, STEAM_GENERATOR_ITEM,
@@ -80,7 +80,9 @@ public record KitOrder(Item item, int target) {
             HEAD_RUNNER_ITEM, SPILL_WEIR_ITEM, PENSTOCK_ITEM, MOON_LENS_ITEM, MOON_CAROUSEL_ITEM,
             // Recording, surveying and control
             INDICATOR_ROD_ITEM, DEVIATION_RELAY_ITEM, FLOW_VANE_ITEM,
-            FLOW_PLOTTER_ITEM, SPLIT_YOKE_ITEM, BLUEPRINT_BENCH_ITEM);
+            FLOW_PLOTTER_ITEM, SPLIT_YOKE_ITEM, BLUEPRINT_BENCH_ITEM,
+            // Finished components and trial pieces, not their raw ingredients
+            MACHINE_CASING, PRECISION_BEARING, CONTROL_CIRCUIT, LOAD_SPECIMEN, INDUCTION_SPECIMEN);
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();

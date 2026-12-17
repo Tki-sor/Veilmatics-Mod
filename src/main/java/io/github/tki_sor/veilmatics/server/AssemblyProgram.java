@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -39,9 +40,12 @@ public final class AssemblyProgram {
 
     static int index(Item item) {
         int machine = new KitOrder(item, 1).catalogIndex();
-        if (machine >= 0) return MACHINES + machine;
-        for (int i = 0; i < PARTS.size(); i++) if (PARTS.get(i).get() == item) return i;
-        return -1;
+        // Printed parts also have older drawing numbers. A machine keeps
+        // its catalogue number; a loose component keeps its drawing number.
+        if (machine < 0 || !(item instanceof BlockItem)) {
+            for (int i = 0; i < PARTS.size(); i++) if (PARTS.get(i).get() == item) return i;
+        }
+        return machine < 0 ? -1 : MACHINES + machine;
     }
 
     private static @Nullable Item product(int code) {

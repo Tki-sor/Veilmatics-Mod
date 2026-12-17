@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.research;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,7 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 /// An order sheet for the current project and the studies behind it. Read
 /// only the shared ledger: opening this sheet never visits a loaded bench.
-public record ResearchBill(List<String> projects, List<Row> rows, BigInteger joules) {
+public record ResearchBill(List<String> projects, List<Row> rows, BigInteger joules,
+                           @Nullable BigInteger estimatedSeconds) {
     public record Row(Item item, BigInteger remaining, int active, int stocked, BigInteger missing) {}
 
     private static final BigInteger SAMPLE = BigInteger.valueOf(ResearchView.SAMPLE_J);
@@ -24,24 +26,69 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
     /// reading. It contains no level, player, inventory or rendering objects.
     private record Quote(ResearchView view, ResearchBill bill) {}
     private static volatile @Nullable Quote latest;
+    private record Detail(ResearchView view, String id, ResearchBill bill) {}
+    private static volatile @Nullable Detail detail;
+
+    /// Price the selected technology on its own, excluding prerequisite
+    /// research. The estimate reflects measured production, not a nominal lab.
+    public static ResearchBill single(ResearchView view, String id) {
+        var previous = detail;
+        if (previous != null && previous.view == view && previous.id.equals(id)) return previous.bill;
+        var bill = sum(view, List.of(id));
+        detail = new Detail(view, id, bill);
+        return bill;
+    }
+
 
     public static ResearchBill of(ResearchView view) {
         var quote = latest;
         if (quote != null && quote.view == view) return quote.bill;
-        var bill = sum(view);
+        var order = new LinkedHashSet<String>();
+        if (!view.project().isEmpty()) order.add(view.project());
+        order.addAll(view.queue());
+        var bill = sum(view, order);
         latest = new Quote(view, bill);
         return bill;
     }
 
-    private static ResearchBill sum(ResearchView view) {
-        var order = new LinkedHashSet<String>();
-        if (!view.project().isEmpty()) order.add(view.project());
-        order.addAll(view.queue());
+    private record Plan(ResearchView view, String target, ResearchBill full, ResearchBill extra) {}
+    private static volatile @Nullable Plan selected;
 
+    /// The selected route includes its existing commitments, but never
+    /// charges for unrelated orders the player already has in progress.
+    public static ResearchBill plan(ResearchView view, String target) { return quote(view, target).full; }
+
+    /// Only the work added after the current queue. Neither quote edits it.
+    public static ResearchBill append(ResearchView view, String target) { return quote(view, target).extra; }
+
+    public static boolean movable(ResearchView view, String id, int delta) {
+        return ResearchRoute.movable(view.queue(), id, delta);
+    }
+
+    private static Plan quote(ResearchView view, String target) {
+        var previous = selected;
+        if (previous != null && previous.view == view && previous.target.equals(target)) return previous;
+        var end = TechTree.find(target);
+        var mastered = new HashSet<>(view.book().known());
+        var path = end == null ? List.<String>of() : ResearchRoute.to(end, mastered::contains);
+        var full = sum(view, path);
+        var waiting = new HashSet<>(view.queue());
+        waiting.add(view.project());
+        var added = path.stream().filter(id -> !waiting.contains(id)).toList();
+        var result = new Plan(view, target, full, added.size() == path.size() ? full : sum(view, added));
+        selected = result;
+        return result;
+    }
+
+    private static ResearchBill sum(ResearchView view, Iterable<String> order) {
         var pending = new ArrayList<String>();
         var totals = new LinkedHashMap<Item, BigInteger>();
         var currentDue = new LinkedHashMap<Item, BigInteger>();
         var energy = BigInteger.ZERO;
+        var span = BigInteger.ZERO;
+        var lanes = BigInteger.valueOf(Math.max(1, view.busy()));
+        boolean measured = view.status() == ResearchView.Status.WORKING && view.busy() > 0
+                && view.watts() > 0 && view.waiting() == 0 && view.offline() == 0;
         for (var id : order) {
             var node = TechTree.find(id);
             if (node == null || view.known(id)) continue;
@@ -58,8 +105,16 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
             if (samples.signum() == 0) continue;
             pending.add(id);
             var work = samples.multiply(SAMPLE);
-            if (current) work = work.subtract(BigInteger.valueOf(Math.max(0, view.inFlightJ()))).max(BigInteger.ZERO);
-            energy = energy.add(work);
+            var partial = current ? BigInteger.valueOf(Math.max(0, view.inFlightJ())).min(work) : BigInteger.ZERO;
+            energy = energy.add(work.subtract(partial));
+            if (measured) {
+                // A trailing sample cannot run on three machines at once,
+                // nor can they take the next technology before it is done.
+                // Use the mean power of active benches and round the final
+                // wave per project, but round seconds only once for the lot.
+                var waves = ceil(samples, lanes);
+                span = span.add(waves.multiply(lanes).multiply(SAMPLE).subtract(partial));
+            }
         }
 
         var rows = new ArrayList<Row>(totals.size());
@@ -72,7 +127,13 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
             rows.add(new Row(item, count, active.intValueExact(), stocked.intValueExact(),
                     count.subtract(active).subtract(stocked)));
         });
-        return new ResearchBill(pending, rows, energy);
+        BigInteger seconds = energy.signum() == 0 ? BigInteger.ZERO
+                : measured ? ceil(span, BigInteger.valueOf(view.watts())) : null;
+        return new ResearchBill(pending, rows, energy, seconds);
+    }
+
+    private static BigInteger ceil(BigInteger value, BigInteger divisor) {
+        return value.add(divisor).subtract(BigInteger.ONE).divide(divisor);
     }
 
     private static BigInteger credit(int count, BigInteger due) {

@@ -157,8 +157,10 @@ public final class DemandFeederEntity extends BlockEntity {
             if (!descending && endpoint instanceof AnalyzerEntity lab) {
                 supplyingLab = true;
                 if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
-                return dispense(server, first, nose, (world, trail, depth, stock, start) ->
+                var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
                         samples(world, lab, trail, depth, stock, start), traffic);
+                if (request.phase() == Phase.SENT) first.sampleSent(server, lab);
+                return request;
             }
             if (n == REACH || !state.is(ContentRegistry.BELT.get())
                     || !(endpoint instanceof TransportBlockEntity belt) || belt.isRemoved()
@@ -201,7 +203,9 @@ public final class DemandFeederEntity extends BlockEntity {
             int due = lab.deficit(server, part);
             if (due == 0) continue;
             for (var held : trail) if (held.is(part)) due--;
-            if (due <= 0) continue;
+            // The local belt and the factory-wide dispatch total overlap:
+            // enforce both limits independently, never subtract items twice.
+            if (due <= 0 || ledger.dispatch.covered(part, ledger.requested(part))) continue;
             if (missing == Items.AIR) missing = part;
             for (int i = 0; i < best && i < stock.getContainerSize(); i++) {
                 int slot = (cursor + i) % stock.getContainerSize();

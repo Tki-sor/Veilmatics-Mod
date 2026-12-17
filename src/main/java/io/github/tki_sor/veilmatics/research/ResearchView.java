@@ -20,7 +20,8 @@ public record ResearchView(long revision, Book book, Meter meter) {
 
     /// Disjoint counts. One powered test is no longer a spare slide on the rack.
     /// The order is that of the current technology's bundled material bill.
-    public record Supply(int active, int stocked) {
+    public record Supply(int active, int stocked, int scheduled) {
+        public Supply(int active, int stocked) { this(active, stocked, 0); }
         private static final Supply NONE = new Supply(0, 0);
     }
 
@@ -86,6 +87,9 @@ public record ResearchView(long revision, Book book, Meter meter) {
     public long demandW() { return meter.demandW(); }
     public int active(Item item) { return supply(item).active(); }
     public int stocked(Item item) { return supply(item).stocked(); }
+
+    /// Reserved on outgoing belts. These are neither received parts nor paid samples.
+    public int scheduled(Item item) { return supply(item).scheduled(); }
 
     private Supply supply(Item item) {
         if (meter.supply().isEmpty()) return Supply.NONE;

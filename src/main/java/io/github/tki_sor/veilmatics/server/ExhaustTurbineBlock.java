@@ -32,6 +32,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class ExhaustTurbineBlock extends Block implements PowerPlant, ProcessBuffer.Host, PowerProbeItem.LocalReadout {
     public static final int RATED_W = Expansion.RATED_W / 2;
     public static final int CAPACITY_J = 2 * Electrical.STORAGE_STEP_J;
+    /// One extra pressure pocket holds the work difference between a compact
+    /// and an expanded stroke. A pocket adds headroom, never another admission.
+    static final int POCKET_J = Expansion.EXPANDED_J - Expansion.STANDARD_J;
     public static final int RECOVERED_J = Expansion.EXPANDED_J / 4;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final String KEY = "status.veilmatics.exhaust_turbine.";
@@ -88,6 +91,8 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         ComparatorOutput.update(level, pos, this);
     }
 
+    /// Preserve the core's comparator threshold for existing control wiring.
+    /// A saturated core can still recharge any connected pressure pockets.
     private static int gauge(int joules) { return Math.clamp(Math.ceilDiv(joules * 15, CAPACITY_J), 0, 15); }
 
     @Override protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
@@ -123,8 +128,11 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         var wheel = ProcessBuffer.get(level, hub, false);
         if (wheel == null || wheel.getBlockState() != state) return;
         int before = wheel.joules();
-        if (before >= CAPACITY_J) return;
-        int gain = Math.min(CAPACITY_J - before, bank.gainJ());
+        // Unbolting a section never forfeits paid pressure. The remaining
+        // reserve must be drawn down before fresh exhaust can be admitted.
+        int capacity = bank.capacityJ();
+        if (before >= capacity) return;
+        int gain = Math.min(capacity - before, bank.gainJ());
         if (gain <= 0) return;
         wheel.store(before + gain);
         wheel.deliverSteam(level.getGameTime(), gain);

@@ -22,7 +22,11 @@ public final class ResearchClient {
         event.register(ResearchNetwork.Open.TYPE, (packet, context) -> {
             if (Minecraft.getInstance().gui.screen() == null) TechnologyScreen.open(null, packet.project());
         });
-        event.register(ResearchNetwork.Snapshot.TYPE, (packet, context) -> current = packet.view());
+        event.register(ResearchNetwork.Snapshot.TYPE, (packet, context) -> {
+            var next = packet.view();
+            ResearchDispatch.receive(current, next);
+            current = next;
+        });
         event.register(ResearchNetwork.Reading.TYPE, (packet, context) -> {
             current = current.update(packet.revision(), packet.meter(), packet.totals());
         });
@@ -30,6 +34,7 @@ public final class ResearchClient {
 
     @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         current = ResearchView.EMPTY;
+        ResearchDispatch.clear();
     }
 
     public static ResearchView view() { return current; }
@@ -39,6 +44,8 @@ public final class ResearchClient {
     public static boolean enqueue(String id) { return send(Action.ENQUEUE, id); }
     public static boolean remove(String id) { return send(Action.REMOVE, id); }
     public static boolean plan(String id) { return send(Action.PLAN, id); }
+    public static boolean earlier(String id) { return send(Action.EARLIER, id); }
+    public static boolean later(String id) { return send(Action.LATER, id); }
     public static boolean clearQueue() { return send(Action.CLEAR, ""); }
 
     private static boolean send(Action action, String id) {

@@ -1,0 +1,27 @@
+{
+  "abilities": [
+    {
+      "from": "resonance",
+      "child": "lunar_motion"
+    },
+    {
+      "from": "steam_bank",
+      "child": "steamworks"
+    },
+    {
+      "from": "motors",
+      "child": "steamworks"
+    },
+    {
+      "from": "prospecting",
+      "child": "survey"
+    }
+  ],
+  "specimens": [
+    {
+      "project": "rolling",
+      "from": "veilmatics:arcane_chip",
+      "to": "veilmatics:power_cable"
+    }
+  ]
+}

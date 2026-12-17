@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -407,6 +408,13 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         middle(g, draft.full(id) ? tr("twelve") : tr("hint"), 9, 169, 140, draft.full(id) ? COPPER : MINT);
     }
 
+    private Component tabTitle(int tab) {
+        if (Language.getInstance().has("screen.veilmatics.kit.tab." + tab)) return tr("tab." + tab);
+        int first = tab * PER_PAGE;
+        int last = Math.min(parts.length, first + PER_PAGE) - 1;
+        return tr("span", tab + 1, parts[first].getHoverName(), parts[last].getHoverName());
+    }
+
     private void searchLine(GuiGraphicsExtractor g, boolean over) {
         boolean on = search.active();
         if (on || over) box(g, 7, 30, 111, 13, FRINGE);
@@ -417,7 +425,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             if (search.editing()) box(g, 8, 42, 95, 1, MINT);
             middle(g, Component.literal("×"), 104, 33, 13, COPPER);
         } else {
-            text(g, tr("tab." + page), 10, 33, 94, TITLE);
+            text(g, tabTitle(page), 10, 33, 94, TITLE);
             box(g, 106, 32, 6, 6, over ? TITLE : GHOST);
             box(g, 107, 33, 4, 4, over ? FRINGE : NAVY);
             for (int j = 0; j < 3; j++) box(g, 111 + j, 37 + j, 2, 1, over ? TITLE : GHOST);
@@ -543,13 +551,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                 int tab = group(over == NEXT ? 1 : -1);
                 yield tr("range", tab + 1, Math.min(pages, tab + VISIBLE));
             }
-            default -> {
-                int tab = over - TABS;
-                if (tab < 8) yield tr("tab." + tab);
-                int first = tab * PER_PAGE;
-                int last = Math.min(parts.length, first + PER_PAGE) - 1;
-                yield tr("span", tab + 1, parts[first].getHoverName(), parts[last].getHoverName());
-            }
+            default -> tabTitle(over - TABS);
         };
         g.setTooltipForNextFrame(label, g.mouseX(), g.mouseY());
     }

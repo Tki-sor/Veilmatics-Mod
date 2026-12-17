@@ -19,12 +19,19 @@ import net.minecraft.world.item.Items;
 /// line level, let power rise above it and material handling run underneath it.
 /// Unfamiliar technologies take an empty berth to the right of their dependencies.
 final class TechnologyChart {
-    static final int PITCH = 108, STEP = 62;
+    static final int PITCH = 114, STEP = 71;
     record Node(Technology tech, ItemStack icon, int x, int y, String index) {
         String id() { return tech.id(); }
+        int radius(double z) {
+            // Taper the minimum at extreme zoom-out; when a tree grows a
+            // hundred nodes even the largest shells must still fit the lattice.
+            int base = 17 + 3 * Math.clamp(tech.rank(), 0, 2);
+            int floor = Math.min(7 + tech.rank(), Math.max(2, (int)(z * 27)));
+            return Math.clamp((int)Math.round(z*base),floor,42);
+        }
         boolean matches(String query) { return query.isEmpty() || index.contains(query); }
     }
-    record Wire(Node from, Node to, int channel, int bypass, int inlet) {}
+    record Wire(Node from, Node to, int channel, int bypass, int inlet, boolean branch) {}
     record Point(double x, double y) {}
 
     private final Map<String, Node> index = new LinkedHashMap<>();
@@ -40,7 +47,7 @@ final class TechnologyChart {
         var rows = new HashMap<Integer, BitSet>();
         int right = 0, bottom = 0;
         for (var tech : TechTree.all()) {
-            int layer = 0;
+            int layer = tech.column();
             for (String id : tech.prerequisites()) {
                 var parent = index.get(id);
                 layer = Math.max(layer, parent.x / PITCH + 1);
@@ -65,38 +72,49 @@ final class TechnologyChart {
         nodes = List.copyOf(index.values());
         xMax = right;
         yMax = bottom;
-        // A switchyard belongs to its source. Only wires with a shared source
-        // may share a vertical trunk; separate terminals keep joins distinct.
+        // Each vertical shaft in a column is owned by one source. Allocate
+        // detours here too: a long run must not coincide with a different shaft.
         var trunks = new HashMap<Integer, List<String>>();
+        var detours = new HashMap<String, Integer>();
         for (var to : nodes) {
             for (var id : to.tech.prerequisites()) {
                 var from = index.get(id);
-                if (from.y != to.y || to.x - from.x > PITCH) {
-                    var bank = trunks.computeIfAbsent(to.x, k -> new ArrayList<>());
-                    if (!bank.contains(id)) bank.add(id);
+                int next = rows.get(from.y / STEP).nextSetBit(from.x / PITCH + 1);
+                if (next >= 0 && next < to.x / PITCH) {
+                    reserve(trunks, next*PITCH, id);
+                    detours.put(id, next*PITCH);
                 }
+                if (from.y != to.y || to.x - from.x > PITCH) reserve(trunks, to.x, id);
             }
         }
         for (var to : nodes) {
-            var bank = trunks.getOrDefault(to.x, List.of());
             var sources = new ArrayList<>(to.tech.prerequisites());
             sources.sort(java.util.Comparator.comparingInt(k -> index.get(k).y));
             for (int i=0; i<sources.size(); i++) {
                 var id = sources.get(i);
                 var from = index.get(id);
-                int next = rows.get(from.y / STEP).nextSetBit(from.x / PITCH + 1);
-                int bypass = next >= 0 && next < to.x / PITCH ? next*PITCH - PITCH/2 + 18 : -1;
-                int trunk = bank.indexOf(id);
-                int channel = to.x - PITCH/2;
-                if (trunk>=0) channel += (int)Math.round(42.0*(trunk - (bank.size()-1)*.5)/Math.max(3,bank.size()-1));
+                int next = detours.getOrDefault(id, Integer.MAX_VALUE);
+                int bypass = next < to.x ? channel(trunks,next,id) : -1;
                 int port = 0;
                 if (sources.size()>1 && (from.y!=to.y || bypass>=0)) {
                     int rank = from.y<to.y ? i : sources.size()-1-i;
                     port = (from.y<to.y ? -1:1)*Math.max(4,10-rank*5);
                 }
-                wires.add(new Wire(from,to,channel,bypass,port));
+                int channel = channel(trunks,to.x,id);
+                wires.add(new Wire(from,to,channel,bypass,port,dependents.get(id).size()>1));
             }
         }
+    }
+
+    private static void reserve(Map<Integer, List<String>> trunks, int column, String source) {
+        var bank = trunks.computeIfAbsent(column, k -> new ArrayList<>());
+        if (!bank.contains(source)) bank.add(source);
+    }
+
+    private static int channel(Map<Integer, List<String>> trunks, int column, String source) {
+        var bank = trunks.getOrDefault(column, List.of());
+        int i=bank.indexOf(source), mid=column-PITCH/2;
+        return i<0 ? mid : mid + (int)Math.round(34.*(i-(bank.size()-1)*.5)/Math.max(3,bank.size()-1));
     }
 
     void select(String id) {
@@ -156,14 +174,37 @@ final class TechnologyChart {
 
         void fit(boolean now) { set(maxX * .5, maxY * .5 + 6, overview(), now); }
 
+        // Crop to the workshop frontier, not the centre of an empty page.
+        // At 560 × 340 GUI pixels this shows about five rows with legible icons.
+        double startingZoom() {
+            double readable = Math.min(width / (3.*PITCH + 75), height / (4.*STEP + 78));
+            return Math.max(overview(), Math.clamp(readable, .63, .86));
+        }
+
+        void begin(Node n, List<Node> ready) {
+            double scale=startingZoom();
+            int y0=n.y, y1=n.y;
+            for (var other:ready) {
+                if (Math.abs(other.x-n.x)*scale > width*.73) continue;
+                if (Math.abs(other.y-n.y)*scale > height-70) continue;
+                y0=Math.min(y0,other.y);
+                y1=Math.max(y1,other.y);
+            }
+            // Keep the selected node on screen even when the remaining
+            // unlocked branches are a long way away from one another.
+            double limit=Math.max(0,height*.5/scale-48);
+            follow(n.x,Math.clamp((y0+y1)*.5, n.y-limit, n.y+limit),scale,true);
+        }
+
         void show(Node n) {
-            double scale = Math.max(targetZoom, Math.min(1.26, overview() * 1.75));
-            // Keep room for the nearest connected branches when selecting a
-            // first/last-column project, without constraining manual pan.
-            double marginX=Math.min(maxX*.5,Math.max(0, width*.5/scale-62));
-            double marginY=Math.min(maxY*.5,Math.max(0, height*.5/scale-47));
-            set(Math.clamp(n.x,marginX,maxX-marginX),
-                    Math.clamp(n.y,marginY,maxY-marginY),scale,false);
+            follow(n.x,n.y,Math.max(targetZoom,startingZoom()),false);
+        }
+
+        void reveal(Node n) {
+            int r=n.radius(z)+5;
+            double dx=screenX(n.x), dy=screenY(n.y);
+            if (dx>=left+r && dx<=left+width-r && dy>=top+r && dy<=top+height-r-11) return;
+            show(n);
         }
 
         void frame(List<Node> nodes) {
@@ -176,7 +217,18 @@ final class TechnologyChart {
                 y1 = Math.max(y1, node.y);
             }
             double fit = Math.min((width - 12.0) / (x1 - x0 + 120), (height - 16.0) / (y1 - y0 + 100));
-            set((x0+x1)*.5, (y0+y1)*.5, Math.min(1.38, fit), false);
+            follow((x0+x1)*.5,(y0+y1)*.5, Math.min(Math.max(startingZoom(),z), fit), false);
+        }
+
+        private void follow(double u, double v, double scale, boolean immediate) {
+            double marginX=Math.min(maxX*.5,Math.max(0,width*.5/scale-58));
+            double marginY=Math.min(maxY*.5,Math.max(0,height*.5/scale-45));
+            set(Math.clamp(u,marginX,maxX-marginX),
+                    Math.clamp(v,marginY,maxY-marginY)+5,scale,immediate);
+        }
+
+        void stop() {
+            if (z>0) set(x,y,z,true);
         }
 
         int centerX() { return left + width/2; }

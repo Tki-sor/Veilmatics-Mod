@@ -81,6 +81,8 @@ final class AnalysisPlate extends ProcessPlate {
                     .addRichTooltipCallback((slot, tip) -> {
                         var state = ResearchClient.view();
                         tip.add(text("analysis.still", state.remaining(t.id(), item), t.samples(item)));
+                        if (t.id().equals(state.project()) && state.scheduled(item) > 0)
+                            tip.add(text("analysis.en_route", state.scheduled(item)));
                     });
         }
         int n = t.unlocks().size();

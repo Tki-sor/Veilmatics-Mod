@@ -100,8 +100,12 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         var project = ledger.tech();
         if (project == null) return 0;
         int count = 0;
-        for (int slot : SLOTS) if (tray[slot].is(item) && (plans[slot] == null
-                || project.id().equals(plans[slot].tech()) || !ledger.outstanding(plans[slot]))) count++;
+        for (int slot : SLOTS) {
+            var plan = plans[slot];
+            if (plan == null || !ledger.outstanding(plan)) {
+                if (tray[slot].is(item)) count++;
+            } else if (project.id().equals(plan.tech()) && plan.item() == item) count++;
+        }
         return count;
     }
 
@@ -112,14 +116,32 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     }
 
     public boolean receive(ServerLevel server, ItemStack one, boolean commit) {
-        if (processing || one.isEmpty() || !one.getComponentsPatch().isEmpty() || deficit(server, one.getItem()) == 0)
+        if (processing || one.isEmpty() || !one.isComponentsPatchEmpty() || deficit(server, one.getItem()) == 0)
             return false;
         if (commit) insert(vacant(), one);
         return true;
     }
 
+    boolean receiveFromBelt(ServerLevel server, ItemStack one, boolean commit) {
+        if (processing || server != level || isRemoved() || vacant() < 0
+                || one.getCount() != 1 || !one.isComponentsPatchEmpty()) return false;
+        var transit = ResearchLedger.get(server).dispatch;
+        if (deficit(server, one.getItem()) == 0 && !transit.boundFor(server, this, one)) return false;
+        if (commit) {
+            transit.landed(one);
+            insert(vacant(), one);
+        }
+        return true;
+    }
+
+    private void stockChanged() {
+        if (!processing && level instanceof ServerLevel server)
+            ResearchLedger.get(server).inventoryChanged(server, this);
+    }
+
     private void insert(int slot, ItemStack one) {
         tray[slot] = one.copyWithCount(1);
+        stockChanged();
         setChanged();
     }
 
@@ -142,6 +164,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         Arrays.fill(tray, ItemStack.EMPTY);
         Arrays.fill(plans, null);
         Arrays.fill(paid, 0);
+        stockChanged();
         setChanged();
     }
     @Override public ItemStack removeItemNoUpdate(int i) {
@@ -149,6 +172,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         tray[i] = ItemStack.EMPTY;
         plans[i] = null;
         paid[i] = 0;
+        if (!result.isEmpty()) stockChanged();
         return result;
     }
     @Override public ItemStack removeItem(int i, int count) {
@@ -256,7 +280,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
             }
         }
         if (slot >= 0) {
-            var order = ledger.request(tray[slot].getItem());
+            var order = plans[slot] != null ? plans[slot] : ledger.request(tray[slot].getItem());
             if (order == null) return;
             int amount = PowerCableBlock.transfer(server, worldPosition, null,
                     Math.min(STEP_J, order.joules() - paid[slot]), STEP_J, true);
@@ -343,8 +367,9 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
             tray[i] = input.read("sample" + i, ItemStack.CODEC).orElse(ItemStack.EMPTY);
             String tech = input.getStringOr("subject" + i, "");
             int cost = input.getIntOr("cost" + i, 0);
-            plans[i] = !tray[i].isEmpty() && !tech.isEmpty() && cost > 0 ? new Sample(tech, tray[i].getItem(), cost) : null;
-            paid[i] = plans[i] == null ? 0 : Math.clamp(input.getIntOr("work" + i, 0), 0, cost);
+            paid[i] = tray[i].isEmpty() || tech.isEmpty() || cost <= 0 ? 0
+                    : Math.clamp(input.getIntOr("work" + i, 0), 0, cost);
+            plans[i] = paid[i] > 0 ? new Sample(tech, ResearchInheritance.subject(tech, tray[i].getItem()), cost) : null;
         }
     }
 

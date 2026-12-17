@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class ResearchNetwork {
     private ResearchNetwork() {}
     private static final Map<ServerPlayer, Integer> LAST = new WeakHashMap<>();
-    public enum Action { START, PAUSE, RESUME, ENQUEUE, REMOVE, PLAN, CLEAR }
+    public enum Action { START, PAUSE, RESUME, ENQUEUE, REMOVE, PLAN, CLEAR, EARLIER, LATER }
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -56,7 +56,8 @@ public final class ResearchNetwork {
     }
 
     private static final StreamCodec<ByteBuf, Supply> SUPPLY = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, Supply::active, ByteBufCodecs.VAR_INT, Supply::stocked, Supply::new);
+            ByteBufCodecs.VAR_INT, Supply::active, ByteBufCodecs.VAR_INT, Supply::stocked,
+            ByteBufCodecs.VAR_INT, Supply::scheduled, Supply::new);
 
     private static final StreamCodec<ByteBuf, List<Supply>> SUPPLIES = SUPPLY.apply(ByteBufCodecs.list(256));
 
@@ -87,7 +88,7 @@ public final class ResearchNetwork {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("3").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
+        event.registrar("4").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
                 .playToClient(Open.TYPE, ByteBufCodecs.stringUtf8(96).map(Open::new, Open::project))
                 .playToClient(Snapshot.TYPE, Snapshot.CODEC).playToClient(Reading.TYPE, Reading.CODEC);
     }

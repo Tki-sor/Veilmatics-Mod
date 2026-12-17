@@ -164,6 +164,14 @@ final class ExhaustBank {
         return station;
     }
 
+    int capacityJ() {
+        int fitted = switch (stage) {
+            case LONG, SHARED, COLD, CORE -> 0;
+            default -> casings;
+        };
+        return ExhaustTurbineBlock.CAPACITY_J + fitted * ExhaustTurbineBlock.POCKET_J;
+    }
+
     int grossNameplate() {
         return heads.size() * Expansion.RATED_W + ratedW();
     }
@@ -172,6 +180,6 @@ final class ExhaustBank {
         if (hub == null || stage.vents() == 0) return stage.label();
         return Component.translatable(KEY + "bank", heads.size(), vents, EngineeringUnits.power(grossW(level)),
                 EngineeringUnits.power(grossNameplate()), EngineeringUnits.energy(EnergyBuffer.storedJ(level, hub,
-                level.getBlockState(hub))));
+                level.getBlockState(hub))) + " / " + EngineeringUnits.energy(capacityJ()));
     }
 }

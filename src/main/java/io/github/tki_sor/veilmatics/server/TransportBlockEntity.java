@@ -627,6 +627,12 @@ public final class TransportBlockEntity extends BlockEntity {
         return true;
     }
 
+    /// Retain the identity of the piece that actually reached this belt,
+    /// not a preview copy, a proposed withdrawal or a part still in the claw.
+    void sampleSent(ServerLevel server, AnalyzerEntity lab) {
+        if (!isRemoved() && !cargo.isEmpty()) ResearchLedger.get(server).dispatch.sent(server, lab, cargo);
+    }
+
     boolean takeBillet(ServerLevel server, BlockPos press) {
         if (intakeReason(server, press) != Billet.READY) return false;
         cargo = ItemStack.EMPTY;
@@ -756,7 +762,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof AnalyzerEntity lab)
-            return cargo.getCount() == 1 && lab.receive(server, cargo, false) ? "ready" : "full";
+            return cargo.getCount() == 1 && lab.receiveFromBelt(server, cargo, false) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
@@ -1399,10 +1405,10 @@ public final class TransportBlockEntity extends BlockEntity {
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof AnalyzerEntity lab) {
-            if (descending || cargo.getCount() != 1 || !lab.receive(server, cargo, false)) return Handoff.REJECTED;
+            if (descending || cargo.getCount() != 1 || !lab.receiveFromBelt(server, cargo, false)) return Handoff.REJECTED;
             var delivery = cargo;
             cargo = ItemStack.EMPTY;
-            if (lab.receive(server, delivery, true)) return Handoff.ACCEPTED;
+            if (lab.receiveFromBelt(server, delivery, true)) return Handoff.ACCEPTED;
             cargo = delivery;
             return Handoff.REJECTED;
         }
