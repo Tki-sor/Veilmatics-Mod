@@ -201,28 +201,47 @@ public final class LocatorTableEntity extends AssemblyBed {
 
     /// Polling a restock roll must not start preassembly or claim inputs.
     /// Without a bridge, manually stocked and belt-fed beds still work.
-    boolean supplied(ServerLevel server, JigPattern die) {
+    StockSchedule.@Nullable Probe available(ServerLevel server) {
         var head = worldPosition.above();
         var bridge = server.getBlockState(head);
-        if (!bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get())) return true;
-        if (server.hasNeighborSignal(head) || server.hasNeighborSignal(worldPosition)) return false;
-        if (!isEmpty() || charge > 0) return die.product() == product;
+        if (!bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get())) return null;
+        if (server.hasNeighborSignal(head) || server.hasNeighborSignal(worldPosition))
+            return die -> new StockSchedule.Gap(DieDrumEntity.Phase.STOP);
+        if (!isEmpty() || charge > 0)
+            return die -> die.product() == product ? null : new StockSchedule.Gap(DieDrumEntity.Phase.CLEAR);
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         reach = AssemblyGantryBlock.linked(bridge) ? KitReach.read(server, head, reach) : null;
-        var ticket = die.collect(server, worldPosition, ports, reach);
-        if (ticket.missing() == 0) return ticket.valid();
-        if (reach == null || reach.tools().isEmpty()) return false;
-        var cut = new PreassemblyPlan(server, ticket).next(die);
-        if (cut == null) return false;
+        var survey = PickSheet.inspect(server, worldPosition, null, ports, reach, 1);
+        return die -> shortage(server, die, ports, survey);
+    }
+
+    private StockSchedule.@Nullable Gap shortage(ServerLevel server, JigPattern die, MachinePorts ports,
+                                                  PickSheet.Survey survey) {
+        var ticket = die.quote(server, survey);
+        if (ticket.missing() == 0) return ticket.valid() ? null : new StockSchedule.Gap(DieDrumEntity.Phase.UNSUPPORTED);
+        if (reach == null || reach.tools().isEmpty()) return StockSchedule.Gap.first(die, ticket);
+        var plan = new PreassemblyPlan(server, ticket);
+        var cut = plan.next(die);
+        if (cut == null) return StockSchedule.Gap.shortage(die, ticket, plan.shortage(), plan.missing());
+        boolean hasStore = false;
         var lot = new ItemStack(cut.product(), cut.amount());
         for (var tool : reach.tools()) {
             var store = tool.below();
             if (!KitReach.live(server, store) || !PickSheet.stockroom(server, store)
                     || !PreassemblyHeadEntity.reachable(worldPosition, store, ports)) continue;
             var bay = FreightBay.find(server, store);
-            if (bay != null && FreightBay.landing(bay, lot) >= 0) return true;
+            if (bay != null && FreightBay.landing(bay, lot) >= 0) return null;
+            hasStore |= bay != null;
         }
-        return false;
+        return hasStore ? new StockSchedule.Gap(DieDrumEntity.Phase.SHELF)
+                : StockSchedule.Gap.first(die, ticket);
+    }
+
+    boolean releasable(ServerLevel level, Item forProduct) {
+        var head = worldPosition.above();
+        return !busy && phase == Phase.PARTS && product == forProduct && charge == 0 && isEmpty()
+                && active(level) && level.getBlockState(head).is(ContentRegistry.ASSEMBLY_GANTRY.get())
+                && !level.hasNeighborSignal(head) && !level.hasNeighborSignal(worldPosition);
     }
 
     /// One paid half-stroke picks a complete kit. The second clamps and
@@ -247,6 +266,7 @@ public final class LocatorTableEntity extends AssemblyBed {
             issue = shortSlot = Integer.numberOfTrailingZeros(ticket.missing());
             boolean cutting = reach != null && !reach.tools().isEmpty()
                     && PreassemblyHeadEntity.advance(server, this, jig, ports, reach, die, ticket);
+            if (!cutting) jig.missedPickup();
             retryStock = now + (cutting ? 1L : 2L) * JigTableEntity.STEP;
             return Phase.PARTS;
         }
@@ -288,6 +308,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     private Phase align(ServerLevel server, JigTableEntity jig, Feed feed) {
         if (jig.phase() == JigTableEntity.Phase.STOP || server.hasNeighborSignal(worldPosition)) return Phase.PAUSE;
         if (jig.phase() == JigTableEntity.Phase.FILLED) return Phase.DONE;
+        if (jig.phase() == JigTableEntity.Phase.DEFERRED) return Phase.HOLD;
         if (jig.stalled(server)) return Phase.OUTLET;
         if (feed.cycles() == 0) return Phase.HOLD;
         if (settlingKit(server.getGameTime())) return Phase.CLAMP;

@@ -30,6 +30,7 @@ final class MachineRecipes {
             case PRESS -> MetallurgyRecipes.press();
             case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();
+            case CARBONIZATION -> KilnPlate.recipes();
             case BLAST -> BlastPlate.recipes();
             case WASHING -> WashPlate.recipes();
             case PUMPING -> UtilityMachineRecipes.pumping();
@@ -40,6 +41,7 @@ final class MachineRecipes {
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
             case FORESTRY -> List.of(CoppicePlate.card());
             case PLATING -> List.of(PlatingPlate.card());
+            case REFLUX -> RefluxPlate.cards();
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();

@@ -35,7 +35,7 @@ public enum StudyFeed {
 
     /// Read the actual work route immediately before a paid stroke, and
     /// again before releasing a piece from a previous stroke. Only a single
-    /// unbranched path may promise its last sample to a particular tray.
+    /// known tray can be promised a sample, even beyond a freight hub.
     record Quote(StudyFeed status, @Nullable SampleIntake endpoint) {}
     private final Quote hold = new Quote(this, null);
 
@@ -43,7 +43,9 @@ public enum StudyFeed {
         var need = demand(level, project, part);
         if (need != OPEN) return need.hold;
         var line = SupplyLine.follow(level, pos, flow);
-        if (!(line.endpoint() instanceof SampleIntake lab)) return LINE.hold;
+        if (!line.suppliesSamples()) return LINE.hold;
+        var lab = line.recipient(level, part);
+        if (lab == null) return FULL.hold;
         if (level.hasNeighborSignal(lab.getBlockPos()) || lab.room(level) <= line.traffic().size()) return FULL.hold;
         // Local traffic and the global ledger can include the same piece.
         // Enforce both limits without deducting any sample twice.

@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FloatContact;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
 import io.github.tki_sor.veilmatics.simulation.RelayGear;
+import io.github.tki_sor.veilmatics.simulation.Reflux;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.simulation.VaneWindow;
 import java.util.Set;
@@ -31,6 +32,7 @@ final class WaterModules implements ModuleRule {
                 || b instanceof RainTroughBlock || b instanceof RainCrownBlock
                 || b instanceof FinBankBlock || b instanceof WetTowerBlock
                 || b instanceof RiverPumpBlock || b instanceof RelayPumpBlock || b instanceof LavaLadleBlock
+                || b instanceof RefluxStillBlock || b instanceof WashGalleryBlock
                 || b instanceof HeadRunnerBlock || b instanceof WeirBlock
                 || b instanceof EqualizingValveBlock || b instanceof FloatSwitchBlock || b instanceof DoseMeterBlock
                 || b instanceof PipePickupBlock;
@@ -79,8 +81,9 @@ final class WaterModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source s) {
-        if (s.live().getBlock() instanceof CisternBlock || s.live().getBlock() instanceof SurgeTankBlock) {
-            var bank = CisternBlock.BANK.read(s.level(), s.pos());
+        boolean reflux = s.live().getBlock() instanceof RefluxStillBlock || s.live().getBlock() instanceof WashGalleryBlock;
+        if (reflux || s.live().getBlock() instanceof CisternBlock || s.live().getBlock() instanceof SurgeTankBlock) {
+            var bank = (reflux ? RefluxStillBlock.TOWER : CisternBlock.BANK).read(s.level(), s.pos());
             if (bank.status() == PlantShape.Status.EMPTY) return true;
             if (!bank.active() || bank.owner() == null || !s.inside(bank.owner())) return false;
             return !bank.owner().equals(s.pos()) || bank.parts().stream().allMatch(s::inside);
@@ -102,6 +105,7 @@ final class WaterModules implements ModuleRule {
         var block = shell.getBlock();
         if (block instanceof RiverPumpBlock) return note.number(0) == 1 ? 0 : Electrical.PUMP_W;
         if (block instanceof RelayPumpBlock) return RelayGear.at(shell.getValue(RelayPumpBlock.GEAR)).powerW;
+        if (block instanceof RefluxStillBlock) return Reflux.POWER_W;
         if (block instanceof HeadRunnerBlock) return -HeadDrop.RATED_W;
         return 0;
     }
@@ -136,10 +140,31 @@ final class WaterModules implements ModuleRule {
         return 0;
     }
 
-    @Override public BlockState place(Site s) { return PipeCut.place(s); }
+    @Override public BlockState place(Site s) {
+        if (s.state().getBlock() instanceof WashGalleryBlock)
+            return WashGalleryBlock.fitted(s.state(), s::planned, s.pos());
+        return PipeCut.place(s);
+    }
+
+    private static int drainConflict(Site s) {
+        int blocked = 0;
+        var unit = s.state().getBlock();
+        if (unit instanceof RefluxStillBlock || unit instanceof WashGalleryBlock || WashGalleryBlock.drains(s.state())) {
+            // A paste must not take over the drain or the controller of an existing workshop.
+            for (var side : FluidPipeBlock.SIDES) {
+                var next = s.pos().relative(side);
+                if (s.inside(next) || s.level().isOutsideBuildHeight(next)) continue;
+                var adjacent = PowerCableBlock.loaded(s.level(), next);
+                if (adjacent == null || adjacent.getBlock() instanceof WashGalleryBlock
+                        || unit instanceof WashGalleryBlock && (adjacent.getBlock() instanceof RefluxStillBlock
+                        || WashGalleryBlock.drains(adjacent))) blocked |= bit(side);
+            }
+        }
+        return blocked;
+    }
 
     @Override public int conflict(Site s) {
-        int blocked = PipeCut.conflict(s);
+        int blocked = PipeCut.conflict(s) | drainConflict(s);
         var unit = s.state().getBlock();
         if (unit instanceof CisternBlock || unit instanceof SurgeTankBlock) {
             for (var side : FluidPipeBlock.SIDES) {
@@ -188,7 +213,7 @@ final class WaterModules implements ModuleRule {
     }
 
     /// Also checked on process machines handled by the assembly and power rules.
-    static int terminalConflict(Site s) { return PipeCut.terminalConflict(s); }
+    static int terminalConflict(Site s) { return PipeCut.terminalConflict(s) | drainConflict(s); }
 
     private static int turn(int side, Rotation rotation) {
         return side < 0 || side >= 6 ? -1 : rotation.rotate(FluidPipeBlock.SIDES[side]).ordinal();

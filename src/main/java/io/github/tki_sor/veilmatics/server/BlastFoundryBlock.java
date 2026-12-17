@@ -256,6 +256,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
             plan.release();
             water.commit();
         }
+        RefluxStillBlock.collect(level, pos, batch.waterMb());
         if (batch.bulk()) {
             PlantMilestone.STEELWORKS.earn(level);
             (batch.alloy() ? PlantMilestone.STEEL : PlantMilestone.INGOT).earn(level);

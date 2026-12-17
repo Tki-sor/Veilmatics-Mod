@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 public final class DieDrumEntity extends BlockEntity {
     public enum Phase {
         EMPTY, TURN, WORK, STOP, NO_TABLE, BUSY, SPARES, CLEAR, UNSUPPORTED, LOST, DONE, RESEARCH,
-        READY, NO_BIN, NO_ROOM, DRY
+        READY, NO_BIN, NO_ROOM, DRY, SHELF
     }
     public static final int TURN = 16;
     private static final String KEY = "status.veilmatics.die_drum.";
@@ -43,6 +43,8 @@ public final class DieDrumEntity extends BlockEntity {
     private String project = "";
     private @Nullable Direction warehouse;
     private int shutters, sector;
+    private Item needed = Items.AIR;
+    private int shortBy;
     private StudyFeed supply = StudyFeed.OPEN;
 
     public DieDrumEntity(BlockPos pos, BlockState state) {
@@ -196,6 +198,7 @@ public final class DieDrumEntity extends BlockEntity {
                 || !table.active(server)) return Phase.NO_TABLE;
         if (ticket != 0 && !table.signed(ticket)) return Phase.LOST;
         if (server.hasNeighborSignal(worldPosition)) return Phase.STOP;
+        JigPattern change = null;
         if (restocking()) {
             var stock = StockSchedule.at(server, table, warehouse);
             if (stock == null) {
@@ -204,7 +207,7 @@ public final class DieDrumEntity extends BlockEntity {
             }
             if (issued) {
                 if (table.product() != line.item() || table.dialGoal() > line.target()) return Phase.LOST;
-                if (table.dialFilled() < table.dialGoal())
+                if (table.dialFilled() < table.dialGoal() && !table.defer(server, ticket))
                     return table.phase() == JigTableEntity.Phase.BLOCKED ? Phase.NO_ROOM : Phase.WORK;
             }
             if (table.booked()) return Phase.BUSY;
@@ -213,6 +216,10 @@ public final class DieDrumEntity extends BlockEntity {
             var next = stock.next(server, table, bill, cursor);
             issued = false;
             shutters = next.filled();
+            if (next.gap() != null) {
+                needed = next.gap().part();
+                shortBy = next.gap().units();
+            }
             boolean changed = next.index() != row;
             row = next.index();
             line = bill.rows().get(row);
@@ -224,6 +231,7 @@ public final class DieDrumEntity extends BlockEntity {
                 return Phase.TURN;
             }
             line = new KitOrder(sign, next.target());
+            change = next.change();
         } else if (issued) {
             if (table.dialGoal() != line.target() || table.product() != line.item()) return Phase.LOST;
             supply = table.supply();
@@ -261,7 +269,7 @@ public final class DieDrumEntity extends BlockEntity {
         // Only mint a new serial on handoff. A reload or another controller
         // must never silently re-issue a job whose outlet has been emptied.
         long serial = UUID.randomUUID().getLeastSignificantBits() | 1L;
-        if (!table.index(server, line, serial, inherited ? ticket : 0, project, warehouse)) return Phase.BUSY;
+        if (!table.index(server, line, serial, inherited ? ticket : 0, project, warehouse, change)) return Phase.BUSY;
         issued = true;
         ticket = serial;
         return Phase.WORK;
@@ -272,13 +280,17 @@ public final class DieDrumEntity extends BlockEntity {
         busy = true;
         try {
             Phase old = phase;
-            int prior = row, lamps = shutters;
+            int prior = row, lamps = shutters, count = shortBy;
+            Item material = needed;
+            needed = Items.AIR;
+            shortBy = 0;
             long serial = ticket;
             boolean accepted = issued;
             var previous = supply;
             supply = StudyFeed.OPEN;
             phase = inspect(server, bill.rows().get(row));
-            if (old != phase || prior != row || lamps != shutters || previous != supply) publish(server);
+            if (old != phase || prior != row || lamps != shutters || previous != supply
+                    || needed != material || count != shortBy) publish(server);
             else if (serial != ticket || accepted != issued) server.blockEntityChanged(worldPosition);
         } finally {
             busy = false;
@@ -298,6 +310,8 @@ public final class DieDrumEntity extends BlockEntity {
         }
         if (supply != StudyFeed.OPEN) return supply.label();
         if (restocking() && phase == Phase.WORK) return Component.translatable(KEY + "restocking");
+        if (phase == Phase.DRY && needed != Items.AIR && shortBy > 0)
+            return Component.translatable(KEY + "missing", needed.getDefaultInstance().getHoverName(), shortBy);
         if (studyOrder() && phase == Phase.DONE && skipped == 0) return Component.translatable(KEY + "study_done");
         if (studyOrder() && phase == Phase.WORK) return Component.translatable(KEY + "study_work");
         if (phase == Phase.RESEARCH) {
@@ -381,6 +395,8 @@ public final class DieDrumEntity extends BlockEntity {
             row = Math.clamp(input.getIntOr("i", 0), 0, size);
             skipped = Math.clamp(input.getIntOr("missed", 0), 0, row);
             sign = input.read("mark", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+            needed = input.read("part", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+            shortBy = input.getIntOr("short", 0);
             return;
         }
         bill = input.read("sheet", KitDocketItem.Bill.CODEC).orElse(null);
@@ -418,6 +434,10 @@ public final class DieDrumEntity extends BlockEntity {
         out.putInt("n", size);
         if (skipped > 0) out.putInt("missed", skipped);
         out.putLong("turned", enteredAt);
+        if (phase == Phase.DRY && needed != Items.AIR) {
+            out.putString("part", BuiltInRegistries.ITEM.getKey(needed).toString());
+            out.putInt("short", shortBy);
+        }
         if (sign != Items.AIR) out.putString("mark", BuiltInRegistries.ITEM.getKey(sign).toString());
         return out;
     }

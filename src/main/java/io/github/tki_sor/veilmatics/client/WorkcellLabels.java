@@ -186,7 +186,7 @@ final class WorkcellLabels {
                 case PARTS, EXTRA, UNSAFE -> ProcessBuffer.NO_STOCK;
                 case STOP -> ProcessBuffer.PAUSED;
                 case SENT, WORK -> ProcessBuffer.RUNNING;
-                case BLANK, FILLED -> ProcessBuffer.IDLE;
+                case BLANK, FILLED, DEFERRED -> ProcessBuffer.IDLE;
             };
         }
 
@@ -299,6 +299,7 @@ final class WorkcellLabels {
             case LINE -> new Row(ProcessBuffer.JAMMED, tag("feed_line"), target);
             case STRAY -> new Row(ProcessBuffer.JAMMED, tag(feeder.sampleLine() ? "feed_stray" : "die_extra"), target);
             case CLOSED -> new Row(ProcessBuffer.JAMMED, tag("feed_blocked"), target);
+            case DOCK -> new Row(ProcessBuffer.IDLE, tag("feed_dock", name(feeder.part())), target);
             case BUSY -> new Row(ProcessBuffer.IDLE, tag("feed_wait"), target);
             case DRIVE -> new Row(ProcessBuffer.UNPOWERED, tag("rotary_drive"), target);
             case BRAKE -> new Row(ProcessBuffer.JAMMED, tag("rotary_brake"), target);
@@ -314,7 +315,7 @@ final class WorkcellLabels {
             case TURN, WORK -> ProcessBuffer.RUNNING;
             case EMPTY, BUSY, DONE, READY, DRY -> ProcessBuffer.IDLE;
             case STOP, RESEARCH -> ProcessBuffer.PAUSED;
-            case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED, NO_ROOM, NO_BIN -> ProcessBuffer.JAMMED;
+            case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED, NO_ROOM, NO_BIN, SHELF -> ProcessBuffer.JAMMED;
         };
         if (drum.supply() != StudyFeed.OPEN) mode = switch (drum.supply()) {
             case FULL, LINE -> ProcessBuffer.JAMMED;

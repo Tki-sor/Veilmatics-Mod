@@ -125,6 +125,11 @@ public final class MachineRoleLabels {
     /// A recipe with reversible or alternative inputs only identifies a
     /// socket. A generic socket label is not the name of a missing item.
     static @Nullable Component material(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.KILN) {
+            if (role == Role.FEED) return ForgingBench.line("kiln.logs");
+            if (role == Role.FUEL) return ForgingBench.line("kiln.coal");
+            if (role == Role.PRODUCT) return Component.translatable("item.minecraft.charcoal");
+        }
         if (machine == PortStencil.RETORT && io.github.tki_sor.veilmatics.server.CrystalBedBlock.count(program) > 0) {
             if (role == Role.REAGENT) return Component.translatable("machine_ports.veilmatics.gauge.retort.off");
             if (role == Role.PRODUCT) return Component.translatable("item.minecraft.amethyst_shard");
@@ -204,7 +209,7 @@ public final class MachineRoleLabels {
             else if (machine == PortStencil.PUMP) token = "intake";
             else if (machine == PortStencil.ASSEMBLER) token = "full_cell";
         } else if (role == Role.PRODUCT && (machine == PortStencil.PUMP || machine == PortStencil.RELAY
-                || machine == PortStencil.RUNNER)) token = "delivery";
+                || machine == PortStencil.REFLUX || machine == PortStencil.RUNNER)) token = "delivery";
         else if (role == Role.WATER && machine == PortStencil.RUNNER) token = "head_seat";
         else if (role == Role.WATER && machine == PortStencil.RELAY) token = "suction";
         return Component.translatable("machine_ports.veilmatics.role."+token);
@@ -229,7 +234,7 @@ public final class MachineRoleLabels {
             default -> color(role);
         };
         if (machine == PortStencil.LADLE) return role == Role.MEDIUM ? 0xFFE8B070 : 0xFFFF8657;
-        if (machine == PortStencil.RUNNER && role == Role.PRODUCT) return 0xFF50CCC5;
+        if ((machine == PortStencil.RUNNER || machine == PortStencil.REFLUX) && role == Role.PRODUCT) return 0xFF50CCC5;
         if ((machine == PortStencil.CONDENSER || machine == PortStencil.THERMO) && role == Role.MEDIUM) return 0xFFFF9052;
         return color(symbol(machine, role));
     }

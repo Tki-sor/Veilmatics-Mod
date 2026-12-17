@@ -251,7 +251,8 @@ final class FactoryModules implements ModuleRule {
     @Override public int sockets(BlockState shell, Note note) {
         var b = shell.getBlock();
         if (b instanceof SteamDuctBlock) return note.number(0);
-        if (b instanceof SpurArmBlock || b instanceof MergeGateBlock) return bit(Direction.DOWN);
+        if (b instanceof SpurArmBlock || b instanceof MergeGateBlock || b instanceof PhaseLensBlock)
+            return bit(Direction.DOWN);
         if (b instanceof RollStandBlock) {
             var front = shell.getValue(HORIZONTAL_FACING);
             return bit(Direction.UP) | bit(Direction.DOWN) | bit(front.getClockWise()) | bit(front.getCounterClockWise());

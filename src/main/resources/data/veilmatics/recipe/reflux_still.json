@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "A": "veilmatics:shaft",
+    "C": "veilmatics:control_circuit",
+    "P": "veilmatics:steel_plate",
+    "K": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "RFR",
+    "ACA",
+    "PKP"
+  ],
+  "result": {
+    "id": "veilmatics:reflux_still",
+    "count": 1
+  }
+}

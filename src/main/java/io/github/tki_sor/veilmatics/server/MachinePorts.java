@@ -125,8 +125,11 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
 
     private boolean refreshOutlet(ServerLevel level, BlockPos pos, BlockState state, MachinePorts old) {
         if (type == PortStencil.TWIN) return true;
-        if (type == PortStencil.MOON && (old.side(Role.CELL) != side(Role.CELL) || old.side(Role.FUEL) != side(Role.FUEL)))
-            return level.getBlockEntity(pos) instanceof MoonArmature rotor && rotor.clearStop();
+        if (type == PortStencil.MOON) {
+            boolean path = old.side(Role.CELL) != side(Role.CELL) || old.side(Role.FUEL) != side(Role.FUEL);
+            boolean cleared = path && level.getBlockEntity(pos) instanceof MoonArmature rotor && rotor.clearStop();
+            return cleared || old.side(Role.POWER_OUT) != side(Role.POWER_OUT);
+        }
         if (type == PortStencil.ROLLER)
             return level.getBlockEntity(pos) instanceof CaseRollerEntity roller && roller.releaseStop(this);
         if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);

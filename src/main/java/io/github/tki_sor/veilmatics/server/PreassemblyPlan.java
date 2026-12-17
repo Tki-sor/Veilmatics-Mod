@@ -23,6 +23,7 @@ final class PreassemblyPlan {
     private final PickSheet.Ticket parent;
     private final Map<Item, List<JigPattern>> tools = new HashMap<>();
     private Item shortage = Items.AIR;
+    private int missing;
 
     PreassemblyPlan(ServerLevel level, PickSheet.Ticket parent) {
         this.level = level;
@@ -44,6 +45,7 @@ final class PreassemblyPlan {
     }
 
     Item shortage() { return shortage; }
+    int missing() { return missing; }
 
     @Nullable JigPattern next(JigPattern finish) {
         var demand = new LinkedHashMap<Item, Integer>();
@@ -52,6 +54,9 @@ final class PreassemblyPlan {
             var item = parent.icons()[i];
             if (rank(item) == 0 || item == finish.product()) {
                 shortage = item;
+                for (int n = 0; n < PickSheet.AREA; ++n) {
+                    if ((parent.missing() & 1 << n) != 0 && parent.icons()[n] == item) missing++;
+                }
                 return null;
             }
             demand.merge(item, 1, Integer::sum);
@@ -66,7 +71,10 @@ final class PreassemblyPlan {
         for (var line : demand.entrySet()) if (line.getValue() > 0) {
             int tier = rank(line.getKey());
             if (tier == 0) {
-                if (shortage == Items.AIR) shortage = line.getKey();
+                if (shortage == Items.AIR) {
+                    shortage = line.getKey();
+                    missing = line.getValue();
+                }
                 return null;
             }
             if (tier > rank(part)) part = line.getKey();
@@ -85,19 +93,17 @@ final class PreassemblyPlan {
             var result = expand(branch, die);
             if (result != null) return result;
         }
-        if (shortage == Items.AIR) shortage = part;
+        if (shortage == Items.AIR) {
+            shortage = part;
+            missing = demand.get(part);
+        }
         return null;
     }
 
     private List<JigPattern> drawings(Item output) {
         if (Manufacturing.missing(level, output) != null) return List.of();
         var options = new ArrayList<JigPattern>(2);
-        var grid = JigPattern.industrial(level, output);
-        if (grid != null) {
-            var imprint = new Item[PickSheet.AREA];
-            for (int i = 0; i < imprint.length; i++) imprint[i] = grid.getItem(i).getItem();
-            add(options, JigPattern.find(level, output, imprint));
-        }
+        add(options, JigPattern.alternate(level, output));
         add(options, JigPattern.find(level, output, null));
         return options;
     }

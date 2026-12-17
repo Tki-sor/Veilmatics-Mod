@@ -142,6 +142,11 @@ public final class CellSocketTest {
                     require(!intersects(p,1.55f,7.90f,3.72f,1.54f,.22f,2.12f), "hides bath pilot");
                     require(!intersects(p,7.52f,15.04f,11.14f,.96f,.34f,.96f), "hides top outlet");
                 }
+                if (mill == SeatCasting.Mill.REFLUX) {
+                    require(!intersects(p,4.02f,12.52f,4.02f,7.96f,1.47f,7.96f), "blocks return rotor " + port);
+                    for (var x : new float[]{1.75f, 13.25f})
+                        require(!intersects(p,x,4.8f,.7f,1.0f,4.7f,.32f), "hides runoff gauge " + port);
+                }
                 if (mill == SeatCasting.Mill.RIFFLE) {
                     require(!intersects(p,2.63f,4.2f,2.48f,10.74f,6.2f,9.25f), "hits wash tray");
                     require(!intersects(p,7.36f,6.65f,.54f,1.28f,.82f,1.77f), "covers riffle pilot");

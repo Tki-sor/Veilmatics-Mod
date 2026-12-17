@@ -122,7 +122,7 @@ final class FluidLine {
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof WeirBlock
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
-                        || next.getBlock() instanceof RelayPumpBlock)) continue;
+                        || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
@@ -164,7 +164,8 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
         var ports = MachinePorts.resolve(level, pos, state);
-        if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock)
+        if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock
+                || state.getBlock() instanceof RefluxStillBlock)
                 && ports.side(Role.PRODUCT) == side) waterRoot = true;
         if (state.getBlock() instanceof WeirBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.BYPRODUCT) == side)) waterRoot = true;

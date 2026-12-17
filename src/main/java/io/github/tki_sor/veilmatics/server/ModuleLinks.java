@@ -75,9 +75,9 @@ final class ModuleLinks {
         var b = state.getBlock();
         if (b instanceof TransportBlock) return BeltSeam.sends(state, face);
         if (b instanceof MeteredFeederBlock) return state.getValue(MeteredFeederBlock.FACING) == face;
-        if (b instanceof FreightGateBlock) return state.getValue(FreightGateBlock.FACING) == face;
+        if (BeltSeam.nozzle(state)) return BeltSeam.pointsAt(state, face);
         return product && !(b instanceof ShuttleValveBlock || b instanceof WeirBlock
-                || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock);
+                || b instanceof RefluxStillBlock || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock);
     }
 
     /// Once per captured or recalled drawing. Reconstruct the *input faces*
@@ -107,7 +107,7 @@ final class ModuleLinks {
                 int roles = from.rolesOn(toward, Rotation.NONE);
                 var shape = from.shape();
                 if (shape.getBlock() instanceof TransportBlock && BeltSeam.sends(shape, toward)
-                        || shape.getBlock() instanceof FreightGateBlock && shape.getValue(FreightGateBlock.FACING) == toward
+                        || BeltSeam.pointsAt(shape, toward)
                         || shape.getBlock() instanceof RopeLoaderBlock && shape.getValue(RopeLoaderBlock.FACING) == toward
                         && deliversFromAbove(at.get(lip.above()))
                         || (roles & products) != 0 && BeltSeam.supported(shape)
@@ -170,12 +170,44 @@ final class ModuleLinks {
                 || terminal(ports, Role.FEED, side) && MoonInfuserBlock.inlet(machine, MoonCarouselBlock.cartridge(false)) == Role.FEED;
     }
 
+    /// The objective sits on the bench. Its side socket accepts the actual lunar
+    /// output, never a copper lead, spent-cell outlet or neighboring fuel slot.
+    private static boolean optics(Direction side, BlockState neighbor, @Nullable MachinePorts ports) {
+        return side == Direction.DOWN ? neighbor.getBlock() instanceof IndustrialAnalyzerBlock
+                : side.getAxis().isHorizontal() && neighbor.getBlock() instanceof MoonCellGeneratorBlock
+                && terminal(ports, Role.POWER_OUT, side.getOpposite());
+    }
+
+    /// Mirror FreightBay's physical storage contacts. No lock, inventory or
+    /// current order is read while rotating a survey or estimating a paste.
+    private static boolean stockBay(BlockState state) {
+        return WorksCrateBlock.dock(state) || state.getBlock() instanceof PalletRackBlock;
+    }
+
+    private static boolean draws(BlockState head, Direction side, BlockState other) {
+        var out = head.getValue(DemandFeederBlock.FACING);
+        if (out == side) return other.getBlock() instanceof TransportBlock.Belt
+                && ConveyorGeometry.admits(other, side, false, false);
+        return out.getOpposite() == side && (stockBay(other) || other.getBlock() instanceof StockCarouselBlock
+                && other.getValue(StockCarouselBlock.FACING) == out);
+    }
+
+    private static boolean bay(BlockState arm, Direction side, BlockState other) {
+        return side.getAxis().isHorizontal() && arm.getValue(StockCarouselBlock.FACING) != side && stockBay(other);
+    }
+
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof PhaseLensBlock) return optics(side, b, bPorts);
+        if (b.getBlock() instanceof PhaseLensBlock) return optics(back, a, aPorts);
         if (a.getBlock() instanceof MoonCarouselBlock) return wheelSocket(b, bPorts, back);
         if (b.getBlock() instanceof MoonCarouselBlock) return wheelSocket(a, aPorts, side);
         if (a.getBlock() instanceof CellRackBlock) return b.getBlock() instanceof CellRackBlock;
+        if (a.getBlock() instanceof DemandFeederBlock) return draws(a, side, b);
+        if (b.getBlock() instanceof DemandFeederBlock) return draws(b, back, a);
+        if (a.getBlock() instanceof StockCarouselBlock) return bay(a, side, b);
+        if (b.getBlock() instanceof StockCarouselBlock) return bay(b, back, a);
         if (BeltSeam.sample(a)) {
             if (BeltSeam.sample(b)) return side.getAxis().isHorizontal()
                     && (a.getBlock() instanceof SampleCarouselBlock) != (b.getBlock() instanceof SampleCarouselBlock);
@@ -191,7 +223,7 @@ final class ModuleLinks {
         if (b.getBlock() instanceof FreightHubBlock) return goods(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof FreightGateBlock) return a.getValue(FreightGateBlock.FACING) == side
                 && (b.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.admits(b, side, false, false)
-                || WorksCrateBlock.dock(b) || b.getBlock() instanceof PalletRackBlock || b.getBlock() instanceof WeighPanBlock
+                || stockBay(b)
                 || bPorts != null && enters(b, bPorts, back));
         if (b.getBlock() instanceof FreightGateBlock) return goods(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof TransportBlock && bPorts != null)
@@ -244,7 +276,9 @@ final class ModuleLinks {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state)
-                || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
+                || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
+                || state.getBlock() instanceof PhaseLensBlock
+                || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
                 || state.getBlock() instanceof CellRackBlock || state.getBlock() instanceof MoonCarouselBlock
                 || state.getBlock() instanceof MoonResonatorBlock || warehouse(state) || source.ports() != null)) return 0;
         int result = 0;
@@ -327,7 +361,8 @@ final class ModuleLinks {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state)
-                || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
+                || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
+                || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
                 || warehouse(state) || site.ports() != null)) return 0;
         int bad = 0;
         for (var side : FACES) {
@@ -338,8 +373,10 @@ final class ModuleLinks {
             boolean output = exits(state, site.ports(), side);
             boolean foreign = exits(far, farPorts, side.getOpposite());
             if (!goods(state, site.ports(), side, far, farPorts)) {
-                if (output && foreign && state.getBlock() instanceof TransportBlock
-                        && far.getBlock() instanceof TransportBlock) bad |= bit(side);
+                if (output && foreign && (state.getBlock() instanceof TransportBlock
+                        && far.getBlock() instanceof TransportBlock
+                        || state.getBlock() instanceof TransportBlock.Belt && BeltSeam.nozzle(far)
+                        || far.getBlock() instanceof TransportBlock.Belt && BeltSeam.nozzle(state))) bad |= bit(side);
                 continue;
             }
             if ((seam & bit(side)) != 0) continue; // Recreate a surveyed junction, never a new lateral tap.

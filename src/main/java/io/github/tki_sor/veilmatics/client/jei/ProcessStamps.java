@@ -19,7 +19,7 @@ final class ProcessStamps {
             case ASSEMBLY -> new Mark(1);
             case PRESS -> new Mark(2);
             case ALLOYING -> new Mark(3);
-            case BLAST -> new BlastMark();
+            case BLAST, CARBONIZATION -> new BlastMark();
             case WASHING -> new Mark(4);
             case PUMPING -> new Mark(5);
             case INFUSION -> new Mark(6);
@@ -27,7 +27,7 @@ final class ProcessStamps {
             case CELL_POWER -> new Mark(8);
             case STEAM_POWER -> new Mark(9);
             case LAVA_BUCKETING -> new Mark(10);
-            case CRYSTALLIZING, FORESTRY, PLATING, CONDENSING -> new Mark(11);
+            case CRYSTALLIZING, FORESTRY, PLATING, REFLUX, CONDENSING -> new Mark(11);
             case MINING -> new Mark(12);
             case CONVEYING -> new Mark(13);
             case ANALYSIS -> new AnalysisPlate.Mark();

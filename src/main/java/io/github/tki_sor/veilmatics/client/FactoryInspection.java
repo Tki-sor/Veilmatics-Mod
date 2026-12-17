@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.MoonArmature;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
+import io.github.tki_sor.veilmatics.server.PhaseLensBlock;
 import io.github.tki_sor.veilmatics.server.SampleCarouselEntity;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
@@ -51,7 +52,7 @@ final class FactoryInspection {
     static boolean announces(PortStencil type) {
         return switch (type) {
             case STEAM, ELECTROLYSIS, CONDENSER, FURNACE, ASSEMBLER, INFUSER, LADLE, SOLAR,
-                    THERMO, RIFFLE, CRUSHER, HOIST, THROTTLE, SWAGE, DRUM, CRANK, BLAST, RETORT, PLATING, COPPICE -> true;
+                    THERMO, RIFFLE, CRUSHER, HOIST, THROTTLE, SWAGE, DRUM, CRANK, BLAST, RETORT, PLATING, COPPICE, KILN -> true;
             default -> false;
         };
     }
@@ -147,6 +148,10 @@ final class FactoryInspection {
         if (type == PortStencil.ACCUMULATOR)
             return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
                     PowerAccumulatorBlock.target(state), details);
+        if (state.getBlock() instanceof PhaseLensBlock) {
+            var optic = PhaseLensBlock.inspect(level, pos);
+            return new Row(optic.mode(), optic.head(), optic.branches());
+        }
         if (!state.hasBlockEntity()) return HydraulicReadouts.read(state, null, details);
         if (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.LOCATOR) {
             var cell = WorkcellLabels.read(level, pos, FactoryPorts.wiring(pos));

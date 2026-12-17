@@ -23,6 +23,11 @@ public final class MoonArmature extends EnergyBuffer {
     private long sampled = Long.MIN_VALUE;
     private int strokeJ, indicatedJ = -1;
     private float tail;
+    private @Nullable Direction redirected;
+
+    Direction socket() {
+        return redirected != null ? redirected : getBlockState().getValue(MoonCellGeneratorBlock.FACING);
+    }
 
     MoonArmature(BlockPos pos, BlockState state) { super(pos,state); }
 
@@ -76,6 +81,13 @@ public final class MoonArmature extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("coil", joules());
+        /// A stock machine costs no extra bytes. Reuse the existing rotor packet
+        /// for a moved output; the authoritative stencil remains in saved data.
+        if (level instanceof ServerLevel server) {
+            var front = getBlockState().getValue(MoonCellGeneratorBlock.FACING);
+            var out = MachinePorts.resolved(server, worldPosition, MachinePorts.Role.POWER_OUT, front);
+            if (out != front) tag.putByte("out", (byte) out.get3DDataValue());
+        }
         if (level != null && strokeJ > 0 && level.getGameTime() >= sampled
                 && level.getGameTime() - sampled < PowerWindow.TICKS) {
             tag.putLong("turn", (sampled << 12) | strokeJ);
@@ -87,6 +99,8 @@ public final class MoonArmature extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         int fresh = input.getIntOr("coil", -1);
+        int code = input.getIntOr("out", -1);
+        redirected = fresh >= 0 && code >= 0 && code < 6 ? Direction.from3DDataValue(code) : null;
         refused = fresh < 0 ? -1 : input.getLongOr("return_stop", -1L);
         long mark = fresh < 0 ? -1 : input.getLongOr("turn", -1L);
         long time = mark >> 12;

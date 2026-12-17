@@ -24,17 +24,29 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
         return n;
     }
 
+    boolean suppliesSamples() {
+        return endpoint instanceof SampleIntake || endpoint instanceof FreightHubEntity;
+    }
+
+    /// Stop at the first switchyard. The dock's own trace accepts only a
+    /// physical tray, never another switchyard. No graph or recursive scan.
+    @Nullable SampleIntake recipient(ServerLevel level, Item item) {
+        if (endpoint instanceof SampleIntake lab) return lab;
+        return endpoint instanceof FreightHubEntity hub ? hub.sampleOutlet(level, item.getDefaultInstance()) : null;
+    }
+
     static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow) {
         BlockPos pos = source.relative(flow);
         List<TransportBlockEntity> traffic = List.of();
-        boolean descending = false, processing = false;
+        boolean descending = false, processing = false, flat = false;
         for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
-            if (!descending && (node instanceof AssemblyBed || node instanceof SampleIntake)) {
+            if (!descending && (node instanceof AssemblyBed || node instanceof SampleIntake
+                    || flat && node instanceof FreightHubEntity)) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.
-                if (processing && node instanceof SampleIntake) return MISSING;
+                if (processing && !(node instanceof AssemblyBed)) return MISSING;
                 if (node.isRemoved() || !ComparatorOutput.canNotify(level, pos)) return UNKNOWN;
                 return new SupplyLine(node, flow, n, traffic);
             }
@@ -57,7 +69,8 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 traffic.add(belt);
             }
             var slope = ConveyorGeometry.slope(state);
-            if (slope == Slope.FLAT) processing |= BeltCrown.centered(level, pos, state);
+            flat = slope == Slope.FLAT;
+            if (flat) processing |= BeltCrown.centered(level, pos, state);
             else if (!TransportBlockEntity.available(level, pos.above()) || !level.isEmptyBlock(pos.above()))
                 return CLOSED;
             flow = TransportBlock.output(state);

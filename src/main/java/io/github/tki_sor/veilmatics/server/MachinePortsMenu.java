@@ -34,6 +34,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             (id,inventory,buffer) -> {
                 var menu = new MachinePortsMenu(id,null,BlockPos.ZERO,null,0,TurbineSurvey.read(buffer));
                 menu.roof = RainSurvey.read(buffer);
+                if (CanopySurvey.present(buffer)) {
+                    menu.canopy = new CanopySurvey();
+                    menu.addDataSlots(menu.canopy);
+                }
                 return menu;
             });
     private static final PortStencil[] MACHINES = PortStencil.values();
@@ -65,6 +69,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private final @Nullable MachinePorts starting;
     private @Nullable MachinePorts seen;
     private @Nullable RainSurvey roof;
+    private @Nullable CanopySurvey canopy;
     private final @Nullable TurbineSurvey turbines;
     private long nextReading;
     private ItemStack display = ItemStack.EMPTY;
@@ -102,6 +107,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     meters.write(out);
                     return;
                 }
+                if (menu instanceof MachinePortsMenu bench && viewer == player && bench.canopy != null) {
+                    bench.canopy.write(out);
+                    return;
+                }
                 // One compact snapshot for a permitted tank only. Never poll
                 // 25 columns from collect(), which also runs on ordinary pumps.
                 if (menu instanceof MachinePortsMenu bench && viewer == player
@@ -121,6 +130,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         this.site = pos.immutable();
         this.starting = ports;
         this.turbines = turbines;
+        if (ports != null && ports.type() == PortStencil.COPPICE) canopy = new CanopySurvey();
         if (ports != null) {
             // One initial data word: the requested row is delivered only with
             // the actual opened menu, never held over for the next machine.
@@ -130,6 +140,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         addDataSlots(data);
         if (turbines != null) addDataSlots(turbines);
+        if (canopy != null) addDataSlots(canopy);
     }
 
     @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
@@ -283,6 +294,17 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(HEAT, amount > 0 ? rotor.earnedUnits() : 0);
             data.set(PROGRAM, rotor.stage().ordinal() | rotor.stepCount() << 4);
         }
+        if (state.getBlock() instanceof RefluxStillBlock
+                && TransportBlockEntity.present(level, site) instanceof RefluxDrive drive) {
+            var view = RefluxStillBlock.TOWER.read(level, site);
+            long now = level.getGameTime();
+            var phase = view.active() ? drive.phase(now) : RefluxStillBlock.Phase.of(view);
+            data.set(PROCESS, phase.mode | (phase.ordinal() << 4) | (phase.faultRow() << 12));
+            data.set(WATER, drive.pendingMb());
+            data.set(PROGRAM, drive.tiers(view) | (view.parts().size() << 4));
+            put(INTAKE, drive.recent(now, true));
+            put(DELIVERY, drive.recent(now, false));
+        }
         boolean relay = state.getBlock() instanceof RelayPumpBlock;
         if (relay || state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
@@ -397,8 +419,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
             if (state.getBlock() instanceof HydroHoistBlock)
                 data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
-            if (state.getBlock() instanceof CoppiceMillBlock)
-                data.set(PROGRAM, CoppiceMillBlock.exposure(level, site));
+            if (state.getBlock() instanceof CoppiceMillBlock) {
+                if (canopy != null && !editable()) canopy.clear();
+                data.set(PROGRAM, canopy != null && editable() ? canopy.read(level, site)
+                        : CoppiceMillBlock.exposure(level, site));
+            }
             if (state.getBlock() instanceof RiffleBlock)
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof CrystalRetortBlock) {
@@ -693,6 +718,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public boolean pickerFolded() { return machine() == PortStencil.PICKER && programCode() == 2; }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }
     public int releaseMark() { return programCode() / Electrical.PUMP_J; }
+    public @Nullable CanopySurvey canopy() { return editable() ? canopy : null; }
     public @Nullable RainSurvey roof() {
         return roof != null && editable() && machine() == PortStencil.TANK
                 && roof.plan().courses() == courses() ? roof : null;

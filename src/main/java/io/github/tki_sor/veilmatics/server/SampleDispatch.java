@@ -36,6 +36,13 @@ final class SampleDispatch {
         int timeout() { return batch > 0 ? BULK_TIMEOUT : TIMEOUT; }
         long deadline() { return sentAt + timeout(); }
 
+        /// Only a live reservation can address a roller-deck delivery. A
+        /// stale NBT label or reloaded cargo is not enough on its own.
+        @Nullable BlockPos destination(ServerLevel server) {
+            if (target.dimension() != server.dimension() || !cargo.is(part)) return null;
+            return ResearchLedger.get(server).dispatch.moving.get(cargo) == this ? target.pos() : null;
+        }
+
         void save(ValueOutput out) {
             out.store("sample_target", GlobalPos.CODEC, target);
             out.putLong("sample_departed", sentAt);
@@ -91,6 +98,10 @@ final class SampleDispatch {
             trip = dispatch.register(new Trip(stack, stack.getItem(),
                     GlobalPos.of(level.dimension(), target.getBlockPos()),
                     level.getServer().overworld().getGameTime(), stack.getCount()));
+        }
+
+        @Nullable BlockPos destination(ServerLevel level, ItemStack contents) {
+            return trip != null && trip.cargo == contents ? trip.destination(level) : null;
         }
 
         boolean boundFor(ServerLevel level, SampleIntake target, ItemStack stack) {
@@ -156,10 +167,11 @@ final class SampleDispatch {
     /// its original deadline, even if a player repeatedly reloads the belt.
     @Nullable Trip resume(ServerLevel level, BlockPos belt, Trip saved) {
         long now = level.getServer().overworld().getGameTime();
-        // A cable car can be at the opposite end of a sloping span from
-        // the hub, a winding 24-block gallery and up to 16 graded belts.
-        int reach = 2 * DemandFeederEntity.REACH + 1;
-        if (saved.batch > 0) reach += RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST + 26;
+        // A supply belt may end at the same hub as a cable car. Either
+        // can be followed by a 24-part gallery and a second graded spur.
+        int behind = saved.batch > 0 ? RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST
+                : 2 * DemandFeederEntity.REACH;
+        int reach = behind + 27 + 2 * DemandFeederEntity.REACH;
         if (saved.target.dimension() != level.dimension() || now < saved.sentAt || now > saved.deadline()
                 || !saved.target.pos().closerThan(belt, reach)) return null;
         return register(saved);

@@ -662,6 +662,46 @@ final class WaterDies {
             "13211341bccb2edb");
     }
 
+    // A fluted settling drum and a divided decanter. UVs 8..12 below
+    // row 9 are bright only on the brass collars; the working rotor and
+    // the wet gauge are drawn separately by the motor.
+    private void reflux() throws IOException {
+        plate("reflux_still",
+            "5677666555666654",
+            "3444444444444443",
+            "3333333444333332",
+            "2222233333222222",
+            "1111111111111111",
+            "6666665555555665",
+            "5555555555555554",
+            "4444445444444443",
+            "3333333333333333",
+            "24521341cedb2ecb",
+            "24521341cddb2bb1",
+            "24521341cddb3dd2",
+            "24521341cccb2bb1",
+            "24521341cddb3dd2",
+            "24521341cddb2bb1",
+            "13311231bbba2ecb");
+        plate("wash_gallery",
+            "5666665555666654",
+            "4555555555555554",
+            "3333444444433332",
+            "2333333333333332",
+            "2222222222222221",
+            "5666666666666665",
+            "4555555555555554",
+            "3444444444444443",
+            "2222222222222222",
+            "24621331cfeb3ee3",
+            "24521331cddb3dd3",
+            "24521331cddb3bb3",
+            "24521331cccb2332",
+            "24521331cddb2332",
+            "24521331cddb3bb3",
+            "13411221bbba2cb2");
+    }
+
     public static void main(String[] args) throws IOException {
         WaterDies paint = new WaterDies(args.length == 0 ? DEFAULT : Path.of(args[0]));
         paint.cistern();
@@ -672,5 +712,6 @@ final class WaterDies {
         paint.bridge();
         paint.exchange();
         paint.plating();
+        paint.reflux();
     }
 }

@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /// Dock answers concern only a face, never the recipe, filter or contents behind it.
 public final class BeltSeam {
@@ -106,11 +107,20 @@ public final class BeltSeam {
                 && TransportBlock.output(state) == flow;
     }
 
+    /// These heads both push a single piece into a flat corner or the
+    /// foot of a ramp. Neither accepts stock from a belt at its rear.
+    static boolean nozzle(BlockState state) {
+        return state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof FreightGateBlock;
+    }
+
+    static boolean pointsAt(BlockState state, Direction face) {
+        return nozzle(state) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == face;
+    }
+
     private static int freight(BlockState state, Direction face) {
         if (state.getBlock() instanceof SampleCarouselBlock && face.getAxis().isHorizontal()) return IN | OUT;
         if (sample(state) || state.getBlock() instanceof FreightHubBlock) return IN;
-        if (state.getBlock() instanceof FreightGateBlock)
-            return state.getValue(FreightGateBlock.FACING) == face ? OUT : CLOSED;
+        if (nozzle(state)) return pointsAt(state, face) ? OUT : CLOSED;
         return UNKNOWN;
     }
 

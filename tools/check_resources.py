@@ -19,7 +19,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed",
+          "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery",
           "industrial_analyzer", "sample_carousel", "phase_lens", "cell_rack", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
           "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
@@ -460,6 +460,17 @@ def check_blockstates():
         *([rotation("coppice_bed_riser")] if up else []),
         *([rotation("coppice_bed_base")] if down else []),
     ], up=boolean, down=boolean, **{side: boolean for side in DIRECTIONS})
+    horizontal("reflux_still", lambda: ["reflux_still"])
+
+    def wash(up, down, **links):
+        parts = [rotation("wash_gallery")]
+        parts += [rotation("wash_gallery_arm", y=90 * DIRECTIONS.index(d)) for d in DIRECTIONS if links[d]]
+        if up:
+            parts.append(rotation("wash_gallery_riser"))
+        if down:
+            parts.append(rotation("wash_gallery_riser", x=180))
+        return parts
+    compare("wash_gallery", wash, up=boolean, down=boolean, **frame_sides)
     compare("crystal_bed", lambda up, down, **sides: [
         rotation("crystal_bed"),
         *(rotation("crystal_bed_joint", y=90 * DIRECTIONS.index(side)) for side in DIRECTIONS if sides[side]),
@@ -1254,6 +1265,7 @@ def check_recipes(client_files):
         "induction_specimen": ("veilmatics:induction_specimen", 2),
         "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
+        "wash_gallery": ("veilmatics:wash_gallery", 4),
         "cell_rack": ("veilmatics:cell_rack", 2),
         "rain_trough": ("veilmatics:rain_trough", 4),
         "blast_stove": ("veilmatics:blast_stove", 2),
@@ -1412,6 +1424,11 @@ def check_recipes(client_files):
                                  "veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1}),
         "coppice_mill": Counter({"veilmatics:steel_plate": 2, "veilmatics:precision_bearing": 1,
                                   "veilmatics:copper_strip": 2, "veilmatics:shaft": 1, "veilmatics:fluid_pipe": 1}),
+        "wash_gallery": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_strip": 2,
+                                  "veilmatics:fluid_pipe": 1}),
+        "reflux_still": Counter({"veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1,
+                                  "veilmatics:shaft": 2, "veilmatics:control_circuit": 1,
+                                  "veilmatics:steel_plate": 2, "veilmatics:power_cable": 1}),
         "plating_bath": Counter({"veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1,
                                   "veilmatics:silica_plate": 2, "veilmatics:control_circuit": 1,
                                   "veilmatics:steel_plate": 2, "veilmatics:power_cable": 1}),

@@ -88,6 +88,35 @@ public final class ModuleBeltTest {
             t.setBlock(low.relative(out), Blocks.AIR);
         }
 
+        // A demand head feeds a turn from the side. An M operation may
+        // reproduce a surveyed tap, not manufacture a new one across a line.
+        var feeder = DEMAND_FEEDER.get().defaultBlockState().setValue(DemandFeederBlock.FACING, SOUTH);
+        t.setBlock(source.north(), feeder);
+        var tapped = ModuleDrawing.capture(worker, src, src);
+        t.setBlock(source.north(), Blocks.AIR);
+        for (var turn : Rotation.values()) {
+            var out = turn.rotate(SOUTH);
+            var in = out.getOpposite();
+            var head = feeder.setValue(DemandFeederBlock.FACING, out);
+            var arm = STOCK_CAROUSEL.get().defaultBlockState().setValue(StockCarouselBlock.FACING, out);
+            t.assertTrue(ModuleLinks.goods(head, null, in, arm, null)
+                    && !ModuleLinks.goods(head, null, in, arm.setValue(StockCarouselBlock.FACING, in), null)
+                    && ModuleLinks.goods(arm, null, out.getClockWise(), WORKS_CRATE.get().defaultBlockState(), null),
+                    "Only the tail and the three real stock bays mate: " + out);
+            t.assertTrue(ModuleLinks.goods(head, null, out, belt(out, UP), null)
+                    && !ModuleLinks.goods(head, null, out, belt(out, DOWN), null),
+                    "A raised inlet cannot pick up from this layer: " + out);
+            t.setBlock(deck.relative(in), head);
+            var toward = new BeltLayout.Step(dst, in, FLAT, false, false);
+            t.assertTrue(BeltSeam.inspect(level, toward, false, (p, b, d) -> BeltSeam.UNKNOWN).fault()
+                    == BeltLayout.Fault.OUTPUT, "Do not feed into a nozzle: " + out);
+            var tap = new ModulePlacement(worker, tapped, dst, turn).marks.getFirst();
+            var fresh = new ModulePlacement(worker, single, dst, turn).marks.getFirst();
+            t.assertTrue(tap.joined() == bit(in) && tap.conflict() == 0 && fresh.conflict() == bit(in),
+                    "Only the captured tap may divert onto this corner: " + out);
+            t.setBlock(deck.relative(in), Blocks.AIR);
+        }
+
         // The empty-looking block above a ramp belongs to the incline,
         // regardless of whether the drawing or the existing line owns it.
         t.setBlock(low, belt(EAST, UP));

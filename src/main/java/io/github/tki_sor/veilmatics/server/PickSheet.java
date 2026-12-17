@@ -110,22 +110,34 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         var icons = new Item[AREA];
         Arrays.fill(icons, Items.AIR);
         Arrays.fill(stacks, ItemStack.EMPTY);
+        var kinds = List.copyOf(stores.values());
+        int[] due = new int[kinds.size()];
         for (int i = 0; i < materials.size(); i++) {
             var item = materials.get(i);
             var stock = stores.get(item);
             int count = request.applyAsInt(item, stock == null ? 0 : stock.units);
             if (count == 0) continue;
-            if (stock == null || stock.due != 0 || count < 0 || count > stock.units
+            int index = stock == null ? -1 : kinds.indexOf(stock);
+            if (index < 0 || due[index] != 0 || count < 0 || count > stock.units
                     || count > stock.sample.getMaxStackSize()) throw new IllegalArgumentException("Invalid assay request");
             icons[i] = item;
             stacks[i] = stock.sample.copyWithCount(count);
-            stock.due = count;
+            due[index] = count;
         }
-        return new Ticket(icons, 0, true, List.copyOf(stores.values()), List.of(stacks));
+        return new Ticket(icons, 0, true, kinds, due, List.of(stacks));
     }
 
     Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator, @Nullable MachinePorts feeder,
                 @Nullable JigPattern die, @Nullable KitReach reach) {
+        return quote(server, die, inspect(server, origin, operator, feeder, reach, copies));
+    }
+
+    /// Only valid during one call to the selector. One read of the actual
+    /// shelves supplies every candidate. Each quote has its own debits.
+    record Survey(List<Stock> kinds) {}
+
+    static Survey inspect(ServerLevel server, BlockPos origin, @Nullable Player operator,
+                          @Nullable MachinePorts feeder, @Nullable KitReach reach, int copies) {
         Map<Item, Stock> stores = new LinkedHashMap<>();
         for (Direction direction : NEIGHBORS) {
             if (feeder != null && !LocatorTableEntity.input(feeder, direction)) continue;
@@ -135,7 +147,12 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
             if (origin.distManhattan(pos) <= 1 || !KitReach.live(server, pos)) continue;
             sample(server, pos, null, true, copies, stores);
         }
-        List<Stock> kinds = List.copyOf(stores.values());
+        return new Survey(List.copyOf(stores.values()));
+    }
+
+    Ticket quote(ServerLevel server, @Nullable JigPattern die, Survey survey) {
+        var kinds = survey.kinds();
+        int[] due = new int[kinds.size()];
         int[][] options = new int[AREA][];
         for (int i = 0; i < AREA; i++) {
             var needed = plan[i];
@@ -152,7 +169,7 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
             if (plan[slot] != null) {
                 if (assignment[slot] >= 0) {
                     var stock = kinds.get(assignment[slot]);
-                    stock.due += copies;
+                    due[assignment[slot]] += copies;
                     icons[slot] = stock.sample.getItem();
                     stack = new ItemStack(icons[slot], copies);
                 } else {
@@ -173,7 +190,7 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
                 valid = match != null && match.id().identifier().equals(BuiltInRegistries.ITEM.getKey(output));
             }
         }
-        return new Ticket(icons, missing, valid, kinds, stacks);
+        return new Ticket(icons, missing, valid, kinds, due, stacks);
     }
 
     private record Source(BlockPos pos, Container bay, int index, ItemStack reference, int count) {}
@@ -182,7 +199,6 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         final List<Source> slots = new ArrayList<>();
         final ItemStack sample;
         int units;
-        int due;
 
         Stock(Item material) { sample = material.getDefaultInstance(); }
         void add(BlockPos pos, Container bay, int index, ItemStack stack) {
@@ -192,9 +208,12 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         }
     }
 
-    record Ticket(Item[] icons, int missing, boolean valid, List<Stock> kinds, List<ItemStack> stacks) {
+    record Ticket(Item[] icons, int missing, boolean valid, List<Stock> kinds, int[] due, List<ItemStack> stacks) {
         int spare(Item part) {
-            for (var kind : kinds) if (kind.sample.is(part)) return kind.units - kind.due;
+            for (int i = 0; i < due.length; i++) {
+                var kind = kinds.get(i);
+                if (kind.sample.is(part)) return kind.units - due[i];
+            }
             return 0;
         }
 
@@ -202,8 +221,9 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         /// the debit below. A shared bay may supply several identical pieces.
         @Nullable long[] routes(BlockPos origin, KitReach reach) {
             long[] lanes = null;
-            for (var kind : kinds) if (kind.due > 0) {
-                int left = kind.due, slot = 0;
+            for (int i = 0; i < due.length; ++i) if (due[i] > 0) {
+                var kind = kinds.get(i);
+                int left = due[i], slot = 0;
                 for (var source : kind.slots) {
                     int n = Math.min(left, source.count);
                     long path = source.pos.distManhattan(origin) <= 1 ? 0 : reach.paths().get(source.pos);
@@ -227,8 +247,9 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
             if (missing != 0 || !valid || Arrays.stream(empty).anyMatch(s -> !s.isEmpty())) return null;
             var stores = new ArrayList<Container>(6);
             var sources = new IdentityHashMap<ItemStack, Boolean>();
-            for (var kind : kinds) if (kind.due > 0) {
-                int left = kind.due;
+            for (int i = 0; i < due.length; ++i) if (due[i] > 0) {
+                var kind = kinds.get(i);
+                int left = due[i];
                 for (var src : kind.slots) {
                     if (!stores.contains(src.bay)) {
                         if (FreightBay.find(server, src.pos) != src.bay) return null;
@@ -244,8 +265,9 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
                 if (left > 0) return null;
             }
             for (int i = 0; i < AREA; i++) empty[i] = stacks.get(i);
-            for (var kind : kinds) if (kind.due > 0) {
-                int left = kind.due;
+            for (int i = 0; i < due.length; ++i) if (due[i] > 0) {
+                var kind = kinds.get(i);
+                int left = due[i];
                 for (var src : kind.slots) {
                     int amount = Math.min(left, src.count);
                     src.reference.shrink(amount);

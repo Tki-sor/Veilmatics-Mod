@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
+import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
+import io.github.tki_sor.veilmatics.server.WashGalleryBlock;
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -84,6 +86,8 @@ final class IntakeShell implements BlockStateModel {
     }
 
     private static boolean coupledStage(BlockState stage, BlockState neighbour, Direction side) {
+        if (neighbour.getBlock() instanceof WashGalleryBlock)
+            return stage.getBlock() instanceof RefluxStillBlock || WashGalleryBlock.drains(stage);
         if (!(stage.getBlock() instanceof ImpulseTurbineBlock)) return false;
         if (neighbour.getBlock() instanceof ReturnCasingBlock) return true;
         return neighbour.getBlock() instanceof ExhaustTurbineBlock

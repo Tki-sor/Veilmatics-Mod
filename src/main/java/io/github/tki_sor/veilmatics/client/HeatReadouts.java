@@ -2,11 +2,13 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
+import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
+import io.github.tki_sor.veilmatics.simulation.KilnCycle;
 import io.github.tki_sor.veilmatics.simulation.PressureBank;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import net.minecraft.network.chat.Component;
@@ -34,6 +36,20 @@ final class HeatReadouts {
             if (mode == ProcessBuffer.RUNNING) head = Component.translatable(DIAL + "supplying");
             else if (mode == ProcessBuffer.IDLE && optical > 0) head = Component.translatable(DIAL + "collecting");
             if (details && optical > 0) meter = Component.translatable(DIAL + "optical", EngineeringUnits.power(optical));
+        } else if (type == PortStencil.KILN) {
+            boolean sealed = state.getValue(CharcoalKilnBlock.SEALED);
+            if (mode == ProcessBuffer.RUNNING && sealed) {
+                int count = 1 + Integer.bitCount(KilnCycle.sockets(program));
+                int ticks = Math.max(0, KilnCycle.TICKS - KilnCycle.elapsed(program));
+                head = Component.translatable(DIAL + "carbonizing", count, EngineeringUnits.duration(ticks / 20d));
+            } else if (mode == ProcessBuffer.JAMMED && sealed) {
+                head = Component.translatable(DIAL + "charcoal", 1 + Integer.bitCount(KilnCycle.sockets(program)));
+            }
+            if (details) {
+                int left = state.getValue(CharcoalKilnBlock.HEAT);
+                if (left > 0) meter = Component.translatable(DIAL + "retained", left);
+                else if (state.getValue(CharcoalKilnBlock.RECOVERY)) meter = ForgingBench.line("kiln.reclaim");
+            }
         } else if (type == PortStencil.BLAST) {
             var column = HotBlast.read(program);
             if (mode == ProcessBuffer.NO_STOCK) {

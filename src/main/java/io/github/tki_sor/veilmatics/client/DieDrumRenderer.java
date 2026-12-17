@@ -72,7 +72,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         s.degrees = (head.sector() + (WorkshopMotion.reduced() ? Math.round(f) : f * f * (3 - 2 * f))) * 45F;
         var light = switch (head.phase()) {
             case TURN -> f < 1 ? RunLight.WORK : RunLight.IDLE;
-            case SPARES, CLEAR, NO_ROOM -> RunLight.BLOCKED;
+            case SPARES, CLEAR, NO_ROOM, SHELF -> RunLight.BLOCKED;
             case NO_TABLE, UNSUPPORTED, BUSY, LOST, RESEARCH, NO_BIN -> RunLight.FULL;
             case EMPTY, DONE, WORK, READY, DRY -> RunLight.IDLE;
             case STOP -> RunLight.OFF;

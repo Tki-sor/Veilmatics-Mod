@@ -51,6 +51,16 @@ final class SupplyDial {
         if (shortage > 0) add("short", EngineeringUnits.power(shortage), ALERT);
         if (audit.missingW() > shortage) add("branch", EngineeringUnits.power(audit.missingW()), ALERT);
         if (audit.reserveJ() >= 0) add("storage", EngineeringUnits.energy(audit.reserveJ()), COPPER);
+        if (audit.lunarJ() >= 0) {
+            add("bank", EngineeringUnits.energy(audit.lunarJ()), audit.lunarJ() > 0 ? CYAN : MUTED);
+            /// A conversion at the observed load, not a forecast: a player may
+            /// switch in another consumer, unlock a rack or resume charging.
+            if (audit.lunarW() > 0 && audit.lunarJ() > 0) {
+                var rate = Component.translatable(KEY + "at", EngineeringUnits.power(audit.lunarW()));
+                double seconds = (double) audit.lunarJ() / audit.lunarW();
+                rows.add(new Row(rate, Component.literal(EngineeringUnits.duration(seconds)), CYAN));
+            }
+        }
     }
 
     private void add(String name, String reading, int ink) {

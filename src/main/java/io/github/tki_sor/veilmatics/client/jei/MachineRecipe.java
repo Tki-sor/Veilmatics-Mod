@@ -39,6 +39,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CRYSTALLIZING("crystallizing", ContentRegistry.CRYSTAL_RETORT_ITEM::get),
         FORESTRY("forestry", ContentRegistry.COPPICE_MILL_ITEM::get),
         PLATING("plating", ContentRegistry.PLATING_BATH_ITEM::get),
+        REFLUX("reflux", ContentRegistry.REFLUX_STILL_ITEM::get),
         CONDENSING("condensing", ContentRegistry.ROCK_CONDENSER_ITEM::get),
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),
         CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),
@@ -50,7 +51,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         POWER_GRID("power_grid", ContentRegistry.SUNWELL_ITEM::get),
         INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get),
         ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get),
-        BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get);
+        BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get),
+        CARBONIZATION("carbonization", ContentRegistry.CHARCOAL_KILN_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;

@@ -101,6 +101,8 @@ import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
+import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
+import io.github.tki_sor.veilmatics.server.WashGalleryBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.server.PenstockBlock;
@@ -575,6 +577,12 @@ public final class ContentRegistry {
             "amethyst_collector", AmethystCollectorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> AMETHYST_COLLECTOR_ITEM = ITEMS.registerSimpleBlockItem(AMETHYST_COLLECTOR);
 
+    public static final DeferredBlock<RefluxStillBlock> REFLUX_STILL = BLOCKS.registerBlock(
+            "reflux_still", RefluxStillBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> REFLUX_STILL_ITEM = ITEMS.registerSimpleBlockItem(REFLUX_STILL);
+    public static final DeferredBlock<WashGalleryBlock> WASH_GALLERY = BLOCKS.registerBlock(
+            "wash_gallery", WashGalleryBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> WASH_GALLERY_ITEM = ITEMS.registerSimpleBlockItem(WASH_GALLERY);
     public static final DeferredBlock<RelayPumpBlock> RELAY_PUMP = BLOCKS.registerBlock(
             "relay_pump", RelayPumpBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> RELAY_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RELAY_PUMP);
@@ -646,7 +654,7 @@ public final class ContentRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
-                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
+                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), REFLUX_STILL.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
                     FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));

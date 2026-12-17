@@ -87,11 +87,32 @@ public final class WaterSketchTest {
         }
     }
 
+    private static void reclaimedWater() {
+        // The supply drawing must never get a self-sustaining water source.
+        for (int height = 0; height <= Reflux.SECTIONS; ++height) {
+            int fraction = height == 0 ? 0 : height == 1 ? 40 : height == 2 ? 60 : 80;
+            check(Reflux.percent(height) == fraction);
+            int water = ProcessWater.BUCKET_MB;
+            while (water > 0) {
+                int reclaimed = Reflux.capture(water, height, 0);
+                check(reclaimed == water * fraction / 100 && reclaimed < water);
+                water = reclaimed;
+            }
+        }
+        check(Reflux.capture(500, 3, Reflux.HOLD_MB - 7) == 7);
+        check(Reflux.capture(500, 3, Reflux.HOLD_MB) == 0);
+        check(Reflux.capture(-1, 3, 0) == 0);
+        check(Reflux.stroke(137, 28) == 28 && Reflux.stroke(137, 0) == 0);
+        check(Reflux.stroke(400, 750) == 250 && Reflux.stroke(150, 750) == 150);
+        check(Reflux.comparator(0) == 0 && Reflux.comparator(Reflux.HOLD_MB) == 15);
+    }
+
     public static void main(String[] args) {
+        reclaimedWater();
         crossing();
         sky();
         toggles();
         pipeLimit();
-        System.out.println("Water drawing: 4096 valve states, split crossing, four skies and all pipe lengths passed.");
+        System.out.println("Water drawing: return limits, 4096 valve states, split crossing, four skies and all pipe lengths passed.");
     }
 }

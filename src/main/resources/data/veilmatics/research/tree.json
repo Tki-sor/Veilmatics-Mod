@@ -457,7 +457,9 @@
       },
       "cycles": 3,
       "unlocks": [
-        "plating_bath"
+        "plating_bath",
+        "reflux_still",
+        "wash_gallery"
       ]
     },
     {

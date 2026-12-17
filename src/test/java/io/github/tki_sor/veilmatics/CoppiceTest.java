@@ -9,6 +9,17 @@ public final class CoppiceTest {
     private CoppiceTest() {}
 
     public static void main(String[] args) {
+        // The real menu sends a signed short. Even NW lower corners, upper
+        // beds at +8, shadows and empty slots must survive that transport.
+        for (int x = -Coppice.REACH; x <= Coppice.REACH; ++x)
+            for (int y = -Coppice.REACH; y <= Coppice.REACH; ++y)
+                for (int z = -Coppice.REACH; z <= Coppice.REACH; ++z)
+                    for (int exposure = 0; exposure < 3; exposure++) {
+                        int word = (short) Coppice.crown(x, y, z, exposure != 0, exposure == 2);
+                        assert word > 0 && Coppice.east(word) == x && Coppice.south(word) == z;
+                        assert Coppice.rise(word) == y && Coppice.top(word) == (exposure != 0);
+                        assert Coppice.open(word) == (exposure == 2);
+                    }
         assert Coppice.cycle(0) == 0 && Coppice.watts(0) == 0;
         for (int beds = 0; beds <= Coppice.LIMIT; ++beds) {
             for (int lit = 0; lit <= beds; ++lit) {

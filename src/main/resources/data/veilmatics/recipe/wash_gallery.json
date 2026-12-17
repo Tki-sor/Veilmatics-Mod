@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "F": "veilmatics:fluid_pipe",
+    "R": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    " I ",
+    "RFR",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:wash_gallery",
+    "count": 4
+  }
+}

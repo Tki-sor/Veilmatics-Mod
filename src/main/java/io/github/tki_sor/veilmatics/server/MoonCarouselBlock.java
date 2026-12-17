@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PhaseWheel;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -172,6 +173,16 @@ public final class MoonCarouselBlock extends Block implements EntityBlock, Power
 
     private static boolean held(ServerLevel level, BlockPos pos) {
         return !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos);
+    }
+
+    /// A moving wheel still owns its cells. A locked one cannot issue them.
+    static int availableCells(ServerLevel level, BlockPos pos, LongOpenHashSet counted) {
+        if (counted.contains(pos.asLong()) || !PowerCableBlock.activePosition(level, pos)
+                || !(TransportBlockEntity.present(level, pos) instanceof Rotor rotor)
+                || held(level, pos) || !ComparatorOutput.canNotify(level, pos)) return 0;
+        counted.add(pos.asLong());
+        var bank = rotor.tap.read(level, pos, counted);
+        return PhaseWheel.charged(rotor.seats) + bank.full() - bank.held();
     }
 
     static @Nullable Stroke prepare(ServerLevel level, BlockPos pos, BlockPos machine, boolean charging) {

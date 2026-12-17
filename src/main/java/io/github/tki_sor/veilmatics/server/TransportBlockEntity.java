@@ -151,6 +151,10 @@ public final class TransportBlockEntity extends BlockEntity {
         return ResearchLedger.get(level).dispatch.boundFor(level, recipient, cargo);
     }
 
+    @Nullable BlockPos sampleTarget(ServerLevel server) {
+        return sampleTrip != null && sampleTrip.cargo() == cargo ? sampleTrip.destination(server) : null;
+    }
+
     public ItemStack cargo() {
         return cargo.copy();
     }
@@ -773,7 +777,7 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (descending) return "missing";
         if (endpoint instanceof FreightHubEntity hub)
-            return flatBelt() && hub.accepts(server, worldPosition, cargo) ? "ready" : "full";
+            return flatBelt() && hub.incoming(server, worldPosition, cargo, sampleTarget(server)).room() > 0 ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof SampleIntake lab)
@@ -1442,10 +1446,12 @@ public final class TransportBlockEntity extends BlockEntity {
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof FreightHubEntity hub) {
-            if (!flatBelt() || descending || !hub.accepts(server, worldPosition, cargo)) return Handoff.REJECTED;
+            if (!flatBelt() || descending) return Handoff.REJECTED;
+            var quoted = hub.incoming(server, worldPosition, cargo, sampleTarget(server));
+            if (quoted.room() <= 0) return Handoff.REJECTED;
             var delivery = cargo;
             cargo = ItemStack.EMPTY;
-            hub.collect(server, delivery, output.getOpposite());
+            hub.collect(server, delivery, output.getOpposite(), quoted);
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof RopeLoaderEntity loader) {

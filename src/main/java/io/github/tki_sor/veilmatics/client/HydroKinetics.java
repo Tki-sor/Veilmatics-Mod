@@ -21,6 +21,8 @@ import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.RollStandBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RefluxDrive;
+import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
@@ -68,7 +70,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     public static final class State extends BlockEntityRenderState {
         boolean rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
-        boolean wide, jaw;
+        boolean wide, jaw, reflux;
         boolean resonator, rearStop;
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
@@ -104,7 +106,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
         return (entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
-                || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume
+                || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume || entity instanceof RefluxDrive
                 || entity instanceof AmethystCollectorBlock.Jaw
                 || entity instanceof ResonatorSlide && camera.y > entity.getBlockPos().getY() + 1
                 || entity instanceof FlywheelStarterBlock.Spindle || entity instanceof SupplyYokeBlock.ContactSet)
@@ -137,7 +139,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.armature = entity instanceof MoonArmature;
         state.rolls = entity instanceof RollStandBlock.Spindle;
         state.resonator = entity instanceof ResonatorSlide;
-        if (entity instanceof RollStandBlock.Spindle drives) {
+        state.reflux = entity instanceof RefluxDrive;
+        if (entity instanceof RefluxDrive still) {
+            state.yaw = yaw(block.getValue(RefluxStillBlock.FACING));
+            state.turns = still.angle(now, partial);
+            state.releaseMb = still.pendingMb();
+            state.waterLens = RefluxWorks.pilot(still.phase(now)).at(now, partial, pos);
+        } else if (entity instanceof RollStandBlock.Spindle drives) {
             state.yaw = yaw(block.getValue(RollStandBlock.FACING));
             state.gear = block.getValue(RollStandBlock.FINISH) ? 1 : 0;
             state.turns = drives.turns(now, partial);
@@ -236,7 +244,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.live = spindle.winding(now);
         }
         if (state.rolls || state.armature || state.mine || state.yoke || state.runner || state.weir || state.starter || state.jaw
-                || state.resonator) {
+                || state.resonator || state.reflux) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
             double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -357,6 +365,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (state.resonator) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> ResonanceWorks.draw(p, sink, state));
+        } else if (state.reflux) {
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p, sink) -> RefluxWorks.draw(p, sink, state));
         } else if (state.armature) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> MoonWinding.draw(p, sink, state));

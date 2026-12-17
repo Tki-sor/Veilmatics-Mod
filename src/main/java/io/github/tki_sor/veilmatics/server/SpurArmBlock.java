@@ -184,17 +184,22 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
         if (bypass(level, pos)) return Component.translatable(key + "bypass", direction);
         if (!connected(level, pos, side)) return Component.translatable(key + "start", direction);
         var line = SupplyLine.follow(level, pos.below(), side);
-        if (!(line.endpoint() instanceof SampleIntake lab)) return Component.translatable(key + "route", direction);
+        if (!line.suppliesSamples()) return Component.translatable(key + "route", direction);
         var book = ResearchLedger.get(level);
         if (book.tech() == null) return Component.translatable(key + "idle", direction);
         if (book.paused()) return Component.translatable(key + "paused", direction);
-        if (level.hasNeighborSignal(lab.getBlockPos()) || lab.room(level) <= line.traffic().size())
-            return Component.translatable(key + "full", direction);
+        boolean waiting = false;
         for (var part : book.requirements()) {
             int left = book.dispatch.uncovered(part, book.requested(part));
-            if (left > 0 && lab.deficit(level, part) > line.count(part))
+            if (left <= 0) continue;
+            var lab = line.recipient(level, part);
+            if (lab == null || level.hasNeighborSignal(lab.getBlockPos()) || lab.room(level) <= line.traffic().size()) {
+                waiting = true;
+                continue;
+            }
+            if (lab.deficit(level, part) > line.count(part))
                 return Component.translatable(key + "needed", direction, part.getDefaultInstance().getHoverName(), left);
         }
-        return Component.translatable(key + "covered", direction);
+        return Component.translatable(key + (waiting ? "full" : "covered"), direction);
     }
 }

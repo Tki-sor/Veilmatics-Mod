@@ -72,6 +72,10 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
     }
 
     static int exposure(ServerLevel level, BlockPos pos) {
+        return exposure(level, pos, null);
+    }
+
+    static int exposure(ServerLevel level, BlockPos pos, @Nullable CanopySurvey map) {
         var grove = CoppiceBedBlock.ORCHARD.read(level, pos);
         if (!grove.active()) {
             int fault = switch (grove.status()) {
@@ -85,16 +89,23 @@ public final class CoppiceMillBlock extends Block implements PowerInlet, Process
             return Coppice.pack(0, 0, fault);
         }
         int count = grove.parts().size();
-        if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasCeiling())
-            return Coppice.pack(count, 0, Coppice.ROOF);
-        if (level.isDarkOutside()) return Coppice.pack(count, 0, Coppice.NIGHT);
-        int exposed = 0;
+        boolean sky = level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling();
+        boolean night = sky && level.isDarkOutside();
+        // Even after dark an open inspection map distinguishes a roof from a
+        // clear bed waiting for dawn. Closed machines skip the entire scan.
+        if (map == null && (!sky || night))
+            return Coppice.pack(count, 0, night ? Coppice.NIGHT : Coppice.ROOF);
+        int exposed = 0, index = 0;
         for (var bed : grove.parts()) {
             // With translucent leaf models two beds in one sun column still
             // share one crown. The shape is bounded; no search for trees.
-            if (uppermost(grove, bed) && SkyExposure.above(level, bed)) exposed++;
+            boolean top = uppermost(grove, bed);
+            boolean clear = sky && top && SkyExposure.above(level, bed);
+            if (clear && !night) exposed++;
+            if (map != null) map.set(index++, Coppice.crown(bed.getX() - pos.getX(), bed.getY() - pos.getY(),
+                    bed.getZ() - pos.getZ(), top, clear));
         }
-        return Coppice.pack(count, exposed, exposed == 0 ? Coppice.ROOF : Coppice.CLEAR);
+        return Coppice.pack(count, exposed, night ? Coppice.NIGHT : exposed == 0 ? Coppice.ROOF : Coppice.CLEAR);
     }
 
     /// A module quote assumes full daylight, never two crowns in one shaft.

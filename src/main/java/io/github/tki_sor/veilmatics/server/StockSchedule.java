@@ -7,13 +7,48 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /// An opted-in stock order observes ONE directly plugged warehouse. A visit
 /// is good for at most one batch; the drum rotates over actual shortages
 /// instead of repeating a long order while every later item runs out.
 record StockSchedule(Direction side, Container bay) {
-    record Turn(int index, int target, Phase phase, int filled) {}
+    /// Keep just one actionable shortage, not a screen full of recipe
+    /// permutations. Prefer the route that already has more of its parts.
+    record Gap(Phase phase, Item part, int units, int score) {
+        Gap(Phase phase) { this(phase, Items.AIR, 0, 0); }
+
+        static Gap shortage(JigPattern die, PickSheet.Ticket ticket, Item part, int count) {
+            if (part == Items.AIR) return new Gap(Phase.UNSUPPORTED);
+            int missing = 0, total = 0;
+            for (int slot = 0; slot < PickSheet.AREA; slot++) {
+                if (die.empty(slot)) continue;
+                total++;
+                if ((ticket.missing() & 1 << slot) == 0) continue;
+                missing++;
+                if (ticket.icons()[slot] == part && die.interchangeable(slot)) return new Gap(Phase.DRY);
+            }
+            return new Gap(Phase.DRY, part, count, 1 + 100 * (total - missing) / total);
+        }
+
+        static Gap first(JigPattern die, PickSheet.Ticket ticket) {
+            var item = ticket.icons()[Integer.numberOfTrailingZeros(ticket.missing())];
+            int count = 0;
+            for (int i = 0; i < PickSheet.AREA; ++i) {
+                if ((ticket.missing() & 1 << i) != 0 && ticket.icons()[i] == item) count++;
+            }
+            return shortage(die, ticket, item, count);
+        }
+    }
+
+    @FunctionalInterface interface Probe {
+        @Nullable Gap missing(JigPattern pattern);
+    }
+
+    record Turn(int index, int target, Phase phase, int filled, @Nullable JigPattern change, @Nullable Gap gap) {
+        Turn(int index, int target, Phase phase, int filled) { this(index, target, phase, filled, null, null); }
+    }
 
     static @Nullable StockSchedule at(ServerLevel level, JigTableEntity table, @Nullable Direction expected) {
         var pos = table.getBlockPos();
@@ -66,6 +101,7 @@ record StockSchedule(Direction side, Container bay) {
         }
         if (mask == (1 << rows.size()) - 1) return new Turn(cursor, 0, Phase.READY, mask);
         var bed = LocatorTableEntity.aheadOf(server, table);
+        var stocked = bed == null ? null : bed.available(server);
         Turn blocked = null;
         for (int k = 0; k < rows.size(); k++) {
             int i = (cursor + k) % rows.size();
@@ -81,10 +117,25 @@ record StockSchedule(Direction side, Container bay) {
                 var pattern = table.drawing(server, item);
                 boolean leftovers = table.product() == item && table.slide() > 0;
                 if (pattern == null) reason = Phase.UNSUPPORTED;
-                else if (!leftovers && bed != null && !bed.supplied(server, pattern)) reason = Phase.DRY;
                 else {
+                    JigPattern change = null;
+                    Gap gap = leftovers || stocked == null ? null : stocked.missing(pattern);
+                    if (gap != null) {
+                        // Only a standing stock order may select another die.
+                        // A belt-fed or manually stocked bed has no survey.
+                        if (gap.phase() == Phase.DRY || gap.phase() == Phase.SHELF)
+                            change = table.fallback(server, item);
+                        Gap other = change == null ? gap : stocked.missing(change);
+                        if (other != null) {
+                            if (other.score() > gap.score()) gap = other;
+                            if (blocked == null) blocked = new Turn(i, 0, gap.phase(), mask, null, gap);
+                            continue;
+                        }
+                        pattern = change;
+                    }
                     int stroke = leftovers ? table.slide() : pattern.amount();
-                    return new Turn(i, Math.min(line.target(), have + Math.min(room, stroke)), Phase.WORK, mask);
+                    int target = Math.min(line.target(), have + Math.min(room, stroke));
+                    return new Turn(i, target, Phase.WORK, mask, change, null);
                 }
             }
             if (blocked == null) blocked = new Turn(i, 0, reason, mask);

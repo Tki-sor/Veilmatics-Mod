@@ -71,7 +71,7 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
             case SENT -> f < 1 ? RunLight.WORK : RunLight.IDLE;
             case DRIVE, HOLD -> RunLight.OFF;
             case CLOSED, STRAY, BRAKE -> RunLight.BLOCKED;
-            case LINE, RACK, SHORT, BUSY -> RunLight.FULL;
+            case LINE, RACK, SHORT, BUSY, DOCK -> RunLight.FULL;
             case IDLE, READY, SWING -> RunLight.IDLE;
         };
         s.lens = light.at(level.getGameTime(), partial, pos);

@@ -169,6 +169,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             live.release();
             if (water != null) water.commit();
         }
+        if (wash > 0 && WashGalleryBlock.drains(state)) RefluxStillBlock.collect(level, pos, wash);
         delivered(level, recipe);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);

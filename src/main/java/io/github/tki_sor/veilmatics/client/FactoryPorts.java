@@ -176,7 +176,8 @@ final class FactoryPorts {
         @Nullable Role faultPort(int mode) {
             if (station != null) return station.fault();
             if (press != null) return mode == ProcessBuffer.JAMMED ? Role.PRODUCT : null;
-            if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.JAMMED && mode != ProcessBuffer.DRY)
+            if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.JAMMED && mode != ProcessBuffer.DRY
+                    && !(type == PortStencil.KILN && mode == ProcessBuffer.UNPOWERED))
                 return null;
             return level.getBlockEntity(pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;
         }

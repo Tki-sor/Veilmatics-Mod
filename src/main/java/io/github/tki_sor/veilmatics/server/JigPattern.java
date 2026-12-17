@@ -112,6 +112,21 @@ final class JigPattern {
         return grid;
     }
 
+    /// Only a named, whitelisted industrial drawing can replace the
+    /// regular cutting list. Never infer a route from a JEI example.
+    static @Nullable JigPattern alternate(ServerLevel level, Item product) {
+        var sample = industrial(level, product);
+        if (sample == null) return null;
+        var imprint = new Item[PickSheet.AREA];
+        for (int i = 0; i < imprint.length; i++) imprint[i] = sample.getItem(i).getItem();
+        var route = find(level, product, imprint);
+        return route != null && !route.proof(level, sample).isEmpty() ? route : null;
+    }
+
+    PickSheet.Ticket quote(ServerLevel server, PickSheet.Survey survey) {
+        return sheet.quote(server, this, survey);
+    }
+
     PickSheet.Ticket collect(ServerLevel server, BlockPos pos, MachinePorts ports, @Nullable KitReach reach) {
         return sheet.read(server, pos, null, ports, this, reach);
     }
@@ -125,6 +140,17 @@ final class JigPattern {
     boolean current(ServerLevel level) {
         return level.recipeAccess().byKey(authority.id()).orElse(null) == authority;
     }
+    /// Never ask players for exactly oak planks when any wood will do.
+    boolean interchangeable(int slot) {
+        return !exact && !empty(slot) && sheet.plan()[slot].items().limit(2).count() > 1;
+    }
+
+    boolean imprinted() { return exact; }
+    boolean sameAs(@Nullable JigPattern template) {
+        return template != null && template.authority == authority && exact == template.exact
+                && (!exact || java.util.Arrays.equals(models, template.models));
+    }
+
     Item product() { return sheet.output(); }
     Item icon(int slot) { return models[slot]; }
     int amount() { return sheet.result(); }

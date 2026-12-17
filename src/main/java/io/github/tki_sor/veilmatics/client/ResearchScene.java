@@ -86,6 +86,7 @@ final class ResearchScene {
         exhibit = switch (name) {
             case "coppice_bed" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
+            case "wash_gallery" -> "reflux_still";
             case "hoist_frame", "return_tray" -> "hydro_hoist";
             case "blast_section", "blast_stove" -> "blast_foundry";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
@@ -141,6 +142,8 @@ final class ResearchScene {
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
             case "plating_bath" -> new Layout(-28, 33, 1, 1, 1, .06f);
+            case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
+            case "wash_gallery" -> new Layout(11, 17, 3, 2.8f, 2, .07f);
             case "phase_lens" -> new Layout(-22, 24, 2, 2.03f, 1, -.45f);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
@@ -152,6 +155,7 @@ final class ResearchScene {
             case "cistern" -> new BenchStand(2, 2, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
             case "phase_lens" -> new BenchStand(2, 1, -.5);
+            case "reflux_still" -> new BenchStand(3, 2, name.equals("wash_gallery") ? -1.4 : -.5);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
@@ -196,6 +200,7 @@ final class ResearchScene {
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
+            case "reflux_still" -> 14;
             case "industrial_analyzer" -> 5;
             case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
             case "electric_motor", "mechanical_press", "steam_engine" -> 46;
@@ -285,6 +290,12 @@ final class ResearchScene {
                 machine(canvas, turbine, 1, -.5f, 0, tick);
                 canvas.block(ContentRegistry.FIN_BANK.get().defaultBlockState().setValue(FinBankBlock.DRAFT, 2), 0, .5, 0, 1);
                 machine(canvas, state, 0, -.5f, 0, tick);
+            }
+            case "reflux_still" -> {
+                boolean high = name.equals("wash_gallery");
+                float base = high ? -.9f : 0;
+                RefluxPreview.draw(canvas, tick, high ? 3 : 1, base);
+                machine(canvas, ContentRegistry.PLATING_BATH.get().defaultBlockState(), 1, base, -.5f, tick);
             }
             case "blast_foundry" -> furnace(canvas, tick);
             case "crystal_retort", "coppice_mill" -> {

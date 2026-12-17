@@ -195,6 +195,7 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
             batch.release();
             water.commit();
         }
+        RefluxStillBlock.collect(level, pos, lift.waterMb());
         PlantMilestone.HOIST.earn(level);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), ore, lift.tiers(), true);

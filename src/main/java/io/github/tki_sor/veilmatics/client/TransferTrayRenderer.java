@@ -173,7 +173,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                 case SENT -> fresh(stamped) ? RunLight.WORK.still() : RunLight.IDLE.still();
                 case FILLED, UNSAFE -> RunLight.FULL.still();
                 case STOP, POWER, BLANK -> RunLight.OFF.still();
-                case EXTRA, PARTS, BLOCKED -> RunLight.IDLE.still();
+                case EXTRA, PARTS, BLOCKED, DEFERRED -> RunLight.IDLE.still();
             };
         }
         if (state.near && jig == null && station == null && tray.settling(now)) {

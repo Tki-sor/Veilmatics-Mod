@@ -67,7 +67,7 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
             int watts = PowerCircuit.actualW(level, pos);
             if (station instanceof JigTableEntity jig) {
                 var stop = switch (jig.phase()) {
-                    case BLANK, FILLED -> Stop.IDLE;
+                    case BLANK, FILLED, DEFERRED -> Stop.IDLE;
                     case PARTS, EXTRA, UNSAFE -> Stop.MATERIAL;
                     case STOP -> Stop.PAUSED;
                     case BLOCKED -> Stop.OUTPUT;

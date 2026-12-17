@@ -150,10 +150,19 @@ final class CellRackBus {
         }
 
         Reading read(ServerLevel level, BlockPos wheel) {
+            return read(level, wheel, null);
+        }
+
+        /// A station can reach the same folded bank from several rotors. Keep
+        /// its counting pass local to a single, explicit meter reading.
+        Reading read(ServerLevel level, BlockPos wheel, @Nullable LongOpenHashSet counted) {
             map(level, forLevel(level), wheel);
             int total = 0, cells = 0, full = 0, held = 0;
             for (var path : links) {
+                long id = path.tap.pos.asLong();
+                if (counted != null && counted.contains(id)) continue;
                 if (!path.connected(level)) continue;
+                if (counted != null) counted.add(id);
                 int charged = PhaseWheel.charged(path.tap.seats);
                 total++;
                 cells += PhaseWheel.cells(path.tap.seats);

@@ -1,11 +1,18 @@
 package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static net.minecraft.core.Direction.DOWN;
 import static net.minecraft.core.Direction.EAST;
 import static net.minecraft.core.Direction.SOUTH;
+import static net.minecraft.core.Direction.WEST;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
@@ -14,10 +21,12 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -28,16 +37,23 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class DieTicketTest {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_inherited_order");
 
+    private static final Identifier RACE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_competing_goods");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(ID, DieTicketTest::resume));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(ID, DieTicketTest::resume);
+            registry.register(RACE, DieTicketTest::compete);
+        });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        var data = new TestData<>(event.registerEnvironment(ID),
-                Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), 120, 0, true);
-        event.registerTest(ID, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, ID), data));
+        for (var id : List.of(ID, RACE)) {
+            var data = new TestData<>(event.registerEnvironment(id),
+                    Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), 260, 0, true);
+            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
+        }
     }
 
     private static void reload(GameTestHelper test, BlockPos pos, boolean old, boolean wrongTicket) {
@@ -54,6 +70,67 @@ public final class DieTicketTest {
         level.removeBlockEntity(at);
         level.setBlockEntity(restored);
         level.scheduleTick(at, DIE_DRUM.get(), 1);
+    }
+
+    /// One plate disappears after quotation but before the pick. Leave
+    /// that kit unpaid, send the other row once, then refill the first.
+    private static void compete(GameTestHelper t) {
+        var level = t.getLevel();
+        var bed = new BlockPos(5, 2, 5);
+        var jig = bed.east();
+        var head = jig.north();
+        var power = bed.west(2).below();
+        t.setBlock(bed, LOCATOR_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(jig, JIG_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(bed.above(), AssemblyGantryBlock.fit(level, t.absolutePos(bed.above())));
+        for (var pos : List.of(bed, jig)) {
+            var block = t.getBlockState(pos);
+            var at = t.absolutePos(pos);
+            var routing = MachinePorts.resolve(level, at, block).with(FEED, WEST).with(PRODUCT, EAST).with(POWER, DOWN);
+            routing.write(level, at, block);
+            t.assertTrue(routing.holds(level, at, block), "Ports face supplies, cable and warehouse");
+        }
+        t.setBlock(head, DIE_DRUM.get().defaultBlockState().setValue(DieDrumBlock.FACING, SOUTH));
+        t.setBlock(bed.west(), Blocks.BARREL);
+        t.setBlock(jig.east(), Blocks.BARREL);
+        var store = t.getBlockEntity(bed.west(), BarrelBlockEntity.class);
+        var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
+        store.setItem(0, new ItemStack(IRON_PLATE.get()));
+        store.setItem(1, new ItemStack(Items.COPPER_INGOT, 3));
+        store.setItem(2, new ItemStack(Items.OAK_PLANKS, 3));
+        store.setItem(3, new ItemStack(SHAFT_ITEM.get(), 2));
+        var drum = t.getBlockEntity(head, DieDrumEntity.class);
+        var table = t.getBlockEntity(jig, JigTableEntity.class);
+        var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "stock-user"));
+        var cable = POWER_CABLE_ITEM.get();
+        var belt = BELT_ITEM.get();
+        var bill = new KitDocketItem.Bill(List.of(new KitOrder(cable, 8), new KitOrder(belt, 6)));
+        drum.restock(level, actor, bill);
+        t.assertTrue(drum.restocking(), "Mounted the stock roll");
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(table.product() == cable && drum.controls(table),
+                "Cable order is signed before the next withdrawal")).thenExecute(() -> {
+            t.assertTrue(store.removeItem(0, 1).is(IRON_PLATE.get()), "A second workshop took the plate");
+        }).thenWaitUntil(() -> t.assertTrue(table.phase() == JigTableEntity.Phase.DEFERRED,
+                "Pass an empty, unpowered fixture back to the drum")).thenExecute(() -> {
+            t.assertTrue(table.signal() == 0 && table.dialFilled() == 0 && drum.controls(table),
+                    "No completion or manufactured inventory on defer");
+            t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState()
+                    .setValue(PowerAccumulatorBlock.FACING, EAST).setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
+            for (var p : List.of(bed.west().below(), bed.below(), jig.below()))
+                t.setBlock(p, PowerCableBlock.connections(level, t.absolutePos(p), POWER_CABLE.get().defaultBlockState(), Set.of()));
+        }).thenWaitUntil(() -> t.assertTrue(out.countItem(belt) == 6 && drum.phase() == DieDrumEntity.Phase.DRY,
+                "Skip an unavailable row while keeping it on the roll")).thenExecute(() -> {
+            t.assertTrue(store.countItem(Items.COPPER_INGOT) == 2 && out.countItem(cable) == 0,
+                    "Unfilled row did not spend copper");
+            store.setItem(0, new ItemStack(IRON_PLATE.get()));
+        }).thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.READY, "Both floors covered"))
+                .thenExecute(() -> {
+                    int remaining = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));
+                    t.assertTrue(out.countItem(cable) == 8 && out.countItem(belt) == 6 && store.isEmpty(),
+                            "One batch of each product");
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - remaining,
+                            2 * JigTableEntity.WORK_J, "No power charged on a failed pick");
+                }).thenSucceed();
     }
 
     private static void resume(GameTestHelper t) {

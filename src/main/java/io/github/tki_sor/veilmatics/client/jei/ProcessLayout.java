@@ -53,9 +53,11 @@ enum ProcessLayout {
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
+    RECIRCULATION(RefluxPlate::background, RefluxPlate::slots, RefluxPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
@@ -146,6 +148,7 @@ enum ProcessLayout {
             case ASSEMBLY -> ASSEMBLER;
             case PRESS -> STAMP;
             case ALLOYING -> HEARTH;
+            case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;
             case WASHING -> SLUICE;
             case PUMPING -> PUMP;
@@ -157,6 +160,7 @@ enum ProcessLayout {
             case CRYSTALLIZING -> CRYSTAL;
             case FORESTRY -> GROVE;
             case PLATING -> COATING;
+            case REFLUX -> RECIRCULATION;
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;

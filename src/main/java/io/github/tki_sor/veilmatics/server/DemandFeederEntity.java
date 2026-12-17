@@ -22,25 +22,28 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /// The toothed belt drives one pawl; the pawl withdraws only when the
 /// belt can take that exact piece. No virtual pipe, cargo cache or remote
 /// inventory edits. A changed route is retraced at the next open tooth.
 public final class DemandFeederEntity extends BlockEntity {
     public static final int REACH = 16;
-    public enum Phase { LINE, IDLE, HOLD, RACK, STRAY, SHORT, SENT, READY, BUSY, CLOSED, SWING, BRAKE, DRIVE }
+    public enum Phase { LINE, IDLE, HOLD, RACK, STRAY, SHORT, SENT, READY, BUSY, CLOSED, SWING, BRAKE, DRIVE, DOCK }
 
     @FunctionalInterface
     interface Order {
         Pull request(ServerLevel level, List<ItemStack> traffic, int depth, Container stock, int cursor);
     }
 
-    record Pull(Phase phase, int slot, Item sample, int pocket) {
+    // A quotation lives only for the current server operation. The bench
+    // is never retained across ticks, even during a stock arm's sweep.
+    record Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient) {
         static final Pull IDLE = stopped(Phase.IDLE), STRAY = stopped(Phase.STRAY), READY = stopped(Phase.READY);
 
-        static Pull stopped(Phase kind) { return new Pull(kind, -1, Items.AIR, -1); }
-        static Pull pick(int slot, Item part, int pocket) { return new Pull(Phase.SENT, slot, part, pocket); }
-        static Pull shortage(Item part, int pocket) { return new Pull(Phase.SHORT, -1, part, pocket); }
+        static Pull stopped(Phase kind) { return new Pull(kind, -1, Items.AIR, -1, null); }
+        static Pull pick(int slot, Item part, int pocket) { return new Pull(Phase.SENT, slot, part, pocket, null); }
+        static Pull shortage(Item part, int pocket) { return new Pull(Phase.SHORT, -1, part, pocket, null); }
     }
 
     private static final String KEY = "status.veilmatics.demand_feeder.";
@@ -127,7 +130,7 @@ public final class DemandFeederEntity extends BlockEntity {
             case SENT -> travel;
             case BUSY, SWING -> 2;
             case READY -> 4;
-            case SHORT, STRAY, CLOSED, BRAKE, DRIVE -> 10;
+            case SHORT, STRAY, CLOSED, BRAKE, DRIVE, DOCK -> 10;
             default -> 20;
         });
     }
@@ -147,11 +150,12 @@ public final class DemandFeederEntity extends BlockEntity {
             if (!jig.accepts(server, line.flow().getOpposite())) return Pull.stopped(Phase.LINE);
             return dispense(server, first, nose, jig::request, traffic);
         }
-        if (line.endpoint() instanceof SampleIntake lab) {
+        if (line.suppliesSamples()) {
             supplyingLab = true;
             var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
-                    samples(world, lab, trail, traffic, depth, stock, start), traffic);
-            if (request.phase() == Phase.SENT) first.sampleSent(server, lab);
+                    samples(world, line, trail, depth, stock, start), traffic);
+            if (request.phase() == Phase.SENT && request.recipient() != null)
+                first.sampleSent(server, request.recipient());
             return request;
         }
         return Pull.stopped(line == SupplyLine.CLOSED ? Phase.CLOSED : Phase.LINE);
@@ -160,44 +164,57 @@ public final class DemandFeederEntity extends BlockEntity {
     /// The analyzer asks for individual samples rather than grid positions.
     /// Count only the real pieces still moving on this feeder's belt. Requote
     /// the entire route when a rotary arm returns with a sample in its jaws.
-    private static Pull samples(ServerLevel server, SampleIntake lab, List<ItemStack> trail,
-                                List<TransportBlockEntity> carriers, int depth, Container stock, int cursor) {
-        if (server.hasNeighborSignal(lab.getBlockPos())) return Pull.IDLE;
-        int open = lab.room(server);
-        if (open == 0) return Pull.READY;
+    private static Pull samples(ServerLevel server, SupplyLine line, List<ItemStack> trail,
+                                int depth, Container stock, int cursor) {
+        var direct = line.endpoint() instanceof SampleIntake target ? target : null;
+        if (direct != null && server.hasNeighborSignal(direct.getBlockPos())) return Pull.IDLE;
+        if (direct != null && direct.room(server) == 0) return Pull.READY;
         var ledger = ResearchLedger.get(server);
         if (ledger.request() == null) return Pull.IDLE;
         for (int i = 0; i < trail.size(); i++) {
             var held = trail.get(i);
             // Switching topics does not turn an ordered sample into a jam.
             // Unrelated parts on a shared line must still stop withdrawals.
-            if (held.getCount() != 1 || !held.isComponentsPatchEmpty()
-                    || lab.deficit(server, held.getItem()) == 0 && !carriers.get(i).sampleFor(server, lab))
+            if (held.getCount() != 1 || !held.isComponentsPatchEmpty()) return Pull.STRAY;
+            var carrier = line.traffic().get(i);
+            if (direct == null) {
+                if (carrier.sampleTarget(server) == null) return Pull.STRAY;
+            } else if (direct.deficit(server, held.getItem()) == 0 && !carrier.sampleFor(server, direct))
                 return Pull.STRAY;
         }
-        if (trail.size() >= Math.min(open, depth)) return Pull.READY;
+        if (trail.size() >= depth) return Pull.READY;
 
-        Item missing = Items.AIR;
+        Item missing = Items.AIR, waiting = Items.AIR;
         int best = Integer.MAX_VALUE, selected = -1;
+        SampleIntake recipient = null;
         for (var part : ledger.requirements()) {
+            if (ledger.dispatch.covered(part, ledger.requested(part))) continue;
+            var lab = direct == null ? line.recipient(server, part) : direct;
+            if (lab == null) {
+                if (waiting == Items.AIR) waiting = part;
+                continue;
+            }
+            if (server.hasNeighborSignal(lab.getBlockPos()) || lab.room(server) <= trail.size()) continue;
             int due = lab.deficit(server, part);
             if (due == 0) continue;
             for (var held : trail) if (held.is(part)) due--;
             // The local belt and the factory-wide dispatch total overlap:
             // enforce both limits independently, never subtract items twice.
-            if (due <= 0 || ledger.dispatch.covered(part, ledger.requested(part))) continue;
+            if (due <= 0) continue;
             if (missing == Items.AIR) missing = part;
             for (int i = 0; i < best && i < stock.getContainerSize(); i++) {
                 int slot = (cursor + i) % stock.getContainerSize();
                 if (PickerRoute.matches(stock.getItem(slot), part)) {
                     best = i;
                     selected = slot;
+                    recipient = lab;
                     break;
                 }
             }
         }
-        if (selected >= 0) return Pull.pick(selected, stock.getItem(selected).getItem(), -1);
-        return missing == Items.AIR ? Pull.READY : Pull.shortage(missing, -1);
+        if (selected >= 0) return new Pull(Phase.SENT, selected, stock.getItem(selected).getItem(), -1, recipient);
+        if (missing != Items.AIR) return Pull.shortage(missing, -1);
+        return waiting == Items.AIR ? Pull.READY : new Pull(Phase.DOCK, -1, waiting, -1, null);
     }
 
     private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, Order order,

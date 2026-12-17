@@ -102,6 +102,9 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
         if (menu.machine() == PortStencil.HOIST)
             return List.of(new HoistSnapshot(menu.programCode()));
+        if (menu.machine() == PortStencil.KILN)
+            return List.of(new KilnSnapshot(menu.kilnSockets(), menu.kilnRecoveryOnly()
+                    || io.github.tki_sor.veilmatics.simulation.KilnCycle.recovered(menu.programCode())));
         if (menu.machine() == PortStencil.BLAST)
             return List.of(new BlastSnapshot(menu.programCode()));
         if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
@@ -211,6 +214,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             boolean copper = HydroHoistBlock.source(sample) == HydroHoistBlock.COPPER;
             MachineBook.open(Machine.MINING.recipeId(copper ? "hoist_copper" : "hoist_iron"), page -> {
                 if (page instanceof HoistPlate rig) rig.inspect(sample);
+            });
+        }
+    }
+
+    private record KilnSnapshot(int sockets, boolean reclaimed) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.CARBONIZATION.recipeId(reclaimed ? "heat" : "fuel"), page -> {
+                if (page instanceof KilnPlate kiln) kiln.inspect(1 + Integer.bitCount(sockets));
             });
         }
     }
@@ -335,6 +346,9 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                 };
                 if (billet != null && MachineBook.open(machine.recipeId(billet),
                         page -> page.selectUpgrade((program & 16) != 0))) return;
+            } else if (machine == Machine.REFLUX) {
+                int stages = Math.max(1, menu.programCode() & 15);
+                if (MachineBook.open(machine.recipeId(RefluxPlate.name(stages)))) return;
             } else if (machine == Machine.CRYSTALLIZING) {
                 int beds = io.github.tki_sor.veilmatics.server.CrystalBedBlock.count(menu.programCode());
                 boolean sealed = (menu.programCode() & 3) != 0;
