@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -385,7 +386,7 @@ public final class StackerEntity extends BlockEntity {
         var status = switch (phase) {
             case PAUSED -> Component.translatable(KEY + "paused");
             case NO_RACK -> Component.translatable(KEY + "missing");
-            case UNPOWERED -> Component.translatable(KEY + "unpowered", credit, STEP_J);
+            case UNPOWERED -> Component.translatable(KEY + "unpowered", EngineeringUnits.energy(credit, STEP_J));
             case MOVING -> Component.translatable(KEY + (job == Operation.STORE ? "storing"
                     : job == Operation.FETCH ? "fetching" : "lowering"), floor);
             case EMPTY -> Component.translatable(KEY + "empty");

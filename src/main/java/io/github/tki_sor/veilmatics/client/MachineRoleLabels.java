@@ -143,7 +143,8 @@ public final class MachineRoleLabels {
             if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
             if (role == Role.REAGENT) return Component.translatable("block.minecraft.calcite");
             if (role == Role.PRODUCT && program != 0) return Component.translatable(
-                    (program & io.github.tki_sor.veilmatics.simulation.GlassRun.SHEET) != 0
+                    io.github.tki_sor.veilmatics.simulation.GlassRun.tubes(program) ? "block.veilmatics.fluid_pipe"
+                    : (program & io.github.tki_sor.veilmatics.simulation.GlassRun.SHEET) != 0
                         ? "item.veilmatics.silica_plate" : "block.minecraft.glass");
         }
         if (machine == PortStencil.SAWMILL) {

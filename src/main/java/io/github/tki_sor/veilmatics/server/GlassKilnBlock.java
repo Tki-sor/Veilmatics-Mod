@@ -65,19 +65,35 @@ public final class GlassKilnBlock extends MineralMillBlock {
     }
 
     @Override void delivered(ServerLevel level, int program) {
-        if ((program & GlassRun.SHEET) != 0) PlantMilestone.SILICA.earn(level);
+        if ((program & GlassRun.SHEET) != 0 && !GlassRun.tubes(program)) PlantMilestone.SILICA.earn(level);
     }
 
-    private @Nullable Role reserve(Batch batch, BlockPos pos, MachinePorts ports, GlassTrain train) {
+    private static Item product(GlassTrain train) {
+        return train.copper() == null ? ContentRegistry.SILICA_PLATE.get() : ContentRegistry.FLUID_PIPE_ITEM.get();
+    }
+
+    private static int yieldCount(GlassTrain train) {
+        return train.copper() == null ? GlassRun.PLATES : GlassRun.PIPES;
+    }
+
+    private enum Shortage {
+        SAND(FEED), FLUX(REAGENT), COPPER(null), OUTPUT(PRODUCT);
+        final @Nullable Role port;
+        Shortage(@Nullable Role port) { this.port = port; }
+    }
+
+    private @Nullable Shortage reserve(Batch batch, BlockPos pos, MachinePorts ports, GlassTrain train) {
         var level = batch.level();
         var feed = pos.relative(ports.side(FEED));
         var sand = WorkshopHatch.input(level, pos, FEED, feed);
         if (sand == null || !ComparatorOutput.canNotify(level, feed)
-                || !batch.reserve(sand, Items.SAND, -GlassRun.SAND)) return FEED;
-        if (!reserveReagent(batch, pos, ports)) return REAGENT;
+                || !batch.reserve(sand, Items.SAND, -GlassRun.SAND)) return Shortage.SAND;
+        if (!reserveReagent(batch, pos, ports)) return Shortage.FLUX;
+        var copper = train.copper();
+        if (copper != null && (!ComparatorOutput.canNotify(level, copper)
+                || !batch.reserve(copper, ContentRegistry.COPPER_STRIP.get(), -GlassRun.BANDS))) return Shortage.COPPER;
         if (!ComparatorOutput.canNotify(level, train.target())
-                || !batch.publish(train.end(), PRODUCT, train.target(), ContentRegistry.SILICA_PLATE.get(),
-                GlassRun.PLATES)) return PRODUCT;
+                || !batch.publish(train.end(), PRODUCT, train.target(), product(train), yieldCount(train))) return Shortage.OUTPUT;
         return null;
     }
 
@@ -101,7 +117,9 @@ public final class GlassKilnBlock extends MineralMillBlock {
         }
         var fault = reserve(new Batch(level), pos, ports, train);
         if (fault != null) {
-            report(level, pos, ports, fault == PRODUCT ? JAMMED : NO_STOCK, program, progress(tank), fault);
+            report(level, pos, ports, fault == Shortage.OUTPUT ? JAMMED : NO_STOCK,
+                    fault == Shortage.COPPER ? program | GlassTrain.Problem.BANDS.ordinal() << 25 : program,
+                    progress(tank), fault.port);
             return;
         }
         if (tank.waterMb() < train.water()) {
@@ -112,10 +130,10 @@ public final class GlassKilnBlock extends MineralMillBlock {
         int before = tank.joules();
         var stage = GridWork.advance(level, pos, state, GlassRun.WORK_J, GlassRun.CYCLE);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
-        var plate = ContentRegistry.SILICA_PLATE.get();
+        var output = product(train);
         if (stage != GridWork.READY) {
             boolean running = tank.joules() > before;
-            if (running) WorkshopMeter.observe(tank, level.getGameTime(), plate, 0, true);
+            if (running) WorkshopMeter.observe(tank, level.getGameTime(), output, 0, true);
             report(level, pos, ports, running ? RUNNING : UNPOWERED, program,
                     running ? strokeMark(before, progress(tank)) : progress(tank), running ? null : POWER);
             return;
@@ -136,7 +154,7 @@ public final class GlassKilnBlock extends MineralMillBlock {
         RefluxStillBlock.collect(level, pos, train.water());
         delivered(level, program);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
-        WorkshopMeter.observe(tank, level.getGameTime(), plate, GlassRun.PLATES, true);
+        WorkshopMeter.observe(tank, level.getGameTime(), output, yieldCount(train), true);
         report(level, pos, ports, RUNNING, program | PAID, strokeMark(before, 100), null);
     }
 
@@ -169,7 +187,9 @@ public final class GlassKilnBlock extends MineralMillBlock {
         var tank = ProcessBuffer.get(level, pos, false);
         int percent = tank == null ? 0 : progress(tank);
         if (count == 0) return Component.translatable("status.veilmatics.glass_kiln.mold", percent);
-        return Component.translatable("status.veilmatics.glass_kiln.cast",
+        if (train.copper() != null && tank != null && tank.mode() == NO_STOCK && tank.recipe() >>> 25 == GlassTrain.Problem.BANDS.ordinal())
+            return Component.translatable("status.veilmatics.glass_kiln.bands");
+        return Component.translatable(train.copper() == null ? "status.veilmatics.glass_kiln.cast" : "status.veilmatics.glass_kiln.tubes",
                 count, EngineeringUnits.volume(train.water()), percent);
     }
 }

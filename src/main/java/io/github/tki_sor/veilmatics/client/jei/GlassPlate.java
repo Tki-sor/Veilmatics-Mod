@@ -21,30 +21,41 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 
-/// Five distinct bills. Longer fourth-stage extensions deliberately don't
-/// duplicate the same coolant dose in the result list.
+/// Beyond the fourth roller the cooling dose is unchanged.
 final class GlassPlate extends ProcessPlate {
     private final int rollers;
+    private final boolean tubing;
     private final Component waterLabel;
     private static final Component CHARGE = text("glassworks.charge");
     private static final Component MOLD_HELP = text("glassworks.cast");
     private static final Component ROLLER_HELP = text("glassworks.line");
 
+    private static final Component BANDS_HELP = text("glassworks.band_head");
+
     static List<MachineRecipe> cards() {
-        return List.of(page(0), page(1), page(2), page(3), page(4));
+        var pages = new java.util.ArrayList<MachineRecipe>();
+        pages.add(page(0, false));
+        for (int rollers = 1; rollers <= 4; rollers++) {
+            pages.add(page(rollers, false));
+            pages.add(page(rollers, true));
+        }
+        return List.copyOf(pages);
     }
 
-    private static MachineRecipe page(int n) {
+    private static MachineRecipe page(int n, boolean tube) {
         boolean rolling = n > 0;
-        return MachineRecipes.card(Machine.GLASSWORKS, rolling ? "roll_" + n : "mold",
-                rolling ? "glassworks.sheet" : "glassworks.block",
-                List.of(stack(Port.REAR, Items.SAND, SAND), stack(Port.RIGHT, Items.CALCITE, 1)),
-                rolling ? List.of(stack(Port.FRONT, ContentRegistry.ANNEALING_ROLL_ITEM.get(), n)) : List.of(),
-                List.of(stack(Port.FRONT, rolling ? ContentRegistry.SILICA_PLATE.get() : Items.GLASS,
-                        rolling ? PLATES : BLOCKS)),
+        var sand = stack(Port.REAR, Items.SAND, SAND);
+        var flux = stack(Port.RIGHT, Items.CALCITE, 1);
+        var roll = stack(Port.FRONT, ContentRegistry.ANNEALING_ROLL_ITEM.get(), Math.max(1, n));
+        return MachineRecipes.card(Machine.GLASSWORKS, tube ? "tube_" + n : rolling ? "roll_" + n : "mold",
+                tube ? "glassworks.tubes" : rolling ? "glassworks.sheet" : "glassworks.block",
+                tube ? List.of(sand, flux, stack(Port.LEFT, ContentRegistry.COPPER_STRIP.get(), BANDS)) : List.of(sand, flux),
+                tube ? List.of(roll, stack(Port.LEFT, ContentRegistry.WINDING_HEAD_ITEM.get(), 1)) : rolling ? List.of(roll) : List.of(),
+                List.of(stack(Port.FRONT, tube ? ContentRegistry.FLUID_PIPE_ITEM.get() : rolling ? ContentRegistry.SILICA_PLATE.get() : Items.GLASS,
+                        tube ? PIPES : rolling ? PLATES : BLOCKS)),
                 new ProcessStats(ProcessStats.Power.GRID_IN, WORK_J, CYCLE, 0),
                 rolling ? List.of(MachineRecipes.waterInput(water(n))) : List.of(),
-                CHARGE, rolling ? ROLLER_HELP : MOLD_HELP);
+                CHARGE, tube ? BANDS_HELP : rolling ? ROLLER_HELP : MOLD_HELP);
     }
 
     private static int inlet(boolean rolling) { return rolling ? 41 : 26; }
@@ -53,9 +64,13 @@ final class GlassPlate extends ProcessPlate {
         boolean rolling = !r.kept().isEmpty();
         int x = inlet(rolling);
         ProcessIndicators.stack(b, RecipeIngredientRole.INPUT, r.inputs().getFirst(), x, 33);
-        ProcessIndicators.stack(b, RecipeIngredientRole.INPUT, r.inputs().getLast(), x, 73, CHARGE);
+        ProcessIndicators.stack(b, RecipeIngredientRole.INPUT, r.inputs().get(1), x, 73, CHARGE);
         ProcessIndicators.stack(b, RecipeIngredientRole.OUTPUT, r.outputs().getFirst(), 175, 52,
-                rolling ? ROLLER_HELP : MOLD_HELP);
+                r.inputs().size() == 3 ? BANDS_HELP : rolling ? ROLLER_HELP : MOLD_HELP);
+        if (r.inputs().size() == 3) {
+            ProcessIndicators.stack(b, RecipeIngredientRole.INPUT, r.inputs().get(2), 145, 77, BANDS_HELP);
+            ProcessIndicators.retained(b, r.kept().get(1), 145, 28, BANDS_HELP);
+        }
         if (!rolling) return;
         ProcessIndicators.retained(b, r.kept().getFirst(), 109, 76, ROLLER_HELP);
         ProcessLayout.liquid(b, r.liquids().getFirst(), bucket, "glassworks.inlet", 10, 31, 14, 54)
@@ -65,6 +80,7 @@ final class GlassPlate extends ProcessPlate {
     GlassPlate(MachineRecipe recipe) {
         super(recipe, null, new Track(67, 110, 122));
         rollers = recipe.kept().isEmpty() ? 0 : recipe.kept().getFirst().count();
+        tubing = recipe.inputs().size() == 3;
         waterLabel = Component.literal(EngineeringUnits.volume(water(rollers)));
     }
 
@@ -86,6 +102,10 @@ final class GlassPlate extends ProcessPlate {
             for (int y = 31; y <= 85; y += 9) g.fill(24, y, y == 58 ? 32 : 28, y+1, y == 58 ? WATER : SILVER);
             CrusherGauge.socket(g, 109, 76, WATER);
         }
+        if (r.inputs().size() == 3) {
+            CrusherGauge.socket(g, 145, 28, GOLD);
+            CrusherGauge.socket(g, 145, 77, GOLD);
+        }
         g.fill(138, 57, 174, 64, INK);
         CrusherGauge.socket(g, x, 33, SILVER);
         CrusherGauge.socket(g, x, 73, GOLD);
@@ -96,6 +116,7 @@ final class GlassPlate extends ProcessPlate {
         float t = frame.phase();
         int left = 76;
         DrawLedge.draw(g, left, 44, rollers, t, true, t * CYCLE);
+        if (tubing) DrawLedge.band(g, left, 44, t);
         int start = left + 65, edge = start + Math.round((167 - start) * t);
         if (edge > start) g.fill(start, 59, edge, 62, MINT);
         for (int i = 0; i < 5; i++) g.fill(168-i, 59-i, 170-i, 62+i, t >= .92f ? MINT : SILVER);
@@ -105,17 +126,17 @@ final class GlassPlate extends ProcessPlate {
             g.fill(drop,95,drop+3,97,WATER);
         }
         ProcessIndicators.electric(g, left + 2, 28, 57, rates().power(), false);
-        ProcessArt.text(g, rates().duration(), 171, 81, 48, SILVER);
+        ProcessArt.text(g, rates().duration(), tubing ? 183 : 171, 81, tubing ? 34 : 48, SILVER);
         ProcessIndicators.rail(g, 67, 110, 122, t, MINT);
     }
 
     @Override Component stage(double p) {
         return text(p < .28 ? "glassworks.melt" : rollers == 0 ? "glassworks.block"
-                : p < .77 ? "glassworks.draw" : "glassworks.cut");
+                : p < .77 ? "glassworks.draw" : tubing ? "glassworks.band" : "glassworks.cut");
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
-        if (inside(x, y, 73, 37, 74, 34)) tip.add(rollers > 0 ? ROLLER_HELP : MOLD_HELP);
+        if (inside(x, y, 73, 37, 74, 34)) tip.add(tubing ? BANDS_HELP : rollers > 0 ? ROLLER_HELP : MOLD_HELP);
         else if (rollers > 0 && inside(x, y, 8, 91, 105, 9)) tip.add(text("glassworks.spray"));
     }
 }

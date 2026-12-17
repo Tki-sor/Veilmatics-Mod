@@ -429,6 +429,8 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         var orientation = ExperimentalRedstoneUtils.initialOrientation(level, back, null);
         level.neighborChanged(output, this, orientation);
         if (level.isAreaLoaded(output, 1)) level.updateNeighborsAtExceptFromFacing(output, this, front, orientation);
+        var loom = Conduits.get(level, output);
+        if (loom != null && loom.hasSignal()) SignalLanes.settle(level);
     }
 
     static BlockState blueprint(BlockState live) {

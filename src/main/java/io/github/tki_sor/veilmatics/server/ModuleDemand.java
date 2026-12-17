@@ -55,8 +55,9 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
                     net.minecraft.world.item.Items.OAK_LOG, 1, Coppice.cycle(beds));
         }
         if (block instanceof GlassKilnBlock)
-            return note.number(0) == 0
-                    ? batch(GlassRun.WATTS, net.minecraft.world.item.Items.GLASS, GlassRun.BLOCKS, GlassRun.CYCLE)
+            return note.number(1) == 1
+                    ? batch(GlassRun.WATTS, ContentRegistry.FLUID_PIPE_ITEM.get(), GlassRun.PIPES, GlassRun.CYCLE)
+                    : note.number(0) == 0 ? batch(GlassRun.WATTS, net.minecraft.world.item.Items.GLASS, GlassRun.BLOCKS, GlassRun.CYCLE)
                     : batch(GlassRun.WATTS, ContentRegistry.SILICA_PLATE.get(), GlassRun.PLATES, GlassRun.CYCLE);
         if (block instanceof TimberMillBlock saw) {
             // The wood species is determined by the delivered billet, not by the blueprint.

@@ -37,7 +37,7 @@ public final class HydraulicLoomTests {
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
             BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups"),
-            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral");
+            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral"), GLASS = id("wet_tube_draw");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -55,15 +55,67 @@ public final class HydraulicLoomTests {
             r.register(RETURN, HydraulicLoomTests::flash);
             r.register(QUAY, HydraulicLoomTests::quay);
             r.register(HEAD, HydraulicLoomTests::lateral);
+            r.register(GLASS, HydraulicLoomTests::tubeDraw);
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD, GLASS))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
+    }
+
+    private static void tubeDraw(GameTestHelper t) {
+        var l = t.getLevel();
+        var kiln = new BlockPos(3, 2, 4);
+        var p = t.absolutePos(kiln);
+        var west = kiln.west();
+        var feeder = bin(t, kiln.south());
+        var flux = bin(t, kiln.east());
+        var roller = kiln.north().east();
+        var copper = bin(t, roller.above(2));
+        var outlet = bin(t, roller.east());
+        feeder.setItem(0, new ItemStack(Items.SAND, 8));
+        flux.setItem(0, new ItemStack(Items.CALCITE, 2));
+        t.setBlock(kiln, GLASS_KILN.get());
+        var route = ANNEALING_ROLL.get().defaultBlockState().setValue(AnnealingRollBlock.FACING, EAST);
+        t.setBlock(kiln.north(), route);
+        t.setBlock(roller, route);
+        t.setBlock(roller.above(), WINDING_HEAD.get().defaultBlockState().setValue(WindingHeadBlock.FACING, DOWN));
+        var state = l.getBlockState(p);
+        t.assertTrue(MachinePorts.resolve(l, p, state).with(MachinePorts.Role.POWER, WEST).with(WATER, WEST).write(l, p, state),
+                "set common water and power inlet");
+        var part = new LoomPart(4, Kind.WATER, 8, 8, 8, E|W, 0, 63, 63, true);
+        fit(t, west, part, lane(5, Kind.CABLE, 3));
+        t.assertTrue(fill(new PipeTap(l, p.west(), null, 4), false, 1500, true) == 1500, "load two quenches");
+        var cell = kiln.west(2);
+        t.setBlock(cell, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST));
+        var source = t.absolutePos(cell);
+        t.assertTrue(EnergyBuffer.storeJ(l, source, l.getBlockState(source), 24000), "one charge in a real cell");
+        t.runAtTickTime(22, () -> {
+            t.assertTrue(feeder.countItem(Items.SAND) == 8 && flux.countItem(Items.CALCITE) == 2
+                    && EnergyBuffer.storedJ(l, source, l.getBlockState(source)) == 24000
+                    && ProcessBuffer.water(l, p) == 1500, "missing bands spend nothing");
+            copper.setItem(0, new ItemStack(COPPER_STRIP.get(), 4));
+        });
+        t.runAtTickTime(170, () -> {
+            t.assertTrue(outlet.countItem(FLUID_PIPE_ITEM.get()) == 32
+                    && outlet.countItem(SILICA_PLATE.get()) == 0 && copper.isEmpty()
+                    && feeder.countItem(Items.SAND) == 4 && flux.countItem(Items.CALCITE) == 1
+                    && ProcessBuffer.water(l, p) == 750
+                    && EnergyBuffer.storedJ(l, source, l.getBlockState(source)) == 0,
+                    "a bent two-roller line draws 32 pipes from 4 sand, 1 calcite, 4 strips, 750 mB and 24 kJ");
+            t.setBlock(roller.above(), Blocks.AIR);
+            t.assertTrue(EnergyBuffer.storeJ(l, p, state, 24000), "preheat second melt");
+        });
+        t.runAtTickTime(200, () -> {
+            t.assertTrue(outlet.countItem(FLUID_PIPE_ITEM.get()) == 32 && outlet.countItem(SILICA_PLATE.get()) == 8
+                    && ProcessBuffer.water(l, p) == 0 && feeder.isEmpty() && flux.isEmpty(),
+                    "removing one head changes the next pour back to substrates without producing extra pipes");
+            t.succeed();
+        });
     }
 
     private static LoomPart lane(int id, Kind kind, int y) {

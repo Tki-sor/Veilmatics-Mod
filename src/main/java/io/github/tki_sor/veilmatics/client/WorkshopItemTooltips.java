@@ -286,7 +286,7 @@ public final class WorkshopItemTooltips {
                 about(CHARCOAL_KILN_ITEM, "rate", "fuel", "hold"),
                 about(KILN_CHAMBER_ITEM, "mount"),
                 about(BLAST_STOVE_ITEM, "shape", "rich", "steel"),
-                about(INDUCTION_COIL_ITEM, "fit", "load", "carbon"),
+                about(INDUCTION_COIL_ITEM, "fit", "load", "carbon", "control"),
                 about(WIRE_MILL_ITEM, "drive", "wind"),
                 about(WINDING_HEAD_ITEM, "attach", "power"),
                 about(CONTINUOUS_CASTER_ITEM, "cast", "hot"),

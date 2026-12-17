@@ -56,6 +56,10 @@ public final class WindingHeadBlock extends Block implements PowerProbeItem.Loca
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
     }
 
+    static boolean pointsAt(BlockState state, Direction toward) {
+        return state.getBlock() instanceof WindingHeadBlock && state.getValue(FACING) == toward;
+    }
+
     static int sockets(Level level, BlockPos center) {
         int mask = 0;
         for (var side : FACES) {
@@ -84,7 +88,12 @@ public final class WindingHeadBlock extends Block implements PowerProbeItem.Loca
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var base = attached(level, pos, state);
-        if (base == null) return Component.translatable(WireMillBlock.KEY + "detached");
+        if (base == null) {
+            var roll = PowerCableBlock.loaded(level, pos.relative(state.getValue(FACING)));
+            if (roll != null && roll.getBlock() instanceof AnnealingRollBlock)
+                return Component.translatable("status.veilmatics.glass_kiln.spindle");
+            return Component.translatable(WireMillBlock.KEY + "detached");
+        }
         var unit = ProcessBuffer.get(level, base, false);
         int bit = 1 << state.getValue(FACING).getOpposite().ordinal();
         boolean active = unit != null && unit.mode() == ProcessBuffer.RUNNING && (WireRun.active(unit.recipe()) & bit) != 0;

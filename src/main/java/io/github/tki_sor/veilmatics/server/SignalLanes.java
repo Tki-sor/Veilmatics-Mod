@@ -29,6 +29,9 @@ public final class SignalLanes {
     private static final class Work {
         final ArrayDeque<BlockPos> cells = new ArrayDeque<>();
         final HashSet<BlockPos> queued = new HashSet<>();
+        long tick = Long.MIN_VALUE;
+        int remaining;
+        boolean updating;
         void add(BlockPos pos) {
             var key = pos.immutable();
             if (queued.add(key)) cells.addLast(key);
@@ -38,7 +41,7 @@ public final class SignalLanes {
     static boolean receiver(BlockState state) {
         var block = state.getBlock();
         return block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
-                || block instanceof AlloyFurnaceBlock || PowerDisconnectBlock.automatic(state)
+                || block instanceof AlloyFurnaceBlock || block instanceof BlastStoveBlock.Jacket || PowerDisconnectBlock.automatic(state)
                 || block instanceof EqualizingValveBlock || block instanceof MakeupValveBlock
                 || block instanceof MeteredFeederBlock || block instanceof DemandFeederBlock
                 || block instanceof LandingHeadBlock || state.is(ContentRegistry.CHUTE.get());
@@ -57,6 +60,7 @@ public final class SignalLanes {
     static int contact(List<LoomPart> parts, LoomPart p, Direction face, BlockState other) {
         if (LoomLinks.entry(parts, LoomPart.Kind.SIGNAL, face) != p.id()) return 0;
         if (p.accepts(face) && source(other, face)) return 2;
+        if (other.getBlock() instanceof BlastStoveBlock.Jacket && other.getValue(BlastStoveBlock.FACING) != face.getOpposite()) return 0;
         return p.sends(face) && receiver(other) ? 1 : 0;
     }
 
@@ -79,8 +83,23 @@ public final class SignalLanes {
 
     static void settle(ServerLevel level) {
         var work = PENDING.get(level);
-        if (work == null) return;
-        for (int i=0; i<4096 && !work.cells.isEmpty(); i++) {
+        if (work == null || work.updating || work.cells.isEmpty()) return;
+        long now = level.getGameTime();
+        if (work.tick != now) {
+            work.tick = now;
+            work.remaining = 4096;
+        }
+        work.updating = true;
+        try {
+            propagate(level, work);
+        } finally {
+            work.updating = false;
+        }
+    }
+
+    private static void propagate(ServerLevel level, Work work) {
+        while (work.remaining > 0 && !work.cells.isEmpty()) {
+            work.remaining--;
             var at = work.cells.removeFirst();
             work.queued.remove(at);
             var live = Conduits.get(level,at);
@@ -129,7 +148,7 @@ public final class SignalLanes {
                 else if (receiver(peer)) level.neighborChanged(near,state.getBlock(),null);
             }
         }
-        if (work.cells.isEmpty()) PENDING.remove(level);
+
     }
 
     static boolean held(Level level, BlockPos pos) {

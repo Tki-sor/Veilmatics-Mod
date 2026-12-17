@@ -10,6 +10,18 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class DrawLedge {
     private DrawLedge() {}
 
+    public static void band(GuiGraphicsExtractor g, int x, int y, float phase) {
+        int die = x + 54;
+        g.fill(die, y + 8, die + 6, y + 20, INK);
+        g.fill(die + 1, y + 9, die + 5, y + 13, GOLD);
+        if (phase < .65f) return;
+        int length = Math.min(12, (int)((phase - .65f) * 40));
+        int tip = die + 5 + length;
+        g.fill(die + 5, y + 12, tip, y + 18, 0xff5f989e);
+        g.fill(die + 5, y + 13, tip, y + 14, MINT);
+        for (int i = tip - 1; i > die + 4; i -= 7) g.fill(i, y + 12, i + 1, y + 18, GOLD);
+    }
+
     public static void draw(GuiGraphicsExtractor g, int x, int y, int rollers, float phase, boolean moving, double now) {
         int melt = Math.clamp((int) (phase * 21), 0, 11);
         int head = x + 21, right = x + 65;

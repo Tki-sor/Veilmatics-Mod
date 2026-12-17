@@ -237,7 +237,8 @@ final class FactoryModules implements ModuleRule {
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
                     ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
         }
-        if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock) return WetBlueprint.rolls(source);
+        if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock || b instanceof WindingHeadBlock)
+            return WetBlueprint.rolls(source);
         if (b instanceof ContinuousCasterBlock) {
             int rack = ChillRollBlock.rack(source.level(), source.pos(), source::inside);
             boolean cap = source.inside(source.pos().above()) && ContinuousCasterBlock.carbon(source.level(), source.pos());
@@ -385,7 +386,7 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
-        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock)
+        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock || block instanceof WindingHeadBlock)
             return WetBlueprint.crossings(site.level(), site.pos(), site.state(), site.ports(), site::inside);
         if (block instanceof SampleTrackBlock || block instanceof SampleCarouselBlock) {
             int blocked = 0;

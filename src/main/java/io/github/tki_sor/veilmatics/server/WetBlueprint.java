@@ -30,7 +30,7 @@ final class WetBlueprint {
         var fault = issue(train);
         if (fault != CLEAR) throw new Refused(fault, train.end());
         int count = GlassRun.rollers(train.program());
-        return count == 0 ? Note.EMPTY : Note.of(count);
+        return count == 0 ? Note.EMPTY : train.copper() == null ? Note.of(count) : Note.of(count, 1);
     }
 
     private static ModuleIssue issue(GlassTrain train) {
@@ -44,17 +44,25 @@ final class WetBlueprint {
 
     static int crossings(ServerLevel level, BlockPos pos, BlockState state,
                          @Nullable MachinePorts ports, Predicate<BlockPos> included) {
+        if (state.getBlock() instanceof WindingHeadBlock) {
+            var toward = state.getValue(WindingHeadBlock.FACING);
+            var target = pos.relative(toward);
+            if (included.test(target) || level.isOutsideBuildHeight(target)) return 0;
+            var old = PowerCableBlock.loaded(level, target);
+            return old == null || old.getBlock() instanceof AnnealingRollBlock ? bit(toward) : 0;
+        }
         boolean roll = state.getBlock() instanceof AnnealingRollBlock;
         if (!roll && ports == null) return 0;
         var out = roll ? state.getValue(AnnealingRollBlock.FACING) : ports.side(PRODUCT);
         int result = 0;
         for (var side : FluidPipeBlock.SIDES) {
-            if (side != out && (!roll || !side.getAxis().isHorizontal())) continue;
+            if (side != out && !roll) continue;
             var next = pos.relative(side);
             if (included.test(next) || level.isOutsideBuildHeight(next)) continue;
             var old = PowerCableBlock.loaded(level, next);
             if (old == null || side == out && old.getBlock() instanceof AnnealingRollBlock
-                    || roll && GlassTrain.feeds(level, next, old, side.getOpposite(), null))
+                    || roll && (WindingHeadBlock.pointsAt(old, side.getOpposite())
+                        || side.getAxis().isHorizontal() && GlassTrain.feeds(level, next, old, side.getOpposite(), null)))
                 result |= bit(side);
         }
         return result;
@@ -68,7 +76,8 @@ final class WetBlueprint {
             var train = GlassTrain.survey(site.level(), site.pos(), ports.side(PRODUCT), site.drawing());
             var fault = issue(train);
             if (fault != CLEAR) return fault;
-            if (GlassRun.rollers(train.program()) != site.note().number(0)) return ROLL_CUT;
+            if (GlassRun.rollers(train.program()) != site.note().number(0)
+                    || (train.copper() != null) != (site.note().number(1) == 1)) return ROLL_CUT;
         }
         if (block instanceof CrystalRetortBlock)
             return bank(site, CrystalBedBlock.GARDEN, site.note().number(0));

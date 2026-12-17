@@ -221,11 +221,17 @@ public final class LiftGameTests {
         var cable = new LoomPart(2,LoomPart.Kind.CABLE,13,3,8,pair,0,pair,pair,true);
         test.assertTrue(Conduits.set(level,test.absolutePos(wire),java.util.List.of(control,cable),false),
                 "Independent control and power under the belt");
-        test.setBlock(landing,ContentRegistry.LANDING_HEAD.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.WEST));
         test.setBlock(source,Blocks.REDSTONE_BLOCK);
         drive(test,foot,true);
-        test.startSequence().thenWaitUntil(() -> test.assertBlockProperty(landing,LandingHeadBlock.BYPASS,true))
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(test.getBlockEntity(wire, TransportBlockEntity.class).conduits().signal(0) > 0,
+                        "Control wire powered before fitting the landing"))
+                .thenExecute(() -> test.setBlock(landing,ContentRegistry.LANDING_HEAD.get().defaultBlockState()
+                        .setValue(TransportBlock.FACING,Direction.WEST)))
+                .thenWaitUntil(() -> test.assertBlockProperty(landing,LandingHeadBlock.BYPASS,true))
                 .thenExecute(() -> {
+                    test.assertTrue((level.getBlockState(test.absolutePos(foot.above()))
+                            .getValue(TransportBlock.Lift.LANDINGS) & 8) != 0, "Lift has a west-side landing");
                     test.assertFalse(level.hasNeighborSignal(test.absolutePos(landing)),"No vanilla power at the landing");
                     input.setItem(0,new ItemStack(Items.COPPER_INGOT));
                 })

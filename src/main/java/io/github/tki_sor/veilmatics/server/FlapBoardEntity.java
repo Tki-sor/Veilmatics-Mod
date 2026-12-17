@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.DemandWatch;
@@ -77,7 +78,17 @@ public final class FlapBoardEntity extends BlockEntity {
             if (value < 0 && feed != Feed.NONE) return FlapBoardBlock.text("warming");
             if (feed == Feed.NONE) return FlapBoardBlock.text("empty");
             var label = feed.name().toLowerCase(java.util.Locale.ROOT) + "." + page;
-            return FlapBoardBlock.text(label, value);
+            var display = switch (feed) {
+                case DEMAND -> EngineeringUnits.power(value);
+                case CURTAIN -> switch (page) {
+                    case 1 -> EngineeringUnits.energy(value);
+                    case 2 -> EngineeringUnits.flowPerMinute(value);
+                    case 3 -> EngineeringUnits.power(value);
+                    default -> EngineeringUnits.volume(Math.toIntExact(value));
+                };
+                default -> Long.toString(value);
+            };
+            return FlapBoardBlock.text(label, display);
         }
     }
 

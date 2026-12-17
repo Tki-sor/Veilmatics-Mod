@@ -164,7 +164,9 @@ public final class HotBlastGameTests {
                 .setValue(SteamGeneratorBlock.CHARGE,7));
         var wire = new LoomPart(1,LoomPart.Kind.CABLE,8,8,8,48,0,63,63,true);
         var pipe = new LoomPart(2,LoomPart.Kind.WATER,8,3,3,48,0,63,63,true);
-        t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(wire,pipe),false),"炉套接共格电缆");
+        int controlEnds = LoomPart.bit(Direction.EAST) | LoomPart.bit(Direction.NORTH);
+        var control = new LoomPart(3,LoomPart.Kind.SIGNAL,8,13,13,controlEnds,0,controlEnds,controlEnds,true);
+        t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(wire,pipe,control),false),"炉套接并行水电控制线");
         var inlet = store(t, CELL.south());
         var fire = store(t, CELL.east());
         var output = store(t, CELL.north());
@@ -194,7 +196,15 @@ public final class HotBlastGameTests {
             t.assertValueEqual(jacket.extract(0,water,1,tx),0,"进水套不能反抽");
             tx.commit();
         }
-        t.startSequence().thenExecuteAfter(68, () -> {
+        t.setBlock(sideFeed.north(),Blocks.REDSTONE_BLOCK);
+        t.startSequence().thenExecuteAfter(26, () -> {
+            var unit = t.getBlockEntity(CELL,ProcessBuffer.class);
+            t.assertValueEqual(unit.mode(),ProcessBuffer.PAUSED,"独立控制线通过炉套暂停炉底");
+            t.assertValueEqual(unit.joules(),0,"控制保持不耗电");
+            t.assertValueEqual(unit.waterMb(),750,"控制保持不耗冷却液");
+            t.assertValueEqual(inlet.countItem(CRUSHED_IRON.get()),4,"控制保持保留原料");
+            t.setBlock(sideFeed.north(), Blocks.AIR);
+        }).thenExecuteAfter(68, () -> {
             var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
             t.assertValueEqual(output.countItem(Items.IRON_INGOT), 5, "感应补热炼四份铁矿砂");
             t.assertTrue(fire.isEmpty() && inlet.isEmpty(), "铁矿不需要燃料");
@@ -210,11 +220,11 @@ public final class HotBlastGameTests {
             t.assertValueEqual(inlet.countItem(IRON_PLATE.get()), 4, "电热不能代替钢中的碳");
             t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 0, "不凭空炼钢");
             fire.setItem(0, new ItemStack(Items.CHARCOAL));
-            t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(pipe),false),"只拔电缆");
+            t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(pipe,control),false),"只拔电缆");
         }).thenExecuteAfter(36, () -> {
             t.assertValueEqual(t.getBlockEntity(CELL,ProcessBuffer.class).joules(),0,"拔掉唯一带电炉套后停机");
             t.assertValueEqual(inlet.countItem(IRON_PLATE.get()),4,"断电未扣原料");
-            t.assertTrue(Conduits.at(t.getLevel(),t.absolutePos(sideFeed)).equals(List.of(pipe)),"同管廊水管仍在");
+            t.assertTrue(Conduits.at(t.getLevel(),t.absolutePos(sideFeed)).equals(List.of(pipe,control)),"同管廊水管和控制线仍在");
             t.setBlock(CELL.below(),POWER_CABLE.get());
         }).thenExecuteAfter(113, () -> {
             t.assertTrue(inlet.isEmpty() && fire.isEmpty(), "铁板和一份木炭完成渗碳");

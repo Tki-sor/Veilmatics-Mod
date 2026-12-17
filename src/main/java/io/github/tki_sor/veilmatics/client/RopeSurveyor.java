@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
@@ -234,7 +235,7 @@ public final class RopeSurveyor {
         sockets(b, face.getOpposite(), false);
         Gizmos.point(tip, JADE, 6).setAlwaysOnTop();
         note = new Hint(tip, JADE, Component.translatable(PREFIX + (actual ? "hang" : "mark"), run, line.rise(),
-                line.strokes() * RopeSpan.PERIOD / 20.0, line.energyJ(16, 16)));
+                EngineeringUnits.duration(line.strokes() * RopeSpan.PERIOD / 20.0), EngineeringUnits.energy(line.energyJ(16, 16))));
     }
 
     private static void mark(BlockPos cell) {

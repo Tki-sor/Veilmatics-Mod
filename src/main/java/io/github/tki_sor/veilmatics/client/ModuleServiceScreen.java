@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -355,13 +356,13 @@ public final class ModuleServiceScreen extends Screen implements WorkshopSurface
     /// Each paid double stroke still transfers one piece at the same energy
     /// cost. These are the single-arm limits, never a promised line cadence.
     private void gripperScale(GuiGraphicsExtractor g, int x, int y, int w) {
-        WorkshopHud.text(g,text("service.grip_limit", 2 * AssemblyClock.ARM_HALF_J),x,y,w,PALE);
+        WorkshopHud.text(g,text("service.grip_limit", EngineeringUnits.energy(2 * AssemblyClock.ARM_HALF_J)),x,y,w,PALE);
         int max = 1200 / AssemblyClock.armTicks(true);
         for (int i = 0; i < 2; i++) {
             int value = 1200 / AssemblyClock.armTicks(i == 1);
             int yy = y + 14 + i * 18;
             var metric = text(i == 0 ? "service.grip_single" : "service.grip_pair",
-                    value, AssemblyClock.armWatts(i == 1));
+                    value, EngineeringUnits.power(AssemblyClock.armWatts(i == 1)));
             WorkshopHud.text(g,metric,x,yy,w,WHITE);
             g.fill(x,yy+10,x+w,yy+12,FACE);
             g.fill(x,yy+10,x+w*value/max,yy+12,i == 0 ? RIM : MINT);

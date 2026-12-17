@@ -19,6 +19,15 @@ public final class BuildRouteTest {
         risers();
         crossings();
         pipeBudget();
+        var wire = io.github.tki_sor.veilmatics.server.LoomPart.Kind.SIGNAL;
+        var stock = LoomSketch.perService(kind -> kind == wire ? 2 : 30);
+        var costs = LoomSketch.perService(kind -> kind == wire ? 3 : 0);
+        var bare = LoomSketch.perService(kind -> 0);
+        for (var kind : io.github.tki_sor.veilmatics.server.LoomPart.Kind.values()) {
+            int k = kind.ordinal();
+            check(bare.get(k) == 0, "Unused services have an accessible empty row");
+            check((costs.get(k) > stock.get(k)) == (kind == wire), "Deficit belongs to the selected service only");
+        }
         flyovers();
         materialDirection();
         var held = new BeltTip(new BlockPos(11, 77, -5), 418.25, 248.5);

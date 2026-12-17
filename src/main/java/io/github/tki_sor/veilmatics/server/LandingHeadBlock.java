@@ -85,7 +85,7 @@ public final class LandingHeadBlock extends TransportBlock {
     }
 
     private static boolean powered(Level level, BlockPos pos) {
-        return level.isAreaLoaded(pos, 2) && SignalLanes.held(level,pos);
+        return level.isAreaLoaded(pos, 2) && SignalLanes.held(level, pos);
     }
 
     @Override
@@ -97,8 +97,12 @@ public final class LandingHeadBlock extends TransportBlock {
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                    @Nullable Orientation orientation, boolean moved) {
-        if (!(level instanceof ServerLevel server) || !server.isAreaLoaded(pos, 2)) return;
-        boolean bypass = SignalLanes.held(server,pos);
+        if (level instanceof ServerLevel server) updateBypass(state, server, pos);
+    }
+
+    private static void updateBypass(BlockState state, ServerLevel server, BlockPos pos) {
+        if (!server.isAreaLoaded(pos, 2)) return;
+        boolean bypass = SignalLanes.held(server, pos);
         if (bypass != state.getValue(BYPASS)) server.setBlock(pos, state.setValue(BYPASS, bypass),
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
@@ -107,12 +111,15 @@ public final class LandingHeadBlock extends TransportBlock {
     /// through the regular transport publication; a full exit retries on the belt clock.
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState previous, boolean moved) {
-        if (state.getValue(OCCUPIED) && level instanceof ServerLevel server && !previous.is(this))
-            server.scheduleTick(pos, this, INTERVAL);
+        if (previous.is(this) || !(level instanceof ServerLevel server)) return;
+        // Let placement publish the new fork geometry to the shaft before changing its state.
+        if (powered(server, pos) != state.getValue(BYPASS)) server.scheduleTick(pos, this, 1);
+        else if (state.getValue(OCCUPIED)) server.scheduleTick(pos, this, INTERVAL);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        updateBypass(state, level, pos);
         if (!state.getValue(OCCUPIED)) return;
         if (TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity node) {
             node.advance(level, state.getValue(FACING));

@@ -240,7 +240,9 @@ public final class ConduitPowerTest {
                 "Live control conductor runs below a physical conveyor");
         var probe=test.absolutePos(sensor);
         var feeder=test.absolutePos(at);
-        Runnable sample=() -> { ctl.tick(level.getBlockState(probe),level,probe,level.getRandom()); SignalLanes.settle(level); };
+        SignalLanes.settle(level);
+        // Both machines may receive their scheduled tick before the signal network's end-of-tick pass.
+        Runnable sample=() -> ctl.tick(level.getBlockState(probe),level,probe,level.getRandom());
         Runnable dispatch=() -> unit.tick(level.getBlockState(feeder),level,feeder,level.getRandom());
         sample.run(); dispatch.run();
         test.assertValueEqual(dest.getItem(0).getCount(),16,"Delivery tops up warehouse stock to set point");

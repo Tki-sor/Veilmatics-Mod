@@ -26,6 +26,7 @@ final class GlassGauge {
     private static final ItemStack FLUX = new ItemStack(Items.CALCITE);
     private static final ItemStack GLASS = new ItemStack(Items.GLASS);
     private static final ItemStack PLATE = new ItemStack(ContentRegistry.SILICA_PLATE.get());
+    private static final ItemStack PIPE = new ItemStack(ContentRegistry.FLUID_PIPE_ITEM.get());
     private static final ItemStack ROLLER = new ItemStack(ContentRegistry.ANNEALING_ROLL_ITEM.get());
     private static final Component TIME = Component.literal(duration(CYCLE / 20d));
     private static final Component CHARGE = count(SAND);
@@ -42,7 +43,7 @@ final class GlassGauge {
         boolean active = m.mode() == ProcessBuffer.RUNNING && !WorkshopMotion.reduced();
         boolean issued = (program & GlassKilnBlock.PAID) != 0;
         float phase = issued ? 1 : Math.clamp((float) m.storedJ() / WORK_J, 0, 1);
-        var product = n > 0 ? PLATE : GLASS;
+        var product = tubes(program) ? PIPE : n > 0 ? PLATE : GLASS;
         g.fill(0, 0, 204, 122, 0xff172c34);
         g.fill(0, 0, 204, 19, 0xff12232b);
         if (fault == null) header(g, m, product.getHoverName());
@@ -62,9 +63,10 @@ final class GlassGauge {
         text(g, CHARGE, 65, 41, 14, GOLD);
         if (fault == null) {
             DrawLedge.draw(g, 79, 40, n, phase, active, now);
+            if (tubes(program)) DrawLedge.band(g, 79, 40, phase);
             gate(g, 154, 55, m.mode() == ProcessBuffer.JAMMED, active, now);
             socket(g, m, Role.PRODUCT, product, 166, 45);
-            text(g, n > 0 ? LONG : SHORT, 191, 55, 16, GOLD);
+            text(g, tubes(program) ? count(PIPES) : n > 0 ? LONG : SHORT, 191, 55, 16, GOLD);
             if (n > 0) {
                 g.item(ROLLER, 82, 71);
                 text(g, count(n), 106, 76, 15, SILVER);

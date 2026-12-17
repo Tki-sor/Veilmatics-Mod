@@ -154,7 +154,15 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
     }
 
     private static List<Integer> balance(Minecraft mc) {
-        return List.of(supply(mc,Kind.CABLE),supply(mc,Kind.WATER),supply(mc,Kind.STEAM));
+        return perService(k -> supply(mc, k));
+    }
+
+    /// The bill and inventory must use the same enum order as the saved template.
+    /// A three-service plan still has a fourth, zero-cost control row.
+    static List<Integer> perService(java.util.function.ToIntFunction<Kind> amount) {
+        var values = new ArrayList<Integer>(KINDS.length);
+        for (var kind : KINDS) values.add(amount.applyAsInt(kind));
+        return List.copyOf(values);
     }
 
     private static LoomSketch surveyRack(Minecraft mc, List<BlockPos> path, Kind kind, Direction along,
@@ -187,7 +195,7 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         for (int k=0; k<counts.length; ++k) bought += Math.min(stock.get(k),counts[k]);
         return new LoomSketch(mc.level,path,kind,along,-1,0,need,bought,List.copyOf(lead),
                 List.copyOf(preview),now,plan.stamp(),plan.clash()<0,inReach,plan,
-                List.of(counts[0],counts[1],counts[2]),stock);
+                perService(k -> counts[k.ordinal()]),stock);
     }
 
     boolean ready() { return clear && inReach && need > 0 && need <= available; }

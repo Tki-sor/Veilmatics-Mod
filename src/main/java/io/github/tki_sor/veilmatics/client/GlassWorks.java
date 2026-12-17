@@ -142,7 +142,8 @@ final class GlassWorks {
                 float cz = z + 8 * (out.getStepZ() * t * t - in.getStepZ() * t0 * t0);
                 float fx = in.getStepX() * t0 + out.getStepX() * t;
                 float fz = in.getStepZ() * t0 + out.getStepZ() * t;
-                float factor = steps == 1 ? 2.75f : 2.75f / (float) Math.sqrt(fx * fx + fz * fz);
+                float width = tubes(shape) && i == count - 1 ? 1.45f : 2.75f;
+                float factor = steps == 1 ? width : width / (float) Math.sqrt(fx * fx + fz * fz);
                 float dx = factor * fz, dz = -factor * fx;
                 if (j > 0) {
                     float u = (i + t) / count;
@@ -153,7 +154,7 @@ final class GlassWorks {
                     point(pose, sink, glow, cx - dx, cz - dz, c);
                     point(pose, sink, glow, cx + dx, cz + dz, c);
                     if (near) {
-                        scores(pose, sink, glow, from, i + t, head, tail, lx, lz, rx, rz,
+                        scores(pose, sink, glow, tubes(shape) && i == count - 1, from, i + t, head, tail, lx, lz, rx, rz,
                                 cx + dx, cz + dz, cx - dx, cz - dz);
                         wall(pose, sink, glow, lx, lz, cx + dx, cz + dz, c);
                         wall(pose, sink, glow, cx - dx, cz - dz, rx, rz, c);
@@ -171,7 +172,7 @@ final class GlassWorks {
     /// A continuous ribbon carries seven travelling score marks. Clip each
     /// mark to a single facet, so it cannot jump a bend or overlap the
     /// preceding mark on short, single-roller runs.
-    private static void scores(PoseStack.Pose pose, VertexConsumer sink, int light,
+    private static void scores(PoseStack.Pose pose, VertexConsumer sink, int light, boolean banded,
                                float lo, float hi, float head, float tail,
                                float ax, float az, float bx, float bz,
                                float cx, float cz, float dx, float dz) {
@@ -182,20 +183,20 @@ final class GlassWorks {
             float mark = tail + step * k;
             if (mark > hi) break;
             float t = Math.clamp((mark - lo) / (hi - lo), 0, 1);
-            float width = .018f / (hi - lo);
+            float width = (banded ? .06f : .018f) / (hi - lo);
             float a = Math.max(0, t - width);
             float b = Math.min(1, t + width);
-            score(pose, sink, light, ax, az, cx, cz, a);
-            score(pose, sink, light, bx, bz, dx, dz, a);
-            score(pose, sink, light, bx, bz, dx, dz, b);
-            score(pose, sink, light, ax, az, cx, cz, b);
+            score(pose, sink, light, banded ? 0xffbd885b : 0xfffff3ca, ax, az, cx, cz, a);
+            score(pose, sink, light, banded ? 0xffbd885b : 0xfffff3ca, bx, bz, dx, dz, a);
+            score(pose, sink, light, banded ? 0xffbd885b : 0xfffff3ca, bx, bz, dx, dz, b);
+            score(pose, sink, light, banded ? 0xffbd885b : 0xfffff3ca, ax, az, cx, cz, b);
         }
     }
 
-    private static void score(PoseStack.Pose pose, VertexConsumer out, int light,
+    private static void score(PoseStack.Pose pose, VertexConsumer out, int light, int color,
                               float x, float z, float endX, float endZ, float t) {
         out.addVertex(pose,x + (endX - x) * t,7.82f,z + (endZ - z) * t)
-                .setColor(0xfffff3ca).setUv(WHITE,WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(color).setUv(WHITE,WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose,0,1,0);
     }
 

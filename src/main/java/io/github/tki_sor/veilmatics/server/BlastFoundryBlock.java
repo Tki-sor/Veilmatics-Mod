@@ -204,7 +204,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
                               MachinePorts ports, HotBlast furnace) {
         int banks = furnace.ready() ? BlastStoveBlock.mounts(level, pos, furnace.courses()) : 0;
         if (banks < 0) return;
-        if (!furnace.ready() || level.hasNeighborSignal(pos)) {
+        if (!furnace.ready() || level.hasNeighborSignal(pos) || BlastStoveBlock.interlocked(level,pos,banks >>> 12)) {
             report(level, pos, unit, ports, furnace, banks, null, furnace.ready() ? PAUSED : IDLE, null, false);
             return;
         }
@@ -243,7 +243,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         }
 
         // Relays on the same grid may change both the ports and the attached stoves.
-        if (level.hasNeighborSignal(pos) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
+        if (level.hasNeighborSignal(pos) || BlastStoveBlock.interlocked(level,pos,banks >>> 12) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
                 || banks != BlastStoveBlock.mounts(level, pos, furnace.courses())) return;
         try (var water = ProcessBuffer.reserveWater(level, pos, batch.waterMb())) {
             if (water == null) return;

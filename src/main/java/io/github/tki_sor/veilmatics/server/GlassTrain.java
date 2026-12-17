@@ -13,8 +13,8 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
 /// Follow the actual roller outlets, not every adjacent roller. Two close
 /// parallel lanes are independent. A fan-in or return path isn't a way to
 /// share the last ejector or deliver twice.
-record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
-    enum Problem { NONE, OFFLINE, BACK, LONG, JOIN, HELD, BRAKE }
+record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int program, Problem issue) {
+    enum Problem { NONE, OFFLINE, BACK, LONG, JOIN, HELD, BRAKE, HEADS, BANDS }
 
     int water() { return GlassRun.water(GlassRun.rollers(program)); }
 
@@ -36,7 +36,7 @@ record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
     }
 
     private static GlassTrain trouble(BlockPos at, Problem problem) {
-        return new GlassTrain(at, at, problem.ordinal() << 25, problem);
+        return new GlassTrain(at, at, null, problem.ordinal() << 25, problem);
     }
 
     static GlassTrain read(ServerLevel level, BlockPos kiln, Direction exit) {
@@ -61,8 +61,21 @@ record GlassTrain(BlockPos end, BlockPos target, int program, Problem issue) {
             if (state == null) return trouble(next, Problem.OFFLINE);
             if (next.equals(kiln)) return trouble(next, Problem.BACK);
             if (outlet.getAxis().isHorizontal()) path |= outlet.get2DDataValue() << (2 * length);
-            if (!(state.getBlock() instanceof AnnealingRollBlock))
-                return new GlassTrain(end, next, GlassRun.shape(length, path), Problem.NONE);
+            if (!(state.getBlock() instanceof AnnealingRollBlock)) {
+                int program = GlassRun.shape(length, path);
+                BlockPos copper = null;
+                if (length > 0) for (var side : FluidPipeBlock.SIDES) {
+                    if (side == outlet) continue;
+                    var head = end.relative(side);
+                    if (level.isOutsideBuildHeight(head)) continue;
+                    var bearing = cell(level, head, plan, live);
+                    if (bearing == null) return trouble(head, Problem.OFFLINE);
+                    if (!WindingHeadBlock.pointsAt(bearing, side.getOpposite())) continue;
+                    if (copper != null) return trouble(end, Problem.HEADS);
+                    copper = head.relative(side);
+                }
+                return new GlassTrain(end, next, copper, copper == null ? program : program | GlassRun.MOLD, Problem.NONE);
+            }
             if (length == GlassRun.LIMIT) return trouble(next, Problem.LONG);
             var facing = state.getValue(AnnealingRollBlock.FACING);
             if (!outlet.getAxis().isHorizontal() || facing == outlet.getOpposite())
