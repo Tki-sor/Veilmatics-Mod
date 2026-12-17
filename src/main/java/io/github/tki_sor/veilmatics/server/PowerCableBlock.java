@@ -693,7 +693,7 @@ public final class PowerCableBlock extends PipeBlock {
         while (tail != null) {
             // The container list is immutable for this visit. Resolve it once
             // instead of loading the same entity for each of six neighbours.
-            List<LoomPart> here = tail.part == null ? List.of() : Conduits.at(level, tail.pos);
+            List<LoomPart> here = tail.part == null ? List.of() : Conduits.atLoaded(level, tail.pos, tail.state);
             BlockState[] remaining = null;
             Direction selected = null;
             if (tail.state.getBlock() instanceof SupplyYokeBlock) {
@@ -725,7 +725,7 @@ public final class PowerCableBlock extends PipeBlock {
                 LoomPart wire = null;
                 if (tail.part != null || compound) {
                     if (compound) {
-                        var peers = Conduits.at(level, probe);
+                        var peers = Conduits.atLoaded(level, probe, state);
                         int id = tail.part == null
                                 ? LoomLinks.terminal(peers, side.getOpposite(), paired(level, tail.pos, tail.state, side), true)
                                 : LoomLinks.mate(here, peers, tail.part, side);

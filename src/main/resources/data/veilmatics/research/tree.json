@@ -731,6 +731,25 @@
       ]
     },
     {
+      "id": "induction",
+      "field": "materials",
+      "column": 8,
+      "rank": 1,
+      "needs": [
+        "smelting",
+        "magnetic_separation"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "steel_plate": 1,
+        "minecraft:redstone": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "induction_coil"
+      ]
+    },
+    {
       "id": "retooling",
       "field": "mechanics",
       "column": 8,

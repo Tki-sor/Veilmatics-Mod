@@ -129,7 +129,8 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         var block = state.getBlock();
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
         if (block instanceof BucketDockBlock) return ports.side(Role.WATER) == face;
-        if (block instanceof RelayPumpBlock) return ports.side(Role.WATER) == face || ports.side(Role.PRODUCT) == face;
+        if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock)
+            return ports.side(Role.WATER) == face || ports.side(Role.PRODUCT) == face;
         if (block instanceof WeirBlock) return ports.side(Role.PRODUCT) == face || ports.side(Role.BYPRODUCT) == face;
         if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof HeadRunnerBlock
                 || block instanceof RefluxStillBlock) return ports.side(Role.PRODUCT) == face;

@@ -562,6 +562,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<BlastStoveBlock> BLAST_STOVE = BLOCKS.registerBlock(
             "blast_stove", BlastStoveBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BLAST_STOVE_ITEM = ITEMS.registerSimpleBlockItem(BLAST_STOVE);
+    public static final DeferredBlock<BlastStoveBlock> INDUCTION_COIL = BLOCKS.registerBlock(
+            "induction_coil", p -> new BlastStoveBlock(p, true), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> INDUCTION_COIL_ITEM = ITEMS.registerSimpleBlockItem(INDUCTION_COIL);
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron");
     public static final DeferredItem<Item> CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper");
     public static final DeferredBlock<CrystalPanBlock> CRYSTAL_PAN = BLOCKS.registerBlock(

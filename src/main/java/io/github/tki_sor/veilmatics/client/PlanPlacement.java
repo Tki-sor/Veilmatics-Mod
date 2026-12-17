@@ -27,6 +27,8 @@ import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.BeltLoom;
 import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.CisternValveBlock;
+import io.github.tki_sor.veilmatics.server.LoomGauge;
 import io.github.tki_sor.veilmatics.server.WorkshopBlockItem;
 import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
@@ -361,6 +363,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.CISTERN_VALVE_ITEM.get())
                 || held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get())
                 || held.is(ContentRegistry.MAKEUP_VALVE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
@@ -382,6 +385,12 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLAP_BOARD_ITEM.get())
                 || held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
+    }
+
+    private static boolean hydraulicClip(ItemStack held) {
+        return held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get()) || held.is(ContentRegistry.MAKEUP_VALVE_ITEM.get())
+                || held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
+                || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()) || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
@@ -431,7 +440,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.WET_TOWER_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.SURGE_TANK.get());
         if (held.is(ContentRegistry.FIN_BANK_ITEM.get()))
-            return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
+            return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.STEAM_GENERATOR.get())
+                    || base.is(ContentRegistry.FIN_BANK.get())
                     && face == base.getValue(BlockStateProperties.FACING).getOpposite();
         if (held.is(ContentRegistry.LINE_WINDING_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPAN_MAST.get());
         if (held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get()))
@@ -500,13 +510,14 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
+        if (held.is(ContentRegistry.CISTERN_VALVE_ITEM.get())) return CisternValveBlock.wall(base);
         if (held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get()) || held.is(ContentRegistry.MAKEUP_VALVE_ITEM.get()))
-            return base.is(ContentRegistry.FLUID_PIPE.get());
+            return base.is(ContentRegistry.FLUID_PIPE.get()) || Conduits.is(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
                 || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
-                    || base.getBlock() instanceof ShuttleValveBlock;
+                    || Conduits.is(base) || base.getBlock() instanceof ShuttleValveBlock;
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
                 && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
                 || base.is(ContentRegistry.SADDLE_PIPE.get()) && face == Direction.DOWN
@@ -924,6 +935,8 @@ public final class PlanPlacement {
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
         boolean mount = frameMount(base, stack, face);
+        if (mount && Conduits.is(base) && hydraulicClip(stack) && LoomGauge.id(level, support, face) < 1)
+            return null;
         boolean gate = projected == null && siblings == null && lift == 0 && StockGateBlock.attaches(stack)
                 && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.accepts(stack, base);
         // A manifest specifies its own grade. Clip the real centre of a narrow

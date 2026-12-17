@@ -51,6 +51,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private final ResearchShelf shelf = new ResearchShelf(scene);
     private boolean showCosts;
     private final List<Intent> actions = new ArrayList<>();
+    private final List<Intent> markActions = new ArrayList<>();
+    private final java.util.Map<ResearchSupply.Line, StudyMarks.Choice> scopes = new java.util.IdentityHashMap<>();
     private final String request;
     private final List<String> topics = TechTree.fields().stream().filter(k -> !chart.topic(k).isEmpty()).toList();
     private EditBox search;
@@ -243,6 +245,9 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         clearFocus();
         if (!primer && !billOpen && !queueOpen && shelf.click(e)) return true;
         jump=e.hasShiftDown();
+        if (billOpen && e.isRightMouse()) for (var mark:markActions) {
+            if (mark.area.hit(x,y)) { mark.run.run(); return true; }
+        }
         if (e.isLeftMouse()) for (var action:actions) {
             if (action.area.hit(x,y)) { action.run.run(); return true; }
         }
@@ -351,6 +356,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         map.tick(WorkshopMotion.reduced()?1:1-Math.exp(-dt*17));
         hover=null;
         actions.clear();
+        markActions.clear();
         g.fill(0,0,width,height,INK);
         if (chart.nodes().isEmpty()) { g.text(font,tr("empty"),16,16,TEXT,false); return; }
         new TechnologyPlot(chart,map,g,font,state,selected,field,filter(),now*1.e-9,clock).draw();
@@ -995,6 +1001,11 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         var bill=canSplit && singleBill ? ResearchBill.single(state,focus) : all;
         if (shownBill!=bill) {
             shopping=ResearchSupply.split(state,bill);
+            scopes.clear();
+            for (var line:shopping) {
+                var scope=StudyMarks.choice(state,bill,line);
+                if (scope!=null) scopes.put(line,scope);
+            }
             shownBill=bill;
         }
         int x=split+8,w=side-16,y=header+7;
@@ -1031,7 +1042,16 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         scrollBox=new Box(split+1,y,side-1,floor-y);
         g.enableScissor(split+1,y,width,floor);
         y+=4-detailScroll;
-        if (bill.projects().size()>1) y=paragraph(g,tr("bill_batch"),x,y,w,SOFT)+4;
+        if (!plan && (!scopes.isEmpty() || StudyMarks.count()>0)) {
+            int top=y;
+            y=paragraph(g,tr("mark_brief",StudyMarks.count()),x,y,w,MINT)+4;
+            var note=new Box(x,top,w,y-top-4);
+            if (StudyMarks.count()>0 && visible(note)) {
+                var area=clipNotes(note);
+                hint(g,area,tr("mark_clear"));
+                markActions.add(new Intent(area,StudyMarks::clear));
+            }
+        } else if (bill.projects().size()>1) y=paragraph(g,tr("bill_batch"),x,y,w,SOFT)+4;
         ResearchSupply.Group group=null;
         for (var line:shopping) {
             if (line.group()!=group) {
@@ -1102,13 +1122,27 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             boolean hot=area.hover(g);
             boolean guide=TechnologyGuide.available();
             if (guide) action(area,()->TechnologyGuide.forItem(stack,line.project(),false));
-            if (hot && guide) g.fill(box.x,y,x+w,y+box.h,PANEL);
+            var scope=scopes.get(line);
+            boolean canMark=scope!=null && !scope.preview() && !scope.full();
+            if (canMark) markActions.add(new Intent(area,()->scope.toggle(ResearchClient.view())));
+            boolean marked=scope!=null && scope.some();
+            if (hot && (guide||canMark)) g.fill(box.x,y,x+w,y+box.h,PANEL);
+            else if (marked) g.fill(box.x,y,x+w,y+box.h,0xff19373d);
             int color=line.stalled()?AMBER:line.now().signum()>0?COPPER:TEXT;
             if (line.stalled()) g.fill(x-3,y+2,x-2,y+box.h-2,AMBER);
             icon(g,stack,x+6,y+8,14);
             String need=shortNumber(row.missing());
             int edge=x+w-font.width(need);
-            label(g,stack.getHoverName().getString(),x+16,y+4,edge-x-19,line.stalled()?TEXT:SOFT);
+            // Keep the small check box beside the quantity, clear of the sample.
+            int gap=0;
+            if (scope!=null && !scope.preview()) {
+                gap=8;
+                int tab=marked?MINT:hot&&canMark?COPPER:EDGE;
+                g.fill(edge-9,y+5,edge-3,y+11,tab);
+                if (!marked || !scope.all()) g.fill(edge-8,y+6,edge-4,y+10,PANEL);
+                if (marked) g.fill(edge-8,y+8,edge-4,y+9,MINT);
+            }
+            label(g,stack.getHoverName().getString(),x+16,y+4,edge-x-19-gap,line.stalled()?TEXT:SOFT);
             g.text(font,need,edge,y+4,color,false);
             if (shared) {
                 String split=tr("bill_split",shortNumber(line.now()),shortNumber(line.later())).getString();
@@ -1125,6 +1159,11 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
                     tip.add(tr("in_lab",row.active(),row.stocked()));
                 tip.add(tr("bill_now_later",line.now().toString(),line.later().toString()));
                 if (line.enRoute()>0) tip.add(tr("on_belt",line.enRoute()));
+                if (scope!=null) {
+                    String mark=scope.preview()?"pending":scope.full()?"full":scope.all()?"remove":marked?"expand":"set";
+                    tip.add(tr("mark_"+mark).copy().withColor((canMark?COPPER:SOFT)&0xffffff));
+                    if (canMark) tip.add(tr("mark_draft",scope.projects().size()));
+                }
                 if (guide) tip.add(tr("open_recipe").copy().withColor(MINT&0xffffff));
                 g.setComponentTooltipForNextFrame(font,tip,g.mouseX(),g.mouseY());
             }

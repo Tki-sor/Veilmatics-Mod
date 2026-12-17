@@ -40,16 +40,19 @@ public record EqualizerRoute(BlockPos pipe, @Nullable Direction along, End first
         var pipe = clip.relative(mount);
         var tile = read(level, pipe);
         if (tile == null) return missing(pipe, Fault.UNLOADED);
-        if (!(tile.getBlock() instanceof FluidPipeBlock)) return missing(pipe, Fault.PIPE);
-        boolean x = EqualizingValveBlock.bore(tile, Direction.WEST, Direction.EAST);
-        boolean z = EqualizingValveBlock.bore(tile, Direction.NORTH, Direction.SOUTH);
+        var line = Conduits.is(tile) ? Conduits.find(level, pipe, LoomGauge.id(level, pipe, mount.getOpposite())) : null;
+        if (line == null && !(tile.getBlock() instanceof FluidPipeBlock)) return missing(pipe, Fault.PIPE);
+        boolean x = through(tile, line, Direction.WEST) && through(tile, line, Direction.EAST);
+        boolean z = through(tile, line, Direction.NORTH) && through(tile, line, Direction.SOUTH);
         if (x && z) return missing(pipe, Fault.CROSS);
         Direction along = x ? Direction.EAST : Direction.SOUTH;
-        if (!x && !z || along.getAxis() == mount.getAxis() || EqualizingValveBlock.through(tile, Direction.UP))
+        if (!x && !z || along.getAxis() == mount.getAxis() || through(tile, line, Direction.UP))
             return missing(pipe, Fault.ELBOW);
 
-        var a = scan(level, pipe, along.getOpposite());
-        var b = scan(level, pipe, along);
+        int[] clips = new int[2 * MAX_SPAN + 1];
+        clips[MAX_SPAN] = line == null ? 0 : line.id();
+        var a = scan(level, pipe, along.getOpposite(), line, clips, -1);
+        var b = scan(level, pipe, along, line, clips, 1);
         if (!a.found() || !b.found()) {
             var bad = !a.found() ? a : b;
             return new EqualizerRoute(pipe, along, a, b, bad.fault, bad.pos);
@@ -63,6 +66,7 @@ public record EqualizerRoute(BlockPos pipe, @Nullable Direction along, End first
         var start = a.pos.atY(pipe.getY());
         for (int i = 1; i < width; i++) {
             var at = start.relative(along, i);
+            int id = clips[MAX_SPAN - pipe.distManhattan(start) + i];
             for (Direction face : FluidPipeBlock.SIDES) {
                 if (face.getAxis() == along.getAxis()) continue;
                 var next = at.relative(face);
@@ -70,7 +74,8 @@ public record EqualizerRoute(BlockPos pipe, @Nullable Direction along, End first
                 var state = PowerCableBlock.loaded(level, next);
                 if (state == null) return new EqualizerRoute(pipe, along, a, b, Fault.UNLOADED, next);
                 if (state.getBlock() instanceof EqualizingValveBlock &&
-                        state.getValue(EqualizingValveBlock.FACING) == face.getOpposite())
+                        state.getValue(EqualizingValveBlock.FACING) == face.getOpposite()
+                        && (id == 0 || LoomGauge.id(level, at, face) == id))
                     return new EqualizerRoute(pipe, along, a, b, Fault.DUPLICATE, next);
             }
         }
@@ -79,27 +84,53 @@ public record EqualizerRoute(BlockPos pipe, @Nullable Direction along, End first
 
     /// Follow the actual horizontal joint, then the first upturn. Never
     /// improvise a continuation through a tank, corner or closed coupling.
-    private static End scan(Level level, BlockPos at, Direction along) {
+    private static End scan(Level level, BlockPos at, Direction along, @Nullable LoomPart line,
+                            int[] clips, int sign) {
         Direction back = along.getOpposite();
         for (int i = 1; i < MAX_SPAN; i++) {
+            var prev = at;
             at = at.relative(along);
             var tile = read(level, at);
             if (tile == null) return new End(at, Fault.UNLOADED);
-            if (tile.getBlock() instanceof SurgeTankBlock) return new End(at, Fault.NONE);
-            if (!EqualizingValveBlock.through(tile, back)) return new End(at, Fault.TANK);
-            if (EqualizingValveBlock.through(tile, Direction.UP)) {
+            int id = handoff(level, prev, line, along, tile);
+            if (id < 0) return new End(at, Fault.TANK);
+            if (tank(tile, back)) return new End(at, Fault.NONE);
+            line = id == 0 ? null : Conduits.find(level, at, id);
+            if (!through(tile, line, back)) return new End(at, Fault.TANK);
+            clips[MAX_SPAN + sign * i] = id;
+            if (through(tile, line, Direction.UP)) {
                 for (int h = 1; h <= MAX_DROP; h++) {
                     var next = at.above(h);
                     var above = read(level, next);
                     if (above == null) return new End(next, Fault.UNLOADED);
-                    if (above.getBlock() instanceof SurgeTankBlock) return new End(next, Fault.NONE);
-                    if (!EqualizingValveBlock.bore(above, Direction.DOWN, Direction.UP))
+                    id = handoff(level, next.below(), line, Direction.UP, above);
+                    if (id < 0) return new End(next, Fault.RISER);
+                    if (tank(above, Direction.DOWN)) return new End(next, Fault.NONE);
+                    line = id == 0 ? null : Conduits.find(level, next, id);
+                    if (!through(above, line, Direction.DOWN) || !through(above, line, Direction.UP))
                         return new End(next, Fault.RISER);
                 }
                 return new End(at.above(MAX_DROP), Fault.RISER);
             }
-            if (!EqualizingValveBlock.through(tile, along)) return new End(at, Fault.TANK);
+            if (!through(tile, line, along)) return new End(at, Fault.TANK);
         }
         return new End(at, Fault.SPAN);
+    }
+
+    private static boolean tank(BlockState tile, Direction side) {
+        return tile.getBlock() instanceof SurgeTankBlock
+                || tile.getBlock() instanceof CisternValveBlock && tile.getValue(CisternValveBlock.FACING) == side;
+    }
+
+    private static boolean through(BlockState tile, @Nullable LoomPart line, Direction side) {
+        return line == null ? EqualizingValveBlock.through(tile, side) : line.open(side);
+    }
+
+    /// The survey sees the physical bore, not which side currently has head.
+    /// Only the paid stroke may traverse a one-way fitting in its open direction.
+    static int handoff(Level level, BlockPos from, @Nullable LoomPart previous, Direction travel, BlockState next) {
+        if (previous != null) return LoomLinks.mate(level, from, previous, travel);
+        if (!Conduits.is(next)) return 0;
+        return LoomLinks.into(level, from, LoomPart.Kind.WATER, travel);
     }
 }

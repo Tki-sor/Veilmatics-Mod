@@ -98,7 +98,7 @@ final class ResearchScene {
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
             case "hoist_frame", "return_tray", "hoist_balance" -> "hydro_hoist";
-            case "blast_section", "blast_stove" -> "blast_foundry";
+            case "blast_section", "blast_stove", "induction_coil" -> "blast_foundry";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
             case "rope_loader" -> "ropeway_station";
             case "freight_gallery", "freight_gate" -> "freight_hub";
@@ -167,6 +167,7 @@ final class ResearchScene {
             case "hoist_frame" -> new Layout(35, 14, 3, 2, 1);
             case "return_tray", "hoist_balance" -> new Layout(-157, 39, 3, 2, 1);
             case "blast_section" -> new Layout(39, 18, 1, 3, 1);
+            case "induction_coil" -> new Layout(32, 29, 3, 2, 1);
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
@@ -484,9 +485,11 @@ final class ResearchScene {
                     .setValue(BlastSectionBlock.LIT, true);
             c.block(section, 0, hearth + i, 0, 1);
         }
-        if (name.equals("blast_stove")) {
+        if (name.equals("blast_stove") || name.equals("induction_coil")) {
             for (var side : FLANKS) {
-                var stove = ContentRegistry.BLAST_STOVE.get().defaultBlockState().setValue(BlastStoveBlock.FACING, side);
+                var mount = name.equals("induction_coil") && side == Direction.EAST
+                        ? ContentRegistry.INDUCTION_COIL.get() : ContentRegistry.BLAST_STOVE.get();
+                var stove = mount.defaultBlockState().setValue(BlastStoveBlock.FACING, side);
                 c.block(stove, -side.getStepX(), hearth + 1, 0, 1);
             }
         }
@@ -624,12 +627,16 @@ final class ResearchScene {
             }
             case "blast_foundry" -> {
                 s.blastCourses = name.equals("blast_section") ? 2 : 1;
-                s.stoveCaps = name.equals("blast_stove") ? 0b1010 : 0;
+                boolean induction = name.equals("induction_coil");
+                s.stoveCaps = name.equals("blast_stove") ? 0b1010 : induction ? 0b1000 : 0;
+                s.coilCaps = induction ? 0b0010 : 0;
                 var column = new HotBlast(s.blastCourses, false);
-                var charge = new HotBlast.Load(column, Integer.bitCount(s.stoveCaps), HotBlast.IRON);
+                var charge = new HotBlast.Load(column, Integer.bitCount(s.stoveCaps), HotBlast.IRON,
+                        Integer.bitCount(s.coilCaps), 0);
                 s.phase = tick % charge.ticks() / charge.ticks();
                 s.ejecting = s.phase >= .75f;
-                s.recipe = column.pack(4, HotBlast.IRON, s.ejecting, false) | s.stoveCaps << HotBlast.BANK_SHIFT;
+                s.recipe = column.pack(induction ? 0 : 4, HotBlast.IRON, s.ejecting, false)
+                        | HotBlast.equipment(s.stoveCaps | s.coilCaps << 12);
                 s.crownLight = s.lightCoords;
                 BlastWorks.submit(s, poses, out, camera);
             }

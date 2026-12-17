@@ -164,7 +164,10 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
         int active = jacket != null && jacket.heatJ() > 0 ? ducts(level, pos, inward) : 0;
         if (jacket == null) {
             var bank = ExhaustBank.fromFin(level, pos, inward);
-            if (bank != null && bank.hub != null && bank.gainJ() != 0) {
+            if (bank == null && BoilerReturn.cooling(level, pos, inward)) {
+                active = ducts(level, pos, inward);
+                if (active != 0) level.scheduleTick(pos, this, 15);
+            } else if (bank != null && bank.hub != null && bank.gainJ() != 0) {
                 var drive = ProcessBuffer.get(level, bank.hub, false);
                 if (drive != null && drive.mode() == ProcessBuffer.RUNNING) {
                     active = ducts(level, pos, inward);
@@ -190,6 +193,8 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
         if (jacket == null) {
             var bank = ExhaustBank.fromFin(level, pos, inward);
             if (bank != null) return bank.reading(level);
+            var boiler = BoilerReturn.status(level, pos, inward);
+            if (boiler != null) return boiler;
         }
         if (jacket == null) return Component.translatable(KEY + "detached", CondensingJacket.MAX_FINS);
         int n = ducts(level, pos, inward);

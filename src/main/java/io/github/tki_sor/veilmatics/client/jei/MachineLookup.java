@@ -119,7 +119,7 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new KilnSnapshot(menu.kilnSockets(), menu.kilnRecoveryOnly()
                     || io.github.tki_sor.veilmatics.simulation.KilnCycle.recovered(menu.programCode())));
         if (menu.machine() == PortStencil.BLAST)
-            return List.of(new BlastSnapshot(menu.programCode()));
+            return List.of(new BlastSnapshot(menu.programCode(), menu.blastJackets()));
         if (actual.is(ContentRegistry.SALVAGE_BENCH_ITEM.get()))
             return List.of(new SalvageSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
@@ -296,10 +296,10 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         }
     }
 
-    private record BlastSnapshot(int sample) implements Heading {
+    private record BlastSnapshot(int sample, int jackets) implements Heading {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.BLAST.recipeId(BlastPlate.page(sample)), page -> {
-                if (page instanceof BlastPlate furnace) furnace.inspect(sample);
+                if (page instanceof BlastPlate furnace) furnace.inspect(sample, jackets);
             });
         }
     }

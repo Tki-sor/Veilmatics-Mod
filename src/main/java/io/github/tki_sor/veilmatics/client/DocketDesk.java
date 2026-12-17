@@ -37,7 +37,8 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     private @Nullable DocketPress press;
     private int stampId = -1;
     private ResearchView lastView = ResearchView.EMPTY;
-    private @Nullable DocketStudy study, heldStudy;
+    private @Nullable DocketStudy study, heldStudy, currentStudy, markedStudy;
+    private boolean preferCurrent;
     private @Nullable DocketMargin margin;
     private static final int RUN = 0x581;
     private @Nullable DocketSpread spread;
@@ -259,9 +260,14 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         if (key == STUDY) {
             // Another player may have finished the project or filled its
             // supply rack between press and release. Never file a new bill.
-            var live = DocketStudy.read(ResearchClient.view());
-            if (event.isLeftMouse() && heldStudy != null && live != null
-                    && heldStudy.project() == live.project() && heldStudy.order().equals(live.order())
+            if (event.isRightMouse() && heldStudy != null && currentStudy != null && markedStudy != null) {
+                preferCurrent = heldStudy.pinned();
+                study = preferCurrent ? currentStudy : markedStudy;
+                return true;
+            }
+            var live = heldStudy != null && heldStudy.pinned() ? StudyMarks.quote(ResearchClient.view())
+                    : DocketStudy.read(ResearchClient.view());
+            if (event.isLeftMouse() && heldStudy != null && heldStudy.equals(live)
                     && draft.include(heldStudy.order())) {
                 search.clear();
                 page = draft.selected() / PER_PAGE;
@@ -436,7 +442,9 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         if (!bench.atBench()) return;
         var state = ResearchClient.view();
         if (state != lastView) {
-            study = DocketStudy.read(state);
+            currentStudy = DocketStudy.read(state);
+            markedStudy = StudyMarks.quote(state);
+            study = markedStudy != null && (!preferCurrent || currentStudy == null) ? markedStudy : currentStudy;
             lastView = state;
         }
         // This layer neither draws nor scrolls the underlying recipe book.
@@ -520,7 +528,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             boolean fits = draft.fits(study.order()), done = draft.covers(study.order());
             box(g, 7, 167, 144, 13, over == STUDY && fits && !done ? BLUE : FRINGE);
             box(g, 7, 167, 2, 13, !fits ? COPPER : done ? EDGE : MINT);
-            var label = !fits ? tr("twelve") : !done ? tr("study.add")
+            var label = !fits ? tr("twelve") : !done ? tr(study.pinned() ? "study.import" : "study.add")
                     : study.outside() > 0 ? tr("study.other", study.outside()) : tr("study.ready");
             middle(g, label, 10, 169, 139,
                     !fits ? COPPER : done ? GHOST : over == STUDY ? TITLE : MINT);
@@ -641,7 +649,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         box(g, 167, 34, 128, 87, RULE);
         box(g, 167, 34, 128, 17, NAVY);
         box(g, 167, 34, 2, 17, hot ? COPPER : MINT);
-        middle(g, plan.project().title(), 171, 38, 121, TITLE);
+        middle(g, studyTitle(plan), 171, 38, 121, TITLE);
         var rows = plan.order();
         int slots = Math.min(4, rows.size());
         for (int i = 0; i < slots; i++) {
@@ -655,23 +663,31 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                 middle(g, shortCount(row.target()), x0, 74, 30, INK);
             }
         }
-        middle(g, plan.outside() == 0 ? tr("study.current") : tr("study.other", plan.outside()),
+        middle(g, plan.pinned() ? tr("study.count", plan.order().size())
+                : plan.outside() == 0 ? tr("study.current") : tr("study.other", plan.outside()),
                 169, 88, 124, INK);
         box(g, 167, 100, 128, 21, INK);
         box(g, 167, 100, 128, 19, hot ? 0xFF28756B : WRITING);
-        middle(g, tr("study.add"), 170, 105 + (hot && pressed == STUDY ? 1 : 0), 122, hot ? TITLE : PAPER);
+        middle(g, tr(plan.pinned() ? "study.import" : "study.add"), 170, 105 + (hot && pressed == STUDY ? 1 : 0), 122, hot ? TITLE : PAPER);
+    }
+
+    private static Component studyTitle(DocketStudy plan) {
+        return !plan.pinned() ? plan.project().title() : plan.marked().size() == 1
+                ? tr("study.from",plan.project().title()) : tr("study.group",plan.marked().size());
     }
 
     private void studyHelp(GuiGraphicsExtractor g, DocketStudy plan) {
         var tips = new java.util.ArrayList<Component>();
-        tips.add(plan.project().title());
+        tips.add(studyTitle(plan));
         for (var line : plan.shortfall()) {
             var name = line.item().getDefaultInstance().getHoverName();
             tips.add(tr(line.external() ? "study.extra" : "itemCount", name, line.units().toString()));
             if (line.capped()) tips.add(tr("study.cap", line.target()));
             if (line.scheduled() > 0) tips.add(tr("study.scheduled", line.scheduled()));
         }
-        tips.add(tr("study.note"));
+        tips.add(tr(plan.pinned() ? "study.notice" : "study.note"));
+        if (currentStudy != null && markedStudy != null)
+            tips.add(tr(plan.pinned() ? "study.swap" : "study.show"));
         if (!draft.fits(plan.order())) tips.add(tr("twelve"));
         else if (draft.size() > 0) tips.add(tr("study.merge"));
         g.setComponentTooltipForNextFrame(font, tips, g.mouseX(), g.mouseY());

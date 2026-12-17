@@ -270,6 +270,8 @@ public final class MachineRoleLabels {
             return Component.translatable("machine_ports.veilmatics.role.crank");
         if ((machine == PortStencil.THROTTLE || machine == PortStencil.CRANK) && role == Role.HEAT_IN)
             return Component.translatable("machine_ports.veilmatics.role.vapour");
+        if (machine == PortStencil.STEAM && role == Role.PRODUCT)
+            return Component.translatable("machine_ports.veilmatics.role.condensate");
         if (machine == PortStencil.STEAM && role == Role.POWER_OUT)
             return Component.translatable("machine_ports.veilmatics.role.takeoff");
         String token = role.name().toLowerCase(Locale.ROOT);
@@ -309,7 +311,8 @@ public final class MachineRoleLabels {
             default -> color(role);
         };
         if (machine == PortStencil.LADLE) return role == Role.MEDIUM ? 0xFFE8B070 : 0xFFFF8657;
-        if ((machine == PortStencil.RUNNER || machine == PortStencil.REFLUX) && role == Role.PRODUCT) return 0xFF50CCC5;
+        if ((machine == PortStencil.RUNNER || machine == PortStencil.REFLUX || machine == PortStencil.STEAM)
+                && role == Role.PRODUCT) return 0xFF50CCC5;
         if ((machine == PortStencil.CONDENSER || machine == PortStencil.THERMO) && role == Role.MEDIUM) return 0xFFFF9052;
         return color(symbol(machine, role));
     }

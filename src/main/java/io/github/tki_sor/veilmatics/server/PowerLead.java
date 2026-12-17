@@ -15,7 +15,7 @@ public final class PowerLead {
     private final int[] lanes = new int[points.length];
     private int count;
 
-    public enum End { UNKNOWN, SOCKET, CABLE, OPEN, REVERSED, SOURCE, FORK, LIMIT }
+    public enum End { UNKNOWN, SOCKET, CABLE, OPEN, REVERSED, PORT_CLOSED, PORT_REVERSED, SOURCE, FORK, LIMIT }
 
     public int size() {
         return count;
@@ -33,14 +33,14 @@ public final class PowerLead {
         return lower[java.util.Objects.checkIndex(index, count)];
     }
 
-    /// The two clips on a storage face are not interchangeable. A client
-    /// cannot infer the player's sockets from the front of a cabinet.
-    /// Use the same public seats as the model, never its private settings.
+    /// A generator may face away from a dead lead, and a cabinet can carry
+    /// two different sockets on one face. Read the same seats as the model,
+    /// not the private port settings or a guessed default orientation.
     private static int contact(Level level, BlockPos at, Direction side, BlockState machine, boolean inlet) {
         var lines = Conduits.get(level, at);
         if (lines == null) return -1;
         var parts = lines.parts();
-        if (!PowerCableBlock.storageHead(machine))
+        if (PowerCableBlock.isConductor(machine))
             return LoomLinks.entry(parts, LoomPart.Kind.CABLE, side);
         if (level.isClientSide()) {
             for (int i = 0; i < parts.size(); i++) {
@@ -50,7 +50,9 @@ public final class PowerLead {
             }
             return -1;
         }
-        boolean paired = PowerCableBlock.paired(level, at.relative(side), machine, side.getOpposite());
+        var target = at.relative(side);
+        boolean paired = PowerCableBlock.paired(level, target, machine, side.getOpposite());
+        if (!paired && !inlet && !PowerCableBlock.supplyPort(level, target, machine, side)) return -1;
         return LoomLinks.terminal(parts, side, paired, inlet);
     }
 
@@ -99,7 +101,12 @@ public final class PowerLead {
                 if (id < 1) return count == 1 ? End.SOCKET : End.CABLE;
                 cable = Conduits.find(level, at, id);
                 if (cable == null) return End.UNKNOWN;
-                if (!LoomLinks.sends(cable, heading.getOpposite())) return End.REVERSED;
+                if (!LoomLinks.sends(cable, heading.getOpposite())) {
+                    lanes[count] = cable.id();
+                    lower[count] = false;
+                    points[count++] = at;
+                    return End.PORT_REVERSED;
+                }
             }
             expected = 0;
             lanes[count] = cable == null ? 0 : cable.id();
@@ -141,6 +148,15 @@ public final class PowerLead {
                 if (!PowerDisconnectBlock.allowsSearch(state, heading)) return End.REVERSED;
                 continue;
             }
+            // There is only one possible upstream arm on a two-ended run.
+            // On a tee, a closed spare outlet is not evidence of a supply fault.
+            if (cable != null) {
+                int upstream = cable.sides() & ~LoomPart.bit(heading.getOpposite());
+                if (Integer.bitCount(upstream) == 1) {
+                    if ((cable.blocked() & upstream) != 0) return End.PORT_CLOSED;
+                    if ((cable.input() & upstream) == 0) return End.PORT_REVERSED;
+                }
+            }
             Direction next = null;
             for (var side : SIDES) {
                 if (side == heading.getOpposite()) continue;
@@ -156,7 +172,11 @@ public final class PowerLead {
                             : LoomLinks.mate(Conduits.at(level, at), peers, cable, side);
                     if (id < 1) continue;
                     var candidate = Conduits.find(peers, id);
-                    if (candidate == null || !LoomLinks.sends(candidate, side.getOpposite())) continue;
+                    if (candidate == null) continue;
+                    // A single physical continuation may end at a reversed socket.
+                    // Follow it for the clamp, never for energy settlement.
+                    if (!LoomLinks.sends(candidate, side.getOpposite()) && (cable == null ||
+                            Integer.bitCount(cable.sides() & ~LoomPart.bit(heading.getOpposite())) != 1)) continue;
                 } else {
                     if (!PowerCableBlock.isSource(neighbour) && !PowerCableBlock.isConductor(neighbour)) continue;
                     if (cable != null && contact(level, at, side, neighbour, false) != cable.id()) continue;

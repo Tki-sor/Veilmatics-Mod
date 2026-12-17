@@ -65,7 +65,7 @@ public final class CisternValveBlock extends Block implements PowerProbeItem.Loc
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
     }
 
-    static boolean wall(@Nullable BlockState state) {
+    public static boolean wall(@Nullable BlockState state) {
         return state != null && (state.getBlock() instanceof CisternBlock || state.getBlock() instanceof SurgeTankBlock);
     }
 

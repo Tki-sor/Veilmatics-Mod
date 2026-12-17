@@ -88,7 +88,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         int kind;
         int towerLinks;
         long hoistWeights;
-        int blastCourses, crownLight, stoveCaps;
+        int blastCourses, crownLight, stoveCaps, coilCaps;
         public float level, mark, phase, time, shaftAngle;
         float firing, flicker;
         boolean vent;
@@ -134,7 +134,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 || entity.getBlockState().getBlock() instanceof WireMillBlock) return bounds.inflate(1);
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
         bounds = bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
-        return HotBlast.banks(entity.recipe()) != 0 ? bounds.inflate(1, 0, 1) : bounds;
+        return HotBlast.banks(entity.recipe()) != 0 || HotBlast.coils(entity.recipe()) != 0
+                    ? bounds.inflate(1, 0, 1) : bounds;
     }
 
     /// Distinguish an actual handoff from a charged but parked drive.
@@ -237,8 +238,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
-            state.phase = Math.clamp((float) entity.joules() / HotBlast.load(state.recipe).workJ(), 0f, 1f);
-            BlastWorks.sample(state, world);
+            var batch = HotBlast.load(state.recipe);
+            state.phase = Math.clamp((float) entity.joules() / batch.workJ(), 0f, 1f);
+            BlastWorks.sample(state, world, state.active && !state.ejecting && batch.makeUpJ() > 0
+                    && state.blockPos.distToCenterSqr(camera) < 28 * 28);
             return;
         }
         if (block.is(ContentRegistry.HYDRO_HOIST.get())) {

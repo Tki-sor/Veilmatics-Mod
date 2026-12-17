@@ -444,8 +444,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
             if (state.getBlock() instanceof BlastFoundryBlock) {
                 var hot = BlastFoundryBlock.column(level, site, state);
-                int ends = hot.ready() ? BlastStoveBlock.banks(level, site, hot.courses()) : 0;
-                data.set(SIGNAL, data.get(SIGNAL) & 1 | Math.max(0, ends) << 1);
+                int gear = hot.ready() ? Math.max(0, BlastStoveBlock.mounts(level, site, hot.courses())) : 0;
+                data.set(SIGNAL, data.get(SIGNAL) & 1 | (gear & 0xfff) << 1);
+                // The tank row slot is unused for this machine. Retain all
+                // twelve positions, not just their sum, for the JEI drawing.
+                data.set(COURSES, gear >>> 12);
                 int mask = buffer == null ? 0 : buffer.recipe();
                 data.set(PROGRAM, hot.pack(buffer == null ? 0 : buffer.blastCredit, mask,
                         buffer != null && buffer.mode() == ProcessBuffer.RUNNING && (mask & HotBlast.POURED) != 0,
@@ -773,7 +776,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (machine() == PortStencil.COPPICE)
             return data.get(PROGRAM) | (data.get(SIGNAL) >>> 1) << Coppice.LIGHT;
         if (machine() == PortStencil.BLAST)
-            return data.get(PROGRAM) & 0xffff | (data.get(SIGNAL) >>> 1 & 0xfff) << HotBlast.BANK_SHIFT;
+            return data.get(PROGRAM) & 0x7fff | HotBlast.equipment((data.get(SIGNAL) >>> 1 & 0xfff) | blastJackets() << 12);
         return data.get(PROGRAM);
     }
     public boolean pickerTandem() { return machine() == PortStencil.PICKER && programCode() == 1; }
@@ -785,6 +788,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return roof != null && editable() && machine() == PortStencil.TANK
                 && roof.plan().courses() == courses() ? roof : null;
     }
+    public int blastJackets() { return machine() == PortStencil.BLAST ? data.get(COURSES) & 0xfff : 0; }
     public int courses() { return machine() == PortStencil.TANK ? data.get(COURSES) : 0; }
     public int overheadMb() { return machine() == PortStencil.TANK ? data.get(COLUMN) : 0; }
     public int waterMb() { return data.get(WATER); }

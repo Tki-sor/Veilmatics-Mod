@@ -38,8 +38,13 @@ public final class BlastStoveBlock extends Block implements PowerProbeItem.Local
             box(1, 0, 0, 15, 16, 13), box(3, 0, 1, 16, 16, 15)
     };
 
-    public BlastStoveBlock(Properties properties) {
+    private final boolean winding;
+
+    public BlastStoveBlock(Properties properties) { this(properties, false); }
+
+    public BlastStoveBlock(Properties properties, boolean winding) {
         super(properties);
+        this.winding = winding;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(HEAD, true).setValue(FOOT, true));
     }
 
@@ -53,19 +58,25 @@ public final class BlastStoveBlock extends Block implements PowerProbeItem.Local
 
     public static Direction radial(int bit) { return RADIAL[bit & 3]; }
 
-    static boolean joined(@Nullable BlockState state, Direction side) {
-        return state != null && state.getBlock() instanceof BlastStoveBlock && state.getValue(FACING) == side;
+    boolean joined(@Nullable BlockState state, Direction side) {
+        return state != null && state.is(this) && state.getValue(FACING) == side;
     }
 
     /// The caller has measured the column. A missing neighbouring chunk is not
     /// an empty wing: skip the heat instead of covertly shrinking its batch.
     static int banks(Level level, BlockPos base, int height) {
+        int both = mounts(level, base, height);
+        return both < 0 ? -1 : both & 0xfff;
+    }
+
+    static int mounts(Level level, BlockPos base, int height) {
         int mask = 0;
         for (int bit = 0; bit < height * 4; bit++) {
             var side = radial(bit);
             var state = PowerCableBlock.loaded(level, base.above(1 + bit / 4).relative(side));
             if (state == null) return -1;
-            if (joined(state, side)) mask |= 1 << bit;
+            if (state.getBlock() instanceof BlastStoveBlock bank && bank.joined(state, side))
+                mask |= 1 << (bit + (bank.winding ? 12 : 0));
         }
         return mask;
     }

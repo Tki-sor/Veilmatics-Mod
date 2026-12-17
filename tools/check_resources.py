@@ -17,7 +17,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "sample_track", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
@@ -711,6 +711,10 @@ def check_blockstates():
         rotation("kiln_chamber", y=90 * DIRECTIONS.index(facing)) if facing in DIRECTIONS
         else rotation("kiln_chamber", x=270 if facing == "up" else 90)
     ], facing=(*DIRECTIONS, "up", "down"))
+    horizontal("induction_coil", lambda hood, heel: [
+        "induction_coil", "induction_coil_hood" if hood else "induction_coil_neck",
+        "induction_coil_heel" if heel else "induction_coil_lock"
+    ], hood=boolean, heel=boolean)
     horizontal("blast_stove", lambda hood, heel: [
         "blast_stove", "blast_stove_hood" if hood else "blast_stove_neck",
         "blast_stove_heel" if heel else "blast_stove_lock"
@@ -1465,6 +1469,7 @@ def check_recipes(client_files):
         "elbow_from_gears": ("veilmatics:shaft_elbow", 2),
         "cell_dock_from_coil": ("veilmatics:cell_dock", 2),
         "rain_trough": ("veilmatics:rain_trough", 4),
+        "induction_coil": ("veilmatics:induction_coil", 2),
         "blast_stove": ("veilmatics:blast_stove", 2),
         "kiln_chamber": ("veilmatics:kiln_chamber", 2),
         "hoist_frame": ("veilmatics:hoist_frame", 2), "return_tray": ("veilmatics:return_tray", 4),
@@ -1576,6 +1581,8 @@ def check_recipes(client_files):
                                     "veilmatics:blast_stove": 2, "minecraft:furnace": 1, "veilmatics:copper_strip": 1}),
         "kiln_chamber": Counter({"veilmatics:steel_plate": 1, "veilmatics:copper_strip": 2,
                                   "minecraft:smooth_stone": 1}),
+        "induction_coil": Counter({"veilmatics:steel_plate": 2, "veilmatics:motor_coil": 2,
+                                    "veilmatics:power_cable": 2, "minecraft:redstone": 1}),
         "blast_stove": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 2,
                                  "veilmatics:precision_bearing": 1, "minecraft:smooth_stone": 2}),
         "blast_section": Counter({"minecraft:smooth_stone": 3, "minecraft:copper_ingot": 3,

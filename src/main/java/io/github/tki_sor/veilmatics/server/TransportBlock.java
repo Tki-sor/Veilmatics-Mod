@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -335,8 +337,26 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override
         public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
                                             ItemStack tool, boolean harvest, net.minecraft.world.level.material.FluidState fluid) {
-            if (state.getValue(UNDER)) return BeltLoom.uncover(level, pos);
-            return super.onDestroyedByPlayer(state, level, pos, player, tool, harvest, fluid);
+            if (!state.getValue(UNDER)) return super.onDestroyedByPlayer(state, level, pos, player, tool, harvest, fluid);
+            if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer actor))
+                return false;
+            // Construction camera hits are resolved by LoomDraft; vanilla digging
+            // there means the belt. The player's first-person ray is unrelated.
+            int id = WorkshopReach.bearing(player) == null ? BeltLoom.pick(server, pos, player) : 0;
+            if (id == 0) return BeltLoom.uncover(server, pos);
+            if (id > 0) Conduits.mine(actor, pos, id);
+            // The belt itself wasn't mined. In particular, never run its loot table.
+            server.sendBlockUpdated(pos, state, server.getBlockState(pos), UPDATE_ALL_IMMEDIATE);
+            return false;
+        }
+
+        @Override public ItemStack getCloneItemStack(LevelReader level, BlockPos pos,
+                                                      BlockState state, boolean data, Player player) {
+            if (state.getValue(UNDER) && level instanceof Level world) {
+                var pipe = Conduits.find(world, pos, BeltLoom.pick(world, pos, player));
+                if (pipe != null) return pipe.kind().item().getDefaultInstance();
+            }
+            return super.getCloneItemStack(level, pos, state, data, player);
         }
 
         private static boolean removeGesture(Player player) {
@@ -433,6 +453,10 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (state.getValue(UNDER) && (ProcessBuffer.bucket(stack) || stack.is(Items.LAVA_BUCKET))) {
+                var tapped = ContentRegistry.CONDUIT.get().useItemOn(stack, state, level, pos, player, hand, hit);
+                if (tapped != InteractionResult.PASS) return tapped;
+            }
             if (hand == InteractionHand.MAIN_HAND && stack.is(Items.COMPASS)
                     && stack.getComponentsPatch().isEmpty() && !player.isSecondaryUseActive())
                 return reverse(level, pos, state, player);

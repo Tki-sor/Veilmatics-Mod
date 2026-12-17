@@ -42,9 +42,13 @@ public final class Conduits {
     }
     public static List<LoomPart> at(Level level, BlockPos pos) {
         var state = PowerCableBlock.loaded(level,pos);
-        if (state == null || !is(state)) return List.of();
-        var contents = get(level, pos);
-        return contents == null ? List.of() : contents.parts();
+        return state == null ? List.of() : atLoaded(level, pos, state);
+    }
+    /// Only after a successful loaded-chunk read on this thread. Reuse the
+    /// state a network traversal already fetched instead of probing it twice.
+    static List<LoomPart> atLoaded(Level level, BlockPos pos, BlockState state) {
+        return is(state) && level.getBlockEntity(pos) instanceof ConduitHost host
+                ? host.conduits().parts() : List.of();
     }
     public static @Nullable LoomPart find(Level level, BlockPos pos, int id) {
         return find(at(level, pos), id);
@@ -253,6 +257,7 @@ public final class Conduits {
         if (tread < 0 || tread > 2 || !deck && tread != 0 || state == null || !site(level,pos,state)
                 || !fits(parts,deck,BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,null)) return false;
         var storage = get(level,pos);
+        if (storage != null) parts = LoomLinks.retain(level,pos,storage.parts(),parts);
         if (BeltLoom.supports(state)) {
             if (storage == null) return false;
             storage.replace(parts);

@@ -36,9 +36,23 @@ public record HotBlast(int courses, boolean gentle) {
     /// clock travels with the shape, just the ducts which actually meet the stack.
     public static int banks(int word) { return word >>> BANK_SHIFT & 0xfff; }
 
-    public record Load(HotBlast column, int stoves, int material) {
+    /// The upper half of mounts holds the twelve actual winding locations.
+    /// The menu and the process view need only their count. Reuse the unused
+    /// bit below the duct map and three above, keeping old words valid.
+    public static int equipment(int mounts) {
+        if (mounts < 0) return 0;
+        int count = Integer.bitCount(mounts >>> 12);
+        return (mounts & 0xfff) << BANK_SHIFT | (count & 7) << 28 | (count & 8) << 12;
+    }
+
+    public static int coils(int word) { return word >>> 28 & 7 | word >>> 12 & 8; }
+
+    public record Load(HotBlast column, int stoves, int material, int coils, int prepaid) {
+        public Load(HotBlast column, int stoves, int material) { this(column, stoves, material, 0, 0); }
+
         public Load {
-            if (stoves < 0 || stoves > MAX * 4) throw new IllegalArgumentException("Invalid stove count");
+            if (stoves < 0 || coils < 0 || stoves + coils > MAX * 4 || prepaid < 0 || prepaid > MAX_CREDIT)
+                throw new IllegalArgumentException("Invalid blast equipment");
         }
 
         public boolean alloy() { return (material & METAL) == STEEL; }
@@ -48,26 +62,41 @@ public record HotBlast(int courses, boolean gentle) {
         public int size() { return stoves + 1; }
         public int output() { return size() + (rich() ? size() / 4 : 0); }
         public int waterMb() { return WATER_MB * (alloy() ? size() : Math.ceilDiv(size(), 2)); }
-        public int workJ() { return !bulk() ? WORK_J : (alloy() ? 1800 : 600) * size(); }
+        public boolean inductive() { return coils > 0 && !alloy(); }
+        public int makeUpJ() {
+            if (!inductive()) return 0;
+            // Distributed windings reduce leakage. No fuel, no heat minted
+            // beyond this charge: dismantling a ring cannot refund energy.
+            return Math.max(0, heat() - prepaid) * (2000 - 40 * (coils - 1));
+        }
+        public int workJ() { return (!bulk() ? WORK_J : (alloy() ? 1800 : 600) * size()) + makeUpJ(); }
+        public int ceilingW() { return column.gentle() ? 2000 : Math.min(8000, (3 + coils) * 1000); }
         public int ticks() {
+            int air = blastTicks();
+            if (air == 0 || makeUpJ() == 0) return air;
+            return Math.max(air, 10 * Math.ceilDiv(workJ(), ceilingW() / 2));
+        }
+        private int blastTicks() {
             if (!bulk() || !column.ready()) return column.ticks();
             int stroke = column.gentle() ? 4 : 5 - column.courses();
             return 10 * stroke * (alloy() ? 3 : 1);
         }
-        public int watts() { return ticks() == 0 ? 0 : 20 * workJ() / ticks(); }
+        public int pulseJ() { return ticks() == 0 ? 0 : Math.ceilDiv(workJ(), ticks() / 10); }
+        public int watts() { return 2 * pulseJ(); }
         public int perMinute() { return ticks() == 0 ? 0 : 1200 * output() / ticks(); }
 
         /// Four hot shares return one share of heat to the next charge. Steel
         /// needs fresh carbon, so a previously paid ore charge stays in reserve.
         public int heat() { return size() - size() / 4; }
-        public int coal(int credit) { return alloy() ? Math.ceilDiv(size(), 4) : credit < heat() ? 1 : 0; }
+        public int coal(int credit) { return alloy() ? Math.ceilDiv(size(), 4) : coils == 0 && credit < heat() ? 1 : 0; }
         public int after(int credit) {
             if (alloy()) return credit;
+            if (inductive()) return Math.max(0, credit - heat());
             return credit + coal(credit) * column.castsPerFuel() - heat();
         }
     }
 
-    public static Load load(int code) { return new Load(read(code), Integer.bitCount(banks(code)), code); }
+    public static Load load(int code) { return new Load(read(code), Integer.bitCount(banks(code)), code, coils(code), credit(code)); }
 
     public static int credit(int code) { return Math.min(MAX_CREDIT, code >>> 3 & 15); }
     public static HotBlast read(int code) {

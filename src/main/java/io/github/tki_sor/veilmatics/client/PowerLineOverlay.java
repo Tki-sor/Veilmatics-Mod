@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
+import io.github.tki_sor.veilmatics.server.ConduitHost;
 import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.DemandDial;
 import io.github.tki_sor.veilmatics.server.DemandWatchBlock;
@@ -28,6 +29,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,11 +70,89 @@ public final class PowerLineOverlay {
 
     private PowerLineOverlay() {}
 
+    /// Share the model's actual elbow, including the little transverse jog
+    /// just before a seam. A probe is sampled twice a second. Do not ask the
+    /// network or the block entity for the same geometry on every HUD frame.
+    private record Bend(Vec3[] corners, double[] arrival) {
+        private static @Nullable Bend make(ClientLevel level, BlockPos a, int out, @Nullable Vec3 start,
+                                           BlockPos b, int in, @Nullable Vec3 end) {
+            if (start == null && end == null) return null;
+            var face = Direction.getNearest(b.getX() - a.getX(), b.getY() - a.getY(),
+                    b.getZ() - a.getZ(), Direction.UP);
+            if (start != null && end != null && sameLine(start, end, face.getAxis())) return null;
+            var points = new ArrayList<Vec3>(4);
+            if (start != null) collect(level, a, out, face, false, end == null, points);
+            if (end != null) collect(level, b, in, face.getOpposite(), true, start == null, points);
+            if (points.isEmpty()) return null;
+            var cursor = world(a, start);
+            var arrival = new double[points.size()];
+            double length = 0;
+            for (int i = 0; i < points.size(); ++i) {
+                var next = points.get(i);
+                arrival[i] = length += cursor.distanceTo(next);
+                cursor = next;
+            }
+            length += cursor.distanceTo(world(b, end));
+            if (length <= 0) return null;
+            for (int i = 0; i < arrival.length; ++i) arrival[i] /= length;
+            return new Bend(points.toArray(Vec3[]::new), arrival);
+        }
+
+        private static Vec3 world(BlockPos at, @Nullable Vec3 anchor) {
+            if (anchor == null) return new Vec3(at.getX()+.5, at.getY()+.62, at.getZ()+.5);
+            return anchor.add(at.getX(), at.getY(), at.getZ());
+        }
+
+        private static boolean sameLine(Vec3 a, Vec3 b, Direction.Axis axis) {
+            return (axis == Direction.Axis.X || a.x == b.x)
+                    && (axis == Direction.Axis.Y || a.y == b.y)
+                    && (axis == Direction.Axis.Z || a.z == b.z);
+        }
+
+        private static void collect(ClientLevel level, BlockPos at, int id, Direction face,
+                                    boolean backwards, boolean facePlate, ArrayList<Vec3> points) {
+            if (!(level.getBlockEntity(at) instanceof ConduitHost host)) return;
+            var pipe = host.conduits();
+            var parts = pipe.parts();
+            for (int i = 0; i < parts.size(); ++i) {
+                if (parts.get(i).id() != id) continue;
+                var legs = pipe.geometry().forms().get(i).legs();
+                for (int j = 0; j < legs.size(); ++j) {
+                    var leg = legs.get(backwards ? legs.size() - 1 - j : j);
+                    if (leg.socket() != face || leg.last() && !facePlate) continue;
+                    var p = leg.to();
+                    points.add(new Vec3(at.getX() + p.x / 16, at.getY() + p.y / 16, at.getZ() + p.z / 16));
+                }
+                return;
+            }
+        }
+
+        private void paint(GuiGraphicsExtractor g, PlantProjection view,
+                           PlantProjection.Point a, PlantProjection.Point b, double phase,
+                           int watts, boolean hot, boolean distant) {
+            double left = 0;
+            for (int i = 0; i <= corners.length; ++i) {
+                var next = i == corners.length ? b : view.project(corners[i].x, corners[i].y, corners[i].z);
+                if (next == null) return;
+                double right = i == corners.length ? 1 : arrival[i];
+                if (watts < 0) ColdLead.dashes(g, a, next);
+                else {
+                    // Only one moving marker per paid edge, even on a double elbow.
+                    double local = phase >= left && phase < right ? (phase - left) / (right - left) : -1;
+                    drawLine(g, a, next, local, watts, hot, distant);
+                }
+                a = next;
+                left = right;
+            }
+        }
+    }
+
     private static final class Segment {
         final BlockPos a, b;
         final int watts;
         final int link;
         final @Nullable BlockState from;
+        @Nullable Bend bend;
         boolean visible, inspected;
 
         private static long address(@Nullable BlockState state, BlockPos pos, Direction side) {
@@ -106,6 +186,7 @@ public final class PowerLineOverlay {
                         in == 0 ? address(to, b, direction.getOpposite()) : CircuitTrace.channel(b.asLong(), in), watts);
                 anchors[route.source(link)] = start;
                 anchors[route.sink(link)] = end;
+                bend = Bend.make(level, a, out, start, b, in, end);
             }
         }
     }
@@ -258,7 +339,8 @@ public final class PowerLineOverlay {
                     bottleneckDistance = -step;
                 }
             }
-            drawLine(g, a, b, beat, edge.watts, step != 0, distant);
+            if (edge.bend == null) drawLine(g, a, b, beat, edge.watts, step != 0, distant);
+            else edge.bend.paint(g, view, a, b, beat, edge.watts, step != 0, distant);
         }
         if (chosen == null || state == null) return;
         // Even with the next joint under a catwalk or just off-screen, the
@@ -357,6 +439,8 @@ public final class PowerLineOverlay {
     /// paid energy. Do it only for a selected, measured shortfall on a known socket.
     private static final class ColdLead {
         private final PowerLead lead = new PowerLead();
+        private Vec3[] ends = new Vec3[0];
+        private Bend[] bends = new Bend[0];
         private @Nullable BlockPos load;
         private @Nullable Direction socket;
         private long sampled, sweep;
@@ -393,6 +477,16 @@ public final class PowerLineOverlay {
                 if (!fed && end == PowerLead.End.UNKNOWN) length = 0;
                 else caption = Component.translatable("meter.veilmatics.lead."
                         + (fed ? "fed" : end.name().toLowerCase(java.util.Locale.ROOT)));
+                if (ends.length < length) {
+                    ends = new Vec3[length];
+                    bends = new Bend[length];
+                }
+                for (int i = 1; i < length; ++i) {
+                    int id = lead.channel(i);
+                    ends[i] = anchor(level, lead.point(i), id);
+                    bends[i] = Bend.make(level, lead.point(i - 1), lead.channel(i - 1), ends[i - 1],
+                            lead.point(i), id, ends[i]);
+                }
             }
             return length > 0;
         }
@@ -407,11 +501,12 @@ public final class PowerLineOverlay {
             var cursor = start;
             for (int i = 1; i < visible; i++) {
                 var pos = lead.point(i);
-                var anchor = anchor(level, pos, lead.channel(i));
+                var anchor = ends[i];
                 var end = anchor == null ? point(view, pos)
                         : view.project(pos.getX() + anchor.x, pos.getY() + anchor.y, pos.getZ() + anchor.z);
                 if (end == null) return;
-                dashes(g, cursor, end);
+                if (bends[i] == null) dashes(g, cursor, end);
+                else bends[i].paint(g, view, cursor, end, 0, -1, false, false);
                 cursor = end;
             }
             if (visible != length) return;
@@ -559,6 +654,7 @@ public final class PowerLineOverlay {
             int y = a.y() + i * dy / samples;
             FactoryLabels.trace(g, x, y, x + width, y + width, ink);
         }
+        if (phase < 0) return;
         int x = a.x() + (int) Math.round(phase * dx);
         int y = a.y() + (int) Math.round(phase * dy);
         int radius = !distant && (hot || watts > Electrical.CABLE_W / 2) ? 2 : 1;

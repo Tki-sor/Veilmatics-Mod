@@ -37,7 +37,8 @@ final class BlastWorks {
 
     /// The hearth is the sole source of timing and work. Do not animate an old
     /// crown for the interval between changing its stack and the next paid beat.
-    static void sample(VesselRenderer.State s, Level level) {
+    static void sample(VesselRenderer.State s, Level level, boolean sense) {
+        s.coilCaps = 0;
         s.blastCourses = 0;
         s.stoveCaps = 0;
         int n = s.recipe & 7;
@@ -49,6 +50,19 @@ final class BlastWorks {
         s.blastCourses = n;
         s.crownLight = LightCoordsUtil.getLightCoords(level, top);
         int fans = HotBlast.banks(s.recipe);
+        if (sense) {
+            // Only the top of a stack of jackets carries a flux window.
+            // A stove directly overhead is a different fitting, not a riser.
+            int slots = (1 << (4 * n)) - 1;
+            for (int test = slots & ~fans; test != 0; test &= test - 1) {
+                int bit = Integer.numberOfTrailingZeros(test);
+                var dir = BlastStoveBlock.radial(bit);
+                var shell = PowerCableBlock.loaded(level, s.blockPos.above(1 + bit / 4).relative(dir));
+                if (shell != null && shell.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUCTION_COIL.get())
+                        && shell.getValue(BlastStoveBlock.FACING) == dir && shell.getValue(BlastStoveBlock.HEAD))
+                    s.coilCaps |= 1 << bit;
+            }
+        }
         if (!s.active || fans == 0) return;
         for (int caps = fans & ~(fans >>> 4); caps != 0; caps &= caps - 1) {
             int bit = Integer.numberOfTrailingZeros(caps);
@@ -83,8 +97,29 @@ final class BlastWorks {
             pilot(s, pose, sink, eye);
             if (s.blastCourses > 0) damper(s, pose, sink, eye, close);
             if (s.stoveCaps != 0) vents(s, pose, sink, eye, close);
+            if (s.coilCaps != 0) windows(s, pose, sink, eye);
         });
         poses.popPose();
+    }
+
+    /// The lamp is inset into the copper return; it fills with the actual
+    /// paid fraction, never with wall-clock time or the blower's stroke.
+    private static void windows(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink, SolidView eye) {
+        int facing = (s.facing.get2DDataValue() + 2) & 3;
+        int light = LightCoordsUtil.lightCoordsWithEmission(s.crownLight, 8);
+        float charge = WorkshopMotion.reduced() ? 1f : .12f + .88f * s.phase;
+        for (int left = s.coilCaps; left != 0; left &= left - 1) {
+            int bit = Integer.numberOfTrailingZeros(left);
+            float y = (bit / 4 + 2) * 16 - .2f;
+            if (eye.y() <= y) continue;
+            var face = BlastStoveBlock.radial(bit - facing);
+            boolean alongX = face.getAxis() == Direction.Axis.Z;
+            float x = 8 + 15 * face.getStepX(), z = 8 + 15 * face.getStepZ();
+            float dx = alongX ? 2.25f : 1.1f, dz = alongX ? 1.1f : 2.25f;
+            LiquidMesh.cap(pose, sink, light, x - dx, y, z - dz,
+                    alongX ? x - dx + 2 * dx * charge : x + dx,
+                    alongX ? z + dz : z - dz + 2 * dz * charge, 0xff69d0c7);
+        }
     }
 
     /// Stacked ducts share one intake. Each exposed cowl breathes against

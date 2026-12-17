@@ -241,6 +241,11 @@ final class FluidLine {
                     offer(cursor.immutable(), next, back, index);
                 } else {
                     var target = LoomHydraulics.port(level, tube.pos, tube.lane, side, next);
+                    if (target == Role.PRODUCT && next.getBlock() instanceof SteamGeneratorBlock) {
+                        // A condensate nipple is not a second fill port for the boiler.
+                        waterRoot = true;
+                        continue;
+                    }
                     if (target != null) offer(cursor.immutable(), next, back, index,
                             target == Role.MEDIUM && next.getBlock() instanceof ProcessBuffer.Host host
                                     && host.hasCore());
@@ -286,6 +291,7 @@ final class FluidLine {
                 || state.getBlock() instanceof RefluxStillBlock)
                 && ports.side(Role.PRODUCT) == side) waterRoot = true;
         if (state.getBlock() instanceof BucketDockBlock && ports.side(Role.WATER) == side) waterRoot = true;
+        if (state.getBlock() instanceof SteamGeneratorBlock && ports.side(Role.PRODUCT) == side) waterRoot = true;
         if (state.getBlock() instanceof WeirBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.BYPRODUCT) == side)) waterRoot = true;
         if (state.getBlock() instanceof RelayPumpBlock
@@ -353,6 +359,11 @@ final class FluidLine {
     /// An upstream relay must find a real buffer, not a prefilled process tank.
     boolean hasReserve() {
         for (var sink : sinks) if (sink.reserve) return true;
+        return false;
+    }
+
+    boolean feeds(BlockPos machine) {
+        for (var sink : sinks) if (sink.pos.equals(machine)) return true;
         return false;
     }
 
@@ -503,37 +514,58 @@ final class FluidLine {
     /// A short equalizing run uses the same receipts as a pump stroke,
     /// but never offers water to an unrelated T-branch. The two tank faces
     /// and every bore are checked again in the direction actually travelled.
-    static boolean equalize(ServerLevel level, ProcessBuffer source, ProcessBuffer target, Direction along,
-                            int drop, int amount) {
+    static boolean equalize(ServerLevel level, ProcessBuffer source, ProcessBuffer target, BlockPos start,
+                            BlockPos end, Direction along, int drop, int amount) {
         if (source == target || !along.getAxis().isHorizontal() || amount <= 0 || amount > TankLink.STROKE
                 || drop < 0 || drop > TankLink.MAX_DROP || Transaction.getLifecycle() != Transaction.Lifecycle.NONE)
             return false;
-        BlockPos start = source.getBlockPos(), end = target.getBlockPos();
         int width = start.distManhattan(end);
         if (width < 2 || width > TankLink.MAX_SPAN || !start.relative(along, width).equals(end)
                 || !(source.getBlockState().getBlock() instanceof SurgeTankBlock)
                 || !(target.getBlockState().getBlock() instanceof SurgeTankBlock)
-                || SurgeTankBlock.paused(level, start) || SurgeTankBlock.paused(level, end)) return false;
+                || SurgeTankBlock.paused(level, source.getBlockPos())
+                || SurgeTankBlock.paused(level, target.getBlockPos())) return false;
         Direction from = drop == 0 ? along : Direction.DOWN;
         Direction to = drop == 0 ? along.getOpposite() : Direction.DOWN;
-        var outlet = source.handler(from, false);
+        boolean wall = !start.equals(source.getBlockPos());
+        if (wall && !source.getBlockPos().equals(CisternValveBlock.service(level, start, from, true))) return false;
+        var outlet = source.handler(wall ? null : from, false);
         if (outlet == null) return false;
         var line = new FluidLine(level);
         line.waterRoot = true;
         BlockPos cursor = start;
+        LoomPart previous = null;
         int length = width + 2 * drop;
         for (int step = 1; step < length; step++) {
             Direction move = step <= drop ? Direction.DOWN : step <= width + drop ? along : Direction.UP;
             Direction next = step < drop ? Direction.DOWN : step < width + drop ? along : Direction.UP;
+            var origin = cursor;
             cursor = cursor.relative(move);
             var state = EqualizingValveBlock.active(level, cursor);
-            if (!EqualizingValveBlock.bore(state, move.getOpposite(), next)) return false;
-            line.tubes.add(new Tube(cursor, state.getBlock(), FluidPipeBlock.passage(state, move.getOpposite()), step - 2,
-                    move.getOpposite(), step - 1));
+            if (state == null) return false;
+            int id = EqualizerRoute.handoff(level, origin, previous, move, state);
+            if (id < 0) return false;
+            var back = move.getOpposite();
+            if (id == 0) {
+                if (!EqualizingValveBlock.bore(state, back, next)) return false;
+                line.tubes.add(new Tube(cursor, state.getBlock(), FluidPipeBlock.passage(state, back),
+                        step - 2, back, step - 1));
+                previous = null;
+            } else {
+                previous = line.channel(cursor, id, back);
+                if (previous == null || !previous.sends(next)) return false;
+                line.tubes.add(new Tube(cursor, state.getBlock(), line.outlets(previous), step - 2, back,
+                        step - 1, previous));
+                line.shared = true;
+            }
         }
-        if (!cursor.equals(end.relative(to)) || !FluidPipeBlock.inlet(level, end, target.getBlockState(), to))
-            return false;
-        line.offer(end, target.getBlockState(), to, line.tubes.size() - 1);
+        var inlet = EqualizingValveBlock.active(level, end);
+        if (inlet == null || !cursor.equals(end.relative(to))
+                || EqualizerRoute.handoff(level, cursor, previous, to.getOpposite(), inlet) != 0) return false;
+        if (end.equals(target.getBlockPos())) {
+            if (!FluidPipeBlock.inlet(level, end, inlet, to)) return false;
+        } else if (!target.getBlockPos().equals(CisternValveBlock.service(level, end, to, false))) return false;
+        line.offer(end, inlet, to, line.tubes.size() - 1);
         line.finish();
         if (line.room < amount || line.sinks.size() != 1) return false;
         try (var tx = Transaction.openRoot()) {

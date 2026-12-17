@@ -23,6 +23,11 @@ record PipeTap(ServerLevel level, BlockPos pos, @Nullable Direction face, int la
         implements ResourceHandler<FluidResource> {
     PipeTap(ServerLevel level, BlockPos pos, @Nullable Direction face) { this(level, pos, face, 0); }
 
+    static @Nullable PipeTap hosted(ServerLevel level, BlockPos pos, @Nullable Direction face) {
+        var tap = new PipeTap(level, pos.immutable(), face);
+        return tap.socket(true) != 0 || tap.socket(false) != 0 ? tap : null;
+    }
+
     static InteractionResult use(ServerLevel level, BlockPos pos, int id, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (!ProcessBuffer.bucket(stack) && !stack.is(Items.LAVA_BUCKET)) return InteractionResult.PASS;

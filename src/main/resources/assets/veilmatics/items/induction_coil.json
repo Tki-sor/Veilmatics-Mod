@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/induction_coil"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/induction_coil_hood"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/induction_coil_heel"
+      }
+    ]
+  }
+}

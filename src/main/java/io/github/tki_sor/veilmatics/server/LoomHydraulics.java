@@ -62,7 +62,7 @@ public final class LoomHydraulics {
         var ports = MachinePorts.resolve(level, pipe.relative(face), machine);
         if (!FluidPipeBlock.terminal(machine, socket, ports)) return null;
         Role first = Role.PRODUCT, second = null;
-        if (block instanceof RelayPumpBlock) {
+        if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock) {
             if (ports.side(Role.WATER) == socket) {
                 first = Role.WATER;
                 if (ports.side(Role.PRODUCT) == socket) second = Role.PRODUCT;
@@ -85,7 +85,7 @@ public final class LoomHydraulics {
             }
         }
         if (second != null) {
-            var split = pair(lanes, face, block instanceof RelayPumpBlock);
+            var split = pair(lanes, face, block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock);
             if (split != null)
                 return split.first == part.id() ? first : split.second == part.id() ? second : null;
             // A common feed/return without two working bores is a short.
@@ -102,10 +102,11 @@ public final class LoomHydraulics {
             var state = PowerCableBlock.loaded(level, pipe.relative(face));
             if (state == null) continue;
             var block = state.getBlock();
-            if (!(block instanceof RelayPumpBlock || block instanceof WeirBlock
+            if (!(block instanceof RelayPumpBlock || block instanceof WeirBlock || block instanceof SteamGeneratorBlock
                     || block instanceof ProcessBuffer.Host host && host.hasCore())) continue;
             var target = port(level, pipe, part, face, state);
             if (target == null) continue;
+            if (block instanceof SteamGeneratorBlock) return target == Role.WATER ? "water" : "condensate";
             if (block instanceof RelayPumpBlock) return target == Role.WATER ? "intake" : "delivery";
             if (block instanceof WeirBlock) return target == Role.PRODUCT ? "weir_main" : "weir_over";
             return target == Role.MEDIUM ? "lava" : "water";

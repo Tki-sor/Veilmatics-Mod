@@ -202,19 +202,20 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
 
     private static void cycle(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit,
                               MachinePorts ports, HotBlast furnace) {
-        int banks = furnace.ready() ? BlastStoveBlock.banks(level, pos, furnace.courses()) : 0;
+        int banks = furnace.ready() ? BlastStoveBlock.mounts(level, pos, furnace.courses()) : 0;
         if (banks < 0) return;
         if (!furnace.ready() || level.hasNeighborSignal(pos)) {
             report(level, pos, unit, ports, furnace, banks, null, furnace.ready() ? PAUSED : IDLE, null, false);
             return;
         }
-        var ore = charge(level, pos, ports, furnace, Integer.bitCount(banks) + 1);
+        var ore = charge(level, pos, ports, furnace, Integer.bitCount(banks & 0xfff) + 1);
         if (ore == null) {
             report(level, pos, unit, ports, furnace, banks, null, NO_STOCK, FEED, false);
             return;
         }
-        var batch = new HotBlast.Load(furnace, Integer.bitCount(banks), ore.code());
         int credit = unit.blastCredit;
+        var batch = new HotBlast.Load(furnace, Integer.bitCount(banks & 0xfff), ore.code(),
+                Integer.bitCount(banks >>> 12), credit);
         int coal = batch.coal(credit);
         var fuel = stoke(level, pos, ports, coal);
         if (coal > 0 && fuel == null) {
@@ -230,7 +231,9 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
             return;
         }
         int before = unit.joules();
-        var run = GridWork.advance(level, pos, state, batch.workJ(), batch.ticks());
+        var run = batch.inductive()
+                ? GridWork.pulse(level, pos, state, batch.workJ(), batch.pulseJ())
+                : GridWork.advance(level, pos, state, batch.workJ(), batch.ticks());
         if (!ports.holds(level, pos, state) || unit.isRemoved()) return;
         if (run != GridWork.READY) {
             boolean moving = unit.joules() > before;
@@ -241,7 +244,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
 
         // Relays on the same grid may change both the ports and the attached stoves.
         if (level.hasNeighborSignal(pos) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
-                || banks != BlastStoveBlock.banks(level, pos, furnace.courses())) return;
+                || banks != BlastStoveBlock.mounts(level, pos, furnace.courses())) return;
         try (var water = ProcessBuffer.reserveWater(level, pos, batch.waterMb())) {
             if (water == null) return;
             var liveOre = charge(level, pos, ports, furnace, batch.size());
@@ -273,7 +276,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
     private static void report(ServerLevel level, BlockPos pos, ProcessBuffer unit, MachinePorts ports, HotBlast furnace,
                                int banks, @Nullable Supply ore, int mode, @Nullable Role fault, boolean poured) {
         int code = furnace.pack(unit.blastCredit, ore == null ? 0 : ore.code(), poured, ore != null && ore.upper())
-                | banks << HotBlast.BANK_SHIFT;
+                | HotBlast.equipment(banks);
         ProcessBuffer.signal(level, pos, mode, code, false, ports.side(PRODUCT).ordinal() | ports.side(WATER).ordinal() << 3,
                 poured ? 100 : Math.clamp(unit.joules() * 100 / HotBlast.load(code).workJ(), 0, 100), fault);
         BlastSectionBlock.light(level, pos, furnace.courses(), mode == RUNNING);
@@ -317,9 +320,13 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         var blast = column(level, pos, state);
         if (!blast.ready()) return Component.translatable(KEY + "missing");
         var tank = ProcessBuffer.get(level, pos, false);
-        int banks = BlastStoveBlock.banks(level, pos, blast.courses());
+        int banks = BlastStoveBlock.mounts(level, pos, blast.courses());
         if (banks > 0) {
-            var load = new HotBlast.Load(blast, Integer.bitCount(banks), tank == null ? 0 : tank.recipe());
+            var load = new HotBlast.Load(blast, Integer.bitCount(banks & 0xfff), tank == null ? 0 : tank.recipe(),
+                    Integer.bitCount(banks >>> 12), tank == null ? 0 : tank.blastCredit);
+            if (load.inductive())
+                return Component.translatable(KEY + "induction", load.coils(), load.size(), load.output(),
+                        power(load.watts()), volume(load.waterMb()));
             return Component.translatable(KEY + (load.alloy() ? "steel" : "batch"), load.stoves(), load.size(),
                     load.output(), power(load.watts()), volume(load.waterMb()));
         }

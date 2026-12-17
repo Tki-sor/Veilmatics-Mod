@@ -75,7 +75,8 @@ final class ConduitModules implements ModuleRule {
                     && live.getBlock() instanceof ProcessBuffer.Host host && host.hasCore()) return HOT;
             // A pump with both hoses on one side must not let a drawing
             // exchange the return and delivery ends at an existing station.
-            if (live.getBlock() instanceof RelayPumpBlock) return port == MachinePorts.Role.WATER ? DRAW : SUPPLY;
+            if (live.getBlock() instanceof RelayPumpBlock || live.getBlock() instanceof SteamGeneratorBlock)
+                return port == MachinePorts.Role.WATER ? DRAW : SUPPLY;
             if (live.getBlock() instanceof CisternValveBlock) return port == MachinePorts.Role.PRODUCT ? DRAW : SUPPLY;
             if (live.getBlock() instanceof WeirBlock) return port == MachinePorts.Role.PRODUCT ? SUPPLY : WATER;
             return WATER;

@@ -76,6 +76,43 @@ public final class LoomLinks {
         return face.getAxis() == Direction.Axis.Y || p.y() <= 8 ? 1 : -1;
     }
 
+    /// If one of two contacts is removed or closed, the other is still
+    /// physically seated in its old socket. The single-line default can be
+    /// different, notably on ceilings or side-by-side runs. Preserve only
+    /// the affected machine end using its ordinary editable one-way mask.
+    /// No new saved data is needed; a reflected plan carries those bits too.
+    static List<LoomPart> retain(Level level, BlockPos cell, List<LoomPart> before, List<LoomPart> after) {
+        if (before.size() < 2 || after.isEmpty() || after.size() > before.size()) return after;
+        int detached = 0;
+        for (var lead : before) {
+            if (lead.kind() != Kind.CABLE) continue;
+            var current = Conduits.find(after, lead.id());
+            int remaining = current == null || current.kind() != Kind.CABLE ? 0 : current.sides() & ~current.blocked();
+            detached |= lead.sides() & ~lead.blocked() & ~remaining;
+        }
+        for (var side : Conduits.FACES) {
+            int bit = LoomPart.bit(side);
+            if ((detached & bit) == 0) continue;
+            int in = terminal(before, side, true, true), out = terminal(before, side, true, false);
+            if (in < 1 || out < 1) continue;
+            var a = Conduits.find(after, in);
+            var b = Conduits.find(after, out);
+            boolean charge = a != null && a.kind() == Kind.CABLE && a.open(side);
+            if (charge == (b != null && b.kind() == Kind.CABLE && b.open(side))) continue;
+            var wire = charge ? a : b;
+            if (wire == null || !wire.accepts(side) || !wire.sends(side)
+                    || terminal(after, side, true, charge) == wire.id()) continue;
+            var p = cell.relative(side);
+            var state = PowerCableBlock.loaded(level, p);
+            if (state == null || !PowerCableBlock.paired(level, p, state, side.getOpposite())) continue;
+            var keep = new LoomPart(wire.id(), wire.kind(), wire.x(), wire.y(), wire.z(), wire.sides(),
+                    wire.blocked(), charge ? wire.input() & ~bit : wire.input(),
+                    charge ? wire.output() : wire.output() & ~bit, wire.fixed());
+            after = Conduits.substitute(after, wire.id(), keep);
+        }
+        return after;
+    }
+
     /// One traditional socket cannot bridge two same-kind lanes. Prefer
     /// an explicitly locked run, then centre, then the shortest elbow,
     /// then stable part id. Never select a lane based on insertion order.

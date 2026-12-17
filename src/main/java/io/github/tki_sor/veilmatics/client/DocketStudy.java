@@ -10,10 +10,11 @@ import java.util.List;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
-/// A pencilled suggestion, never an order to withdraw items. Use only the
-/// current experiment, not its successors or whatever node the player browsed.
+/// A pencilled suggestion, never an order to withdraw items. The default
+/// is the active experiment. Only an explicit mark can include a queued one.
 /// A dispatched sample is a forecast until it reaches the analyzer.
-record DocketStudy(Technology project, List<Need> shortfall, List<KitOrder> order) {
+record DocketStudy(Technology project, List<Need> shortfall, List<KitOrder> order, List<String> marked) {
+    boolean pinned() { return !marked.isEmpty(); }
     private static final BigInteger MAX = BigInteger.valueOf(KitOrder.AMOUNT);
 
     record Need(Item item, BigInteger units, int scheduled, int target) {
@@ -36,7 +37,7 @@ record DocketStudy(Technology project, List<Need> shortfall, List<KitOrder> orde
             if (eligible) orders.add(row);
             due.add(new Need(item, missing, state.scheduled(item), eligible ? row.target() : 0));
         }
-        return orders.isEmpty() ? null : new DocketStudy(topic, List.copyOf(due), List.copyOf(orders));
+        return orders.isEmpty() ? null : new DocketStudy(topic, List.copyOf(due), List.copyOf(orders), List.of());
     }
 
     int outside() { return shortfall.size() - order.size(); }

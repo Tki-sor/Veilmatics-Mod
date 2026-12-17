@@ -194,7 +194,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                 } else if ((fittings & bit) != 0 || !part.accepts(leg.socket()) || !part.sends(leg.socket())) {
                     float face = forward ? 16 : 0;
                     int sign = forward ? -1 : 1;
-                    pen.cuff(face,sign,r,part.open(leg.socket()),active,part.accepts(leg.socket()),
+                    pen.cuff(face,sign,r,part.kind(),part.open(leg.socket()),active,part.accepts(leg.socket()),
                             part.sends(leg.socket()),view.fine,view.terminals[i] >> (2*leg.socket().ordinal()) & 3);
                 }
             }
@@ -246,17 +246,35 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
             solid(x-t,y+b,z-t,x+t,y+r+.36f,z+t,tint,COPPER);
         }
 
-        void cuff(float at,int sign,float r,boolean open,boolean active,boolean in,boolean out,boolean fine,int slot) {
+        void cuff(float at,int sign,float r,LoomPart.Kind kind,boolean open,boolean active,boolean in,boolean out,boolean fine,int slot) {
             float a = at + sign*.03f, b = at + sign*.93f, f = r+.315f, inner = r-.24f;
             float low = Math.min(a,b), high = Math.max(a,b);
             int top = open ? BRASS : 0xFFCD7654, side = open ? COPPER : 0xFF7F3F32;
-            rect(low,high,-f,-f,f,-inner,top,side);
-            rect(low,high,-f,inner,f,f,top,side);
-            rect(low,high,-f,-inner,-inner,inner,top,side);
-            rect(low,high,inner,-inner,f,inner,top,side);
+            boolean seated = slot != 0 && open;
+            // Only a real machine socket gets a gland; through-joints
+            // keep the short plain sleeve.
+            if (seated && kind == LoomPart.Kind.CABLE) {
+                top = 0xFF47606A;
+                side = 0xFF243640;
+            }
+            ring(low, high, f, inner, top, side);
             if (fine) {
                 float c = at + sign*1.32f;
-                shaft(Math.min(b,c),Math.max(b,c),r+.12f,IRON,SHADE);
+                float from = Math.min(b,c), to = Math.max(b,c);
+                if (seated && kind == LoomPart.Kind.WATER) {
+                    // Two copper wrench flats lock the graphite packing
+                    // around the glass. Don't cap the transparent tube.
+                    ring(from,to,r+.11f,r-.05f,IRON,SHADE);
+                    rect(from,to,-f,-r*.57f,-r+.02f,r*.57f,BRASS,COPPER);
+                    rect(from,to,r-.02f,-r*.57f,f,r*.57f,BRASS,COPPER);
+                } else if (seated && kind == LoomPart.Kind.CABLE) {
+                    // The cable terminates in an insulated shoe held by
+                    // two opposed copper jaws, not a second pipe union.
+                    rect(from,to,-r,-r-.17f,r,-r+.06f,BRASS,COPPER);
+                    rect(from,to,-r,r-.06f,r,r+.17f,BRASS,COPPER);
+                } else if (kind == LoomPart.Kind.WATER) {
+                    ring(from,to,r+.12f,r-.05f,IRON,SHADE);
+                } else shaft(from,to,r+.12f,IRON,SHADE);
                 int key = !open ? 0xFFE45334 : slot == 3 ? 0xFFFFA557 :
                         !in || slot == 1 ? 0xFFF3C96F : !out || slot == 2 || active ? 0xFF86FBE9 : 0xFF34515B;
                 rect(low,high,-.58f,f-.04f,.58f,f+.05f,key,SHADE);
@@ -272,6 +290,12 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                     rect(low,high,f-.03f,-.52f,f+.04f,.52f,key,key);
                 }
             }
+        }
+        void ring(float lo,float hi,float outer,float inner,int top,int side) {
+            rect(lo,hi,-outer,-outer,outer,-inner,top,side);
+            rect(lo,hi,-outer,inner,outer,outer,top,side);
+            rect(lo,hi,-outer,-inner,-inner,inner,top,side);
+            rect(lo,hi,inner,-inner,outer,inner,top,side);
         }
         void flash(float head,float width,float radius,int top,int side) {
             float start = Math.max(lo,head), stop = Math.min(hi,head+width);

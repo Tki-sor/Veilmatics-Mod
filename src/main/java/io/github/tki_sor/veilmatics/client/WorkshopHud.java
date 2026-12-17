@@ -685,6 +685,15 @@ public final class WorkshopHud {
     private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling,
                                boolean inspecting, @Nullable FactorySpace deck) {
         var mc = Minecraft.getInstance();
+        // An aerial end pin can be perfectly valid while the floor under
+        // the cursor is out of hand reach. Quote the pin, not the floor.
+        var loom = LoomDraft.sketch();
+        if (layout.plan() && WorkshopPlan.loom() && loom != null && loom.world() == mc.level) {
+            var end = loom.path().getLast();
+            var point = Component.literal("X " + end.getX() + "  Y " + end.getY() + "  Z " + end.getZ());
+            chip(g, layout, noteX(layout), y, point, loom.inReach() && loom.clear() ? MINT : AMBER, deck);
+            return;
+        }
         if (mc.crosshairPickEntity != null) {
             chip(g,layout,noteX(layout),y,mc.crosshairPickEntity.getDisplayName(),TEXT,deck);
             return;

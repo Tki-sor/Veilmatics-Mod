@@ -42,7 +42,8 @@ public final class BlastGauge {
         boolean upper = loaded && (sample & DROP) != 0;
         boolean iron = (sample & METAL) == IRON;
         boolean blocked = m.faultPort() == PRODUCT;
-        header(g, SHEET, m, batch.bulk() ? line("blast_stoves", batch.stoves()) : Component.empty());
+        header(g, SHEET, m, batch.inductive() ? line("blast_jacket",batch.coils())
+                : batch.bulk() ? line("blast_stoves", batch.stoves()) : Component.empty());
         glass(g, m.waterMb(), batch.waterMb());
         meter(g, m, batch.workJ());
         int chosen = sample >>> 12 & 3;
@@ -66,13 +67,19 @@ public final class BlastGauge {
         text(g, face(m, PRODUCT), 168, 53, 49, blocked ? RED : SILVER);
         if (furnace.ready()) {
             text(g, line(batch.bulk() ? "blast_bulk_rate" : "blast_rate", batch.perMinute()), 167, 69, 58, PAPER);
-            text(g, batch.bulk() ? line("blast_quantity", batch.size()) : line("blast_yield", furnace.castsPerFuel()), 167, 84, 58, GOLD);
+            text(g, batch.inductive() ? line("blast_turns",energy(batch.workJ()))
+                    : batch.bulk() ? line("blast_quantity", batch.size()) : line("blast_yield", furnace.castsPerFuel()), 167, 84, 58, GOLD);
         } else {
             text(g, line("blast_add"), 167, 75, 58, RED);
         }
         Role role = target(PortStencil.BLAST, mx, my);
         if (role == null) {
             if (mx < 73 || mx >= 133 || my < 20 || my >= 98) return null;
+            if (batch.inductive()) return List.of(
+                    line("blast_induction", furnace.courses(), power(batch.watts())).copy().withColor(GOLD),
+                    line("blast_coil_rates", batch.stoves(), batch.coils()),
+                    line("blast_charge", batch.size(), batch.output()),
+                    line("blast_coil_heat", energy(batch.makeUpJ()), credit));
             if (batch.bulk()) return List.of(
                     line("blast_column", furnace.courses(), power(batch.watts())).copy().withColor(GOLD),
                     line("blast_charge", batch.size(), batch.output()),
@@ -85,14 +92,15 @@ public final class BlastGauge {
         }
         int ticks = batch.ticks();
         return switch (role) {
-            case POWER -> explain(m, role, batch.workJ(), ticks, line(batch.bulk() ? "blast_air" : "blast_gear"));
+            case POWER -> explain(m, role, batch.workJ(), ticks, line(batch.inductive() ? "blast_inductor" : batch.bulk() ? "blast_air" : "blast_gear"));
             case WATER -> explain(m, role, batch.workJ(), ticks,
                     line("supply", volume(m.waterMb()), volume(ProcessWater.CAPACITY_MB)),
                     line(batch.bulk() ? "blast_bulk_rinse" : "blast_rinse", volume(batch.waterMb()), m.waterMb() / batch.waterMb()));
             case FEED -> explain(m, role, batch.workJ(), ticks, BlastFoundryBlock.selection(chosen).copy().withColor(GOLD),
                     line("blast_feed"), line(batch.bulk() ? "blast_seats" : "blast_priority"));
             case FUEL -> explain(m, role, batch.workJ(), ticks, batch.alloy() ? line("blast_carbon", batch.coal(credit))
-                    : batch.bulk() ? line("blast_shares", batch.heat(), credit) : line("blast_coal"), line("blast_hold"));
+                    : batch.inductive() ? line("blast_no_coal") : batch.bulk() ? line("blast_shares", batch.heat(), credit) : line("blast_coal"),
+                    line(batch.inductive() ? "blast_inductor" : "blast_hold"));
             default -> explain(m, role, batch.workJ(), ticks, line("blast_ingot"), line("blast_wait"));
         };
     }

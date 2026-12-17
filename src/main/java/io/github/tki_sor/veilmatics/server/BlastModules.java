@@ -24,8 +24,9 @@ final class BlastModules implements ModuleRule {
         if (!blast.ready()) return false;
         for (int k = 1; k <= blast.courses(); ++k)
             if (!src.inside(base.above(k))) return false;
-        int mask = BlastStoveBlock.banks(src.level(), base, blast.courses());
+        int mask = BlastStoveBlock.mounts(src.level(), base, blast.courses());
         if (mask < 0) return false;
+        mask = (mask | mask >>> 12) & 0xfff;
         while (mask != 0) {
             int bit = Integer.numberOfTrailingZeros(mask);
             if (!src.inside(base.above(bit / 4 + 1).relative(BlastStoveBlock.radial(bit)))) return false;
@@ -43,8 +44,12 @@ final class BlastModules implements ModuleRule {
     }
 
     @Override public Note read(Source src) {
-        if (src.live().getBlock() instanceof BlastFoundryBlock)
-            return Note.of(BlastFoundryBlock.column(src.level(), src.pos(), src.live()).courses());
+        if (src.live().getBlock() instanceof BlastFoundryBlock) {
+            var stack = BlastFoundryBlock.column(src.level(), src.pos(), src.live());
+            int gear = stack.ready() ? Math.max(0, BlastStoveBlock.mounts(src.level(), src.pos(), stack.courses())) : 0;
+            return gear == 0 ? Note.of(stack.courses())
+                    : Note.of(stack.courses(), Integer.bitCount(gear & 0xfff), Integer.bitCount(gear >>> 12));
+        }
         return Note.EMPTY;
     }
 
@@ -52,13 +57,22 @@ final class BlastModules implements ModuleRule {
         return new HotBlast(Math.clamp(note.number(0), 0, HotBlast.MAX + 1), shell.getValue(BlastFoundryBlock.GENTLE));
     }
 
+    static int power(BlockState state, Note note) {
+        var stack = plan(state, note);
+        if (!stack.ready()) return 0;
+        int stoves = Math.clamp(note.number(1), 0, stack.courses() * 4);
+        int coils = Math.clamp(note.number(2), 0, stack.courses() * 4 - stoves);
+        var ore = new HotBlast.Load(stack, stoves, HotBlast.IRON, coils, 0);
+        return ore.canAlloy() ? Math.max(ore.watts(), new HotBlast.Load(stack, stoves, HotBlast.STEEL).watts()) : ore.watts();
+    }
+
     @Override public boolean valid(Site site) {
-        if (site.state().getBlock() instanceof BlastStoveBlock) {
+        if (site.state().getBlock() instanceof BlastStoveBlock bank) {
             var side = site.state().getValue(BlastStoveBlock.FACING);
             var course = site.planned(site.pos().relative(side.getOpposite()));
             return course != null && course.getBlock() instanceof BlastSectionBlock
-                    && site.state().getValue(BlastStoveBlock.HEAD) != BlastStoveBlock.joined(site.planned(site.pos().above()), side)
-                    && site.state().getValue(BlastStoveBlock.FOOT) != BlastStoveBlock.joined(site.planned(site.pos().below()), side);
+                    && site.state().getValue(BlastStoveBlock.HEAD) != bank.joined(site.planned(site.pos().above()), side)
+                    && site.state().getValue(BlastStoveBlock.FOOT) != bank.joined(site.planned(site.pos().below()), side);
         }
         boolean foot = site.state().getBlock() instanceof BlastFoundryBlock;
         int offset = foot ? 0 : site.state().getValue(BlastSectionBlock.COURSE);

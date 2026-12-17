@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.server.LoomPart.ALL;
 import static io.github.tki_sor.veilmatics.server.LoomPart.bit;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.server.ConduitHost;
 import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.LoomLinks;
 import io.github.tki_sor.veilmatics.server.LoomPart;
@@ -36,7 +37,7 @@ final class LoomEditor extends Screen {
     private int pending, expires;
     private int hiddenAxis, hovered = -1;
     private Survey proposal, potential;
-    private int inlet, outlet;
+    private int inlet, outlet, sockets;
     private java.util.List<java.util.List<AABB>> sections = java.util.List.of();
 
     LoomEditor(LoomDraft.Focus focus) {
@@ -62,7 +63,7 @@ final class LoomEditor extends Screen {
 
     /// A survey describes the proposed geometry, not just its pin. The same
     /// shape includes offset elbows entering another line's clearance.
-    private record Survey(boolean fits, int connected, int diverted, int detached,
+    private record Survey(boolean fits, int connected, int diverted, int detached, int stalled,
                           java.util.List<AABB> shape) {}
 
     private Survey survey(LoomPart candidate) {
@@ -72,23 +73,33 @@ final class LoomEditor extends Screen {
         members.set(was.indexOf(base.part()), candidate);
         boolean original = candidate.equals(base.part());
         boolean valid = original || Conduits.valid(level, base.pos(), candidate.id(), candidate);
-        int connected = 0, diverted = 0, detached = 0;
+        int connected = 0, diverted = 0, detached = 0, stalled = 0;
         for (var side : DIR) {
             var other = Conduits.preview(level,base.pos().relative(side));
-            if (!other.isEmpty() && LoomLinks.mate(members,other,candidate,side) > 0) connected |= bit(side);
+            if (other.isEmpty()) {
+                int seat = socket(side);
+                if (seat == 0) continue;
+                if (!candidate.open(side)) detached |= bit(side);
+                else {
+                    connected |= bit(side);
+                    if (seat == 1 && base.part().sends(side) && !candidate.sends(side)
+                            || seat == 2 && base.part().accepts(side) && !candidate.accepts(side))
+                        stalled |= bit(side);
+                }
+                continue;
+            }
+            int mate = LoomLinks.mate(members,other,candidate,side);
+            for (var peer : other) if (peer.id() == mate) {
+                connected |= bit(side);
+                if (!original && LoomLinks.mate(was,other,base.part(),side) == peer.id()
+                        && passes(base.part(),peer,side) && !passes(candidate,peer,side)) stalled |= bit(side);
+                break;
+            }
             if (original) continue;
-            // Account for the adjacent line that owns a displaced elbow too.
-            // Empty neighbors may reserve a single machine socket; in that
-            // case warn of a contested port, not an imaginary connected pipe.
             for (int i = 0; i < was.size(); i++) {
                 var old = was.get(i);
                 if (!old.open(side)) continue;
                 var next = members.get(i);
-                if (other.isEmpty()) {
-                    if (!valid && next.open(side) && LoomLinks.entry(was,old.kind(),side) == old.id()
-                            && LoomLinks.entry(members,old.kind(),side) != old.id()) diverted |= bit(side);
-                    continue;
-                }
                 int prior = LoomLinks.mate(was,other,old,side);
                 if (prior <= 0 || prior == LoomLinks.mate(members,other,next,side)) continue;
                 if (next.open(side)) diverted |= bit(side);
@@ -96,7 +107,23 @@ final class LoomEditor extends Screen {
             }
         }
         var shape = Conduits.form(members,candidate,d -> Conduits.preview(level,base.pos().relative(d)));
-        return new Survey(valid,connected,diverted,detached,shape.outline().toAabbs());
+        return new Survey(valid,connected,diverted,detached,stalled,shape.outline().toAabbs());
+    }
+
+    private static boolean passes(LoomPart part, LoomPart peer, Direction side) {
+        var back = side.getOpposite();
+        return part.sends(side) && peer.accepts(back) || part.accepts(side) && peer.sends(back);
+    }
+
+    private int socket(Direction side) { return sockets >> (2 * side.ordinal()) & 3; }
+
+    private Component faceTip(Direction side) {
+        int seat = socket(side);
+        if (seat == 0) return word("face");
+        var level = Minecraft.getInstance().level;
+        var at = base.pos().relative(side);
+        return level != null && ChunkView.loaded(level,at)
+                ? word("socket." + seat, level.getBlockState(at).getBlock().getName()) : word("face");
     }
 
     private LoomPart moved(int slot) {
@@ -121,6 +148,12 @@ final class LoomEditor extends Screen {
 
     private void review() {
         var level = Minecraft.getInstance().level;
+        sockets = 0;
+        if (level.getBlockEntity(base.pos()) instanceof ConduitHost host) {
+            var live = host.conduits();
+            int index = live.parts().indexOf(base.part());
+            for (var side : DIR) sockets |= live.socket(index,side) << (2 * side.ordinal());
+        }
         proposal = survey(piece);
         hovered = -1;
         var receipt = LoomGhost.transfer(Minecraft.getInstance(),base);
@@ -353,7 +386,7 @@ final class LoomEditor extends Screen {
             if ((shown.diverted() & side) != 0) {
                 g.fill(l,t,l+2,t+27,RED);
                 g.fill(l+50,t,l+52,t+27,RED);
-            } else if ((shown.detached() & side) != 0) g.fill(l,t,l+52,t+2,GOLD);
+            } else if (((shown.detached() | shown.stalled()) & side) != 0) g.fill(l,t,l+52,t+2,GOLD);
             else if ((shown.connected() & side) != 0) g.fill(l+2,t+2,l+5,t+5,MINT);
             if (shown == proposal && piece.equals(base.part())) {
                 if ((inlet & bit(direction)) != 0) g.fill(l,t+26,l+26,t+27,BLUE);
@@ -367,14 +400,18 @@ final class LoomEditor extends Screen {
                 : shown.diverted() != 0 ? word("reroute",firstFace(shown.diverted()))
                 : !shown.fits() ? word("unsafe")
                 : shown.detached() != 0 ? word("unlink",firstFace(shown.detached()))
+                : shown.stalled() != 0 ? word("flow_blocked",firstFace(shown.stalled()))
                 : shown != proposal ? word("move_hint")
-                : word(over >= FACE && over < FACE+6 ? "face" : over == ZOOM ? "section_hint"
+                : over >= FACE && over < FACE+6 ? faceTip(DIR[over-FACE])
+                : word(over == ZOOM ? "section_hint"
                     : over == AUTO ? "auto_hint" : over == TRACE ? "trace_hint" : "peg");
         if (over >= FACE && over < FACE+6 && piece.equals(base.part()) && pending==0) {
             var pattern = RackGauge.copy(base.rack(),DIR[over-FACE]);
-            if (pattern != null) tip = word("imprint",pattern.marks().size());
+            if (pattern != null && (socket(DIR[over-FACE]) == 0
+                    || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)))
+                tip = word("imprint",pattern.marks().size());
         }
-        label(g,tip,x+W/2,y+134,W-12,pending != 0 || !shown.fits() ? RED : shown.detached()!=0 ? GOLD : SOFT);
+        label(g,tip,x+W/2,y+134,W-12,pending != 0 || !shown.fits() ? RED : (shown.detached()|shown.stalled())!=0 ? GOLD : SOFT);
         button(g,TRACE,over,x+8,y+154,53,18,word("trace"),BLUE);
         button(g,DROP,over,x+64,y+154,58,18,word(pending==DROP?"yes":"drop"),RED);
         button(g,EMPTY,over,x+125,y+154,62,18,word(pending==EMPTY?"yes":"empty"),RED);

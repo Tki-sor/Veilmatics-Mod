@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 /// Factory settings viewed from the north. No side is reserved and several
 /// functions may share a fitting; only a missing machine role is invalid.
 public enum PortStencil {
-    STEAM("steam_generator", port(FUEL,UP), port(WATER,SOUTH), port(COOLING,DOWN), port(POWER_OUT,NORTH)),
+    STEAM("steam_generator", port(FUEL,UP), port(WATER,SOUTH), port(COOLING,DOWN), port(POWER_OUT,NORTH),
+            port(PRODUCT,SOUTH)),
     ELECTROLYSIS("electrolysis_cell", port(FEED,SOUTH), port(REAGENT,UP), port(MEDIUM,DOWN), port(POWER,WEST),
             port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
     PUMP("river_pump", port(FEED,SOUTH), port(PRODUCT,NORTH), port(MEDIUM,DOWN), port(SHAFT,WEST), port(POWER,EAST)),

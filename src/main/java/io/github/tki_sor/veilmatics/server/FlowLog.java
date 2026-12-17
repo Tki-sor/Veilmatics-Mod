@@ -7,6 +7,8 @@ final class FlowLog {
     private final int[] incoming = new int[BINS], outgoing = new int[BINS];
     // Only the live display uses this, never a source of work or persistent state.
     long boilerFeedAt = -1;
+    long cooledAt = -1;
+    int returnedMb;
 
     void note(long gameTime, int delta) {
         long bin = gameTime / STEP;

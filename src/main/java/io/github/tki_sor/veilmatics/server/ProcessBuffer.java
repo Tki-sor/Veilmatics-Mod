@@ -314,6 +314,17 @@ public final class ProcessBuffer extends EnergyBuffer {
         return flow;
     }
 
+    void condensed(long now, int amount) {
+        var view = flowLog();
+        view.cooledAt = now;
+        view.returnedMb = amount;
+    }
+
+    int condensate(long now) {
+        return flow != null && flow.cooledAt >= 0 && flow.cooledAt <= now && now - flow.cooledAt < 15
+                ? flow.returnedMb : 0;
+    }
+
     int boilerFeed(long now) { return flow == null ? 0 : SteamMotion.feedStamp(now, flow.boilerFeedAt); }
     boolean thermal() { return heat > 0; }
     int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
@@ -338,6 +349,9 @@ public final class ProcessBuffer extends EnergyBuffer {
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
                 ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get(), ContentRegistry.CISTERN_VALVE.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
+                world instanceof ServerLevel server && Conduits.is(state) ? PipeTap.hosted(server, pos, side) : null,
+                ContentRegistry.BELT.get(), ContentRegistry.SLEEVED_PIER.get());
     }
 
     /// Existing saves may have an old machine block without data. Never allocate storage for a probe.

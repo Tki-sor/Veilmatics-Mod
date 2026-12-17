@@ -81,7 +81,7 @@ final class WaterModules implements ModuleRule {
             var mount = here.relative(direction);
             var backing = included.apply(mount);
             return backing != null && (backing.getBlock() instanceof FluidPipeBlock
-                    || state.getBlock() instanceof MakeupValveBlock && Conduits.is(backing)
+                    || Conduits.is(backing)
                     && LoomGauge.exposed(backing, direction.getOpposite())
                     && LoomGauge.pick(lanes.apply(mount), direction.getOpposite()) >= 0);
         }

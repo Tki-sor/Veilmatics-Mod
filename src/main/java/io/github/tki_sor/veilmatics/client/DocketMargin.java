@@ -205,7 +205,7 @@ final class DocketMargin {
         center(g, plan, 7, 143, 144, GREEN);
         if (unknown > 0) center(g, tr("unresolved", unknown), 7, 156, 144, ORANGE);
         else if (mode != DIRECT && forecast.batches() > 0)
-            center(g, tr("work", EngineeringUnits.energy(forecast.energy().doubleValue())), 7, 156, 144, ORANGE);
+            center(g, tr("work", EngineeringUnits.energy(forecast.energy())), 7, 156, 144, ORANGE);
         else center(g, tr("tapEstimate"), 7, 156, 144, DIM);
         mode(g, DIRECT, "direct", over);
         mode(g, PREPARE, "prep", over);

@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 /// artificial T-junction and cannot make two parallel water lines neighbours.
 /// The sensing head is centred on the fitted face. Its closest bore wins;
 /// ties are stable across list reordering, rotation and blueprint mirrors.
-final class LoomGauge {
+public final class LoomGauge {
     private LoomGauge() {}
 
     static boolean exposed(BlockState rack, Direction side) {
@@ -40,7 +40,7 @@ final class LoomGauge {
         return selected;
     }
 
-    static int id(Level level, BlockPos at, Direction side) {
+    public static int id(Level level, BlockPos at, Direction side) {
         var rack = PowerCableBlock.loaded(level, at);
         if (rack == null || !Conduits.is(rack) || !exposed(rack, side)) return -1;
         var lanes = Conduits.at(level, at);
@@ -52,7 +52,7 @@ final class LoomGauge {
         if (state == null) return false;
         var block = state.getBlock();
         return (block instanceof PipePickupBlock || block instanceof DoseMeterBlock
-                || block instanceof MakeupValveBlock)
+                || block instanceof MakeupValveBlock || block instanceof EqualizingValveBlock)
                 && state.getValue(BlockStateProperties.FACING) == side.getOpposite();
     }
 

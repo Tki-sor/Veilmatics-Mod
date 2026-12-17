@@ -232,10 +232,13 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         // boiler at the same coordinates must not inherit our pressure grade.
         if (batchOwner != null && !batchOwner.isRemoved() && TransportBlockEntity.present(level,pos) == batchOwner)
             batchOwner.startBatch(stage, stage && !"recycling".equals(pulse.phase));
-        if (!stage && pulse.fuel != null && !"recycling".equals(pulse.phase))
+        if (!stage && pulse.fuel != null && !"recycling".equals(pulse.phase)) {
             // The boiler saddle follows the casing, not its configurable
             // power lead. The lead may also point straight up or down.
             HeatBridgeBlock.recoverSteam(level, pos, state.getValue(FACING));
+            if (batchOwner != null && !batchOwner.isRemoved() && TransportBlockEntity.present(level,pos) == batchOwner)
+                BoilerReturn.settle(level, pos, state, batchOwner);
+        }
         ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, "recycling".equals(pulse.phase) ? 1 : 0, false);
         level.updateNeighbourForOutputSignal(pos, source);
         if (!stage) PlantMilestone.STEAM.earn(level);

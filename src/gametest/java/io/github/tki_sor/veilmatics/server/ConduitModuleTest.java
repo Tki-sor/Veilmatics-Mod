@@ -26,6 +26,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -102,7 +106,57 @@ public final class ConduitModuleTest {
             t.assertValueEqual(Conduits.at(level,pos),flipped,"Preserve individual lanes and check valves");
         }
         post(t,worker,center);
+        aimUnderBelt(t,worker,center);
         t.succeed();
+    }
+
+    private static void aimUnderBelt(GameTestHelper t, ServerPlayer worker, BlockPos pos) {
+        var level = t.getLevel();
+        var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST);
+        level.setBlockAndUpdate(pos,belt);
+        int sides = bit(WEST) | bit(EAST);
+        var wire = new LoomPart(8,CABLE,8,3,3,sides,0,63,63,true);
+        var water = new LoomPart(11,WATER,8,3,13,sides,0,63,63,true);
+        t.assertTrue(Conduits.set(level,pos,List.of(wire,water),false),"Two separately targetable utilities");
+        var state = level.getBlockState(pos);
+        var tank = pos.east();
+        level.setBlockAndUpdate(tank,SURGE_TANK.get().defaultBlockState());
+        var vessel = level.getBlockState(tank);
+        t.assertTrue(MachinePorts.resolve(level,tank,vessel).with(MachinePorts.Role.WATER,WEST)
+                .write(level,tank,vessel),"Line up the tank inlet");
+        var fluid = Capabilities.Fluid.BLOCK;
+        var tap = level.getCapability(fluid,pos,WEST);
+        var medium = FluidResource.of(Fluids.WATER);
+        t.assertTrue(tap != null && level.getCapability(fluid,pos,UP) == null,"Expose the installed pipe, not the belt deck");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(tap.insert(0,medium,250,tx),250,"A side feeder can pump through the belt");
+            tx.commit();
+        }
+        t.assertValueEqual(ProcessBuffer.water(level,tank),250,"The tank owns the transferred water");
+        worker.getInventory().clearContent();
+        worker.setYRot(-90);
+        worker.setYHeadRot(-90);
+        worker.setXRot(0);
+        worker.setPos(pos.getX()-.5,pos.getY()+3/16d-worker.getEyeHeight(worker.getPose()),pos.getZ()+13/16d);
+        t.assertValueEqual(BeltLoom.pick(level,pos,worker),11,"A side view reaches the water pipe first");
+        t.assertTrue(state.getBlock().getCloneItemStack(level,pos,state,false,worker).is(FLUID_PIPE_ITEM.get()),
+                "Pick block copies the exposed pipe instead of its host");
+        worker.gameMode.destroyBlock(pos);
+        t.assertTrue(level.getBlockState(pos).is(BELT.get()) && Conduits.at(level,pos).equals(List.of(wire)),
+                "Mining from below keeps the working track and the other line");
+        t.assertValueEqual(worker.getInventory().countItem(FLUID_PIPE_ITEM.get()),1,"Only the pipe is refunded");
+        t.assertTrue(level.getCapability(fluid,pos,WEST) == null,"Removing just the water pipe withdraws the capability");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(tap.insert(0,medium,250,tx),0,"Old handles cannot fill a removed pipe");
+        }
+        worker.setXRot(90);
+        worker.setPos(pos.getX()+.5,pos.getY()+2-worker.getEyeHeight(worker.getPose()),pos.getZ()+3/16d);
+        t.assertValueEqual(BeltLoom.pick(level,pos,worker),0,"The deck occludes the remaining cable from above");
+        t.assertTrue(state.getBlock().getCloneItemStack(level,pos,state,false,worker).is(BELT_ITEM.get()),
+                "Pick block still copies the conveyor from above");
+        worker.gameMode.destroyBlock(pos);
+        t.assertTrue(level.getBlockState(pos).is(CONDUIT.get()) && Conduits.at(level,pos).equals(List.of(wire)),
+                "Harvesting the track from above leaves the cable in place");
     }
 
     private static void post(GameTestHelper t, ServerPlayer worker, BlockPos center) {

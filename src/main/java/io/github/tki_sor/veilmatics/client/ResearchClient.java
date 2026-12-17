@@ -24,16 +24,20 @@ public final class ResearchClient {
         });
         event.register(ResearchNetwork.Snapshot.TYPE, (packet, context) -> {
             var next = packet.view();
+            StudyMarks.refresh(next);
             ResearchDispatch.receive(current, next);
             current = next;
         });
         event.register(ResearchNetwork.Reading.TYPE, (packet, context) -> {
-            current = current.update(packet.revision(), packet.meter(), packet.totals());
+            var next = current.update(packet.revision(), packet.meter(), packet.totals());
+            if (next != current && !packet.totals().isEmpty()) StudyMarks.refresh(next);
+            current = next;
         });
     }
 
     @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         current = ResearchView.EMPTY;
+        StudyMarks.clear();
         ResearchDispatch.clear();
     }
 

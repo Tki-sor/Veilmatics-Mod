@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.simulation;
 public final class HotBlastTest {
     public static void main(String[] args) {
         launder();
+        induction();
         int n = 0;
         for (int height = 0; height <= 4; ++height) {
             for (int low = 0; low < 2; ++low) {
@@ -41,6 +42,42 @@ public final class HotBlastTest {
         var full = new HotBlast.Load(new HotBlast(3, false), 12, HotBlast.STEEL);
         check(full.output() == 13 && full.coal(0) == 4 && full.watts() == 7800 && full.waterMb() == 1625);
         System.out.printf("HotBlast: %d display states; all 18 live height changes preserve fuel credit%n", n);
+    }
+
+    /// A full set of four-by-three side mounts crosses the menu's 16-bit
+    /// boundary. Read every legal count and every possible stored heat credit.
+    private static void induction() {
+        int checked = 0;
+        for (int height = 1; height <= 3; height++) for (boolean slow : new boolean[]{true, false}) {
+            var column = new HotBlast(height, slow);
+            for (int stoves = 0; stoves < height * 4; stoves++) {
+                int mask = (1 << stoves) - 1;
+                for (int turns = 1; turns <= height * 4 - stoves; turns++) {
+                    int rack = mask | ((1 << turns) - 1) << (12 + stoves);
+                    for (int saved = 0; saved <= HotBlast.MAX_CREDIT; ++saved) {
+                        int code = column.pack(saved, HotBlast.COPPER | HotBlast.CRUSHED, false, true)
+                                | HotBlast.equipment(rack);
+                        var load = HotBlast.load(code);
+                        check(load.column().equals(column) && load.coils() == turns && load.stoves() == stoves);
+                        check(HotBlast.banks(code) == mask && load.prepaid() == saved && load.rich());
+                        check(load.inductive() && load.coal(saved) == 0 && load.size() == stoves + 1);
+                        check(load.after(saved) == Math.max(0, saved - load.heat()));
+                        check(load.makeUpJ() == Math.max(0, load.heat() - saved) * (2040 - turns * 40));
+                        check(load.ticks() > 0 && load.ticks() % 10 == 0 && load.watts() <= 8000);
+                        if (load.makeUpJ() > 0) check(load.watts() <= load.ceilingW());
+                        check(load.pulseJ() * (load.ticks() / 10 - 1) < load.workJ());
+                        check(load.pulseJ() * (load.ticks() / 10) >= load.workJ());
+                        if (stoves >= 3) {
+                            var steel = new HotBlast.Load(column, stoves, HotBlast.STEEL, turns, saved);
+                            check(!steel.inductive() && steel.after(saved) == saved && steel.makeUpJ() == 0);
+                            check(steel.coal(saved) == Math.ceilDiv(steel.size(), 4));
+                        }
+                        ++checked;
+                    }
+                }
+            }
+        }
+        System.out.println("Induction: " + checked + " mixed mounts, power windows and carbon charges");
     }
 
     private static void checkBatch(HotBlast furnace, int count) {

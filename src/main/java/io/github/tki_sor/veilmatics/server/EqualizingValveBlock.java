@@ -102,9 +102,15 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
     private record Foot(ProcessBuffer cell, Side side) {
         static @Nullable Foot of(ServerLevel level, BlockPos pos, Direction back) {
             var state = active(level, pos);
-            if (state == null || !(state.getBlock() instanceof SurgeTankBlock)
-                    || !FluidPipeBlock.inlet(level, pos, state, back))
-                return null;
+            if (state == null) return null;
+            if (state.getBlock() instanceof CisternValveBlock) {
+                var owner = CisternValveBlock.service(level, pos, back, state.getValue(CisternValveBlock.OUTLET));
+                if (owner == null) return null;
+                pos = owner;
+                state = active(level, pos);
+                if (state == null || !(state.getBlock() instanceof SurgeTankBlock)) return null;
+            } else if (!(state.getBlock() instanceof SurgeTankBlock)
+                    || !FluidPipeBlock.inlet(level, pos, state, back)) return null;
             var cell = ProcessBuffer.get(level, pos, false);
             if (cell == null || cell.isRemoved()) return null;
             var stack = cell.column(level);
@@ -142,7 +148,8 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         int drop = route.drop();
         var a = Foot.of(level, route.first().pos(), drop == 0 ? along : Direction.DOWN);
         var b = Foot.of(level, route.second().pos(), drop == 0 ? along.getOpposite() : Direction.DOWN);
-        if (a == null || b == null) return new Reading(Mode.UNPAIRED);
+        if (a == null || b == null || a.cell == b.cell || a.pos().getY() != b.pos().getY())
+            return new Reading(Mode.UNPAIRED);
         int left = a.side.volume(), right = b.side.volume();
         if (SurgeTankBlock.paused(level, a.pos()) || SurgeTankBlock.paused(level, b.pos()))
             return new Reading(Mode.PAUSED, along, left, right);
@@ -151,7 +158,9 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         var source = order > 0 ? a : b;
         var dest = order > 0 ? b : a;
         Direction way = order > 0 ? along : along.getOpposite();
-        if (pay && !FluidLine.equalize(level, source.cell, dest.cell, way, drop, Math.abs(order)))
+        var start = (order > 0 ? route.first() : route.second()).pos();
+        var end = (order > 0 ? route.second() : route.first()).pos();
+        if (pay && !FluidLine.equalize(level, source.cell, dest.cell, start, end, way, drop, Math.abs(order)))
             return new Reading(Mode.PAUSED, along, left, right);
         return new Reading(Mode.toward(way), along, left - (pay ? order : 0), right + (pay ? order : 0));
     }
@@ -173,7 +182,7 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         var toward = ctx.getClickedFace().getOpposite();
         var at = ctx.getClickedPos().relative(toward);
         var tube = ctx.getLevel().getBlockState(at);
-        if (!(tube.getBlock() instanceof FluidPipeBlock)) {
+        if (!(tube.getBlock() instanceof FluidPipeBlock || Conduits.is(tube))) {
             toward = toward.getOpposite();
             at = ctx.getClickedPos().relative(toward);
             tube = PowerCableBlock.loaded(ctx.getLevel(), at);
@@ -209,7 +218,8 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
             // An adjacent edit can wake the shoe early. Keep one fixed slot
             // per half second, irrespective of the number of neighbor events.
             int wait = (int) Math.floorMod(pos.asLong() - level.getGameTime(), (long) PERIOD);
-            if (!(pipe.getBlock() instanceof FluidPipeBlock)) actual = actual.setValue(MODE, Mode.UNPAIRED);
+            if (!(pipe.getBlock() instanceof FluidPipeBlock || Conduits.is(pipe)))
+                actual = actual.setValue(MODE, Mode.UNPAIRED);
             else {
                 if (wait == 0) actual = actual.setValue(MODE, pulse(level, pos, state));
                 level.scheduleTick(pos, this, wait > 0 ? wait : PERIOD);

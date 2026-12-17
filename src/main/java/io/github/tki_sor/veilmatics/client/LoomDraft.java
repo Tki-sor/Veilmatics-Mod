@@ -135,9 +135,9 @@ public final class LoomDraft {
         var end = eye.add(ray(mc).scale(eye.distanceTo(Vec3.atCenterOf(p)) + 2));
         int front = Conduits.select(mc.level, p, eye, end, 0);
         if (front < 0 && !probe(mc)) return null;
-        // Bare hands target the lid or belt deck they actually hit. A probe
+        // Hands and buckets target the lid or belt deck they actually hit. A probe
         // is the explicit way to reach a buried line through that cover.
-        if (mc.player.getMainHandItem().isEmpty() && !probe(mc)) {
+        if (!probe(mc)) {
             var part = Conduits.find(mc.level,p,front);
             var ray = part == null ? null : Conduits.shape(mc.level,p,part).clip(eye,end,p);
             if (ray == null || eye.distanceToSqr(hit.getLocation()) + .0001 < eye.distanceToSqr(ray.getLocation())) return null;

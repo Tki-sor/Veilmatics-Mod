@@ -122,6 +122,27 @@ public final class ConduitPowerTest {
         test.assertValueEqual(PowerCableBlock.transfer(level, south, null, 1000, 2000, true), 1000, "Sibling kept");
         test.assertValueEqual(PowerCircuit.laneW(level, cell, 5), 4000, "Sibling meter kept");
         test.assertValueEqual(EnergyBuffer.storedJ(level, north, level.getBlockState(north)), 26000, "No crossfeed");
+        var lane = b;
+        int inlet = LoomPart.bit(WEST);
+        var blocked = new LoomPart(lane.id(), lane.kind(), lane.x(), lane.y(), lane.z(),
+                lane.sides(), inlet, lane.input(), lane.output(), lane.fixed());
+        mount(test, at, blocked);
+        test.assertTrue(lead.trace(level, south, NORTH, Integer.MAX_VALUE) == PowerLead.End.PORT_CLOSED,
+                "Report the closed port on the surviving circuit");
+        var reversed = new LoomPart(lane.id(), lane.kind(), lane.x(), lane.y(), lane.z(),
+                lane.sides(), 0, lane.input() & ~inlet, lane.output(), lane.fixed());
+        mount(test, at, reversed);
+        test.assertTrue(lead.trace(level, south, NORTH, Integer.MAX_VALUE) == PowerLead.End.PORT_REVERSED,
+                "Distinguish a reversed cable port from a switch");
+        test.assertValueEqual(PowerCableBlock.transfer(level, south, null, 1, 1, false), 0,
+                "The probe must not permit reverse transfer");
+        mount(test, at, lane);
+        var machine = level.getBlockState(north);
+        test.assertTrue(MachinePorts.resolve(level, north, machine).with(POWER_OUT, NORTH).write(level, north, machine),
+                "Turn source away");
+        test.assertTrue(lead.trace(level, south, NORTH, Integer.MAX_VALUE) == PowerLead.End.CABLE,
+                "Do not trace across the back of a generator");
+        test.assertValueEqual(PowerCableBlock.transfer(level, south, null, 1, 1, false), 0, "No outlet");
     }
 
     private static void sameFace(GameTestHelper test) {
@@ -154,6 +175,38 @@ public final class ConduitPowerTest {
         mount(test, at, supply);
         test.assertValueEqual(LoomLinks.terminal(Conduits.at(level, cell), EAST, true, false), -1,
                 "Removing the outlet must not redirect it to the charge lead");
+
+        // Equal-height conductors use stable ids to break a physical tie.
+        // Removing the input used to turn the remaining output into a charger.
+        var rear = run(41, 8, 8, 13, WEST, EAST);
+        var front = run(52, 8, 8, 3, EAST, NORTH);
+        mount(test, at, rear, front);
+        mount(test, at, front);
+        var survivor = Conduits.at(level, cell);
+        test.assertValueEqual(LoomLinks.terminal(survivor, EAST, true, false), 52,
+                "A side-by-side output stays seated when its input is removed");
+        test.assertValueEqual(LoomLinks.terminal(survivor, EAST, true, true), -1,
+                "The vacated inlet cannot borrow the survivor");
+        var kept = survivor.getFirst();
+        test.assertTrue(kept.accepts(NORTH) && kept.sends(NORTH) && !kept.sends(EAST)
+                && kept.accepts(EAST), "Only the actual socket end becomes directional");
+        mount(test, at, rear, front);
+        mount(test, at, rear.withSides(LoomPart.bit(WEST)), front);
+        var closed = Conduits.at(level, cell);
+        test.assertValueEqual(LoomLinks.terminal(closed, EAST, true, false), 52,
+                "Closing only the inlet arm also preserves the outlet");
+
+        var highRear = rear.move(8, 13, 13);
+        var highFront = front.move(8, 13, 3);
+        mount(test, at, highRear, highFront);
+        mount(test, at, highRear);
+        test.assertValueEqual(LoomLinks.terminal(Conduits.at(level, cell), EAST, true, true), 41,
+                "A high input does not become the output");
+        test.assertTrue(wiring.with(POWER_OUT, EAST).write(level, cabinet, state), "Disconnect the shared face");
+        mount(test, at, rear, front);
+        mount(test, at, front);
+        test.assertValueEqual(Conduits.at(level, cell).getFirst(), front,
+                "A conventional single-port neighbour cannot retune a passing cable");
     }
 
     private static void check(GameTestHelper test) {

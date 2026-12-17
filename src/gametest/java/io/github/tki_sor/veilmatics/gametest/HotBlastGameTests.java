@@ -38,6 +38,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class HotBlastGameTests {
     private static final Identifier STACK = id("blast_charge"), BLOCK = id("blast_interlocks"), BELTS = id("blast_belts");
+    private static final Identifier INDUCTION = id("blast_induction");
     private static final BlockPos CELL = new BlockPos(6, 1, 5);
     private static final BlockPos BOILER = CELL.below().west(2);
     private HotBlastGameTests() {}
@@ -51,12 +52,13 @@ public final class HotBlastGameTests {
             r.register(STACK, HotBlastGameTests::stack);
             r.register(BELTS, HotBlastGameTests::belts);
             r.register(BLOCK, HotBlastGameTests::pause);
+            r.register(INDUCTION, HotBlastGameTests::induction);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(STACK);
-        for (var id : List.of(STACK, BLOCK, BELTS)) {
+        for (var id : List.of(STACK, BLOCK, BELTS, INDUCTION)) {
             var data = new TestData<>(group, id("workshop_test"), 560, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -140,6 +142,43 @@ public final class HotBlastGameTests {
             t.assertTrue(fuel.isEmpty() && bin.isEmpty(), "第二份木炭按三段结算");
             t.assertValueEqual(out.countItem(Items.IRON_INGOT), 19, "七锭加十二锭");
             paid(t, 20, 0);
+        }).thenSucceed();
+    }
+
+    private static void induction(GameTestHelper t) {
+        set(t, 2, 0, false);
+        for (var side : List.of(Direction.WEST, Direction.EAST, Direction.NORTH)) {
+            var p = CELL.above().relative(side);
+            t.setBlock(p, BLAST_STOVE.get().preview(t.getLevel(), t.absolutePos(p), side));
+        }
+        for (var side : List.of(Direction.WEST, Direction.NORTH)) {
+            var p = CELL.above(2).relative(side);
+            t.setBlock(p, INDUCTION_COIL.get().preview(t.getLevel(), t.absolutePos(p), side));
+        }
+        var inlet = store(t, CELL.south());
+        var fire = store(t, CELL.east());
+        var output = store(t, CELL.north());
+        inlet.setItem(0, new ItemStack(CRUSHED_IRON.get(), 4));
+        feed(t, 750);
+        t.startSequence().thenExecuteAfter(68, () -> {
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            t.assertValueEqual(output.countItem(Items.IRON_INGOT), 5, "感应补热炼四份铁矿砂");
+            t.assertTrue(fire.isEmpty() && inlet.isEmpty(), "铁矿不需要燃料");
+            t.assertValueEqual(bed.waterMb(), 500, "四份矿砂只需一炉冷却水");
+            int supply = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
+            t.assertValueEqual(supply + bed.joules(), 28_000 - 8_280, "两件炉套补三份热量");
+            inlet.setItem(0, new ItemStack(IRON_PLATE.get(), 4));
+        }).thenExecuteAfter(48, () -> {
+            t.assertValueEqual(inlet.countItem(IRON_PLATE.get()), 4, "电热不能代替钢中的碳");
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 0, "不凭空炼钢");
+            fire.setItem(0, new ItemStack(Items.CHARCOAL));
+        }).thenExecuteAfter(113, () -> {
+            t.assertTrue(inlet.isEmpty() && fire.isEmpty(), "铁板和一份木炭完成渗碳");
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 4, "输出四块钢板");
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            int supply = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
+            t.assertValueEqual(supply + bed.joules(), 28_000 - 8_280 - 7_200, "两次热工能源核销");
+            t.assertValueEqual(bed.waterMb(), 0, "两炉用水守恒");
         }).thenSucceed();
     }
 

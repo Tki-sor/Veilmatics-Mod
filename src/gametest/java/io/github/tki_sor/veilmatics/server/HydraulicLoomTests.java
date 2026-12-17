@@ -36,7 +36,8 @@ public final class HydraulicLoomTests {
     private static final int E = LoomPart.bit(EAST), W = LoomPart.bit(WEST);
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
-            BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups");
+            BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups"),
+            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -50,13 +51,15 @@ public final class HydraulicLoomTests {
             r.register(LID, HydraulicLoomTests::grate);
             r.register(BANK, HydraulicLoomTests::bank);
             r.register(GAUGES, HydraulicLoomTests::gauges);
+            r.register(BALANCE, HydraulicLoomTests::balance);
+            r.register(RETURN, HydraulicLoomTests::flash);
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
     }
@@ -325,6 +328,83 @@ public final class HydraulicLoomTests {
                 t.succeed();
             });
         });
+    }
+
+
+    private static void balance(GameTestHelper t) {
+        var level = t.getLevel();
+        var left = A.west().north();
+        var right = B.east().south();
+        t.setBlock(left, SURGE_TANK.get());
+        t.setBlock(right, SURGE_TANK.get());
+        t.setBlock(A.west(), CISTERN.get());
+        t.setBlock(B.east(), CISTERN.get());
+        var valve = CISTERN_VALVE.get().defaultBlockState();
+        t.setBlock(A, valve.setValue(CisternValveBlock.FACING, EAST).setValue(CisternValveBlock.OUTLET, true));
+        t.setBlock(B, valve.setValue(CisternValveBlock.FACING, WEST));
+        var source = t.absolutePos(left);
+        var dest = t.absolutePos(right);
+        t.setBlock(left.north(), valve.setValue(CisternValveBlock.FACING, NORTH));
+        t.assertTrue(fill(new PipeTap(level, source.north(), NORTH), false, 8000, true) == 8000, "prime high side");
+        for (int i = 1; i <= 4; i++)
+            fit(t, A.east(i), lane(10+i, Kind.WATER, 8), lane(70+i, Kind.WATER, 3));
+        var clip = A.east(2).north();
+        var head = t.absolutePos(clip);
+        var control = EQUALIZING_VALVE.get().defaultBlockState().setValue(EqualizingValveBlock.FACING, SOUTH);
+        t.setBlock(clip, control);
+        t.setBlock(A.east(3).below(), control.setValue(EqualizingValveBlock.FACING, UP));
+        t.assertTrue(EqualizingValveBlock.pulse(level, head, control) == EqualizingValveBlock.Mode.LIMIT
+                && ProcessBuffer.water(level, source) == 8000 && ProcessBuffer.water(level, dest) == 0,
+                "a side tap never drains the lower half of a service tank");
+        t.assertTrue(fill(new PipeTap(level, source.north(), NORTH), false, 1000, true) == 1000, "raise water level");
+        var mode = EqualizingValveBlock.pulse(level, head, control);
+        t.assertTrue(mode == EqualizingValveBlock.Mode.EAST
+                && ProcessBuffer.water(level, source) == 8500 && ProcessBuffer.water(level, dest) == 500,
+                "separate controllers, one paid balance stroke across the outer valves: " + mode);
+        var rack = Conduits.get(level, head.south());
+        t.assertTrue(rack.receipt(0).value() == 500 && rack.receipt(1).value() == 0, "use the exact hose");
+        fit(t, A.east(3), new LoomPart(13, Kind.WATER, 8,8,8, E|W,0,E,W,true), lane(73,Kind.WATER,3));
+        t.assertTrue(EqualizingValveBlock.pulse(level, head, control) == EqualizingValveBlock.Mode.PAUSED
+                && ProcessBuffer.water(level, source) == 8500 && ProcessBuffer.water(level, dest) == 500,
+                "no balance stroke against a one-way valve");
+        t.succeed();
+    }
+
+    private static void flash(GameTestHelper t) {
+        var level = t.getLevel();
+        var generator = t.absolutePos(A);
+        var bank = t.absolutePos(B);
+        t.setBlock(A, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST));
+        var coal = bin(t, A.above());
+        coal.setItem(0, new ItemStack(Items.COAL, 2));
+        t.setBlock(B, SURGE_TANK.get());
+        var shell = level.getBlockState(generator);
+        var tank = level.getBlockState(bank);
+        t.assertTrue(MachinePorts.resolve(level, generator, shell).with(POWER_OUT, EAST)
+                .with(WATER, EAST).with(PRODUCT, EAST).with(COOLING, SOUTH).write(level, generator, shell)
+                && MachinePorts.resolve(level, bank, tank).with(WATER, WEST).write(level, bank, tank), "return socket");
+        for (int i = 1; i <= 2; i++)
+            t.setBlock(A.south(i), FIN_BANK.get().defaultBlockState().setValue(FinBankBlock.FACING, NORTH));
+        for (int i = 1; i <= 4; i++)
+            fit(t, A.east(i), lane(71, Kind.CABLE, 3),
+                    new LoomPart(21, Kind.WATER, 8, 8, 8, E|W, 0, W, E, true),
+                    new LoomPart(51, Kind.WATER, 8, 13, 8, E|W, 0, E, W, true));
+        var first = generator.east();
+        var unit = ProcessBuffer.get(level, generator, false);
+        var c = Conduits.get(level, first);
+        t.assertTrue(fill(new PipeTap(level, first, null, 51), false, 1000, true) == 1000
+                && ProcessBuffer.water(level, generator) == 1000, "outer bore fills the boiler");
+        t.assertTrue(SteamGeneratorBlock.canDraw(level, generator, EAST) && ProcessBuffer.water(level, bank) == 0
+                && coal.countItem(Items.COAL) == 2 && c.receipt(1).value() == 0, "no imaginary condensate on a quote");
+        t.assertTrue(SteamGeneratorBlock.draw(level, generator, EAST), "boiler work");
+        t.assertTrue(ProcessBuffer.water(level, bank) == 500 && ProcessBuffer.water(level, generator) == 0
+                && c.receipt(1).value() == 500 && c.receipt(2).value() == 1000 && c.receipt(0).value() == 0
+                && unit.condensate(level.getGameTime()) == 500 && coal.countItem(Items.COAL) == 1,
+                "one wet charge returns half a bucket through the center bore");
+        t.startSequence().thenExecuteAfter(SteamGeneratorBlock.INTERVAL + 1, () -> {
+            t.assertTrue(SteamGeneratorBlock.draw(level, generator, EAST) && ProcessBuffer.water(level, bank) == 500
+                    && coal.countItem(Items.COAL) == 1, "stored stroke cannot return the same charge twice");
+        }).thenSucceed();
     }
 
     private HydraulicLoomTests() {}

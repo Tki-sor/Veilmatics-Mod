@@ -68,6 +68,9 @@ final class WorkshopJadeOverlay {
         if (ModulePlanner.active() && floor(block)) return true;
         if (!WorkshopDock.visible()) return false;
         var at = block.getPosition();
+        var loom = LoomDraft.sketch();
+        if (CameraController.planning() && WorkshopPlan.loom() && loom != null && floor(block)
+                && !at.equals(loom.path().getLast())) return true;
         if (SolarSetout.readingOtherTile(at)) return true;
         var target = WorkshopPicking.target();
         if (at.equals(target)) return false;
