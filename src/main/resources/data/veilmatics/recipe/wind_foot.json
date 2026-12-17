@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "CMC",
+    "PPP"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:iron_plate",
+    "M": "veilmatics:motor_coil",
+    "W": "veilmatics:wind_mast"
+  },
+  "result": {
+    "id": "veilmatics:wind_foot",
+    "count": 1
+  }
+}

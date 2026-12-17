@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IWI",
+    " P ",
+    "I I"
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "W": "veilmatics:copper_wire",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:wind_mast",
+    "count": 2
+  }
+}

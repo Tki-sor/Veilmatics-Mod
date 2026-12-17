@@ -144,7 +144,8 @@ public final class PowerProbeItem extends Item {
                     new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(),
                             context.getClickedFace(), pos, context.isInside()));
         boolean windSite = secondary && context.getClickedFace() == Direction.UP
-                && target.is(ContentRegistry.SHAFT.get()) && target.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y;
+                && (target.getBlock() instanceof WindMastBlock
+                || target.is(ContentRegistry.SHAFT.get()) && target.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y);
         boolean wheel = secondary && target.is(ContentRegistry.WATER_WHEEL.get());
         boolean crafter = secondary && target.is(Blocks.CRAFTER);
         boolean furnace = secondary && (target.is(Blocks.FURNACE) || target.is(Blocks.BLAST_FURNACE));
@@ -180,6 +181,9 @@ public final class PowerProbeItem extends Item {
                 player.sendOverlayMessage(endpoint instanceof TransportBlockEntity node
                         && node.getType() == ContentRegistry.TRANSPORT.get() && node.getBlockState() == target
                         ? node.observeDeliveries(server) : Component.translatable(STATUS + "unloaded"));
+            } else if (secondary && local instanceof VoxelPlantBlock && player instanceof ServerPlayer operator
+                    && MachinePorts.permitted(operator,server,pos)) {
+                operator.sendOverlayMessage(VoxelPlantProbe.inspect(server,pos,target,context.getClickedFace()));
             } else if (local != null && (!circuit || secondary
                     || local instanceof PowerPlant || local instanceof WireBridgeBlock || local instanceof SpanMastBlock || local instanceof GravityWinchBlock)) {
                 player.sendOverlayMessage(local instanceof AmethystCollectorBlock collector
@@ -199,7 +203,7 @@ public final class PowerProbeItem extends Item {
                     int delivered = electrical.paid(), demand = electrical.demand();
                     if (demand > delivered && local != null && !(local instanceof PowerAccumulatorBlock)
                             && !(local instanceof SteamGeneratorBlock) && !(local instanceof MoonCellGeneratorBlock)
-                            && !(local instanceof RidgeTurbineBlock))
+                            && !(local instanceof RidgeTurbineBlock) && !(local instanceof WindFootBlock))
                         line = Component.translatable(STATUS + "unmet", EngineeringUnits.power(delivered),
                                 EngineeringUnits.power(demand), line);
                     else if (delivered > 0)

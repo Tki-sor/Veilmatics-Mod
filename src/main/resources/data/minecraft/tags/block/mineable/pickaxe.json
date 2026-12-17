@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "veilmatics:shaft",
+    "veilmatics:plant_frame",
     "veilmatics:mechanical_press",
     "veilmatics:belt",
     "veilmatics:splitter",
@@ -144,6 +145,9 @@
     "veilmatics:casting_diverter",
     "veilmatics:carbon_head",
     "veilmatics:gear_lathe",
+    "veilmatics:precision_works",
+    "veilmatics:boring_slide",
+    "veilmatics:workholding_bed",
     "veilmatics:indexing_head",
     "veilmatics:wire_mill",
     "veilmatics:magnetic_separator",
@@ -224,6 +228,18 @@
     "veilmatics:works_crate",
     "veilmatics:inset_lamp",
     "veilmatics:timber_mill",
-    "veilmatics:pulp_screen"
+    "veilmatics:pulp_screen",
+    "veilmatics:waterworks_core",
+    "veilmatics:vessel_chamber",
+    "veilmatics:vessel_glass",
+    "veilmatics:vessel_impeller",
+    "veilmatics:vessel_port",
+    "veilmatics:wind_mast",
+    "veilmatics:wind_foot",
+    "veilmatics:induction_hearth",
+    "veilmatics:melt_crucible",
+    "veilmatics:hearth_winding",
+    "veilmatics:charge_hatch",
+    "veilmatics:casting_tap"
   ]
 }

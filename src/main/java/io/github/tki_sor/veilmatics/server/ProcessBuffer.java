@@ -338,12 +338,15 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public static void capabilities(RegisterCapabilitiesEvent registry) {
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
+                world instanceof ServerLevel server ? WaterworksEntity.tap(server,pos,side) : null,
+                ContentRegistry.VESSEL_PORT.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) -> {
             if (!(world instanceof ServerLevel server)) return null;
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
-                ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
+                ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.INDUCTION_HEARTH.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
                 ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.CONTINUOUS_CASTER.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());

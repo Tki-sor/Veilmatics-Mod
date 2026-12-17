@@ -32,7 +32,7 @@ final class MachineRecipes {
             case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();
             case CASTING -> CastingPlate.recipes();
-            case GEARWORK -> List.of(LathePlate.recipe());
+            case GEARWORK -> List.of(LathePlate.recipe(),BoringPlate.recipe());
             case WIREWORK -> WirePlate.recipes();
             case SALVAGE -> SalvagePlate.jobs();
             case RESAW -> TimberPlate.recipes();

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 山脊单口电源。只有实际供电才安排一次冷却，不积攒空闲时间。
-public final class RidgeTurbineBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
+public final class RidgeTurbineBlock extends VoxelPlantBlock implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final boolean broad;
     private static final String STATUS = "status.veilmatics.ridge_turbine.";
@@ -60,6 +60,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
 
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                               @Nullable Orientation orientation, boolean movedByPiston) {
+        super.neighborChanged(state,level,pos,block,orientation,movedByPiston);
         if (level instanceof ServerLevel server) RidgeDrive.checkBrake(server, pos, state);
     }
 
@@ -68,13 +69,14 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     }
 
     public RidgeTurbineBlock(BlockBehaviour.Properties properties, boolean broad) {
-        super(properties);
+        super(properties,"wind",broad?"foldwing":"rotor",false);
         this.broad = broad;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING);
     }
 
@@ -89,12 +91,12 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        return super.rotate(state,rotation).setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+        return super.mirror(state,mirror).setValue(FACING,mirror.mirror(state.getValue(FACING)));
     }
 
     public static boolean wide(BlockState state) {
@@ -214,6 +216,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     }
 
     private static boolean tower(ServerLevel level, BlockPos pos) {
+        if (!level.getBlockState(pos.below()).is(ContentRegistry.SHAFT.get())) return WindFarm.seated(level,pos);
         BlockPos foot = pos.below(3);
         if (!level.isInWorldBounds(foot)) return false;
         for (int depth = 1; depth <= 2; depth++) {
@@ -243,6 +246,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        super.affectNeighborsAfterRemoval(state,level,pos,moved);
         MachinePorts.removed(level, pos);
     }
 

@@ -174,6 +174,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addCraftingStation(MachineRecipe.Machine.POLISHING.type, ContentRegistry.OPTICAL_SPINDLE_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.PICKING_BENCH_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.JIG_TABLE_ITEM.get());
+        registration.addCraftingStation(MachineRecipe.Machine.GEARWORK.type, ContentRegistry.PRECISION_WORKS_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.KITTING.type, ContentRegistry.LOCATOR_TABLE_ITEM.get());
         for (var machine : MachineRecipe.Machine.values()) {
             // Each interlock drawing indexes its own retained mechanisms. There is

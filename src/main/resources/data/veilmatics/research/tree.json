@@ -489,7 +489,12 @@
         "plating_bath",
         "reflux_still",
         "wash_gallery",
-        "makeup_valve"
+        "makeup_valve",
+        "waterworks_core",
+        "vessel_chamber",
+        "vessel_glass",
+        "vessel_impeller",
+        "vessel_port"
       ]
     },
     {
@@ -627,6 +632,16 @@
       "unlocks": ["shaft_alternator", "rotor_bed", "field_coil"]
     },
     {
+      "id": "windworks",
+      "field": "power",
+      "column": 5,
+      "needs": ["wire_drawing", "smelting"],
+      "cost": {"motor_coil": 1, "steel_plate": 1},
+      "cycles": 3,
+      "preview": "wind_foot",
+      "unlocks": ["wind_foot", "wind_mast"]
+    },
+    {
       "id": "capacitor_storage",
       "rank": 0,
       "field": "power",
@@ -727,7 +742,10 @@
         "gear_lathe",
         "indexing_head",
         "rotor_takeoff",
-        "steel_gear"
+        "steel_gear",
+        "precision_works",
+        "boring_slide",
+        "workholding_bed"
       ]
     },
     {
@@ -765,7 +783,12 @@
       },
       "cycles": 4,
       "unlocks": [
-        "induction_coil"
+        "induction_coil",
+        "induction_hearth",
+        "melt_crucible",
+        "hearth_winding",
+        "charge_hatch",
+        "casting_tap"
       ]
     },
     {

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_metal",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "base": "veilmatics:block/plant_shell_base"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[0,0,0.11],"to":[16,16,1.34],"faces":{"down":{"texture":"#metal","uv":[4,0,8,4]},"up":{"texture":"#panel","uv":[0,0,16,16]},"north":{"texture":"#panel","uv":[0,0,16,16]},"south":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]}}}
+  ]
+}

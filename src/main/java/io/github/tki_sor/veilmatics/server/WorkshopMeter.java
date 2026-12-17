@@ -75,6 +75,9 @@ public final class WorkshopMeter {
         var state = PowerCableBlock.loaded(level, pos);
         if (state == null) return Reading.NONE;
         var block = state.getBlock();
+        if (block instanceof WindFootBlock) {
+            return meter?new Reading(0,PowerCircuit.actualW(level,pos),0,0,0):Reading.NONE;
+        }
         if (block instanceof SteamGeneratorBlock || block instanceof MoonCellGeneratorBlock
                 || block instanceof RidgeTurbineBlock || block instanceof PowerPlant)
             return meter ? new Reading(0, PowerCircuit.actualW(level, pos), 0, 0, 0) : Reading.NONE;
@@ -91,7 +94,7 @@ public final class WorkshopMeter {
             return reading(iron, -1, now, history, empty);
         }
         boolean furnace = block instanceof AlloyFurnaceBlock;
-        boolean table = block instanceof CrystalRetortBlock
+        boolean table = block instanceof InductionHearth || block instanceof CrystalRetortBlock
                 || block instanceof CharcoalKilnBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock
                 || block instanceof CrystalPanBlock || block instanceof CoppiceMillBlock

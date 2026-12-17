@@ -232,7 +232,7 @@ final class FluidLine {
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
                         || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
-                        || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
+                        || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
@@ -300,6 +300,17 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube, boolean second) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
         BlockPos valve = null;
+        if (state.getBlock() instanceof WaterworksBlock.Port) {
+            waterRoot=true;
+            var tap=WaterworksEntity.tap(level,pos,side);
+            if(tap==null || tap.out()!=intake)return;
+            var owner=tap.owner().getBlockPos();
+            for(var sink:sinks)if(sink.pos.equals(owner))return;
+            shared=true;
+            sinks.add(new Sink(owner,side,tube,false,true,tap.room(),tap.available(),tap.owner().volume(),
+                    tap.owner().rack.courses().capacity(),pos));
+            return;
+        }
         if (state.getBlock() instanceof CisternValveBlock) {
             if (state.getValue(CisternValveBlock.FACING) != side) return;
             waterRoot = true;
@@ -374,7 +385,10 @@ final class FluidLine {
             top = Math.max(top, y);
         }
         for (var sink : sinks) {
-            top = Math.max(top, 16 * sink.pos.getY() + 8);
+            // The registered inventory can sit high above a volumetric inlet. The real
+            // water path ends at its socket, not at the machine controller's height.
+            if (sink.valve == null || !(level.getBlockState(sink.valve).getBlock() instanceof WaterworksBlock.Port))
+                top = Math.max(top, 16 * sink.pos.getY() + 8);
             if (sink.valve != null) top = Math.max(top, 16 * sink.valve.getY() + 8);
         }
         return top;
@@ -539,6 +553,10 @@ final class FluidLine {
         // Recheck the wall, selected direction and effective owner at transaction time.
         if (sink.valve != null) {
             var shell = PowerCableBlock.loaded(level,sink.valve);
+            if(shell!=null && shell.getBlock() instanceof WaterworksBlock.Port) {
+                var tap=WaterworksEntity.tap(level,sink.valve,sink.face);
+                return tap!=null && tap.out()==intake && sink.pos.equals(tap.owner().getBlockPos())?tap:null;
+            }
             var owner = shell != null && shell.getBlock() instanceof BlastStoveBlock.Jacket
                     ? (intake ? null : BlastStoveBlock.Jacket.coolant(level,sink.valve,sink.face))
                     : CisternValveBlock.service(level,sink.valve,sink.face,intake);

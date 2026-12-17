@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "SBS"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:workholding_bed",
+    "count": 1
+  }
+}

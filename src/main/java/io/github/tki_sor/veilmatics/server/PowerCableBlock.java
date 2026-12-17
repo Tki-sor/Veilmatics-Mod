@@ -147,7 +147,7 @@ public final class PowerCableBlock extends PipeBlock {
             return plant.defaultOutlet(neighbor) == side.getOpposite();
         if (neighbor.getBlock() instanceof GravityWinchBlock)
             return neighbor.getValue(GravityWinchBlock.FACING) == side.getOpposite();
-        if (neighbor.getBlock() instanceof RidgeTurbineBlock) {
+        if (neighbor.getBlock() instanceof RidgeTurbineBlock || neighbor.getBlock() instanceof WindFootBlock) {
             return neighbor.getValue(RidgeTurbineBlock.FACING) == side.getOpposite();
         }
         return steamPort(neighbor, side);
@@ -178,7 +178,7 @@ public final class PowerCableBlock extends PipeBlock {
 
     public static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
-                || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock
+                || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock || state.getBlock() instanceof WindFootBlock
                 || state.getBlock() instanceof GravityWinchBlock || state.getBlock() instanceof PowerPlant
                 || SpanMastBlock.supplies(state);
     }
@@ -496,6 +496,11 @@ public final class PowerCableBlock extends PipeBlock {
 
     /// 蓄电箱的计划刻用于充电，不代表放电口冷却。
     private static boolean sourceCooling(ServerLevel level, BlockPos pos, BlockState state, Direction side) {
+        if (state.getBlock() instanceof WindFootBlock) {
+            if (!supplyPort(level,pos,state,side)) return false;
+            for(var head:WindFarm.heads(level,pos))if(level.getBlockTicks().hasScheduledTick(head,level.getBlockState(head).getBlock()))return true;
+            return false;
+        }
         if (!(state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
                 || state.getBlock() instanceof RidgeTurbineBlock)) {
             return false;
@@ -619,7 +624,7 @@ public final class PowerCableBlock extends PipeBlock {
             BlockPos pos = cable.pos.relative(side);
             if (pos.equals(start) || seen.contains(pos.asLong()) || !activePosition(level, pos)) continue;
             BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof RidgeTurbineBlock)) {
+            if (!(state.getBlock() instanceof RidgeTurbineBlock || state.getBlock() instanceof WindFootBlock)) {
                 remaining[i] = state;
                 continue;
             }
@@ -631,7 +636,8 @@ public final class PowerCableBlock extends PipeBlock {
             }
             if (!PowerCircuit.idle(level, pos)) continue;
             boolean commit = request == Request.DRAW;
-            boolean supplied = commit ? RidgeTurbineBlock.draw(level, pos, side.getOpposite())
+            boolean supplied = state.getBlock() instanceof WindFootBlock ? WindFootBlock.burst(level,pos,state,side.getOpposite(),commit)
+                    : commit ? RidgeTurbineBlock.draw(level, pos, side.getOpposite())
                     : RidgeTurbineBlock.canDraw(level, pos, side.getOpposite());
             if (supplied) return cable.supplied(level, pos, state, commit);
             if (request == Request.PROBE && sourceCooling(level, pos, state, side)) fallback = SOURCE_COOLING;
@@ -802,7 +808,7 @@ public final class PowerCableBlock extends PipeBlock {
                 /// 蓄能器背口只充电，不必为一次误向取电访问放电时钟。
                 if ((commit || flow != null) && !supplyPort(level, pos, state, side)) continue;
                 if (remaining == null && steamInlet == null && (tail.part != null || tail.state.is(cable)) && i + 1 < SIDES.length
-                        && !(state.getBlock() instanceof RidgeTurbineBlock) && supplyPort(level, pos, state, side)
+                        && !(state.getBlock() instanceof RidgeTurbineBlock || state.getBlock() instanceof WindFootBlock) && supplyPort(level, pos, state, side)
                         && level.dimension() == Level.OVERWORLD && RidgeTurbineBlock.highEnough(level, tail.pos)) {
                     remaining = new BlockState[SIDES.length];
                     var wind = localWind(level, tail, here, i + 1, start.pos, walk.seen, request, remaining, flow);
@@ -869,6 +875,8 @@ public final class PowerCableBlock extends PipeBlock {
                         supplied = MoonCellGeneratorBlock.supply(level, pos, output,
                                 commit || start.length == 0 ? inventoryOwner : null, commit, plate);
                     }
+                } else if (state.getBlock() instanceof WindFootBlock) {
+                    supplied = WindFootBlock.burst(level,pos,state,output,commit);
                 } else if (state.getBlock() instanceof RidgeTurbineBlock) {
                     supplied = commit ? RidgeTurbineBlock.draw(level, pos, output)
                             : RidgeTurbineBlock.canDraw(level, pos, output);

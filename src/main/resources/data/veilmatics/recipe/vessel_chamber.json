@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "T T",
+    "PPP"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "T": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:vessel_chamber",
+    "count": 1
+  }
+}

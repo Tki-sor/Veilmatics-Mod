@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "TCT",
+    " S "
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "T": "veilmatics:fluid_pipe",
+    "C": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:vessel_port",
+    "count": 1
+  }
+}

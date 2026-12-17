@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " AS",
+    "BG "
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "S": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:steel_gear"
+  },
+  "result": {
+    "id": "veilmatics:boring_slide",
+    "count": 1
+  }
+}

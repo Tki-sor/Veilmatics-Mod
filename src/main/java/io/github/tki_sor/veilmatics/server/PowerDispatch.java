@@ -132,7 +132,19 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
 
     @Override
     public boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
-        boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
+        if (source.getBlock() instanceof WindFootBlock) {
+            if (!WindFootBlock.outlet(level,pos,source,output))return false;
+            for (var head:WindFarm.heads(level,pos)) {
+                if (visitOne(link,pos,level.getBlockState(head),output,head))return true;
+            }
+            return false;
+        }
+        return visitOne(link,pos,source,output,pos);
+    }
+
+    private boolean visitOne(Link link,BlockPos pos,BlockState source,Direction output,BlockPos physical) {
+        boolean plinth=!physical.equals(pos);
+        boolean wind=source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         if (steamOnly && !PowerCableBlock.chargingSource(source)) return false;
         if (surplusOnly && !SurplusCoilBlock.accepts(source)) return false;
@@ -141,15 +153,17 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                 : source.getBlock() instanceof PowerPlant plant ? plant.installedCeilingJ(level,pos,source) : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
-        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource, 0));
+        int available = Math.min(demand - received, allowed(physical, sourceJ, protectedSource, 0));
         for (var step = link; step != null && step.length() > 0; step = step.previous()) {
             int capacity = metGovernor ? FeederGovernorBlock.limit(step.state()) : PowerWindow.LINE_J;
             available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength, step.lane()));
         }
+        if(plinth)available=Math.min(available,allowed(pos,PowerWindow.LINE_J,protectedSource,0));
         int supplied = 0;
         if (available > 0) {
             if (wind) {
-                if (RidgeTurbineBlock.canDraw(level, pos, output)) supplied = available;
+                if (plinth ? RidgeTurbineBlock.phase(level,physical,source) == RidgeTurbineBlock.Phase.READY
+                        : RidgeTurbineBlock.canDraw(level,pos,output)) supplied = available;
             } else if (SpanMastBlock.supplies(source)) {
                 supplied = SpanMastBlock.deliver(level, pos, source, output, available,
                         commit, inventoryOwner, reserved);
@@ -169,10 +183,11 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         }
         if (supplied > 0 || available == 0) {
             if (commit) {
-                if (wind && supplied > 0) RidgeDrive.delivered(level, pos, false);
+                if (wind && supplied > 0) RidgeDrive.delivered(level, physical, false);
                 GridObservers.paid(level, pos, link, supplied);
             }
-            book(pos, supplied, protectedSource, 0);
+            book(physical, supplied, protectedSource, 0);
+            if(plinth)book(pos,supplied,protectedSource,0);
             BlockPos upstream = pos;
             for (var step = link; step != null && step.length() > 0; step = step.previous()) {
                 book(step.pos(), supplied, step.length() > governedLength, step.lane());

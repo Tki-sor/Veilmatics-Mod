@@ -24,7 +24,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
+        return b instanceof VoxelPlantBlock || b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
                 || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
                 || b instanceof SampleTrackBlock
                 || b instanceof CanopyOpticBlock
@@ -54,6 +54,7 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState shell(BlockState live) {
         var b = live.getBlock();
+        if (b instanceof VoxelPlantBlock part) return part.planState(live);
         if (b instanceof OpticalSpindleBlock) return keep(live,OpticalSpindleBlock.IN,OpticalSpindleBlock.OUT);
         if (b instanceof MergeGateBlock) return keep(live, HORIZONTAL_FACING, MergeGateBlock.MODE);
         if (b instanceof SpurArmBlock) return keep(live, HORIZONTAL_FACING, SpurArmBlock.CAM);
@@ -125,6 +126,12 @@ final class FactoryModules implements ModuleRule {
                 if ((ports.side(MachinePorts.Role.PRODUCT) == inward.getOpposite() || ports.side(MachinePorts.Role.BYPRODUCT) == inward.getOpposite())
                         && !source.inside(position)) return false;
             }
+        }
+        if (element instanceof VoxelPlantBlock) {
+            var shape = VoxelPlant.read(source.level(),source.pos());
+            if (!shape.formed()) return shape.phase() == VoxelPlant.Phase.NO_CORE;
+            return shape.core() != null && source.inside(shape.core())
+                    && (!source.pos().equals(shape.core()) || shape.parts().keySet().stream().allMatch(source::inside));
         }
         boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
         boolean crusher = element instanceof OreCrusherBlock;
@@ -241,6 +248,9 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
+        if (source.live().getBlock() instanceof VoxelPlantBlock)
+            return VoxelPlant.read(source.level(),source.pos()).formed() ? Note.of(1) : Note.EMPTY;
+
         if (source.live().getBlock() instanceof SalvageBenchBlock) {
             int order = SalvageBenchBlock.selection(source.level(), source.pos());
             return order == 0 ? Note.EMPTY : Note.of(order);
@@ -376,6 +386,15 @@ final class FactoryModules implements ModuleRule {
             if (mate==null && !site.inside(next)) mate=PowerCableBlock.loaded(site.level(),next);
             return state.setValue(OpticalSpindleBlock.COUPLED,OpticalSpindleBlock.takes(mate,out));
         }
+        if (state.getBlock() instanceof VoxelPlantBlock && site.note().number(0) == 1) {
+            int joined = 0;
+            for (var side : Direction.values()) {
+                var other = site.planned(site.pos().relative(side));
+                if (other != null && other.getBlock() instanceof VoxelPlantBlock) joined |= bit(side);
+            }
+            return VoxelPlantBlock.shell(state,true,joined);
+        }
+
         if (state.getBlock() instanceof DraftStackBlock)
             return DraftStackBlock.fitted(state,site.pos(),p -> {
                 var part = site.planned(p);
@@ -447,6 +466,16 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
+        if (block instanceof VoxelPlantBlock) {
+            int blocked = 0;
+            for (var side : Direction.values()) {
+                var neighbor = site.pos().relative(side);
+                if (site.inside(neighbor) || site.level().isOutsideBuildHeight(neighbor)) continue;
+                var old = PowerCableBlock.loaded(site.level(),neighbor);
+                if (old == null || old.getBlock() instanceof VoxelPlantBlock) blocked |= bit(side);
+            }
+            return blocked;
+        }
         if (block instanceof ReturnCasingBlock)
             return ReturnCasingBlock.external(site.level(),site.pos(),site.state(),site::inside)
                     & ~ModuleRule.turn(site.note().number(0),site.rotation());

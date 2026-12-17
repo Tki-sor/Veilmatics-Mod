@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B S",
+    "SIS"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "S": "veilmatics:iron_blank",
+    "I": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:casting_tap",
+    "count": 1
+  }
+}

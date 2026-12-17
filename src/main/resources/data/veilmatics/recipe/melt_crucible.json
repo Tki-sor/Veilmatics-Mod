@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "BSB",
+    "BIB"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "S": "veilmatics:steel_plate",
+    "I": "veilmatics:iron_blank"
+  },
+  "result": {
+    "id": "veilmatics:melt_crucible",
+    "count": 1
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_mast"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/wind_joint"
+      },
+      "when": {
+        "formed": "true"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_truss_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_gusset"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_gusset",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_gusset",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_gusset",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_endplate",
+        "x": 90
+      }
+    }
+  ]
+}

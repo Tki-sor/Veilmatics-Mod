@@ -63,6 +63,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     CASTING(CastingPlate::paint, CastingPlate::slots, CastingPlate::new),
+    BORING(BoringPlate::background,BoringPlate::slots,BoringPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
     SALVAGE(SalvagePlate::paint, SalvagePlate::slots, SalvagePlate::new),
     WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
@@ -213,6 +214,7 @@ enum ProcessLayout {
     private ProcessLayout card(MachineRecipe recipe) {
         String path = recipe.id().getPath();
         return switch (path) {
+            case "gearwork/bore_liner" -> BORING;
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
             case "carbonization/stoker", "carbonization/trunk" -> STOKER;

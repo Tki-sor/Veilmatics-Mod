@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "BSB",
+    " T "
+  ],
+  "key": {
+    "M": "veilmatics:control_circuit",
+    "B": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "T": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:vessel_impeller",
+    "count": 1
+  }
+}

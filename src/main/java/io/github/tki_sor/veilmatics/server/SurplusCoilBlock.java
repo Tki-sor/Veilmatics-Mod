@@ -88,7 +88,7 @@ public final class SurplusCoilBlock extends Block implements PowerProbeItem.Loca
     }
 
     static boolean accepts(BlockState state) {
-        return state.getBlock() instanceof RidgeTurbineBlock || state.getBlock() instanceof SunwellBlock
+        return state.getBlock() instanceof RidgeTurbineBlock || state.getBlock() instanceof WindFootBlock || state.getBlock() instanceof SunwellBlock
                 || state.getBlock() instanceof HeadRunnerBlock || SpanMastBlock.supplies(state);
     }
 

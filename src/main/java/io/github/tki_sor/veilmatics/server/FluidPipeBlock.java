@@ -119,7 +119,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
 
     public static boolean hasTerminal(BlockState state) {
         var block = state.getBlock();
-        return block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
+        return block instanceof WaterworksBlock.Port || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
                 || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
@@ -131,6 +131,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         var block = state.getBlock();
         if (block instanceof BlastStoveBlock.Jacket) return state.getValue(BlastStoveBlock.FACING) == face;
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
+        if (block instanceof WaterworksBlock.Port) return state.getValue(WaterworksBlock.Port.FACING)==face;
         if (block instanceof BucketDockBlock) return ports.side(Role.WATER) == face;
         if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock)
             return ports.side(Role.WATER) == face || ports.side(Role.PRODUCT) == face;

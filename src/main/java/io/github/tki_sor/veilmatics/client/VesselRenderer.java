@@ -86,7 +86,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
-        static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91;
+        static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91, BORING_FIXTURE = 96;
+        static final int FOUNDRY_HEAT = 95;
         List<BlockPos> beds = List.of();
         int kind;
         @Nullable BlockPos formingEnd;
@@ -116,6 +117,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.InductionHearth.Winding){
+            var dir=io.github.tki_sor.veilmatics.server.InductionHearth.coupledBath(entity.recipe());
+            return dir==null ? bounds : bounds.expandTowards(dir.getStepX(),dir.getStepY(),dir.getStepZ());
+        }
         if (entity.getBlockState().getBlock() instanceof GlassKilnBlock) {
             int reach = GlassRun.rollers(entity.recipe());
             if (reach == 0) return bounds;
@@ -211,6 +216,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var world = entity.getLevel();
         if (world == null) return;
         var block = entity.getBlockState();
+        if (block.is(ContentRegistry.HEARTH_WINDING.get())) {
+            FoundryHeat.sample(entity,state,camera,world);
+            return;
+        }
         if (block.is(ContentRegistry.WIRE_MILL.get())) {
             double range = state.blockPos.distToCenterSqr(camera);
             if (range > 48 * 48) return;
@@ -218,6 +227,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(WireMillBlock.FACING);
             materialStroke(entity, state, world, partial, WireMillBlock.CYCLE);
             WireWorks.sample(entity, state, world, range < 28 * 28);
+            return;
+        }
+        if (block.is(ContentRegistry.WORKHOLDING_BED.get())) {
+            if (!block.getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED)
+                    || state.blockPos.distToCenterSqr(camera)>42*42) return;
+            state.kind=State.BORING_FIXTURE;
+            materialStroke(entity,state,world,partial,PowerWindow.TICKS);
+            BoringCut.read(entity,state);
             return;
         }
         if (block.is(ContentRegistry.SWAGE_MILL.get())) {
@@ -593,6 +610,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind==State.BORING_FIXTURE) {
+            BoringCut.submit(state,poses,out,camera);
+            return;
+        }
+        if (state.kind == State.FOUNDRY_HEAT) {
+            FoundryHeat.submit(state,poses,out,camera);
+            return;
+        }
         if (state.kind == State.WIRE) {
             WireWorks.submit(state, poses, out, camera);
             return;

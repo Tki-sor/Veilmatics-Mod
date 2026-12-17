@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PIP",
+    "SCS",
+    "PWP"
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "I": "veilmatics:induction_coil",
+    "S": "veilmatics:machine_casing",
+    "C": "veilmatics:blast_foundry",
+    "W": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:induction_hearth",
+    "count": 1
+  }
+}

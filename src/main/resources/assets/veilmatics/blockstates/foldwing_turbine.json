@@ -1,19 +1,48 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/foldwing_turbine"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/foldwing_turbine"
+      }
     },
-    "facing=east": {
-      "model": "veilmatics:block/foldwing_turbine",
-      "y": 90
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/foldwing_turbine",
+        "y": 90
+      }
     },
-    "facing=south": {
-      "model": "veilmatics:block/foldwing_turbine",
-      "y": 180
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/foldwing_turbine",
+        "y": 180
+      }
     },
-    "facing=west": {
-      "model": "veilmatics:block/foldwing_turbine",
-      "y": 270
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/foldwing_turbine",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wind_saddle"
+      }
     }
-  }
+  ]
 }

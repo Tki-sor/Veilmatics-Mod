@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "veilmatics:vessel_chamber"
+  },
+  "result": {
+    "id": "veilmatics:vessel_glass",
+    "count": 1
+  }
+}

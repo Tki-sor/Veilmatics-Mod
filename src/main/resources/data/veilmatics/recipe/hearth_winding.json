@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SWS",
+    "C C",
+    "SWS"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "W": "veilmatics:power_cable",
+    "C": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:hearth_winding",
+    "count": 1
+  }
+}

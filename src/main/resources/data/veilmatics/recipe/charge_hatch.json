@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "IHI"
+  ],
+  "key": {
+    "S": "veilmatics:iron_plate",
+    "I": "veilmatics:iron_blank",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:charge_hatch",
+    "count": 1
+  }
+}

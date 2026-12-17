@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.bootstrap;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import io.github.tki_sor.veilmatics.server.InductionHearth;
+import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.BlueprintBenchBlock;
@@ -78,6 +80,7 @@ import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
 import io.github.tki_sor.veilmatics.server.ReturnCasingBlock;
 import io.github.tki_sor.veilmatics.server.DraftStackBlock;
+import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import io.github.tki_sor.veilmatics.server.SteamEngineBlock;
 import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.server.ThermopileBlock;
@@ -104,6 +107,8 @@ import io.github.tki_sor.veilmatics.server.CastingTroughBlock;
 import io.github.tki_sor.veilmatics.server.CastingDiverterBlock;
 import io.github.tki_sor.veilmatics.server.CarbonHeadBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
+import io.github.tki_sor.veilmatics.server.PrecisionWorksBlock;
+import io.github.tki_sor.veilmatics.server.PrecisionFixtureBlock;
 import io.github.tki_sor.veilmatics.server.SalvageBenchBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
@@ -124,10 +129,14 @@ import io.github.tki_sor.veilmatics.server.AlternatorBlock;
 import io.github.tki_sor.veilmatics.server.RotorBedBlock;
 import io.github.tki_sor.veilmatics.server.FieldCoilBlock;
 import io.github.tki_sor.veilmatics.server.RotorTakeoffBlock;
+import io.github.tki_sor.veilmatics.server.WindMastBlock;
+import io.github.tki_sor.veilmatics.server.WindFootBlock;
 import io.github.tki_sor.veilmatics.server.StripPayoffBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
+import io.github.tki_sor.veilmatics.server.WaterworksBlock;
+import io.github.tki_sor.veilmatics.server.WaterworksEntity;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
 import io.github.tki_sor.veilmatics.server.WashGalleryBlock;
@@ -558,6 +567,10 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHAFT_ALTERNATOR_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_ALTERNATOR);
     public static final DeferredBlock<RotorBedBlock> ROTOR_BED = BLOCKS.registerBlock("rotor_bed", RotorBedBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROTOR_BED_ITEM = ITEMS.registerSimpleBlockItem(ROTOR_BED);
+    public static final DeferredBlock<WindMastBlock> WIND_MAST = BLOCKS.registerBlock("wind_mast", WindMastBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WIND_MAST_ITEM = ITEMS.registerSimpleBlockItem(WIND_MAST);
+    public static final DeferredBlock<WindFootBlock> WIND_FOOT = BLOCKS.registerBlock("wind_foot", WindFootBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WIND_FOOT_ITEM = ITEMS.registerSimpleBlockItem(WIND_FOOT);
     public static final DeferredBlock<RotorTakeoffBlock> ROTOR_TAKEOFF = BLOCKS.registerBlock("rotor_takeoff", RotorTakeoffBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROTOR_TAKEOFF_ITEM = ITEMS.registerSimpleBlockItem(ROTOR_TAKEOFF);
     public static final DeferredBlock<FieldCoilBlock> FIELD_COIL = BLOCKS.registerBlock("field_coil", FieldCoilBlock::new, p -> machine(p).noOcclusion());
@@ -582,6 +595,21 @@ public final class ContentRegistry {
     public static final DeferredBlock<KilnChamberBlock> KILN_CHAMBER = BLOCKS.registerBlock(
             "kiln_chamber", KilnChamberBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> KILN_CHAMBER_ITEM = ITEMS.registerSimpleBlockItem(KILN_CHAMBER);
+    public static final DeferredBlock<InductionHearth> INDUCTION_HEARTH = BLOCKS.registerBlock(
+            "induction_hearth", InductionHearth::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> INDUCTION_HEARTH_ITEM = ITEMS.registerSimpleBlockItem(INDUCTION_HEARTH);
+    public static final DeferredBlock<VoxelPlantBlock> MELT_CRUCIBLE = BLOCKS.registerBlock(
+            "melt_crucible", p -> new VoxelPlantBlock(p,"foundry","crucible",false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MELT_CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(MELT_CRUCIBLE);
+    public static final DeferredBlock<InductionHearth.Winding> HEARTH_WINDING = BLOCKS.registerBlock(
+            "hearth_winding", InductionHearth.Winding::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> HEARTH_WINDING_ITEM = ITEMS.registerSimpleBlockItem(HEARTH_WINDING);
+    public static final DeferredBlock<VoxelPlantBlock> CHARGE_HATCH = BLOCKS.registerBlock(
+            "charge_hatch", p -> new VoxelPlantBlock(p,"foundry","feed",false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CHARGE_HATCH_ITEM = ITEMS.registerSimpleBlockItem(CHARGE_HATCH);
+    public static final DeferredBlock<VoxelPlantBlock> CASTING_TAP = BLOCKS.registerBlock(
+            "casting_tap", p -> new VoxelPlantBlock(p,"foundry","tap",false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CASTING_TAP_ITEM = ITEMS.registerSimpleBlockItem(CASTING_TAP);
     public static final DeferredBlock<BlastFoundryBlock> BLAST_FOUNDRY = BLOCKS.registerBlock(
             "blast_foundry", BlastFoundryBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BLAST_FOUNDRY_ITEM = ITEMS.registerSimpleBlockItem(BLAST_FOUNDRY);
@@ -633,6 +661,16 @@ public final class ContentRegistry {
             "gear_lathe", GearLatheBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SALVAGE_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SALVAGE_BENCH);
     public static final DeferredItem<BlockItem> GEAR_LATHE_ITEM = ITEMS.registerSimpleBlockItem(GEAR_LATHE);
+    public static final DeferredBlock<PrecisionWorksBlock> PRECISION_WORKS=BLOCKS.registerBlock(
+            "precision_works",PrecisionWorksBlock::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PRECISION_WORKS_ITEM=ITEMS.registerSimpleBlockItem(PRECISION_WORKS);
+    public static final DeferredBlock<PrecisionFixtureBlock> WORKHOLDING_BED=BLOCKS.registerBlock(
+            "workholding_bed",PrecisionFixtureBlock::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WORKHOLDING_BED_ITEM=ITEMS.registerSimpleBlockItem(WORKHOLDING_BED);
+    public static final DeferredBlock<VoxelPlantBlock> BORING_SLIDE=BLOCKS.registerBlock(
+            "boring_slide",p->new VoxelPlantBlock(p,"precision","spindle",false),p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BORING_SLIDE_ITEM=ITEMS.registerSimpleBlockItem(BORING_SLIDE);
+
     public static final DeferredBlock<IndexingHeadBlock> INDEXING_HEAD = BLOCKS.registerBlock(
             "indexing_head", IndexingHeadBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> INDEXING_HEAD_ITEM = ITEMS.registerSimpleBlockItem(INDEXING_HEAD);
@@ -779,6 +817,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<ReturnCasingBlock> RETURN_CASING = BLOCKS.registerBlock(
             "return_casing", ReturnCasingBlock::new, p -> machine(p).noOcclusion().dynamicShape());
     public static final DeferredItem<BlockItem> RETURN_CASING_ITEM = ITEMS.registerSimpleBlockItem(RETURN_CASING);
+
+    public static final DeferredBlock<VoxelPlantBlock> PLANT_FRAME = BLOCKS.registerBlock(
+            "plant_frame", VoxelPlantBlock::frame, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PLANT_FRAME_ITEM = ITEMS.registerSimpleBlockItem(PLANT_FRAME);
 
     public static final DeferredBlock<DraftStackBlock> DRAFT_STACK = BLOCKS.registerBlock(
             "draft_stack", DraftStackBlock::new, p -> machine(p).noOcclusion());
@@ -1289,6 +1331,23 @@ public final class ContentRegistry {
     public static final DeferredBlock<CisternValveBlock> CISTERN_VALVE = BLOCKS.registerBlock(
             "cistern_valve", CisternValveBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CISTERN_VALVE_ITEM = ITEMS.registerSimpleBlockItem(CISTERN_VALVE);
+    public static final DeferredBlock<WaterworksBlock.Core> WATERWORKS_CORE = BLOCKS.registerBlock(
+            "waterworks_core", WaterworksBlock.Core::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WATERWORKS_CORE_ITEM = ITEMS.registerSimpleBlockItem(WATERWORKS_CORE);
+    public static final DeferredBlock<WaterworksBlock> VESSEL_CHAMBER = BLOCKS.registerBlock(
+            "vessel_chamber", p -> new WaterworksBlock(p,"chamber",false), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> VESSEL_CHAMBER_ITEM = ITEMS.registerSimpleBlockItem(VESSEL_CHAMBER);
+    public static final DeferredBlock<WaterworksBlock.Glass> VESSEL_GLASS = BLOCKS.registerBlock(
+            "vessel_glass", WaterworksBlock.Glass::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> VESSEL_GLASS_ITEM = ITEMS.registerSimpleBlockItem(VESSEL_GLASS);
+    public static final DeferredBlock<WaterworksBlock.Impeller> VESSEL_IMPELLER = BLOCKS.registerBlock(
+            "vessel_impeller", WaterworksBlock.Impeller::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> VESSEL_IMPELLER_ITEM = ITEMS.registerSimpleBlockItem(VESSEL_IMPELLER);
+    public static final DeferredBlock<WaterworksBlock.Port> VESSEL_PORT = BLOCKS.registerBlock(
+            "vessel_port", WaterworksBlock.Port::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> VESSEL_PORT_ITEM = ITEMS.registerSimpleBlockItem(VESSEL_PORT);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WaterworksEntity>> WATERWORKS_STORE =
+            ENTITIES.register("waterworks_store", () -> new BlockEntityType<>(WaterworksEntity::new,WATERWORKS_CORE.get()));
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);
@@ -1298,8 +1357,8 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), CRUSHER_ROLL.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    OPTICAL_POLISHER.get(), OPTICAL_SPINDLE.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    CHARCOAL_KILN.get(), INDUCTION_HEARTH.get(), HEARTH_WINDING.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), CRUSHER_ROLL.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    OPTICAL_POLISHER.get(), OPTICAL_SPINDLE.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), PRECISION_WORKS.get(), WORKHOLDING_BED.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

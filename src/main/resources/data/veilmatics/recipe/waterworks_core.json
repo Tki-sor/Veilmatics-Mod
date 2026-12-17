@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "GTG",
+    " I "
+  ],
+  "key": {
+    "P": "veilmatics:copper_strip",
+    "G": "minecraft:glass",
+    "T": "veilmatics:surge_tank",
+    "I": "veilmatics:control_circuit"
+  },
+  "result": {
+    "id": "veilmatics:waterworks_core",
+    "count": 1
+  }
+}

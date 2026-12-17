@@ -263,6 +263,13 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
 
         @Override
         public boolean visit(PowerCableBlock.Link link, BlockPos pos, BlockState state, Direction output) {
+            if (state.getBlock() instanceof WindFootBlock) {
+                if(level.hasNeighborSignal(pos)) { if(stop==Signal.NONE)stop=Signal.LOCKED; return false; }
+                var heads=WindFarm.heads(level,pos);
+                if(heads.isEmpty() && stop==Signal.NONE)stop=Signal.WIND_SUPPORT;
+                for(var head:heads)if(visit(link,head,level.getBlockState(head),output))return true;
+                return false;
+            }
             if (!outlets.add(pos.asLong())) return false;
             if (outlets.size() > 32) {
                 partial = true;

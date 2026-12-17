@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "rock": "veilmatics:block/blast_brick",
+    "case": "veilmatics:block/blast_shell",
+    "copper": "veilmatics:block/induction_winding",
+    "iron": "veilmatics:block/induction_frame",
+    "well": "veilmatics:block/blast_lining",
+    "gauge": "veilmatics:block/induction_index",
+    "particle": "#case"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        228,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    }
+  },
+  "elements": [
+    {"name":"Insulated base","from":[2,0.75,2],"to":[14,3,14],"faces":{"down":{"texture":"#iron","uv":[0,0,16,16]},"up":{"texture":"#iron","uv":[0,0,16,16]},"north":{"texture":"#iron","uv":[1,1,15,8]},"south":{"texture":"#iron","uv":[1,1,15,8]},"west":{"texture":"#iron","uv":[1,1,15,8]},"east":{"texture":"#iron","uv":[1,1,15,8]}}},
+    {"name":"Controller main body","from":[2.5,3,3.4],"to":[13.5,10,12.6],"faces":{"down":{"texture":"#case","uv":[0,0,16,16]},"up":{"texture":"#case","uv":[0,0,16,16]},"north":{"texture":"#case","uv":[1,1,15,8]},"south":{"texture":"#case","uv":[1,1,15,8]},"west":{"texture":"#case","uv":[1,1,15,8]},"east":{"texture":"#case","uv":[1,1,15,8]}}},
+    {"name":"Coolant manifold","from":[4.2,4,2.25],"to":[11.8,6.6,4],"faces":{"down":{"texture":"#iron","uv":[0,0,16,16]},"up":{"texture":"#iron","uv":[0,0,16,16]},"north":{"texture":"#iron","uv":[1,1,15,8]},"south":{"texture":"#iron","uv":[1,1,15,8]},"west":{"texture":"#iron","uv":[1,1,15,8]},"east":{"texture":"#iron","uv":[1,1,15,8]}}},
+    {"name":"Furnace instrument","from":[4.6,7.25,2.15],"to":[11.4,9.3,3.62],"faces":{"down":{"texture":"#gauge","uv":[0,0,16,16]},"up":{"texture":"#gauge","uv":[0,0,16,16]},"north":{"texture":"#gauge","uv":[1,1,15,8]},"south":{"texture":"#gauge","uv":[1,1,15,8]},"west":{"texture":"#gauge","uv":[1,1,15,8]},"east":{"texture":"#gauge","uv":[1,1,15,8]}}},
+    {"name":"Power bus coupler","from":[5.8,3,12.2],"to":[10.2,7,14.15],"faces":{"down":{"texture":"#copper","uv":[0,0,16,16]},"up":{"texture":"#copper","uv":[0,0,16,16]},"north":{"texture":"#copper","uv":[1,1,15,8]},"south":{"texture":"#copper","uv":[1,1,15,8]},"west":{"texture":"#copper","uv":[1,1,15,8]},"east":{"texture":"#copper","uv":[1,1,15,8]}}}
+  ]
+}

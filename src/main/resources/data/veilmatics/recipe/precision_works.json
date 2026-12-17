@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "GMC",
+    " P "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "M": "veilmatics:electric_motor",
+    "C": "veilmatics:power_cable",
+    "P": "veilmatics:machine_casing"
+  },
+  "result": {
+    "id": "veilmatics:precision_works",
+    "count": 1
+  }
+}
