@@ -16,7 +16,11 @@ interface SampleIntake {
     /// Quote first; commit exactly one sample only after the source releases it.
     boolean receive(ServerLevel level, ItemStack one, boolean commit);
 
-    /// Only an exact outgoing belt reservation can be parked after a pause.
+    /// Pending orders can finish unloading after the project is paused.
+    /// Physical room is independent of permission to take more from stock.
+    default boolean canPark(ServerLevel level) { return room(level) > 0; }
+
+    /// Only an exact outgoing reservation can be parked after a pause.
     boolean receiveFromBelt(ServerLevel level, ItemStack one, boolean commit);
     /// A carousel can choose the nearest pocket; a stationary tray only
     /// needs the sample itself. The source direction never restricts intake.

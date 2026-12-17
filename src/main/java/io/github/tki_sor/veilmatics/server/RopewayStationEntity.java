@@ -36,6 +36,7 @@ public final class RopewayStationEntity extends BlockEntity {
     private boolean drive;
     private boolean otherLane;
     private ItemStack basket = ItemStack.EMPTY;
+    private final SampleDispatch.Shipment samples = new SampleDispatch.Shipment();
     private long dockedAt = -1;
     private int trayCount;
     private int relayLane;
@@ -225,6 +226,7 @@ public final class RopewayStationEntity extends BlockEntity {
     private void release(ServerLevel server) {
         var saved = basket;
         basket = ItemStack.EMPTY;
+        samples.clear(server);
         couple(null, 0, false);
         state = State.OPEN;
         publish(server);
@@ -246,7 +248,15 @@ public final class RopewayStationEntity extends BlockEntity {
 
     @Override public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel server) schedule(server);
+        if (level instanceof ServerLevel server) {
+            samples.resume(server, worldPosition);
+            schedule(server);
+        }
+    }
+
+    @Override public void setRemoved() {
+        if (level instanceof ServerLevel server) samples.suspend(server);
+        super.setRemoved();
     }
 
     private void schedule(ServerLevel server) {
@@ -370,7 +380,9 @@ public final class RopewayStationEntity extends BlockEntity {
             int i = (pickupSlot + offset) % slots;
             var stack = sender != null ? sender.ready(server) : source.getItem(i);
             if (CraneManifest.direct(stack) == null) continue;
-            int room = receiver != null ? receiver.room(server, stack) : FreightBay.capacity(destination, stack);
+            var offer = receiver instanceof FreightHubEntity hub ? hub.offer(server, stack) : null;
+            int room = offer != null ? offer.room()
+                    : receiver != null ? receiver.room(server, stack) : FreightBay.capacity(destination, stack);
             int amount = Math.min(RopeSpan.BATCH, Math.min(stack.getCount(), room));
             if (amount <= 0) {
                 result = State.FULL;
@@ -378,6 +390,7 @@ public final class RopewayStationEntity extends BlockEntity {
             }
             // Publish ownership before a stock change can fire a comparator.
             basket = stack.copyWithCount(amount);
+            if (offer != null) samples.book(server, offer.lab(), basket);
             if (sender == null) pickupSlot = (i + 1) % slots;
             dockedAt = sender == null ? -1 : server.getGameTime();
             relayLane = sender instanceof RopeTurnEntity tray
@@ -399,11 +412,15 @@ public final class RopewayStationEntity extends BlockEntity {
         var below = remote.worldPosition.below();
         var receiver = port(server, below);
         if (receiver != null) {
-            if (!receiver.connected(server) || receiver.room(server, basket) < basket.getCount()) return false;
+            if (!receiver.connected(server)) return false;
+            var offer = receiver instanceof FreightHubEntity hub ? hub.offer(server, basket) : null;
+            if ((offer != null ? offer.room() : receiver.room(server, basket)) < basket.getCount()) return false;
             var cargo = basket;
             basket = ItemStack.EMPTY;
             server.blockEntityChanged(worldPosition);
-            receiver.land(server, cargo);
+            samples.clear(server);
+            if (offer != null && receiver instanceof FreightHubEntity hub) hub.land(server, cargo, offer);
+            else receiver.land(server, cargo);
             PlantMilestone.FREIGHT.earn(server);
             publish(server);
             return true;
@@ -414,6 +431,7 @@ public final class RopewayStationEntity extends BlockEntity {
         if (slot < 0) return false;
         var merged = basket.copyWithCount(basket.getCount() + destination.getItem(slot).getCount());
         basket = ItemStack.EMPTY;
+        samples.clear(server);
         // Another landing may remain blocked. This release must be visible
         // immediately and never be offered again on a later attempt.
         publish(server);
@@ -448,6 +466,7 @@ public final class RopewayStationEntity extends BlockEntity {
             if (remote != null) remote.release(server);
             var saved = basket;
             basket = ItemStack.EMPTY;
+            samples.clear(server);
             if (!saved.isEmpty()) Block.popResource(server, pos, saved);
         }
         super.preRemoveSideEffects(pos, state);
@@ -472,6 +491,7 @@ public final class RopewayStationEntity extends BlockEntity {
             output.putString("state", state.name());
         }
         output.store("basket", ItemStack.OPTIONAL_CODEC, basket);
+        samples.save(output);
     }
 
     @Override protected void loadAdditional(ValueInput input) {
@@ -481,6 +501,7 @@ public final class RopewayStationEntity extends BlockEntity {
         trayCount = input.getIntOr("tray_size", 0);
         relayLane = Math.clamp(input.getIntOr("relay_lane", 0), 0, 4);
         basket = input.read("basket", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        samples.load(input, basket);
         int run = input.getIntOr("run", 0);
         int rise = input.getIntOr("rise", 0);
         couple(null, 0, false);
@@ -511,6 +532,8 @@ public final class RopewayStationEntity extends BlockEntity {
 
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
+        tag.remove("sample_target");
+        tag.remove("sample_departed");
         // These are render cues, not another inventory or a saved order.
         if (holdingBay()) tag.putBoolean("bay_hold", true);
         if (!basket.isEmpty() && dockedAt >= 0 && level != null

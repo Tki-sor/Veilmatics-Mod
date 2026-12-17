@@ -1,7 +1,5 @@
 package io.github.tki_sor.veilmatics.server;
 
-import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
-import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,38 +42,13 @@ public enum StudyFeed {
     static Quote quote(ServerLevel level, BlockPos pos, Direction flow, String project, Item part) {
         var need = demand(level, project, part);
         if (need != OPEN) return need.hold;
-        pos = pos.relative(flow);
-        int cargo = 0, same = 0;
-        boolean descending = false;
-        for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
-            if (!TransportBlockEntity.available(level, pos)) return LINE.hold;
-            var node = TransportBlockEntity.present(level, pos);
-            if (!descending && node instanceof SampleIntake lab) {
-                if (!ComparatorOutput.canNotify(level, pos)) return LINE.hold;
-                if (level.hasNeighborSignal(pos) || lab.room(level) <= cargo) return FULL.hold;
-                // On this belt and in the global reservation ledger are
-                // overlapping counts. Enforce each limit, never subtract both.
-                if (lab.deficit(level, part) <= same) return same > 0 ? COVERED.hold : FULL.hold;
-                return new Quote(OPEN, lab);
-            }
-            if (n == DemandFeederEntity.REACH || !(node instanceof TransportBlockEntity belt)
-                    || belt.isRemoved()) return LINE.hold;
-            var state = belt.getBlockState();
-            if (!state.is(ContentRegistry.BELT.get()) || !ConveyorGeometry.admits(state, flow, descending, false))
-                return LINE.hold;
-            if (belt.hasCargo()) {
-                cargo++;
-                if (belt.plainCargo() == part) same++;
-            }
-            var slope = ConveyorGeometry.slope(state);
-            if (slope != Slope.FLAT && (!TransportBlockEntity.available(level, pos.above())
-                    || !level.isEmptyBlock(pos.above()))) return LINE.hold;
-            flow = TransportBlock.output(state);
-            pos = ConveyorGeometry.outlet(pos, flow, slope);
-            if (!TransportBlockEntity.available(level, pos)) return LINE.hold;
-            descending = level.isEmptyBlock(pos);
-            if (descending) pos = pos.below();
-        }
-        return LINE.hold;
+        var line = SupplyLine.follow(level, pos, flow);
+        if (!(line.endpoint() instanceof SampleIntake lab)) return LINE.hold;
+        if (level.hasNeighborSignal(lab.getBlockPos()) || lab.room(level) <= line.traffic().size()) return FULL.hold;
+        // Local traffic and the global ledger can include the same piece.
+        // Enforce both limits without deducting any sample twice.
+        int same = line.count(part);
+        if (lab.deficit(level, part) <= same) return same > 0 ? COVERED.hold : FULL.hold;
+        return new Quote(OPEN, lab);
     }
 }

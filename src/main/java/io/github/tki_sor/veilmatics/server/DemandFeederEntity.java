@@ -1,7 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
-import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -141,42 +140,21 @@ public final class DemandFeederEntity extends BlockEntity {
             return Pull.stopped(Phase.LINE);
         if (first.hasCargo()) return Pull.stopped(Phase.BUSY);
 
-        var traffic = new ArrayList<TransportBlockEntity>(REACH);
-        Direction entering = nose;
-        boolean descending = false;
-        for (int n = 0; n <= REACH; n++) {
-            if (!TransportBlockEntity.available(server, pos)) return Pull.stopped(Phase.LINE);
-            var state = server.getBlockState(pos);
-            var endpoint = TransportBlockEntity.present(server, pos);
-            if (!descending && endpoint instanceof AssemblyBed jig) {
-                supplyingLab = false;
-                if (!jig.accepts(server, entering.getOpposite()) || !ComparatorOutput.canNotify(server, pos))
-                    return Pull.stopped(Phase.LINE);
-                return dispense(server, first, nose, jig::request, traffic);
-            }
-            if (!descending && endpoint instanceof SampleIntake lab) {
-                supplyingLab = true;
-                if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
-                var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
-                        samples(world, lab, trail, traffic, depth, stock, start), traffic);
-                if (request.phase() == Phase.SENT) first.sampleSent(server, lab);
-                return request;
-            }
-            if (n == REACH || !state.is(ContentRegistry.BELT.get())
-                    || !(endpoint instanceof TransportBlockEntity belt) || belt.isRemoved()
-                    || !ConveyorGeometry.admits(state, entering, descending, false))
-                return Pull.stopped(Phase.LINE);
-            if (belt.hasCargo()) traffic.add(belt);
-            var slope = ConveyorGeometry.slope(state);
-            if (slope != Slope.FLAT && (!TransportBlockEntity.available(server, pos.above()) || !server.isEmptyBlock(pos.above())))
-                return Pull.stopped(Phase.CLOSED);
-            entering = TransportBlock.output(state);
-            pos = ConveyorGeometry.outlet(pos, entering, slope);
-            if (!TransportBlockEntity.available(server, pos)) return Pull.stopped(Phase.LINE);
-            descending = server.isEmptyBlock(pos);
-            if (descending) pos = pos.below();
+        var line = SupplyLine.follow(server, worldPosition, nose);
+        var traffic = line.traffic();
+        if (line.endpoint() instanceof AssemblyBed jig) {
+            supplyingLab = false;
+            if (!jig.accepts(server, line.flow().getOpposite())) return Pull.stopped(Phase.LINE);
+            return dispense(server, first, nose, jig::request, traffic);
         }
-        return Pull.stopped(Phase.LINE);
+        if (line.endpoint() instanceof SampleIntake lab) {
+            supplyingLab = true;
+            var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
+                    samples(world, lab, trail, traffic, depth, stock, start), traffic);
+            if (request.phase() == Phase.SENT) first.sampleSent(server, lab);
+            return request;
+        }
+        return Pull.stopped(line == SupplyLine.CLOSED ? Phase.CLOSED : Phase.LINE);
     }
 
     /// The analyzer asks for individual samples rather than grid positions.

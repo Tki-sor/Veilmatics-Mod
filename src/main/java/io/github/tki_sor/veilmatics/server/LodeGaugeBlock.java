@@ -192,7 +192,18 @@ public final class LodeGaugeBlock extends Block implements PowerProbeItem.LocalR
         var sample = PoweredMineBlock.mountedReading(level, head, mine);
         if (sample == null) return say("inspect");
         if (!sample.lode().present()) return say("barren");
-        var mode = state.getValue(CATCH).holds(mine) ? "auto"
+        boolean linked = state.getValue(CATCH).holds(mine);
+        if (linked && sample.remaining() == 0) {
+            if (!level.isAreaLoaded(pos, 2) || !level.isAreaLoaded(head, 2)) return say("inspect");
+            if (level.hasNeighborSignal(pos)) return say("lock");
+            if (level.hasNeighborSignal(head)) return say("parked");
+            var rear = PoweredMineBlock.mountedReading(level, head, mine.setValue(PoweredMineBlock.REAR_BORE, true));
+            if (rear == null) return say("inspect");
+            if (rear.lode().material() != sample.lode().material()) return say("mismatch");
+            if (rear.remaining() == 0) return say("empty");
+            return say("pending");
+        }
+        var mode = linked ? "auto"
                 : mine.getValue(PoweredMineBlock.REAR_BORE) ? "back" : "front";
         return Component.translatable(ID + mode, Component.translatable("deposit.veilmatics." + sample.lode().material().id()),
                 sample.remaining(), sample.lode().initialUnits(), strength(sample));

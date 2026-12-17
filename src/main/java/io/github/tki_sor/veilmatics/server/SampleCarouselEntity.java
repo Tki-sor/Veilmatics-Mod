@@ -122,6 +122,29 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         return server == level && !isRemoved() && !stopped(server) ? tray.length - occupied() : 0;
     }
 
+    @Override public boolean canPark(ServerLevel server) {
+        return server == level && !isRemoved() && vacant() >= 0;
+    }
+
+    /// Samples for a paused or queued project still belong to a real
+    /// supply line. Don't order them twice when that project starts.
+    /// An isolated or redstone-disabled disk stops renewing after 30t.
+    private boolean connected(ServerLevel server) {
+        if (!server.isAreaLoaded(worldPosition, 2) || server.hasNeighborSignal(worldPosition)) return false;
+        for (int port : SLOTS) {
+            var lab = neighbor(server, port);
+            if (lab != null && !server.hasNeighborSignal(lab.getBlockPos())) return true;
+        }
+        return false;
+    }
+
+    private void hold(ServerLevel server, ResearchLedger ledger) {
+        if (!connected(server)) return;
+        for (var piece : tray) {
+            if (!piece.isEmpty() && ledger.reserved(piece.getItem())) ledger.dispatch.park(server, this, piece);
+        }
+    }
+
     /// An energized specimen is already excluded from the global balance.
     /// Subtract only its unclaimed neighbors and the loose pieces on this disk.
     private int unfilled(ServerLevel server, ResearchLedger ledger, Item part) {
@@ -183,7 +206,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     private void insert(int slot, ItemStack one, ServerLevel server) {
         tray[slot] = one.copyWithCount(1);
         var ledger = ResearchLedger.get(server);
-        if (!stopped(server) && ledger.request(one.getItem()) != null)
+        if (ledger.reserved(one.getItem()) && connected(server))
             ledger.dispatch.park(server, this, tray[slot]);
         changed(server);
         if (active < 0) schedule(server, 1);
@@ -207,7 +230,10 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     @Override public void onLoad() {
         super.onLoad();
         lastFill = occupied();
-        if (level instanceof ServerLevel server && lastFill > 0) schedule(server, 1);
+        if (level instanceof ServerLevel server && lastFill > 0) {
+            hold(server, ResearchLedger.get(server));
+            schedule(server, 1);
+        }
     }
 
     /// Prefer a shorter queue. A tie visits the next bench clockwise,
@@ -255,6 +281,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         if (isRemoved() || isEmpty()) return;
         var ledger = ResearchLedger.get(server);
         if (stopped(server)) {
+            if (ledger.paused()) hold(server, ledger);
             waitAt(server, !server.isAreaLoaded(worldPosition, 2) ? Mode.UNLOADED : Mode.PAUSED);
             return;
         }
@@ -289,8 +316,12 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             var piece = tray[slot];
             if (piece.isEmpty()) continue;
             if (ledger.requested(piece.getItem()) == 0) {
-                ledger.dispatch.landed(piece);
-                if (surplus < 0 && !ledger.reserved(piece.getItem())) surplus = slot;
+                if (ledger.reserved(piece.getItem())) {
+                    if (connected(server)) ledger.dispatch.park(server, this, piece);
+                } else {
+                    ledger.dispatch.landed(piece);
+                    if (surplus < 0) surplus = slot;
+                }
                 continue;
             }
             requested = true;

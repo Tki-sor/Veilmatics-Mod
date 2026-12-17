@@ -158,9 +158,24 @@ final class ModuleLinks {
         return enters(state, ports, face);
     }
 
+    /// Exchange is not an item conveyor. Survey the copper contact and
+    /// actual changer sockets, not any face of a neighboring machine.
+    private static boolean wheelSocket(BlockState machine, @Nullable MachinePorts ports, Direction side) {
+        var b = machine.getBlock();
+        if (b instanceof CellRackBlock) return true;
+        if (b instanceof MoonResonatorBlock) return machine.getValue(MoonResonatorBlock.FACING).getOpposite() == side;
+        if (b instanceof MoonCellGeneratorBlock) return terminal(ports, Role.CELL, side);
+        if (!(b instanceof MoonInfuserBlock)) return false;
+        return terminal(ports, Role.CELL, side) && MoonInfuserBlock.inlet(machine, MoonCarouselBlock.cartridge(true)) == Role.CELL
+                || terminal(ports, Role.FEED, side) && MoonInfuserBlock.inlet(machine, MoonCarouselBlock.cartridge(false)) == Role.FEED;
+    }
+
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof MoonCarouselBlock) return wheelSocket(b, bPorts, back);
+        if (b.getBlock() instanceof MoonCarouselBlock) return wheelSocket(a, aPorts, side);
+        if (a.getBlock() instanceof CellRackBlock) return b.getBlock() instanceof CellRackBlock;
         if (BeltSeam.sample(a)) {
             if (BeltSeam.sample(b)) return side.getAxis().isHorizontal()
                     && (a.getBlock() instanceof SampleCarouselBlock) != (b.getBlock() instanceof SampleCarouselBlock);
@@ -230,7 +245,8 @@ final class ModuleLinks {
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state)
                 || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
-                || warehouse(state) || source.ports() != null)) return 0;
+                || state.getBlock() instanceof CellRackBlock || state.getBlock() instanceof MoonCarouselBlock
+                || state.getBlock() instanceof MoonResonatorBlock || warehouse(state) || source.ports() != null)) return 0;
         int result = 0;
         for (var side : FACES) {
             var next = contact(source.level(), neighbor(source.pos(), state, side), side, source.included());

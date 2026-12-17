@@ -1,11 +1,13 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
+import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import java.util.Comparator;
 import java.util.PriorityQueue;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -14,31 +16,114 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/// Shipping estimates used only by demand feeders. Neither a dispatch nor a
+/// Shared forecast for demand feeders and bulk deliveries. Neither a dispatch nor a
 /// receipt here credits a technology or prevents any bench from doing work.
 /// Dedicated belts hand off the same one-piece stack object until it reaches
 /// the tray. The only saved record rides on a real parcel, never on an item
 /// component or in a separate inventory that could outlive the shipment.
 final class SampleDispatch {
     private static final int TIMEOUT = (DemandFeederEntity.REACH + 3) * BeltTransfer.STANDARD_TICKS;
-    record Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt) {
+    private static final int BULK_TIMEOUT = 20 * 60;
+
+    // Belts have batch=0. A ropeway or roller deck can hold 1..16 samples,
+    // even after being split. Snapshot the count before the owner mutates it.
+    record Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt, int batch) {
+        Trip(ItemStack cargo, Item part, GlobalPos target, long sentAt) {
+            this(cargo, part, target, sentAt, 0);
+        }
+
+        int units() { return Math.max(1, batch); }
+        int timeout() { return batch > 0 ? BULK_TIMEOUT : TIMEOUT; }
+        long deadline() { return sentAt + timeout(); }
+
         void save(ValueOutput out) {
             out.store("sample_target", GlobalPos.CODEC, target);
             out.putLong("sample_departed", sentAt);
         }
 
         static @Nullable Trip read(ValueInput input, ItemStack cargo) {
-            if (cargo.getCount() != 1 || !cargo.isComponentsPatchEmpty()) return null;
+            return read(input, cargo, false);
+        }
+
+        private static @Nullable Trip read(ValueInput input, ItemStack cargo, boolean bulk) {
+            if (cargo.isEmpty() || cargo.getCount() > (bulk ? RopeSpan.BATCH : 1)
+                    || !cargo.isComponentsPatchEmpty()) return null;
             long departed = input.getLongOr("sample_departed", -1);
             if (departed < 0) return null;
             var target = input.read("sample_target", GlobalPos.CODEC).orElse(null);
-            return target == null ? null : new Trip(cargo, cargo.getItem(), target, departed);
+            return target == null ? null : new Trip(cargo, cargo.getItem(), target, departed,
+                    bulk ? cargo.getCount() : 0);
+        }
+    }
+
+    /// A bulk booking travels with the only real stack. It never locks a
+    /// destination, and only the gate can convert it to one-piece receipts.
+    static final class Shipment {
+        private @Nullable Trip trip;
+
+        void load(ValueInput input, ItemStack stack) { trip = Trip.read(input, stack, true); }
+
+        void save(ValueOutput output) {
+            if (trip != null && trip.cargo.getCount() == trip.units()) trip.save(output);
+        }
+
+        void resume(ServerLevel level, BlockPos pos) {
+            if (trip != null) trip = ResearchLedger.get(level).dispatch.resume(level, pos, trip);
+        }
+
+        void suspend(ServerLevel level) {
+            if (trip != null) ResearchLedger.get(level).dispatch.release(trip);
+        }
+
+        void clear(ServerLevel level) {
+            suspend(level);
+            trip = null;
+        }
+
+        void book(ServerLevel level, @Nullable SampleIntake target, ItemStack stack) {
+            clear(level);
+            if (target == null || stack.isEmpty() || stack.getCount() > RopeSpan.BATCH
+                    || !stack.isComponentsPatchEmpty()) return;
+            var dispatch = ResearchLedger.get(level).dispatch;
+            // A dedicated feeder's line may have been redirected while
+            // this exact parcel was still on a belt. Retire that old trip.
+            dispatch.landed(stack);
+            trip = dispatch.register(new Trip(stack, stack.getItem(),
+                    GlobalPos.of(level.dimension(), target.getBlockPos()),
+                    level.getServer().overworld().getGameTime(), stack.getCount()));
+        }
+
+        boolean boundFor(ServerLevel level, SampleIntake target, ItemStack stack) {
+            return trip != null && trip.cargo == stack
+                    && ResearchLedger.get(level).dispatch.boundFor(level, target, stack);
+        }
+
+        /// Deliver one already booked unit even if the project was paused
+        /// mid-flight. A full intake leaves every remaining unit on the gate.
+        boolean deliver(ServerLevel level, SampleIntake target, ItemStack one, ItemStack rest, Direction from) {
+            var old = trip;
+            if (old == null || !target.canPark(level)) return false;
+            var dispatch = ResearchLedger.get(level).dispatch;
+            dispatch.release(old);
+            trip = rest.isEmpty() ? null : dispatch.register(
+                    new Trip(rest, old.part, old.target, old.sentAt, rest.getCount()));
+            var piece = dispatch.sent(level, target, one);
+            if (piece != null) {
+                try {
+                    if (target.receiveFromBelt(level, one, true, from)) return true;
+                } finally {
+                    dispatch.release(piece);
+                }
+            }
+            clear(level);
+            trip = dispatch.register(old);
+            return false;
         }
     }
 
     private final Map<ItemStack, Trip> moving = new IdentityHashMap<>();
     // Chunks can reload in a different order from the original departures.
-    private final PriorityQueue<Trip> history = new PriorityQueue<>(Comparator.comparingLong(Trip::sentAt));
+    private final PriorityQueue<Trip> history = new PriorityQueue<>(Comparator.comparingLong(Trip::deadline));
     private final Map<ItemStack, Trip> staged = new IdentityHashMap<>();
     private final Map<Item, Integer> inTransit = new IdentityHashMap<>();
     private final Map<Item, Integer> onTray = new IdentityHashMap<>();
@@ -62,8 +147,12 @@ final class SampleDispatch {
     /// its original deadline, even if a player repeatedly reloads the belt.
     @Nullable Trip resume(ServerLevel level, BlockPos belt, Trip saved) {
         long now = level.getServer().overworld().getGameTime();
-        if (saved.target.dimension() != level.dimension() || now < saved.sentAt || now - saved.sentAt > TIMEOUT
-                || !saved.target.pos().closerThan(belt, 2 * DemandFeederEntity.REACH + 1)) return null;
+        // A cable car can be at the opposite end of a sloping span from
+        // the hub, followed by a winding 24-block gallery and its gate.
+        int reach = saved.batch > 0 ? RopeSpan.MAX_RUN + RopeSpan.MAX_RISE + 2 * RopeSpan.MAX_MAST + 27
+                : 2 * DemandFeederEntity.REACH + 1;
+        if (saved.target.dimension() != level.dimension() || now < saved.sentAt || now > saved.deadline()
+                || !saved.target.pos().closerThan(belt, reach)) return null;
         return register(saved);
     }
 
@@ -72,7 +161,7 @@ final class SampleDispatch {
         var prior = moving.putIfAbsent(trip.cargo, trip);
         if (prior != null) return prior;
         history.add(trip);
-        adjust(inTransit, trip.part, 1);
+        adjust(inTransit, trip.part, trip.units());
         return trip;
     }
 
@@ -100,7 +189,7 @@ final class SampleDispatch {
     void landed(ItemStack stack) {
         var trip = moving.remove(stack);
         if (trip == null) trip = staged.remove(stack);
-        if (trip != null) adjust(inTransit, trip.part, -1);
+        if (trip != null) adjust(inTransit, trip.part, -trip.units());
     }
 
     /// A diverted, removed, stopped or unloaded line cannot claim supplies
@@ -117,7 +206,7 @@ final class SampleDispatch {
                 history.remove();
                 continue;
             }
-            if (now >= trip.sentAt && now - trip.sentAt <= TIMEOUT) break;
+            if (now >= trip.sentAt && now <= trip.deadline()) break;
             history.remove();
             landed(trip.cargo);
         }

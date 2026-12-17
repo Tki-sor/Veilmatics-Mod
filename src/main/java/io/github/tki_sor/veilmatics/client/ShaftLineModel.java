@@ -26,16 +26,18 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
 /// A run of shafts reads as one length of steel. Each end can show a cap,
 /// disappear into a collinear shaft or seat in a bolted housing. Resolve the
-/// two neighbours only at chunk bake, never in a level tick or draw loop.
+/// end seats and any engaged mine yoke only at chunk bake, never in a level tick or draw loop.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 @SuppressWarnings("deprecation")
 public final class ShaftLineModel implements BlockStateModel {
     private static final int CAP = 0, JOIN = 1, SEAT = 2;
     private final BlockStateModel source;
     private final Direction positive;
+    private final @Nullable MineCoupling mine;
     private final Part[] cuts = new Part[9];
 
     @SubscribeEvent
@@ -52,17 +54,19 @@ public final class ShaftLineModel implements BlockStateModel {
             var faces = parts.getFirst().getQuads(null);
             // Let resource packs replace our assembly with a self-contained model.
             if (faces.stream().noneMatch(q -> q.materialInfo().sprite() == seats)) continue;
-            models.put(state, new ShaftLineModel(state, base, faces, seats));
+            models.put(state, new ShaftLineModel(state, base, faces, seats, event));
         }
     }
 
-    private ShaftLineModel(BlockState state, BlockStateModel base, List<BakedQuad> faces, TextureAtlasSprite seats) {
+    private ShaftLineModel(BlockState state, BlockStateModel base, List<BakedQuad> faces, TextureAtlasSprite seats,
+                           ModelEvent.ModifyBakingResult event) {
         source = base;
         positive = switch (state.getValue(BlockStateProperties.AXIS)) {
             case X -> Direction.EAST;
             case Y -> Direction.UP;
             case Z -> Direction.SOUTH;
         };
+        mine = positive == Direction.UP ? MineCoupling.bake(event) : null;
         for (int key = 0; key < cuts.length; key++) {
             var slice = new ArrayList<BakedQuad>();
             for (var face : faces) {
@@ -116,6 +120,7 @@ public final class ShaftLineModel implements BlockStateModel {
         int front = end(world.getBlockState(pos.relative(positive)), negative);
         int back = end(world.getBlockState(pos.relative(negative)), positive);
         output.add(cuts[front + 3 * back]);
+        if (mine != null && back == JOIN) mine.collect(world, pos, output);
     }
 
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {
@@ -123,7 +128,7 @@ public final class ShaftLineModel implements BlockStateModel {
     }
 
     @Override public Material.Baked particleMaterial() { return source.particleMaterial(); }
-    @Override public int materialFlags() { return source.materialFlags(); }
+    @Override public int materialFlags() { return source.materialFlags() | (mine == null ? 0 : mine.flags()); }
 
     private record Part(List<BakedQuad> faces, Material.Baked particleMaterial, int materialFlags)
             implements BlockStateModelPart {

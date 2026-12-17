@@ -9,6 +9,7 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 /// A continuous copper contact runs through the rack. The field travels;
@@ -68,12 +69,38 @@ final class CellRackBus {
     /// One route list per active wheel, in order of contact distance.
     /// The same part of a bent or looped bank must only be counted once.
     static final class Tap {
-        private long shape = -1;
+        private record Border(BlockPos pos, boolean active) {}
+        private final List<Border> edges = new ArrayList<>(3);
+        private @Nullable CellRackBus owner;
+        private long origin, shape = -1;
         private List<Path> links = List.of();
         private long noFull = -1, noSpent = -1;
 
-        private void map(CellRackBus bus, BlockPos wheel) {
-            if (shape == bus.layout) return;
+        /// A shortest path can pass through an inactive chunk even when an
+        /// alternative contact goes around it. Check at most three foreign
+        /// chunks for the whole bank; reseat paths when any border wakes.
+        private boolean changed(ServerLevel level) {
+            for (int i = 0; i < edges.size(); i++) {
+                var edge = edges.get(i);
+                if (edge.active != PowerCableBlock.activePosition(level, edge.pos)) return true;
+            }
+            return false;
+        }
+
+        private boolean active(ServerLevel level, BlockPos wheel, BlockPos pos) {
+            long id = ChunkPos.pack(pos);
+            if (id == ChunkPos.pack(wheel)) return true;
+            for (var edge : edges) if (ChunkPos.pack(edge.pos) == id) return edge.active;
+            boolean active = PowerCableBlock.activePosition(level, pos);
+            edges.add(new Border(pos, active));
+            return active;
+        }
+
+        private void map(ServerLevel level, CellRackBus bus, BlockPos wheel) {
+            if (owner == bus && origin == wheel.asLong() && shape == bus.layout && !changed(level)) return;
+            owner = bus;
+            origin = wheel.asLong();
+            edges.clear();
             shape = bus.layout;
             noFull = noSpent = -1;
             if (bus.racks.isEmpty()) {
@@ -91,7 +118,8 @@ final class CellRackBus {
                 for (var side : SIDES) {
                     long key = BlockPos.offset(center.asLong(), side);
                     var rack = bus.racks.get(key);
-                    if (rack != null && seen.add(key)) paths.add(new Path(rack, previous, depth));
+                    if (rack != null && seen.add(key) && active(level, wheel, rack.pos))
+                        paths.add(new Path(rack, previous, depth));
                 }
                 scan++;
             }
@@ -100,7 +128,7 @@ final class CellRackBus {
 
         @Nullable Pulse prepare(ServerLevel level, BlockPos wheel, int start, boolean charging) {
             var bus = forLevel(level);
-            map(bus, wheel);
+            map(level, bus, wheel);
             if (links.isEmpty() || (charging ? noSpent : noFull) == bus.stock) return null;
             boolean stockExists = false;
             for (var path : links) {
@@ -122,7 +150,7 @@ final class CellRackBus {
         }
 
         Reading read(ServerLevel level, BlockPos wheel) {
-            map(forLevel(level), wheel);
+            map(level, forLevel(level), wheel);
             int total = 0, cells = 0, full = 0, held = 0;
             for (var path : links) {
                 if (!path.connected(level)) continue;

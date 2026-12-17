@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /// One batch owns the landing until it clears. A full destination can never
 /// tie up a second trip, and changing the sample cannot rewrite goods in flight.
@@ -28,6 +29,7 @@ public final class FreightGateEntity extends BlockEntity {
     public static final int SLIDE = 3;
     private static final String LABEL = "status.veilmatics.freight_gate.";
     private ItemStack stock = ItemStack.EMPTY;
+    private final SampleDispatch.Shipment samples = new SampleDispatch.Shipment();
     private Item sample = Items.AIR;
     private Direction incoming = Direction.NORTH;
     private long entered = -SLIDE;
@@ -61,6 +63,10 @@ public final class FreightGateEntity extends BlockEntity {
                 && !belt.cargo().isEmpty() && !belt.waitingForOutput(server.getGameTime());
     }
 
+    @Nullable SampleIntake laboratory(ServerLevel server) {
+        return TransportBlockEntity.present(server, worldPosition.relative(face())) instanceof SampleIntake lab ? lab : null;
+    }
+
     int room(ServerLevel server, ItemStack stack) {
         if (!stock.isEmpty() || isRemoved() || rank(stack) < 0 || !FreightBay.online(server, worldPosition)
                 || server.hasNeighborSignal(worldPosition)) return 0;
@@ -68,8 +74,14 @@ public final class FreightGateEntity extends BlockEntity {
         var store = FreightBay.find(server, out);
         int capacity = Math.min(stack.getMaxStackSize(), RopeSpan.BATCH);
         if (store != null) return Math.min(capacity, FreightBay.capacity(store, stack));
-        if (TransportBlockEntity.present(server, out) instanceof SampleIntake lab)
-            return lab.receive(server, stack, false) ? Math.min(capacity, lab.deficit(server, stack.getItem())) : 0;
+        if (TransportBlockEntity.present(server, out) instanceof SampleIntake lab) {
+            var ledger = ResearchLedger.get(server);
+            if (ledger.dispatch.boundFor(server, lab, stack)) return Math.min(capacity, stack.getCount());
+            var item = stack.getItem();
+            int open = ledger.dispatch.uncovered(item, ledger.requested(item));
+            if (open == 0 || !lab.receive(server, stack, false)) return 0;
+            return Math.min(capacity, Math.min(open, lab.deficit(server, item)));
+        }
         return sendOne(server, out, stack.copyWithCount(1), false) ? capacity : 0;
     }
 
@@ -86,6 +98,7 @@ public final class FreightGateEntity extends BlockEntity {
 
     void land(ServerLevel level, ItemStack stack, Direction source) {
         stock = stack.copy();
+        samples.book(level, laboratory(level), stock);
         incoming = source;
         entered = level.getGameTime();
         publish(level);
@@ -121,16 +134,24 @@ public final class FreightGateEntity extends BlockEntity {
             int slot = FreightBay.landing(store, batch);
             if (slot < 0) return false;
             batch.grow(store.getItem(slot).getCount());
+            samples.clear(level);
             stock = stock.copyWithCount(pieces() - count);
             store.setItem(slot, batch);
             store.setChanged();
             return true;
         }
         var one = stock.copyWithCount(1);
-        if (!sendOne(level, out, one, false)) return false;
+        var lab = laboratory(level);
+        boolean reserved = lab != null && samples.boundFor(level, lab, stock);
+        if (!reserved && !sendOne(level, out, one, false)) return false;
         var saved = stock;
         stock = saved.copyWithCount(pieces() - 1);
-        if (sendOne(level, out, one, true)) return true;
+        if (reserved) {
+            if (samples.deliver(level, lab, one, stock, face().getOpposite())) return true;
+        } else if (sendOne(level, out, one, true)) {
+            samples.clear(level);
+            return true;
+        }
         stock = saved;
         return false;
     }
@@ -141,7 +162,15 @@ public final class FreightGateEntity extends BlockEntity {
 
     @Override public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel server) wake(server, 1);
+        if (level instanceof ServerLevel server) {
+            samples.resume(server, worldPosition);
+            wake(server, 1);
+        }
+    }
+
+    @Override public void setRemoved() {
+        if (level instanceof ServerLevel server) samples.suspend(server);
+        super.setRemoved();
     }
 
     int signal() {
@@ -159,6 +188,7 @@ public final class FreightGateEntity extends BlockEntity {
         if (stack.isEmpty() && !stock.isEmpty()) {
             var saved = stock;
             stock = ItemStack.EMPTY;
+            samples.clear(level);
             player.setItemInHand(InteractionHand.MAIN_HAND, saved);
         } else {
             var match = CraneManifest.article(stack);
@@ -187,6 +217,7 @@ public final class FreightGateEntity extends BlockEntity {
         if (level instanceof ServerLevel server && !stock.isEmpty()) {
             var saved = stock;
             stock = ItemStack.EMPTY;
+            samples.clear(server);
             Block.popResource(server, pos, saved);
         }
         super.preRemoveSideEffects(pos, state);
@@ -213,6 +244,7 @@ public final class FreightGateEntity extends BlockEntity {
         super.saveAdditional(output);
         if (sample != Items.AIR) output.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
         output.store("stock", ItemStack.OPTIONAL_CODEC, stock);
+        samples.save(output);
         if (!stock.isEmpty()) {
             output.putInt("source", incoming.get2DDataValue());
             output.putLong("entered", entered);
@@ -227,6 +259,7 @@ public final class FreightGateEntity extends BlockEntity {
         int view = input.getIntOr("on_deck", -1);
         if (view < 0) {
             stock = input.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+            samples.load(input, stock);
         } else {
             refused = input.getBooleanOr("stop", false) ? 3 : 0;
             var silhouette = input.read("article", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);

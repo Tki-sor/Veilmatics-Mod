@@ -131,7 +131,7 @@ public final class WorkshopItemTooltips {
                 about(BRIDGE_CRANE_ITEM, "mount", "sample", "power", "case"),
                 about(FREIGHT_HUB_ITEM, "mount", "flow", "power"),
                 about(FREIGHT_GALLERY_ITEM, "mount", "range"),
-                about(FREIGHT_GATE_ITEM, "mount", "sample", "hand"),
+                about(FREIGHT_GATE_ITEM, "mount", "sample", "research", "hand"),
                 about(MERGE_GATE_ITEM, "mount", "switch"),
                 about(SPUR_ARM_ITEM, "mount", "ratio", "switch"),
                 about(CRANE_INDEXER_ITEM, "mount", "order", "output"),
