@@ -389,6 +389,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
     public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
     public static final DeferredItem<Item> IRON_BLANK = ITEMS.registerSimpleItem("iron_blank");
+    public static final DeferredItem<io.github.tki_sor.veilmatics.server.SignalWireItem> SIGNAL_WIRE =
+            ITEMS.registerItem("signal_wire", io.github.tki_sor.veilmatics.server.SignalWireItem::new);
     public static final DeferredItem<Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");
     public static final DeferredItem<Item> STEEL_GEAR = ITEMS.registerSimpleItem("steel_gear");
     public static final DeferredItem<Item> MOTOR_COIL = ITEMS.registerSimpleItem("motor_coil");
@@ -563,7 +565,7 @@ public final class ContentRegistry {
             "blast_stove", BlastStoveBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BLAST_STOVE_ITEM = ITEMS.registerSimpleBlockItem(BLAST_STOVE);
     public static final DeferredBlock<BlastStoveBlock> INDUCTION_COIL = BLOCKS.registerBlock(
-            "induction_coil", p -> new BlastStoveBlock(p, true), p -> machine(p).noOcclusion());
+            "induction_coil", BlastStoveBlock.Jacket::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> INDUCTION_COIL_ITEM = ITEMS.registerSimpleBlockItem(INDUCTION_COIL);
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron");
     public static final DeferredItem<Item> CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper");

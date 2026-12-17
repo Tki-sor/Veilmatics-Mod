@@ -70,6 +70,12 @@ public final class SleevedPierBlock extends PierColumnBlock implements EntityBlo
     @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int type, int data) {
         return level.getBlockEntity(pos) instanceof ConduitEntity host && host.triggerEvent(type,data);
     }
+    @Override protected void neighborChanged(BlockState state, net.minecraft.world.level.Level level,
+            BlockPos pos, net.minecraft.world.level.block.Block block,
+            net.minecraft.world.level.redstone.Orientation orientation, boolean moved) {
+        SignalLanes.wake(level,pos);
+        super.neighborChanged(state,level,pos,block,orientation,moved);
+    }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext ctx) {
         var frame = BODIES[mask(state)];
         return world.getBlockEntity(pos) instanceof ConduitEntity e ? e.around(frame) : frame;

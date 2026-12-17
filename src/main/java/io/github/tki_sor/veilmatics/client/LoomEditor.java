@@ -37,7 +37,8 @@ final class LoomEditor extends Screen {
     private int pending, expires;
     private int hiddenAxis, hovered = -1;
     private Survey proposal, potential;
-    private int inlet, outlet, sockets;
+    private int inlet, outlet;
+    private int[] sockets = {};
     private java.util.List<java.util.List<AABB>> sections = java.util.List.of();
 
     LoomEditor(LoomDraft.Focus focus) {
@@ -63,7 +64,7 @@ final class LoomEditor extends Screen {
 
     /// A survey describes the proposed geometry, not just its pin. The same
     /// shape includes offset elbows entering another line's clearance.
-    private record Survey(boolean fits, int connected, int diverted, int detached, int stalled,
+    private record Survey(boolean fits, int connected, int diverted, int detached, int stalled, int exchanged,
                           java.util.List<AABB> shape) {}
 
     private Survey survey(LoomPart candidate) {
@@ -73,10 +74,11 @@ final class LoomEditor extends Screen {
         members.set(was.indexOf(base.part()), candidate);
         boolean original = candidate.equals(base.part());
         boolean valid = original || Conduits.valid(level, base.pos(), candidate.id(), candidate);
-        int connected = 0, diverted = 0, detached = 0, stalled = 0;
+        int connected = 0, diverted = 0, detached = 0, stalled = 0, exchanged = 0;
         for (var side : DIR) {
             var other = Conduits.preview(level,base.pos().relative(side));
             if (other.isEmpty()) {
+                if (!original && reassigned(members, candidate.kind(), side)) exchanged |= bit(side);
                 int seat = socket(side);
                 if (seat == 0) continue;
                 if (!candidate.open(side)) detached |= bit(side);
@@ -107,7 +109,7 @@ final class LoomEditor extends Screen {
             }
         }
         var shape = Conduits.form(members,candidate,d -> Conduits.preview(level,base.pos().relative(d)));
-        return new Survey(valid,connected,diverted,detached,stalled,shape.outline().toAabbs());
+        return new Survey(valid,connected,diverted,detached,stalled,exchanged,shape.outline().toAabbs());
     }
 
     private static boolean passes(LoomPart part, LoomPart peer, Direction side) {
@@ -115,7 +117,33 @@ final class LoomEditor extends Screen {
         return part.sends(side) && peer.accepts(back) || part.accepts(side) && peer.sends(back);
     }
 
-    private int socket(Direction side) { return sockets >> (2 * side.ordinal()) & 3; }
+    private int socket(int index, Direction side) {
+        return index >= 0 && index < sockets.length ? sockets[index] >> (2 * side.ordinal()) & 3 : 0;
+    }
+
+    private int socket(Direction side) { return socket(base.rack().indexOf(base.part()), side); }
+
+    private boolean reassigned(java.util.List<LoomPart> now, LoomPart.Kind kind, Direction side) {
+        var before = base.rack();
+        int occupied = 0;
+        for (int i = 0; i < before.size(); i++)
+            if (before.get(i).kind() == kind && socket(i,side) != 0) occupied++;
+        if (occupied == 0) return false;
+        int first = LoomLinks.entry(before,kind,side), next = LoomLinks.entry(now,kind,side);
+        if (first > 0 && next > 0 && first != next) return true;
+        if (occupied < 2) return false;
+        if (kind == LoomPart.Kind.CABLE) {
+            for (int i = 0; i < before.size(); i++) {
+                var lane = before.get(i);
+                int role = socket(i,side);
+                if (lane.kind() != kind || role == 0) continue;
+                int seat = LoomLinks.terminal(now,side,true,role == 1);
+                if (seat > 0 && seat != lane.id()) return true;
+            }
+        }
+        int second = LoomLinks.entry(before,kind,side,first), after = LoomLinks.entry(now,kind,side,next);
+        return second > 0 && after > 0 && second != after;
+    }
 
     private Component faceTip(Direction side) {
         int seat = socket(side);
@@ -148,11 +176,13 @@ final class LoomEditor extends Screen {
 
     private void review() {
         var level = Minecraft.getInstance().level;
-        sockets = 0;
+        sockets = new int[base.rack().size()];
         if (level.getBlockEntity(base.pos()) instanceof ConduitHost host) {
             var live = host.conduits();
-            int index = live.parts().indexOf(base.part());
-            for (var side : DIR) sockets |= live.socket(index,side) << (2 * side.ordinal());
+            for (int i = 0; i < sockets.length; i++) {
+                int index = live.parts().indexOf(base.rack().get(i));
+                for (var side : DIR) sockets[i] |= live.socket(index,side) << (2 * side.ordinal());
+            }
         }
         proposal = survey(piece);
         hovered = -1;
@@ -260,7 +290,7 @@ final class LoomEditor extends Screen {
         if (op >= FACE && op < FACE+6 && evt.hasShiftDown()) {
             if (!fresh()) { onClose(); return true; }
             var side = DIR[op-FACE];
-            if (piece.equals(base.part()) && !twice && (evt.isRightMouse() || RackGauge.copy(base.rack(),side) != null)
+            if (piece.equals(base.part()) && !twice && (evt.isRightMouse() || RackGauge.copy(Minecraft.getInstance().level,base.pos(),base.rack(),side) != null)
                     && LoomDraft.imprint(base,evt.isRightMouse() ? null : side)) onClose();
             return true;
         }
@@ -375,7 +405,7 @@ final class LoomEditor extends Screen {
             g.fill(l,t,l+52,t+27,over==FACE+i?HI:BASE);
             label(g,face(direction),l+26,t+3,47,PAPER);
             label(g,word("gate."+gate),l+26,t+15,48,ink);
-            if (piece.equals(base.part()) && RackGauge.copy(base.rack(),direction) != null) {
+            if (piece.equals(base.part()) && RackGauge.copy(Minecraft.getInstance().level,base.pos(),base.rack(),direction) != null) {
                 int strips = 0;
                 for (var p : base.rack()) if (p.open(direction)) {
                     int px = l+48-strips++*3;
@@ -386,7 +416,7 @@ final class LoomEditor extends Screen {
             if ((shown.diverted() & side) != 0) {
                 g.fill(l,t,l+2,t+27,RED);
                 g.fill(l+50,t,l+52,t+27,RED);
-            } else if (((shown.detached() | shown.stalled()) & side) != 0) g.fill(l,t,l+52,t+2,GOLD);
+            } else if (((shown.detached() | shown.stalled() | shown.exchanged()) & side) != 0) g.fill(l,t,l+52,t+2,GOLD);
             else if ((shown.connected() & side) != 0) g.fill(l+2,t+2,l+5,t+5,MINT);
             if (shown == proposal && piece.equals(base.part())) {
                 if ((inlet & bit(direction)) != 0) g.fill(l,t+26,l+26,t+27,BLUE);
@@ -399,6 +429,7 @@ final class LoomEditor extends Screen {
         Component tip = pending != 0 ? word(pending == EMPTY ? "sure_all" : "sure")
                 : shown.diverted() != 0 ? word("reroute",firstFace(shown.diverted()))
                 : !shown.fits() ? word("unsafe")
+                : shown.exchanged() != 0 ? word("machine_priority",firstFace(shown.exchanged()))
                 : shown.detached() != 0 ? word("unlink",firstFace(shown.detached()))
                 : shown.stalled() != 0 ? word("flow_blocked",firstFace(shown.stalled()))
                 : shown != proposal ? word("move_hint")
@@ -406,12 +437,12 @@ final class LoomEditor extends Screen {
                 : word(over == ZOOM ? "section_hint"
                     : over == AUTO ? "auto_hint" : over == TRACE ? "trace_hint" : "peg");
         if (over >= FACE && over < FACE+6 && piece.equals(base.part()) && pending==0) {
-            var pattern = RackGauge.copy(base.rack(),DIR[over-FACE]);
+            var pattern = RackGauge.copy(Minecraft.getInstance().level,base.pos(),base.rack(),DIR[over-FACE]);
             if (pattern != null && (socket(DIR[over-FACE]) == 0
                     || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)))
                 tip = word("imprint",pattern.marks().size());
         }
-        label(g,tip,x+W/2,y+134,W-12,pending != 0 || !shown.fits() ? RED : (shown.detached()|shown.stalled())!=0 ? GOLD : SOFT);
+        label(g,tip,x+W/2,y+134,W-12,pending != 0 || !shown.fits() ? RED : (shown.detached()|shown.stalled()|shown.exchanged())!=0 ? GOLD : SOFT);
         button(g,TRACE,over,x+8,y+154,53,18,word("trace"),BLUE);
         button(g,DROP,over,x+64,y+154,58,18,word(pending==DROP?"yes":"drop"),RED);
         button(g,EMPTY,over,x+125,y+154,62,18,word(pending==EMPTY?"yes":"empty"),RED);

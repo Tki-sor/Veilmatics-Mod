@@ -42,6 +42,7 @@ final class LoomGhost {
     private static final GizmoStyle LIVE_WIRE = GizmoStyle.strokeAndFill(0xf1ffbb86,1.15f,0x64bb7a45);
     private static final GizmoStyle LIVE_GLASS = GizmoStyle.strokeAndFill(0xf18adcf6,1.15f,0x64559acf);
     private static final GizmoStyle LIVE_STEAM = GizmoStyle.strokeAndFill(0xf1fff4d3,1.15f,0x64cabf95);
+    private static final GizmoStyle LIVE_SIGNAL = GizmoStyle.strokeAndFill(0xf1a0dfcf,1.15f,0x64568c80);
     private static LoomSketch cached;
     private record Ribbon(AABB box, GizmoStyle style, Direction.Axis axis) {}
     private static List<Ribbon> routes = List.of();
@@ -101,6 +102,7 @@ final class LoomGhost {
     static int color(LoomPart part) {
         return switch (part.kind()) {
             case CABLE -> 0xffc97943;
+            case SIGNAL -> 0xff80c3b5;
             case WATER -> 0xff3a94b4;
             case STEAM -> 0xffb5c2b3;
         };
@@ -183,6 +185,7 @@ final class LoomGhost {
                             case CABLE -> LIVE_WIRE;
                             case WATER -> LIVE_GLASS;
                             case STEAM -> LIVE_STEAM;
+                            case SIGNAL -> LIVE_SIGNAL;
                         };
                         add(drawn,sketch.path().get(i),part,LoomGeometry.form(part),brush);
                     }
@@ -239,6 +242,7 @@ final class LoomGhost {
     private static Component flow(LoomDraft.Focus focus, LoomContents.Receipt r) {
         return switch (focus.part().kind()) {
             case CABLE -> word("flow.power");
+            case SIGNAL -> word("flow.signal");
             case WATER -> word(r.value() < 0 ? "flow.lava" : "flow.water");
             case STEAM -> word("flow.steam");
         };
@@ -264,6 +268,12 @@ final class LoomGhost {
         int py = CameraController.active() ? (int)CameraController.cursorY() : gy / 2;
         var receipt = sketching ? null : transfer(mc, focus);
         var live = receipt == null ? null : flow(focus, receipt);
+        if (!sketching && part.kind() == LoomPart.Kind.SIGNAL
+                && mc.level.getBlockEntity(focus.pos()) instanceof ConduitHost host) {
+            var contents = host.conduits();
+            live = contents.signal(contents.parts().indexOf(part)) > 0 ? word("flow.signal")
+                    : Component.translatable("meter.veilmatics.signal.off");
+        }
         int height = live == null ? 31 : 43;
         boolean pegs = sketching && sketch.snap() >= 0;
         boolean probe = !sketching && LoomDraft.probe(mc);
@@ -313,7 +323,7 @@ final class LoomGhost {
         }
         line(g,first,x+gutter,y+5,width-gutter-3,ink);
         if (live != null) line(g,live,x+gutter,y+17,width-gutter-3,
-                receipt.value() < 0 ? WARN : GOLD);
+                receipt != null && receipt.value() < 0 ? WARN : GOLD);
         line(g,second,x+gutter,y+height-14,width-gutter-3,SOFT);
     }
 }

@@ -67,8 +67,9 @@ record PipeTap(ServerLevel level, BlockPos pos, @Nullable Direction face, int la
         if (slot != 0) return null;
         var state = PowerCableBlock.loaded(level, pos);
         if (state == null) return null;
-        if (lane == 0 && state.getBlock() instanceof CisternValveBlock) {
-            var front = state.getValue(CisternValveBlock.FACING);
+        if (lane == 0 && (state.getBlock() instanceof CisternValveBlock || state.getBlock() instanceof BlastStoveBlock.Jacket)) {
+            var front = state.getValue(state.getBlock() instanceof BlastStoveBlock.Jacket
+                    ? BlastStoveBlock.FACING : CisternValveBlock.FACING);
             if (face != null && face != front) return null;
             var line = draw ? FluidLine.intake(level, pos, front) : FluidLine.fromPump(level, pos, front);
             return line.capacity() == 0 ? null : line;

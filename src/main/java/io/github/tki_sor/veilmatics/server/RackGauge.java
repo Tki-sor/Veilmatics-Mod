@@ -10,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.component.CustomData;
 import org.jspecify.annotations.Nullable;
 
@@ -22,24 +23,49 @@ public record RackGauge(List<Integer> marks) {
 
     private static int cross(int p) { return (p-3)/5; }
 
-    public static @Nullable RackGauge copy(List<LoomPart> source, Direction normal) {
+    /// Sample the visible end of each fitting, not the mounting pin behind an elbow.
+    public static @Nullable RackGauge copy(@Nullable Level level, BlockPos pos, List<LoomPart> source, Direction normal) {
+        if (level == null || !(level.getBlockEntity(pos) instanceof ConduitHost host)
+                || !source.equals(host.conduits().parts())) return null;
+        return copy(source,normal,host.conduits().geometry().forms());
+    }
+
+    static @Nullable RackGauge copy(List<LoomPart> source, Direction normal) {
+        return copy(source,normal,List.of());
+    }
+
+    private static @Nullable RackGauge copy(List<LoomPart> source, Direction normal, List<LoomGeometry.Form> forms) {
         var result = new ArrayList<Integer>();
-        for (var part : source) {
+        int occupied = 0;
+        for (int i = 0; i < source.size(); i++) {
+            var part = source.get(i);
             if (!part.open(normal)) continue;
+            int x = part.x(), y = part.y(), z = part.z();
+            if (!forms.isEmpty()) {
+                for (var leg : forms.get(i).legs()) if (leg.last() && leg.socket() == normal) {
+                    x = (int)Math.round(leg.to().x);
+                    y = (int)Math.round(leg.to().y);
+                    z = (int)Math.round(leg.to().z);
+                    break;
+                }
+            }
             int u = switch (normal) {
-                case EAST, UP, DOWN -> part.z();
-                case WEST -> 16-part.z();
-                case SOUTH -> 16-part.x();
-                case NORTH -> part.x();
+                case EAST, UP, DOWN -> z;
+                case WEST -> 16-z;
+                case SOUTH -> 16-x;
+                case NORTH -> x;
             };
             int v = switch (normal) {
-                case UP -> 16-part.x();
-                case DOWN -> part.x();
-                default -> part.y();
+                case UP -> 16-x;
+                case DOWN -> x;
+                default -> y;
             };
             int flow = (part.sends(normal) ? 16 : 0) | (part.accepts(normal) ? 32 : 0);
             if (flow == 0) return null;
-            result.add((cross(u)+3*cross(v)) | flow | (part.kind().ordinal()<<6) | (part.fixed()?256:0));
+            int slot = cross(u)+3*cross(v);
+            if ((occupied & 1<<slot) != 0) return null;
+            occupied |= 1<<slot;
+            result.add(slot | flow | (part.kind().ordinal()<<6) | (part.fixed()?256:0));
         }
         return result.size() < 2 ? null : new RackGauge(List.copyOf(result));
     }
@@ -101,7 +127,7 @@ public record RackGauge(List<Integer> marks) {
             CustomData.update(DataComponents.CUSTOM_DATA,probe,tag -> tag.remove(KEY));
             player.sendOverlayMessage(Component.translatable("loom.veilmatics.erased"));
         } else {
-            var pattern = copy(parts,d);
+            var pattern = copy(player.level(),position,parts,d);
             if (pattern == null) return false;
             var words = pattern.marks.stream().mapToInt(Integer::intValue).toArray();
             CustomData.update(DataComponents.CUSTOM_DATA,probe,tag -> tag.putIntArray(KEY,words));

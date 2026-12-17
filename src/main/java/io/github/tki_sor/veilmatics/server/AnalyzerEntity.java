@@ -264,7 +264,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         // Reading a conductor's indirect power can cross a second block.
         // Do not fetch an unloaded neighbor or run as though it had no signal.
         boolean missingArea = !ledger.paused() && !server.isAreaLoaded(worldPosition, 2);
-        if (ledger.paused() || missingArea || server.hasNeighborSignal(worldPosition)) {
+        if (ledger.paused() || missingArea || SignalLanes.held(server, worldPosition)) {
             int held = current(ledger, null);
             ledger.observePaused(server, this, held < 0 ? null : plans[held], held < 0 ? 0 : paid[held]);
             display(server, missingArea ? Mode.UNLOADED : Mode.PAUSED, held, 0);

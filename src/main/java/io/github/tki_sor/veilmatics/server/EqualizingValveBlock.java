@@ -137,7 +137,7 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
 
     private static Reading inspect(ServerLevel level, BlockPos pos, BlockState state, boolean pay) {
         if (state.getValue(MODE) == Mode.SHUT) return new Reading(Mode.SHUT);
-        if (!level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)) return new Reading(Mode.PAUSED);
+        if (!level.isAreaLoaded(pos, 1) || SignalLanes.held(level,pos)) return new Reading(Mode.PAUSED);
         var route = EqualizerRoute.survey(level, pos, state.getValue(FACING));
         if (!route.joined()) return new Reading(switch (route.fault()) {
             case DUPLICATE -> Mode.DUPLICATE;

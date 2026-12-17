@@ -125,7 +125,7 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
 
     /// 缺邻区时保留最后的指示，查路不把未知信号当成无信号。
     private static @Nullable Boolean signal(ServerLevel level, BlockPos pos) {
-        return level.isAreaLoaded(pos, SIGNAL_RADIUS) ? level.hasNeighborSignal(pos) : null;
+        return level.isAreaLoaded(pos, SIGNAL_RADIUS) ? SignalLanes.held(level,pos) : null;
     }
 
     static boolean closed(ServerLevel level, BlockPos pos, BlockState state) {

@@ -27,7 +27,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
-ITEMS = ("iron_plate", "iron_blank", "copper_strip", "copper_wire", "motor_coil", "steel_gear", "crushed_iron", "crushed_copper", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
+ITEMS = ("iron_plate", "iron_blank", "copper_strip", "copper_wire", "signal_wire", "motor_coil", "steel_gear", "crushed_iron", "crushed_copper", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
          "machine_casing",
          "control_circuit",
          "load_specimen",
@@ -292,6 +292,10 @@ def check_models(client):
     require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
     for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
+    wire = "veilmatics:item/signal_wire"
+    require(load(ASSETS / "items/signal_wire.json")["model"].get("model") == wire
+            and load(ASSETS / "models/item/signal_wire.json").get("textures", {}).get("layer0") == wire,
+            "Signal wire inventory icon must use the loose control wire sprite")
     # The loose tube really is hollow. A flat translucent sprite across either
     # mouth turns into a solid plug when rendered among other inventory items.
     require(load(ASSETS / "items/fluid_pipe.json")["model"]["model"] == "veilmatics:item/fluid_pipe",
@@ -1427,8 +1431,11 @@ def check_recipes(client_files):
               "return_casing_from_bearing",
               "moon_lens_from_blanks", "canopy_optic_from_blanks", "prism_mirror_from_blanks",
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
+    shapeless = {"resonant_flux", "pointed_dripstone_from_calcite", "signal_wire"}
+    require(shapeless <= recipes.keys(), f"Missing shapeless recipes: {sorted(shapeless - recipes.keys())}")
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
+        "signal_wire": ("veilmatics:signal_wire", 4),
         "motor_from_coil": ("veilmatics:electric_motor", 1),
         "cable_from_wire": ("veilmatics:power_cable", 16),
         "motor_from_windings": ("veilmatics:electric_motor", 1),
@@ -1544,6 +1551,7 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "signal_wire": Counter({"veilmatics:copper_wire": 1, "minecraft:redstone": 1}),
         "kitting_rail": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:copper_strip": 1}),
         "preassembly_head": Counter({"veilmatics:stock_grip": 1, "veilmatics:control_circuit": 1,
                                       "veilmatics:precision_bearing": 2, "veilmatics:machine_casing": 1}),
@@ -1840,7 +1848,7 @@ def check_recipes(client_files):
         kind = recipe["type"]
         if name in shaped:
             require(kind == "minecraft:crafting_shaped", f"Recipe type: {name}")
-        elif name in ("resonant_flux", "pointed_dripstone_from_calcite"):
+        elif name in shapeless:
             require(kind == "minecraft:crafting_shapeless", f"Recipe type: {name}")
         elif name in bills:
             require(kind == "minecraft:blasting", f"Recipe type: {name}")

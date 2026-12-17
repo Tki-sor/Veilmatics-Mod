@@ -271,7 +271,7 @@ public final class LoomDraft {
 
     static @Nullable LoomSketch trace(Minecraft mc, List<BlockPos> path, ItemStack material) {
         var kind = LoomSketch.kind(material);
-        if (kind == null || path.isEmpty() || !precise && WorkshopPlan.anchorCount() == 0
+        if (kind == null || path.isEmpty() || kind != Kind.SIGNAL && !precise && WorkshopPlan.anchorCount() == 0
                 && !bundle(mc, path.getFirst())) {
             draft = shown = null;
             return null;
@@ -300,7 +300,7 @@ public final class LoomDraft {
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         var p = hit.getBlockPos();
         if (bundle(mc, p)) return p;
-        return precise ? p.relative(hit.getDirection()) : null;
+        return precise || LoomSketch.kind(mc.player.getMainHandItem()) == Kind.SIGNAL ? p.relative(hit.getDirection()) : null;
     }
 
     static void update() {
@@ -330,7 +330,7 @@ public final class LoomDraft {
         if (held(tool)) {
             if (CameraController.planning() && WorkshopPlan.anchorCount() > 0) return true;
             var p = CameraController.planning() ? planTarget(mc) : target(mc);
-            if (p == null || !precise && !bundle(mc, p)) return false;
+            if (p == null || LoomSketch.kind(tool) != Kind.SIGNAL && !precise && !bundle(mc, p)) return false;
             var current = trace(mc, List.of(p), tool);
             if (current == null) return false;
             if (!precise && current.clear() && current.need() == 0) return false;

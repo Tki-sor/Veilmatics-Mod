@@ -86,7 +86,8 @@ final class PipeCut {
                 return false;
             }
             if (side != facing) continue;
-            if (!other.isAir() && (!(bare(other) || neighbour instanceof PipeStandBlock) || !s.inside(at)))
+            boolean composite = Conduits.is(other) && LoomBrace.grips(s.level(),at,other,side.getOpposite());
+            if (!other.isAir() && (!(bare(other) || neighbour instanceof PipeStandBlock || composite) || !s.inside(at)))
                 return false;
             // A delayed support tick may still owe the player a change.
             if (s.live().getValue(PipeStandBlock.SEAT) != PipeStandBlock.support(s.level(), at, other, facing))

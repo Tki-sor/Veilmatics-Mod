@@ -452,7 +452,7 @@ public final class WorkshopPlan {
             return false;
         var base = mc.level.getBlockState(hit.getBlockPos());
         if (vessel || bracket) {
-            if (bracket ? !PlanPlacement.frameMount(base, material, face) : !PlanPlacement.vesselMount(base, material, face))
+            if (bracket ? !PlanPlacement.frameMount(mc.level,hit.getBlockPos(),base,material,face) : !PlanPlacement.vesselMount(base, material, face))
                 return false;
             cursorSeat = new MountSeat(base.getBlock(), face, ((BlockItem) material.getItem()).getBlock(),
                     hit.getLocation());

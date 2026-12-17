@@ -150,7 +150,7 @@ public final class WorkshopPicking {
                     else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, PlanPlacement.direction(player).getOpposite());
                     else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
                     else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);
-                    else if (bracket) contact = PlanPlacement.frameMount(base, held, face);
+                    else if (bracket) contact = PlanPlacement.frameMount(level,target,base,held,face);
                     else if (drive) contact = liftShaft || PlanPlacement.shaftEnd(base, face)
                             || PlanPlacement.shaftMount(held, base, face);
                     else if (PipeSketch.holds(held)) contact = PipeSketch.support(target, base, face, held);

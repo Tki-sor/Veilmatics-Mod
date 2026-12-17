@@ -4,6 +4,9 @@ import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
+import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -46,6 +49,7 @@ public final class LiftGameTests {
     private static final Identifier CELL_LOOP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_cell_loop");
     private static final Identifier HOPPER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_hopper_turn");
     private static final Identifier RELAY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_relay");
+    private static final Identifier CALL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_wired_landing");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
 
     private LiftGameTests() {}
@@ -59,13 +63,14 @@ public final class LiftGameTests {
             registry.register(CELL_LOOP, LiftGameTests::cellLoop);
             registry.register(HOPPER, LiftGameTests::hopperTurn);
             registry.register(RELAY, LiftGameTests::relay);
+            registry.register(CALL, LiftGameTests::wiredLanding);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(POWER);
-        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP, HOPPER, RELAY}) {
+        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP, HOPPER, RELAY, CALL}) {
             var data = new TestData<>(environment, TEMPLATE, id.equals(CELL_LOOP) ? 4000 : 600, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -196,6 +201,42 @@ public final class LiftGameTests {
                     var output = test.getBlockEntity(foot.above(4), BarrelBlockEntity.class);
                     test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 8, "四节提升机向同一列顶桶交货");
                 })
+                .thenSucceed();
+    }
+
+    private static void wiredLanding(GameTestHelper test) {
+        var foot = new BlockPos(5,0,5);
+        var level = test.getLevel();
+        var landing = foot.above().west();
+        var wire = landing.south();
+        var source = wire.south();
+        var input = barrel(test,foot.north(2));
+        var top = barrel(test,foot.above(2));
+        var floor = barrel(test,landing.west());
+        for (int i=0;i<2;i++) test.setBlock(foot.above(i), ContentRegistry.MECHANICAL_LIFT.get());
+        test.setBlock(foot.north(),ContentRegistry.BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.SOUTH));
+        test.setBlock(wire,ContentRegistry.BELT.get());
+        var pair = LoomPart.bit(Direction.SOUTH) | LoomPart.bit(Direction.NORTH);
+        var control = new LoomPart(1,LoomPart.Kind.SIGNAL,3,3,8,pair,0,pair,pair,true);
+        var cable = new LoomPart(2,LoomPart.Kind.CABLE,13,3,8,pair,0,pair,pair,true);
+        test.assertTrue(Conduits.set(level,test.absolutePos(wire),java.util.List.of(control,cable),false),
+                "Independent control and power under the belt");
+        test.setBlock(landing,ContentRegistry.LANDING_HEAD.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.WEST));
+        test.setBlock(source,Blocks.REDSTONE_BLOCK);
+        drive(test,foot,true);
+        test.startSequence().thenWaitUntil(() -> test.assertBlockProperty(landing,LandingHeadBlock.BYPASS,true))
+                .thenExecute(() -> {
+                    test.assertFalse(level.hasNeighborSignal(test.absolutePos(landing)),"No vanilla power at the landing");
+                    input.setItem(0,new ItemStack(Items.COPPER_INGOT));
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(top.countItem(Items.COPPER_INGOT),1,"Skip the wired floor"))
+                .thenExecute(() -> {
+                    test.assertValueEqual(floor.countItem(Items.COPPER_INGOT),0,"A bypassed floor cannot take the parcel");
+                    test.setBlock(source,Blocks.AIR);
+                })
+                .thenWaitUntil(() -> test.assertBlockProperty(landing,LandingHeadBlock.BYPASS,false))
+                .thenExecute(() -> input.setItem(0,new ItemStack(Items.IRON_INGOT)))
+                .thenWaitUntil(() -> test.assertValueEqual(floor.countItem(Items.IRON_INGOT),1,"Unload at the reopened floor"))
                 .thenSucceed();
     }
 

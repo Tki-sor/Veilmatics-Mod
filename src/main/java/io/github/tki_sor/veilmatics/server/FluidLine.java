@@ -48,26 +48,51 @@ final class FluidLine {
 
     record Gravity(BlockPos seat, FluidLine line, boolean closed) {}
 
-    /// Follow the sealed upstream stem only. No lateral recursion, no ordinary
-    /// pipes on the suction side. Keep the real tank coordinate for pressure
-    /// and all individual spans for draw receipts (including every side tap).
+    /// A gravity inlet may reach the foot of a real drop through one horizontal,
+    /// unbranched bore. Unrelated lines in the rack do not gain pressure.
     static @Nullable Gravity gravity(ServerLevel level, BlockPos root, Direction from) {
         var line = new FluidLine(level);
         var seat = root.immutable();
         boolean closed = false;
         line.waterRoot = true;
+        line.intake = true;
+        if (!PowerCableBlock.activePosition(level,seat)) return null;
+        if (Conduits.is(level.getBlockState(seat))) {
+            if (!from.getAxis().isHorizontal()) return null;
+            int id=LoomLinks.entry(level,seat,Kind.WATER,from);
+            for (int span=0;span<PenstockBlock.LATERAL;span++) {
+                var section=Conduits.find(level,seat,id);
+                if (section==null || !section.sends(from) || line.alreadySeen(seat,from,id)) return null;
+                int open=section.sides() & ~section.blocked();
+                if (Integer.bitCount(open)!=2) return null;
+                var upstream=Conduits.FACES[Integer.numberOfTrailingZeros(open & ~LoomPart.bit(from))];
+                if (!upstream.getAxis().isHorizontal() || !section.accepts(upstream)) return null;
+                var next=seat.relative(upstream);
+                if (!PowerCableBlock.activePosition(level,next)) return null;
+                int mate=LoomLinks.mate(level,seat,section,upstream);
+                line.tubes.add(new Tube(seat,level.getBlockState(seat).getBlock(),open,span-1,from,span,section));
+                line.shared=true;
+                seat=next; from=upstream.getOpposite();
+                var peer=level.getBlockState(seat);
+                if (peer.getBlock() instanceof PenstockBlock && mate==0) break;
+                if (!Conduits.is(peer) || mate<1) return null;
+                id=mate;
+            }
+            if (!(level.getBlockState(seat).getBlock() instanceof PenstockBlock)) return null;
+        }
         for (int depth = 0; depth <= PenstockBlock.LIMIT; depth++) {
             if (!PowerCableBlock.activePosition(level,seat)) return null;
             var state = level.getBlockState(seat);
             if (state.getBlock() instanceof SurgeTankBlock) {
                 if (!FluidPipeBlock.inlet(level,seat,state,from)) return null;
-                line.offer(seat,state,from,depth-1);
+                line.offer(seat,state,from,line.tubes.size()-1);
                 line.finish();
                 return line.hasReserve() ? new Gravity(seat,line,closed) : null;
             }
             if (!(state.getBlock() instanceof PenstockBlock) || from == Direction.UP) return null;
             closed |= PenstockBlock.closed(state);
-            line.tubes.add(new Tube(seat,state.getBlock(),PenstockBlock.bore(state),depth-1,from,depth));
+            var index=line.tubes.size();
+            line.tubes.add(new Tube(seat,state.getBlock(),PenstockBlock.bore(state),index-1,from,index));
             seat = seat.above();
             from = Direction.DOWN;
         }
@@ -205,6 +230,7 @@ final class FluidLine {
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
+                        || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
@@ -285,6 +311,13 @@ final class FluidLine {
             if (!(state.getBlock() instanceof SurgeTankBlock)) return;
             // Two otherwise ordinary runs may now share a service tank.
             shared = true;
+        } else if (state.getBlock() instanceof BlastStoveBlock.Jacket) {
+            var root = intake ? null : BlastStoveBlock.Jacket.coolant(level,pos,side);
+            if (root == null) return;
+            valve = pos;
+            pos = root;
+            state = level.getBlockState(pos);
+            shared = true;
         }
         var ports = MachinePorts.resolve(level, pos, state);
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock
@@ -298,7 +331,7 @@ final class FluidLine {
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
         boolean core = valve == null && (second || ports.side(host.tankPort()) != side);
-        if (host instanceof SurgeTankBlock)
+        if (host instanceof SurgeTankBlock || host instanceof BlastFoundryBlock)
             for (var existing : sinks) if (existing.pos.equals(pos)) return;
         if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
         waterRoot |= !core;
@@ -504,10 +537,16 @@ final class FluidLine {
 
     private @Nullable ResourceHandler<FluidResource> endpoint(Sink sink) {
         // Recheck the wall, selected direction and effective owner at transaction time.
-        if (sink.valve != null && !sink.pos.equals(CisternValveBlock.service(level, sink.valve, sink.face, intake)))
-            return null;
-        var buffer = ProcessBuffer.get(level, sink.pos, true);
-        if (sink.valve != null) return buffer == null ? null : buffer.handler(null, false);
+        if (sink.valve != null) {
+            var shell = PowerCableBlock.loaded(level,sink.valve);
+            var owner = shell != null && shell.getBlock() instanceof BlastStoveBlock.Jacket
+                    ? (intake ? null : BlastStoveBlock.Jacket.coolant(level,sink.valve,sink.face))
+                    : CisternValveBlock.service(level,sink.valve,sink.face,intake);
+            if (!sink.pos.equals(owner)) return null;
+        }
+        var buffer = ProcessBuffer.get(level,sink.pos,true);
+        if (sink.valve != null && buffer != null && buffer.getBlockState().getBlock() instanceof SurgeTankBlock)
+            return buffer.handler(null,false);
         return buffer == null ? null : buffer.pipeHandler(sink.face, sink.core);
     }
 

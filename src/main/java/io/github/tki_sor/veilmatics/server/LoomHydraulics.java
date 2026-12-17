@@ -60,6 +60,10 @@ public final class LoomHydraulics {
         var block = machine.getBlock();
         var socket = face.getOpposite();
         var ports = MachinePorts.resolve(level, pipe.relative(face), machine);
+        if (face.getAxis().isHorizontal() && (block instanceof PenstockBlock
+                || (block instanceof HeadRunnerBlock || block instanceof WeirBlock) && ports.side(Role.WATER)==socket))
+            return LoomLinks.entry(lanes,Kind.WATER,face)==part.id()
+                    ? (block instanceof PenstockBlock ? Role.PRODUCT : Role.WATER) : null;
         if (!FluidPipeBlock.terminal(machine, socket, ports)) return null;
         Role first = Role.PRODUCT, second = null;
         if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock) {
@@ -74,7 +78,11 @@ public final class LoomHydraulics {
             }
         } else if (block instanceof CisternValveBlock)
             first = machine.getValue(CisternValveBlock.OUTLET) ? Role.PRODUCT : Role.WATER;
-        else if (block instanceof BucketDockBlock) first = Role.WATER;
+        else if (block instanceof BlastStoveBlock.Jacket) {
+            if (level instanceof ServerLevel server && BlastStoveBlock.Jacket.coolant(server,pipe.relative(face),socket) == null)
+                return null;
+            first = Role.WATER;
+        } else if (block instanceof BucketDockBlock) first = Role.WATER;
         else if (block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
                  && !(block instanceof RefluxStillBlock || block instanceof RiverPumpBlock
                      || block instanceof HeadRunnerBlock || block instanceof LavaLadleBlock)) {
@@ -94,6 +102,10 @@ public final class LoomHydraulics {
         return LoomLinks.entry(lanes, Kind.WATER, face) == part.id() ? first : null;
     }
 
+    static boolean hotInlet(BlockState machine, Role port) {
+        return port == Role.MEDIUM && machine.getBlock() instanceof ProcessBuffer.Host host && host.hasCore();
+    }
+
     private static @Nullable String label(ServerLevel level, BlockPos pipe, int id) {
         var part = Conduits.find(level, pipe, id);
         if (part == null) return null;
@@ -109,7 +121,7 @@ public final class LoomHydraulics {
             if (block instanceof SteamGeneratorBlock) return target == Role.WATER ? "water" : "condensate";
             if (block instanceof RelayPumpBlock) return target == Role.WATER ? "intake" : "delivery";
             if (block instanceof WeirBlock) return target == Role.PRODUCT ? "weir_main" : "weir_over";
-            return target == Role.MEDIUM ? "lava" : "water";
+            return hotInlet(state,target) ? "lava" : "water";
         }
         return null;
     }

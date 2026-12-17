@@ -56,14 +56,18 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
     }
 
     @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
+    public @org.jspecify.annotations.Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         var level = context.getLevel();
         var pos = context.getClickedPos();
         var normal = context.getClickedFace();
-        var backing = level.getBlockState(pos.relative(normal.getOpposite()));
+        var at = pos.relative(normal.getOpposite());
+        var backing = level.getBlockState(at);
+        boolean bay = backing.getBlock() instanceof ConduitBlock || backing.getValueOrElse(TransportBlock.UNDER,false);
+        boolean grip = bay && LoomBrace.grips(level,at,backing,normal);
+        if (bay && !grip && !LoomBrace.deckTop(backing,normal)) return null;
         // Grow a bracket out of a wall, or back away from an existing tube. The second
         // case also permits continuing a downward post without manually turning it over.
-        boolean hanging = backing.getBlock() instanceof FluidPipeBlock || backing.getBlock() instanceof ShuttleValveBlock
+        boolean hanging = grip || backing.getBlock() instanceof FluidPipeBlock || backing.getBlock() instanceof ShuttleValveBlock
                 || backing.getBlock() instanceof SaddlePipeBlock && normal == Direction.DOWN
                 || backing.is(this) && backing.getValue(FACING) == normal.getOpposite();
         return refresh(level, pos, defaultBlockState().setValue(FACING, hanging ? normal.getOpposite() : normal)

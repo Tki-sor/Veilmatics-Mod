@@ -17,12 +17,22 @@ enum GridWork {
     /// A variable-width line invoices one window at its actual current width.
     /// The last window never prepays work on a second, possibly blocked, batch.
     static GridWork pulse(ServerLevel level, BlockPos pos, BlockState state, int costJ, int stepJ) {
+        return pulse(level,pos,state,costJ,stepJ,0);
+    }
+
+    static GridWork pulse(ServerLevel level, BlockPos pos, BlockState state, int costJ, int stepJ, int jackets) {
         int stored = EnergyBuffer.storedJ(level, pos, state);
         if (stored >= costJ) return READY;
         if (level.getBlockState(pos) != state || !(level.getBlockEntity(pos) instanceof EnergyBuffer work)
                 || work.isRemoved()) return LIMITED;
         int request = Math.min(costJ - stored, stepJ);
-        int paid = PowerCableBlock.transfer(level, pos, null, request, stepJ, true);
+        int paid;
+        if (jackets == 0) paid = PowerCableBlock.transfer(level,pos,null,request,stepJ,true);
+        else {
+            var bill = PowerCableBlock.dispatch(level,pos,null,request,stepJ,true);
+            if (!bill.full()) BlastStoveBlock.drawAtJackets(level,pos,state,jackets,bill);
+            paid = bill.finish();
+        }
         if (paid <= 0 || work.isRemoved() || level.getBlockState(pos) != state) return LIMITED;
         work.store(stored + paid);
         if (stored + paid >= costJ) return READY;

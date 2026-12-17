@@ -128,7 +128,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         var buffer = ProcessBuffer.get(level, pos, false);
         if (buffer != null && buffer.hatch != null) buffer.hatch.flush(level);
         if (PowerCableBlock.loaded(level, pos) != state) return;
-        if (level.hasNeighborSignal(pos)) {
+        if (SignalLanes.held(level, pos)) {
             ProcessBuffer.signal(level, pos, ProcessBuffer.PAUSED, 0, false);
             return;
         }
@@ -413,7 +413,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
 
     private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean inspectSupply) {
         if (!loaded(level, pos)) return "unloaded";
-        if (level.hasNeighborSignal(pos)) return "paused";
+        if (SignalLanes.held(level, pos)) return "paused";
         Direction front = state.getValue(FACING);
         BlockPos outlet = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
         var output = output(level, pos, outlet);

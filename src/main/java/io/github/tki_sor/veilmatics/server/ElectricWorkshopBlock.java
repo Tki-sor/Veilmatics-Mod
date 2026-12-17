@@ -532,7 +532,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         int lock = state.getValue(recipeProperty());
         if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2))
             return new Cycle(lock, "unloaded");
-        if (level.hasNeighborSignal(pos)) return new Cycle(lock, "paused");
+        if (SignalLanes.held(level,pos)) return new Cycle(lock, "paused");
         if (!assemblesCells && !waterBelow(level, pos)) return new Cycle(lock, "water");
         Direction front = state.getValue(FACING);
         BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
@@ -710,7 +710,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         var work = GridWork.advance(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL);
         if (work != GridWork.READY) return new Cycle(CABLE, work == GridWork.LIMITED ? "power" : "staged");
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
-                || !level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
+                || !level.isAreaLoaded(pos, 2) || SignalLanes.held(level,pos)
                 || !sameBarrel(level, pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite())), plates)
                 || !sameBarrel(level, inlet, top) || !sameBarrel(level, outlet, output)
                 || plates.getBlockState().getValue(BlockStateProperties.FACING) != Direction.UP
@@ -771,7 +771,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         var work = GridWork.advance(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL);
         if (work != GridWork.READY) return new Cycle(SHAFT, work == GridWork.LIMITED ? "power" : "staged");
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
-                || !level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
+                || !level.isAreaLoaded(pos, 2) || SignalLanes.held(level,pos)
                 || !PowerCableBlock.activePosition(level, top) || PowerCableBlock.loaded(level, top) != port
                 || TransportBlockEntity.present(level, top) != furnace || furnace.getLevel() != level
                 || furnace.getBlockState() != port || !ComparatorOutput.canNotify(level, top)
@@ -822,7 +822,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             var level = batch.level;
             if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE || !PowerCableBlock.activePosition(level, pos)
                     || PowerCableBlock.loaded(level, pos) != state || !level.isAreaLoaded(pos, 2)
-                    || level.hasNeighborSignal(pos) || !waterBelow(level, pos)) return false;
+                    || SignalLanes.held(level,pos) || !waterBelow(level, pos)) return false;
             Direction front = state.getValue(FACING);
             var raw = batch.changes.getFirst();
             var ingots = batch.changes.getLast();
@@ -919,11 +919,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         ServerLevel level = batch.level;
         Direction front = state.getValue(FACING);
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state) return false;
-        if (recipe == Recipe.ETCHING && (!level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
+        if (recipe == Recipe.ETCHING && (!level.isAreaLoaded(pos, 2) || SignalLanes.held(level,pos)
                 || !waterBelow(level, pos)
                 || !sameBarrel(level, pos.relative(MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise())), batch.changes.getLast().box()))) return false;
         if (recipe.recoversIngot()) {
-            if (!level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
+            if (!level.isAreaLoaded(pos, 2) || SignalLanes.held(level,pos)
                     || !barrelAt(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), top) || MechanicalPressBlock.inventory(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP))) != top
                     || !hasCrystal(top)) return false;
         } else if (!sameBarrel(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), top)) return false;

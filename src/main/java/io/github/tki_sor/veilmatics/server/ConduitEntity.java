@@ -32,6 +32,14 @@ public final class ConduitEntity extends BlockEntity implements ConduitHost {
         super(ContentRegistry.CONDUIT_ENTITY.get(), pos, state);
     }
 
+    @Override public void onLoad() {
+        super.onLoad();
+        if (contents.hasSignal() && level instanceof ServerLevel server) SignalLanes.around(server,worldPosition);
+    }
+    @Override public void setRemoved() {
+        super.setRemoved();
+        if (contents.hasSignal() && level instanceof ServerLevel server) SignalLanes.around(server,worldPosition);
+    }
     @Override public LoomContents conduits() { return contents; }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel server) contents.drop(server);

@@ -348,7 +348,7 @@ public final class ProcessBuffer extends EnergyBuffer {
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
-                ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get(), ContentRegistry.CISTERN_VALVE.get());
+                ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get(), ContentRegistry.CISTERN_VALVE.get(), ContentRegistry.INDUCTION_COIL.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server && Conduits.is(state) ? PipeTap.hosted(server, pos, side) : null,
                 ContentRegistry.BELT.get(), ContentRegistry.SLEEVED_PIER.get());

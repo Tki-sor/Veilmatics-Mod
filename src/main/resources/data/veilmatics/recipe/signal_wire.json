@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:copper_wire",
+    "minecraft:redstone"
+  ],
+  "result": {
+    "id": "veilmatics:signal_wire",
+    "count": 4
+  }
+}

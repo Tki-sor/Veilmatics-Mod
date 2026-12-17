@@ -236,6 +236,7 @@ public final class WorkshopItemTooltips {
                 about(STEAM_DRUM_ITEM, "tap", "charge", "reserve"),
                 about(STEAM_ENGINE_ITEM, "drive", "rates", "stop"),
                 about(POWER_CABLE_ITEM, "sleeper"),
+                about(SIGNAL_WIRE, "reach", "stock"),
                 about(FLUID_PIPE_ITEM, "sleeper"),
                 about(ELECTROLYSIS_CELL_ITEM, "setup"),
                 direct(SILICA_PLATE),

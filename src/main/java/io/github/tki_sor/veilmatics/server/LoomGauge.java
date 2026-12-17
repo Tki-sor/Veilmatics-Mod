@@ -77,7 +77,7 @@ public final class LoomGauge {
             var peer = at.relative(dir);
             var state = PowerCableBlock.loaded(level, peer);
             if (state == null || !PowerCableBlock.activePosition(level, peer)) continue;
-            if (FluidPipeBlock.hasTerminal(state)) {
+            if (FluidPipeBlock.hasTerminal(state) || state.getBlock() instanceof PenstockBlock) {
                 if (LoomHydraulics.port(level, at, part, dir, state) != null) mask |= LoomPart.bit(dir);
             } else if (Conduits.is(state) ? LoomLinks.mate(level, at, part, dir) > 0
                     : LoomLinks.mate(level, at, part, dir) == 0

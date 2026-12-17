@@ -418,7 +418,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (!getBlockState().is(ContentRegistry.CHUTE.get())) return null;
         if (filter != null && !cargo.isEmpty() && !matchesChuteFilter(filterItem(), cargo)) return ChuteHold.INVALID_FILTER;
         if (!server.isAreaLoaded(worldPosition, 2)) return ChuteHold.UNLOADED;
-        return server.hasNeighborSignal(worldPosition) ? ChuteHold.REDSTONE : null;
+        return SignalLanes.held(server,worldPosition) ? ChuteHold.REDSTONE : null;
     }
 
     /// Local quote only. Never buy a motor stroke to inspect a shaft.
@@ -1178,7 +1178,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             var state = server.getBlockState(other);
             if (!(state.getBlock() instanceof LandingHeadBlock) || state.getValue(TransportBlock.FACING) != side)
                 continue;
-            if (server.hasNeighborSignal(other)) continue;
+            if (SignalLanes.held(server,other)) continue;
             if (!(present(server, other) instanceof TransportBlockEntity head)
                     || head.getBlockState() != state || head.isRemoved()) return LandingDispatch.WAIT;
             var key = head.filterItem();
@@ -1493,7 +1493,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (state.getBlock() instanceof LandingHeadBlock)
             return !descending && sender.getBlockState().getBlock() instanceof TransportBlock.Lift
                     && output == TransportBlock.output(state) && sender.worldPosition.relative(output).equals(worldPosition)
-                    && server.isAreaLoaded(worldPosition, 2) && !server.hasNeighborSignal(worldPosition)
+                    && server.isAreaLoaded(worldPosition, 2) && !SignalLanes.held(server,worldPosition)
                     && !(state.getValue(LandingHeadBlock.KEYED) && filter == null)
                     && matchesChuteFilter(filterItem(), sender.cargo);
         if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
@@ -1853,7 +1853,10 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
 
     @Override public void onLoad() {
         super.onLoad();
-        if (chase != null) chase.invalidate();
+        if (chase != null) {
+            if (chase.hasSignal() && level instanceof ServerLevel server) SignalLanes.around(server,worldPosition);
+            chase.invalidate();
+        }
         if (sampleTrip != null && level instanceof ServerLevel server)
             sampleTrip = ResearchLedger.get(server).dispatch.resume(server, worldPosition, sampleTrip);
         if (stockOrder != null && level instanceof ServerLevel server) stockOrder.resume(server);
@@ -1864,6 +1867,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             ResearchLedger.get(server).dispatch.release(sampleTrip);
         if (stockOrder != null && level instanceof ServerLevel server) stockOrder.release(server);
         super.setRemoved();
+        if (chase != null && chase.hasSignal() && level instanceof ServerLevel server) SignalLanes.around(server,worldPosition);
         if (chase != null) chase.invalidate();
     }
 

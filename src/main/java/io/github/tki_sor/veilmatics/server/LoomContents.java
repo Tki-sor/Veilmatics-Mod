@@ -24,6 +24,10 @@ public final class LoomContents {
     private List<LoomPart> layout = List.of();
     private VoxelShape outline = Shapes.empty();
     private Receipt[] receipts = {};
+    private byte[] signals = {};
+    boolean hasSignal() { return signals.length != 0; }
+    public int signal(int i) { return i >= 0 && i < signals.length ? signals[i] : 0; }
+    void setSignal(int i, int strength) { signals[i] = (byte)strength; }
     private int next = 1;
     private boolean released;
 
@@ -35,7 +39,8 @@ public final class LoomContents {
     /// Derived, immutable geometry is re-used by the renderer, picks, collision
     /// and the inset conveyor. Only re-evaluate a bend after a neighbour's
     /// layout changes. At most six loaded neighbours, no graph walk.
-    public record Geometry(List<LoomGeometry.Form> forms, List<Integer> joints, VoxelShape outline, int gauges) {}
+    public record Geometry(List<LoomGeometry.Form> forms, List<Integer> joints, VoxelShape outline, int gauges,
+                           List<LoomBrace> braces) {}
     private Geometry geometry;
     private final BlockState[] shell = new BlockState[6];
     private final ArrayList<List<LoomPart>> peers = new ArrayList<>(java.util.Collections.nCopies(6, List.of()));
@@ -43,7 +48,7 @@ public final class LoomContents {
 
     public Geometry geometry() {
         var level = owner.getLevel();
-        if (level == null || layout.isEmpty()) return new Geometry(List.of(),List.of(),outline,0);
+        if (level == null || layout.isEmpty()) return new Geometry(List.of(),List.of(),outline,0,List.of());
         long now = level.getGameTime();
         if (geometry != null && surveyed == now) return geometry;
         surveyed = now;
@@ -79,7 +84,7 @@ public final class LoomContents {
             union = Shapes.or(union,form.outline());
         }
         return geometry = new Geometry(List.copyOf(forms),List.copyOf(ends),union,
-                LoomGauge.bands(owner.getBlockState(), layout, shell));
+                LoomGauge.bands(owner.getBlockState(), layout, shell), LoomBrace.shoes(owner.getBlockState(),layout,forms,shell));
     }
     int next() { return next; }
 
@@ -123,6 +128,7 @@ public final class LoomContents {
                     case CABLE -> 4000;
                     case WATER -> 200;
                     case STEAM -> 2000;
+                    case SIGNAL -> 1;
                 };
                 int data = encode(from) | encode(to) << 3 | (value < 0 ? 64 : 0)
                         | (Math.abs((long)value) >= intensity ? 128 : 0);
@@ -168,6 +174,12 @@ public final class LoomContents {
             combined = Shapes.or(combined, Conduits.shape(part));
             changed.add(part);
         }
+        boolean wire = changed.stream().anyMatch(p -> p.kind() == LoomPart.Kind.SIGNAL);
+        if ((hasSignal() || wire) && owner.getLevel() instanceof ServerLevel server)
+            SignalLanes.around(server,owner.getBlockPos());
+        var nextSignals = wire ? new byte[changed.size()] : new byte[0];
+        if (wire) for (int i=0; i<changed.size(); i++) nextSignals[i] = (byte)signal(layout.indexOf(changed.get(i)));
+        signals = nextSignals;
         layout = List.copyOf(changed);
         sockets = NO_SOCKETS;
         geometry = null;
@@ -214,6 +226,11 @@ public final class LoomContents {
         return index >= 0 && index < sockets.length ? sockets[index] >> (side.ordinal()*2) & 3 : 0;
     }
     void stamp(net.minecraft.nbt.CompoundTag tag) {
+        if (hasSignal()) {
+            int mask = 0;
+            for (int i=0; i<signals.length; i++) if (signals[i] > 0) mask |= 1 << i;
+            if (mask != 0) tag.putInt("loom_indicator",mask);
+        }
         if (!layout.isEmpty() && owner.getLevel() instanceof ServerLevel server)
             LoomContact.stamp(server,owner.getBlockPos(),layout,tag);
     }
@@ -250,5 +267,9 @@ public final class LoomContents {
         stage(parts);
         int[] seats = in.getIntArray(LoomContact.KEY).orElse(NO_SOCKETS);
         sockets = seats.length == parts.size() ? seats : NO_SOCKETS;
+        if (hasSignal() && (owner.getLevel() == null || owner.getLevel().isClientSide())) {
+            int mask = in.getIntOr("loom_indicator",0);
+            for (int i=0; i<signals.length; i++) signals[i] = (byte)(mask >>> i & 1);
+        }
     }
 }

@@ -51,6 +51,8 @@ final class ConduitModules implements ModuleRule {
         for (var side : SIDES) {
             var at = s.pos().relative(side);
             if (s.inside(at)) continue;
+            if (LoomBrace.faces(PowerCableBlock.loaded(s.level(),at),side)
+                    && LoomBrace.grips(s.level(),s.pos(),s.live(),side)) return false;
             for (var part : parts) if (contact(s.level(), at, parts, part, side) != 0) return false;
         }
         return true;
@@ -68,11 +70,11 @@ final class ConduitModules implements ModuleRule {
             return 0;
         }
         var back = side.getOpposite();
-        if (p.kind() == LoomPart.Kind.WATER && FluidPipeBlock.hasTerminal(live)) {
+        if (p.kind() == LoomPart.Kind.WATER && (FluidPipeBlock.hasTerminal(live) || live.getBlock() instanceof PenstockBlock)) {
             var port = LoomHydraulics.port(level, at.relative(back), p, side, live, here);
             if (port == null) return 0;
-            if (live.getBlock() instanceof LavaLadleBlock || port == MachinePorts.Role.MEDIUM
-                    && live.getBlock() instanceof ProcessBuffer.Host host && host.hasCore()) return HOT;
+            if (live.getBlock() instanceof PenstockBlock) return SUPPLY;
+            if (live.getBlock() instanceof LavaLadleBlock || LoomHydraulics.hotInlet(live,port)) return HOT;
             // A pump with both hoses on one side must not let a drawing
             // exchange the return and delivery ends at an existing station.
             if (live.getBlock() instanceof RelayPumpBlock || live.getBlock() instanceof SteamGeneratorBlock)
@@ -88,6 +90,9 @@ final class ConduitModules implements ModuleRule {
         }
         if (LoomLinks.entry(here, p.kind(), side) != p.id()) return 0;
         return switch (p.kind()) {
+            case SIGNAL -> switch (SignalLanes.contact(here,p,side,live)) {
+                case 1 -> DRAW; case 2 -> SUPPLY; default -> 0;
+            };
             case CABLE -> !PowerCableBlock.connects(level, at, side, live) ? 0
                     : PowerCableBlock.isConductor(live) ? LINE
                     : PowerCableBlock.supplyPort(level, at, live, side) ? SUPPLY : DRAW;

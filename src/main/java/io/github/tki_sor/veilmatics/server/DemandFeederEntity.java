@@ -124,7 +124,7 @@ public final class DemandFeederEntity extends BlockEntity {
         try {
             int old = signal();
             boolean wasSamples = supplyingLab, wasBay = supplyingBay, wasReturning = returning;
-            var request = server.hasNeighborSignal(worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
+            var request = SignalLanes.held(server,worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
             if (isRemoved()) return;
             if (request.phase() == Phase.LINE) supplyingLab = supplyingBay = false;
             if (wasSamples != supplyingLab || wasBay != supplyingBay || wasReturning != returning
@@ -227,7 +227,7 @@ public final class DemandFeederEntity extends BlockEntity {
     static Pull samples(ServerLevel server, SupplyLine line, List<ItemStack> trail,
                                 int depth, Container stock, int cursor) {
         var direct = line.endpoint() instanceof SampleIntake target ? target : null;
-        if (direct != null && server.hasNeighborSignal(direct.getBlockPos())) return Pull.IDLE;
+        if (direct != null && SignalLanes.held(server,direct.getBlockPos())) return Pull.IDLE;
         if (direct != null && direct.room(server) == 0) return Pull.READY;
         var ledger = ResearchLedger.get(server);
         if (ledger.request() == null) return Pull.IDLE;
@@ -252,7 +252,7 @@ public final class DemandFeederEntity extends BlockEntity {
                 if (waiting == Items.AIR) waiting = part;
                 continue;
             }
-            if (server.hasNeighborSignal(lab.getBlockPos())) continue;
+            if (SignalLanes.held(server,lab.getBlockPos())) continue;
             int due = lab.deficit(server, part);
             if (due == 0) continue;
             int occupied = 0;

@@ -30,7 +30,7 @@ final class LoomBridge {
             int stop = switch (kind) {
                 case WATER -> LoomPart.ALL ^ shape.getValue(FluidPipeBlock.JOINT).mask();
                 case STEAM -> shape.getValue(SteamDuctBlock.CLOSED) ? LoomPart.ALL : 0;
-                case CABLE -> 0;
+                case CABLE, SIGNAL -> 0;
             };
             // A conventional straight grows a socket on placement. An
             // absent rendered collar isn't a player-imposed isolation valve.

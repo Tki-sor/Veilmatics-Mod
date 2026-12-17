@@ -177,7 +177,7 @@ public final class LoomOrder {
                     && !player.getOffhandItem().is(ContentRegistry.POWER_PROBE.get())) return false;
             for (var p : before) if (p.id() == ask.id) {
                 player.sendOverlayMessage(p.kind() == Kind.CABLE ? PowerProbeItem.cableStatus(level, pos, p.id(), true)
-                        : LoomHydraulics.info(level, pos, p.id()));
+                        : p.kind() == Kind.SIGNAL ? SignalLanes.reading(level,pos,p.id()) : LoomHydraulics.info(level, pos, p.id()));
                 return true;
             }
             return false;

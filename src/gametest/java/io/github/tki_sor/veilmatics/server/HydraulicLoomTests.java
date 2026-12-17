@@ -37,7 +37,7 @@ public final class HydraulicLoomTests {
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
             BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups"),
-            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return");
+            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -53,13 +53,15 @@ public final class HydraulicLoomTests {
             r.register(GAUGES, HydraulicLoomTests::gauges);
             r.register(BALANCE, HydraulicLoomTests::balance);
             r.register(RETURN, HydraulicLoomTests::flash);
+            r.register(QUAY, HydraulicLoomTests::quay);
+            r.register(HEAD, HydraulicLoomTests::lateral);
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
     }
@@ -115,6 +117,52 @@ public final class HydraulicLoomTests {
         t.assertTrue(ProcessBuffer.water(level, machine) == 250 && ProcessBuffer.lava(level, machine) == 500,
                 "no spill or crossfeed");
         t.succeed();
+    }
+
+    private static void lateral(GameTestHelper t) {
+        var l=t.getLevel();
+        var runner=t.absolutePos(A); var receiver=runner.west(); var foot=A.east(3).south();
+        var tank=t.absolutePos(foot.above(2));
+        t.setBlock(A,HEAD_RUNNER.get()); t.setBlock(A.west(),STEAM_GENERATOR.get());
+        t.setBlock(foot,PENSTOCK.get()); t.setBlock(foot.above(),PENSTOCK.get()); t.setBlock(foot.above(2),SURGE_TANK.get());
+        var wheel=l.getBlockState(runner); var boiler=l.getBlockState(receiver);
+        t.assertTrue(MachinePorts.resolve(l,runner,wheel).with(WATER,EAST).with(PRODUCT,WEST).write(l,runner,wheel)
+                && MachinePorts.resolve(l,receiver,boiler).with(WATER,EAST).write(l,receiver,boiler),"pressure and discharge seats");
+        try (var tx=Transaction.openRoot()) {
+            t.assertTrue(ProcessBuffer.get(l,tank,false).handler(null,true)
+                    .insert(0,FluidResource.of(Fluids.WATER),13000,tx)==13000,"finite head tank");
+            tx.commit();
+        }
+        int n=LoomPart.bit(NORTH),s=LoomPart.bit(SOUTH);
+        var check=new LoomPart(51,Kind.WATER,8,8,8,W|s,0,s,W,true);
+        fit(t,A.east(),lane(11,Kind.CABLE,3),lane(21,Kind.WATER,8),new LoomPart(31,Kind.WATER,8,13,8,n|s,0,63,63,true));
+        fit(t,A.east(2),check);
+        fit(t,A.east(2).south(),new LoomPart(61,Kind.WATER,8,8,8,n|E,0,E,n,true));
+        t.startSequence().thenExecuteAfter(12,()->{
+            t.assertValueEqual(ProcessBuffer.water(l,receiver),500,"one paid stroke across both corners");
+            t.assertValueEqual(ProcessBuffer.water(l,tank),12500,"tank charged exactly the delivered volume");
+            t.assertTrue(EnergyBuffer.storedJ(l,runner,wheel)>0,"real head recovered at the shaft");
+            var rack=Conduits.get(l,runner.east());
+            t.assertTrue(rack.receipt(1).value()==500 && rack.receipt(2).value()==0,"crossing remains dry");
+            fit(t,A.east(2),new LoomPart(51,Kind.WATER,8,8,8,W|s,0,W,s,true));
+        }).thenExecuteAfter(22,()->{
+            t.assertValueEqual(ProcessBuffer.water(l,receiver),500,"backwards check valve holds pressure");
+            fit(t,A.east(2),check);
+        }).thenExecuteAfter(22,()->{
+            t.assertTrue(ProcessBuffer.water(l,receiver)>500,"reconnected wheel resumes");
+        }).thenSucceed();
+    }
+
+    private static void quay(GameTestHelper t) {
+        var l=t.getLevel(); var p=t.absolutePos(A);
+        CondensingWorks.build(l,p);
+        var tip=p.east(2); var lanes=Conduits.at(l,tip);
+        t.assertTrue(LoomContact.role(l,tip,lanes,lanes.get(1),SOUTH,l.getBlockState(tip.south()))==1,
+                "the electrolysis medium hose is cold water, not a lava socket");
+        t.succeedWhen(() -> {
+            var state=CondensingWorks.read(l,p);
+            t.assertTrue(state.produced(),state.toString());
+        });
     }
 
     private static void bank(GameTestHelper t) {

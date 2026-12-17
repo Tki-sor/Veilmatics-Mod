@@ -37,6 +37,8 @@ import org.jspecify.annotations.Nullable;
 public final class PenstockBlock extends PipeBlock implements PowerProbeItem.LocalReadout {
     public static final int LIMIT = io.github.tki_sor.veilmatics.simulation.HeadDrop.MAX_PENSTOCK;
 
+    static final int LATERAL = 8;
+
     public static final BooleanProperty SHUT = BooleanProperty.create("shut");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     private static final VoxelShape[] OUTLINES = outlines();
@@ -86,6 +88,8 @@ public final class PenstockBlock extends PipeBlock implements PowerProbeItem.Loc
 
     static boolean joins(Level level, BlockPos neighbour, BlockState state, Direction side) {
         if (state.getBlock() instanceof PenstockBlock) return side.getAxis().isVertical();
+        if (Conduits.is(state)) return side.getAxis().isHorizontal()
+                && LoomLinks.entry(Conduits.at(level,neighbour),LoomPart.Kind.WATER,side.getOpposite()) > 0;
         if (side == Direction.UP) {
             if (!(state.getBlock() instanceof SurgeTankBlock)) return false;
         } else if (!(state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof WeirBlock)) return false;

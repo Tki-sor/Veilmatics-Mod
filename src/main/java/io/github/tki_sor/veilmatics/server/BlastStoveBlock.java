@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A stove belongs to precisely one course, even when the next furnace is two
 /// blocks away. The vertical seams join visually but never share that ownership.
-public final class BlastStoveBlock extends Block implements PowerProbeItem.LocalReadout {
+public class BlastStoveBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty HEAD = BooleanProperty.create("hood");
     public static final BooleanProperty FOOT = BooleanProperty.create("heel");
@@ -42,7 +42,41 @@ public final class BlastStoveBlock extends Block implements PowerProbeItem.Local
 
     public BlastStoveBlock(Properties properties) { this(properties, false); }
 
-    public BlastStoveBlock(Properties properties, boolean winding) {
+    public static final class Jacket extends BlastStoveBlock implements PowerInlet {
+        public Jacket(Properties properties) { super(properties, true); }
+
+        static void refreshCoolant(ServerLevel level, BlockPos base, Direction face) {
+            if (!face.getAxis().isHorizontal()) return;
+            for (int n = 1; n <= io.github.tki_sor.veilmatics.simulation.HotBlast.MAX; n++) {
+                var course = base.above(n);
+                var wall = PowerCableBlock.loaded(level,course);
+                if (wall == null || !(wall.getBlock() instanceof BlastSectionBlock)) break;
+                var at = course.relative(face);
+                var jacket = PowerCableBlock.loaded(level,at);
+                if (jacket == null || !(jacket.getBlock() instanceof Jacket) || jacket.getValue(FACING) != face) continue;
+                FluidPipeBlock.refreshMachinePorts(level,at,jacket);
+                LoomContact.refresh(level,at);
+            }
+        }
+
+        /// A cooling jacket uses the furnace's existing tank on its configured inlet side.
+        static @Nullable BlockPos coolant(ServerLevel level, BlockPos pos, Direction face) {
+            var shell = PowerCableBlock.loaded(level,pos);
+            if (shell == null || !(shell.getBlock() instanceof Jacket) || shell.getValue(FACING) != face) return null;
+            var course = pos.relative(face.getOpposite());
+            var wall = PowerCableBlock.loaded(level,course);
+            if (wall == null || !(wall.getBlock() instanceof BlastSectionBlock)) return null;
+            var base = BlastSectionBlock.foot(level,course);
+            if (base == null) return null;
+            return MachinePorts.resolve(level,base,level.getBlockState(base)).side(MachinePorts.Role.WATER) == face ? base : null;
+        }
+
+        @Override public boolean acceptsPower(BlockState state, Direction face) {
+            return face == state.getValue(FACING);
+        }
+    }
+
+    private BlastStoveBlock(Properties properties, boolean winding) {
         super(properties);
         this.winding = winding;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(HEAD, true).setValue(FOOT, true));
@@ -79,6 +113,44 @@ public final class BlastStoveBlock extends Block implements PowerProbeItem.Local
                 mask |= 1 << (bit + (bank.winding ? 12 : 0));
         }
         return mask;
+    }
+
+    @FunctionalInterface
+    private interface Tap { boolean visit(BlockPos pos, BlockState state, Direction face); }
+
+    private static void atJackets(ServerLevel level, BlockPos base, BlockState body, int mask, Tap test) {
+        while (mask != 0 && level.getBlockState(base) == body) {
+            int bit = Integer.numberOfTrailingZeros(mask);
+            mask &= mask - 1;
+            var face = radial(bit);
+            var tap = base.above(1 + bit / 4).relative(face);
+            var state = PowerCableBlock.loaded(level,tap);
+            if (state == null || !(state.getBlock() instanceof Jacket) || state.getValue(FACING) != face) continue;
+            var wire = PowerCableBlock.loaded(level,tap.relative(face));
+            if (wire != null && (PowerCableBlock.isSource(wire) || PowerCableBlock.isConductor(wire) || Conduits.is(wire))
+                    && test.visit(tap,state,face)) return;
+        }
+    }
+
+    static void drawAtJackets(ServerLevel level, BlockPos base, BlockState body, int mask, PowerDispatch bill) {
+        atJackets(level,base,body,mask,(tap,state,face) -> {
+            PowerCableBlock.drawAt(level,tap,state,face,base,bill);
+            return bill.full();
+        });
+    }
+
+    static PowerCableBlock.Reading inspect(ServerLevel level, BlockPos base, BlockState body, PowerCableBlock.Reading baseLine) {
+        var column = BlastFoundryBlock.column(level,base,body);
+        int equipment = column.ready() ? mounts(level,base,column.courses()) : 0;
+        if (equipment <= 0 || equipment >>> 12 == 0) return baseLine;
+        var result = new PowerCableBlock.Reading[]{baseLine};
+        atJackets(level,base,body,equipment >>> 12,(tap,state,face) -> {
+            var line = PowerCableBlock.inspect(level,tap);
+            if (line == null) return false;
+            if (line.source() != null || result[0] == baseLine) result[0] = line;
+            return line.source() != null;
+        });
+        return result[0];
     }
 
     @Override public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {

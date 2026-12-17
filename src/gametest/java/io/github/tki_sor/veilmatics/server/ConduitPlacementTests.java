@@ -98,6 +98,15 @@ public final class ConduitPlacementTests {
         var fit = Conduits.form(List.of(cord),cord,face -> face==EAST ? Conduits.preview(l,legacy) : List.of());
         var end = fit.legs().stream().filter(leg -> leg.last() && leg.socket()==EAST).findFirst().orElseThrow();
         t.assertTrue(end.to().equals(new Vec3(16,8,8)),"new fitting must return to a conventional centre");
+        var sideRack=legacy.west();
+        var tail=new LoomPart(19,Kind.WATER,8,3,13,LoomPart.bit(EAST)|LoomPart.bit(WEST),0,63,63,true);
+        t.assertTrue(Conduits.set(l,sideRack,List.of(cord,tail),false),"two services ahead of a legacy centre socket");
+        var faceRow=Conduits.at(l,sideRack);
+        var realFace=RackGauge.copy(l,sideRack,faceRow,EAST);
+        t.assertTrue(realFace!=null && realFace.project(EAST).getFirst().y()==8
+                && realFace.project(EAST).getFirst().z()==8,"copy the visible centre socket, not its high rail");
+        t.assertTrue(realFace.project(EAST).get(1).y()==3 && realFace.project(EAST).get(1).z()==13,
+                "second independent service must not move with the bent cable");
         harness(t,worker);
         t.succeed();
     }

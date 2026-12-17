@@ -154,8 +154,13 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
             var device = PowerCableBlock.loaded(level, pos);
             if (device == null || !PowerCableBlock.activePosition(level, pos)) return Flag.DARK;
             if (device.getBlock() instanceof PipeStandBlock) {
-                if (device.getValue(PipeStandBlock.FACING).getAxis() != contact.getAxis()
+                var facing = device.getValue(PipeStandBlock.FACING);
+                if (facing.getAxis() != contact.getAxis()
                         || device.getValue(PipeStandBlock.SEAT) != PipeStandBlock.Seat.NONE) return Flag.DARK;
+                var mount = pos.relative(facing);
+                var rack = PowerCableBlock.loaded(level,mount);
+                if (rack != null && Conduits.is(rack) && LoomBrace.grips(level,mount,rack,facing.getOpposite()))
+                    return Flag.DARK;
                 continue;
             }
             if (device.getBlock() instanceof MechanicalPressBlock) {

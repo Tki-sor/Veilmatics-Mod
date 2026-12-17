@@ -85,7 +85,7 @@ public final class LandingHeadBlock extends TransportBlock {
     }
 
     private static boolean powered(Level level, BlockPos pos) {
-        return level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos);
+        return level.isAreaLoaded(pos, 2) && SignalLanes.held(level,pos);
     }
 
     @Override
@@ -98,7 +98,7 @@ public final class LandingHeadBlock extends TransportBlock {
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                    @Nullable Orientation orientation, boolean moved) {
         if (!(level instanceof ServerLevel server) || !server.isAreaLoaded(pos, 2)) return;
-        boolean bypass = server.hasNeighborSignal(pos);
+        boolean bypass = SignalLanes.held(server,pos);
         if (bypass != state.getValue(BYPASS)) server.setBlock(pos, state.setValue(BYPASS, bypass),
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }

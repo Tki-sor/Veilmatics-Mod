@@ -22,9 +22,10 @@ final class LoomContact {
         if (!p.open(side) || neighbor == null || neighbor.isAir() || Conduits.is(neighbor)) return 0;
         var at = pos.relative(side);
         var back = side.getOpposite();
+        if (p.kind() == Kind.SIGNAL) return SignalLanes.contact(lanes,p,side,neighbor);
         if (p.kind() == Kind.WATER) {
             var r = LoomHydraulics.port(level,pos,p,side,neighbor,lanes);
-            return r == null ? 0 : r == Role.MEDIUM ? 3 :
+            return r == null ? 0 : LoomHydraulics.hotInlet(neighbor,r) ? 3 :
                     r == Role.PRODUCT || r == Role.BYPRODUCT || r == Role.HEAT_OUT ? 2 : 1;
         }
         if (p.kind() == Kind.STEAM) {

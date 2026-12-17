@@ -332,7 +332,9 @@ public final class PowerCableBlock extends PipeBlock {
         if (isConductor(target)) return route(level, new Link(pos, null, 1, target), Request.PROBE, null, pos);
         Direction inlet = target.getBlock() instanceof PowerAccumulatorBlock
                 ? MachinePorts.resolved(level, pos, Role.POWER, target.getValue(PowerAccumulatorBlock.FACING).getOpposite()) : null;
-        return route(level, Link.load(pos, target), Request.PROBE, inlet, pos);
+        var reading = route(level, Link.load(pos, target), Request.PROBE, inlet, pos);
+        return reading.source() == null && target.getBlock() instanceof BlastFoundryBlock
+                ? BlastStoveBlock.inspect(level, pos, target, reading) : reading;
     }
 
     /// The player pointed at one actual conductor, not at a whole cell.
@@ -405,6 +407,11 @@ public final class PowerCableBlock extends PipeBlock {
                                int requestJ, int nominalJ, boolean commit) {
         if (requestJ <= 0 || nominalJ <= 0 || !activePosition(level, consumer)) return 0;
         return dispatch(level, consumer, inlet, requestJ, nominalJ, commit).finish();
+    }
+
+    static void drawAt(ServerLevel level, BlockPos terminal, BlockState state, Direction face, BlockPos owner, PowerDispatch flow) {
+        if (!flow.full() && activePosition(level, terminal))
+            route(level, Link.load(terminal, state), Request.DRAW, face, owner, null, flow);
     }
 
     /// Storage needs the very same mount mask used when choosing its sources.

@@ -26,6 +26,7 @@ import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.BeltLoom;
+import io.github.tki_sor.veilmatics.server.LoomBrace;
 import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.CisternValveBlock;
 import io.github.tki_sor.veilmatics.server.LoomGauge;
@@ -393,6 +394,11 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()) || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get());
     }
 
+    static boolean frameMount(ClientLevel level, BlockPos at, BlockState base, ItemStack held, Direction face) {
+        return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) && Conduits.is(base)
+                ? LoomBrace.deckTop(base,face) || LoomBrace.grips(level,at,base,face) : frameMount(base,held,face);
+    }
+
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
         if (held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.COPPICE_MILL.get())
@@ -519,7 +525,7 @@ public final class PlanPlacement {
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
                     || Conduits.is(base) || base.getBlock() instanceof ShuttleValveBlock;
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
-                && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
+                && (LoomBrace.exposed(base,face) || LoomBrace.deckTop(base,face) || base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
                 || base.is(ContentRegistry.SADDLE_PIPE.get()) && face == Direction.DOWN
                 || base.getBlock() instanceof ShuttleValveBlock
                 || base.is(ContentRegistry.SERVICE_DECK.get()));
@@ -934,7 +940,7 @@ public final class PlanPlacement {
                 && collectorCap(level, support, base, stack, face);
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
-        boolean mount = frameMount(base, stack, face);
+        boolean mount = frameMount(level, support, base, stack, face);
         if (mount && Conduits.is(base) && hydraulicClip(stack) && LoomGauge.id(level, support, face) < 1)
             return null;
         boolean gate = projected == null && siblings == null && lift == 0 && StockGateBlock.attaches(stack)

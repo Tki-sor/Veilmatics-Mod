@@ -231,9 +231,9 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
             return;
         }
         int before = unit.joules();
-        var run = batch.inductive()
-                ? GridWork.pulse(level, pos, state, batch.workJ(), batch.pulseJ())
-                : GridWork.advance(level, pos, state, batch.workJ(), batch.ticks());
+        int jackets = banks >>> 12;
+        var run = jackets == 0 ? GridWork.advance(level,pos,state,batch.workJ(),batch.ticks())
+                : GridWork.pulse(level,pos,state,batch.workJ(),batch.pulseJ(),jackets);
         if (!ports.holds(level, pos, state) || unit.isRemoved()) return;
         if (run != GridWork.READY) {
             boolean moving = unit.joules() > before;

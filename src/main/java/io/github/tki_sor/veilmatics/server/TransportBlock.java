@@ -238,6 +238,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                    @Nullable Orientation orientation, boolean movedByPiston) {
+        if (state.getValueOrElse(UNDER,false)) SignalLanes.wake(level,pos);
         if (level instanceof ServerLevel server && !state.getValue(OCCUPIED)
                 && TransportBlockEntity.present(server, pos) instanceof TransportBlockEntity node) node.wakeInput();
     }

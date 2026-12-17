@@ -66,6 +66,12 @@ public final class ConduitBlock extends BaseEntityBlock {
     @Override public ConduitEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ConduitEntity(pos, state);
     }
+    @Override protected void neighborChanged(BlockState state, net.minecraft.world.level.Level level,
+            BlockPos pos, net.minecraft.world.level.block.Block block,
+            net.minecraft.world.level.redstone.Orientation orientation, boolean moved) {
+        SignalLanes.wake(level,pos);
+        super.neighborChanged(state,level,pos,block,orientation,moved);
+    }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         var shape = level.getBlockEntity(pos) instanceof ConduitEntity frame
                 ? frame.conduits().shape() : Shapes.empty();

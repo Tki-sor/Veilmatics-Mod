@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Rotation;
 public record LoomPart(int id, Kind kind, int x, int y, int z, int sides,
                        int blocked, int input, int output, boolean fixed) {
     public enum Kind {
-        CABLE(1.25), WATER(1.875), STEAM(2);
+        CABLE(1.25), WATER(1.875), STEAM(2), SIGNAL(.65);
         private final double radius;
         Kind(double radius) { this.radius = radius; }
         public double radius() { return radius; }
@@ -22,6 +22,7 @@ public record LoomPart(int id, Kind kind, int x, int y, int z, int sides,
                 case CABLE -> ContentRegistry.POWER_CABLE_ITEM.get();
                 case WATER -> ContentRegistry.FLUID_PIPE_ITEM.get();
                 case STEAM -> ContentRegistry.STEAM_DUCT_ITEM.get();
+                case SIGNAL -> ContentRegistry.SIGNAL_WIRE.get();
             };
         }
     }

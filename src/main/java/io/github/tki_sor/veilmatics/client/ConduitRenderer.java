@@ -84,6 +84,10 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                 flag &= flag-1;
             }
             view.terminals[i] = map;
+            if (view.parts.get(i).kind() == LoomPart.Kind.SIGNAL) {
+                view.flow[i] = contents.signal(i) == 0 ? 0 : 4096;
+                continue;
+            }
             var stamp = contents.receipt(i);
             long age = now - stamp.time();
             // Show a quiet meniscus between full machine strokes. A pulse
@@ -110,6 +114,10 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
     private static final int IRON = 0xFF57737B, SHADE = 0xFF273D48, BRASS = 0xFFE1A56C, COPPER = 0xFF97593D;
     private static void draw(View view,int light,PoseStack.Pose pose,VertexConsumer out,boolean glass) {
         var pen = new Pen(view.eye,light,pose,out);
+        if (!glass) for (var brace : view.geometry.braces()) {
+            pen.hardware(brace.shank(),IRON,SHADE);
+            pen.hardware(brace.pad(),BRASS,COPPER);
+        }
         for (int i = 0; i < view.parts.size(); i++) {
             var part = view.parts.get(i);
             boolean tube = part.kind() == LoomPart.Kind.WATER;
@@ -163,6 +171,11 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                         }
                         if (moving)
                             pen.flash(head,1.7f,r+.045f,0xFFB9F6E7,0xFF5DDFD0);
+                    }
+                    case SIGNAL -> {
+                        pen.shaft(lo,hi,r,0xFF528079,0xFF284649);
+                        if (view.fine) pen.rect(lo,hi,-.18f,r-.08f,.18f,r+.02f,
+                                active ? 0xFFB0EADE : 0xFF80A89C,0xFF526963);
                     }
                     case WATER -> {
                         // Four narrow corner rails preserve the outline of a
@@ -242,6 +255,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                 case WATER -> active ? lava ? 0xFFFFAD54 : 0xFF5BD8ED : 0xFF53858F;
                 case STEAM -> active ? 0xFFFEFFED : 0xFF8F9997;
                 case CABLE -> active ? 0xFF9EEEE0 : BRASS;
+                case SIGNAL -> active ? 0xFFA7E4D7 : 0xFF789A93;
             };
             solid(x-t,y+b,z-t,x+t,y+r+.36f,z+t,tint,COPPER);
         }
@@ -310,6 +324,9 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                 case Y -> solid(cy+v0,a,cz+w0,cy+v1,b,cz+w1,top,side);
                 case Z -> solid(cy+v0,cz+w0,a,cy+v1,cz+w1,b,top,side);
             }
+        }
+        void hardware(net.minecraft.world.phys.AABB b,int top,int side) {
+            solid((float)b.minX,(float)b.minY,(float)b.minZ,(float)b.maxX,(float)b.maxY,(float)b.maxZ,top,side);
         }
         void solid(float x,float y,float z,float u,float v,float w,int top,int side) {
             LiquidMesh.solid(eye,pose,out,light,Math.max(0,x),Math.max(0,y),Math.max(0,z),

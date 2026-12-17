@@ -280,7 +280,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
         BlockPos output = pos.relative(front);
         if (!level.isAreaLoaded(pos, 2) || !MechanicalPressBlock.active(level, pos)
                 || !available(level, input) || !available(level, output)) return new Transfer("unloaded");
-        if (level.hasNeighborSignal(pos)) return new Transfer("paused");
+        if (SignalLanes.held(level,pos)) return new Transfer("paused");
         Item item = state.getValue(FILTER).item();
         boolean restock = item != null && state.getValue(RESTOCK);
         if (item == Items.LAVA_BUCKET) {
@@ -400,7 +400,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
         BlockPos input = pos.relative(front.getOpposite()), output = pos.relative(front);
         if (!available(level, pos) || !available(level, input) || !available(level, output)
                 || PowerCableBlock.loaded(level, pos) != state || !level.isAreaLoaded(pos, 2)
-                || !level.isAreaLoaded(output, 2) || level.hasNeighborSignal(pos)) return;
+                || !level.isAreaLoaded(output, 2) || SignalLanes.held(level,pos)) return;
         var port = level.getBlockState(output);
         if (!port.is(Blocks.CRAFTER) || port.getValue(BlockStateProperties.ORIENTATION).front() != front
                 || !idleCrafter(level, output, port)) return;

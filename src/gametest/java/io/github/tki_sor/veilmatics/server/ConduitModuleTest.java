@@ -107,7 +107,45 @@ public final class ConduitModuleTest {
         }
         post(t,worker,center);
         aimUnderBelt(t,worker,center);
-        t.succeed();
+        brackets(t,worker,center.above(4));
+    }
+
+    private static void brackets(GameTestHelper t,ServerPlayer worker,BlockPos pos) {
+        var level = t.getLevel();
+        int sides = bit(WEST) | bit(EAST);
+        var wire = new LoomPart(1,CABLE,8,8,3,sides,0,63,63,true);
+        var water = new LoomPart(2,WATER,8,8,13,sides,0,63,63,true);
+        t.assertTrue(Conduits.set(level,pos,List.of(wire,water),false),"Run two services along the wall");
+        var rack = level.getBlockState(pos);
+        var frame = PIPE_STAND.get();
+        var stand = pos.south();
+        var eye = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos),SOUTH,pos,false);
+        var place = new net.minecraft.world.item.context.BlockPlaceContext(worker,InteractionHand.MAIN_HAND,
+                new ItemStack(PIPE_STAND_ITEM.get()),eye);
+        var mounted = frame.getStateForPlacement(place);
+        t.assertTrue(mounted != null && mounted.getValue(PipeStandBlock.FACING) == NORTH,
+                "The shoe should face the pipe, not the wall behind the worker");
+        level.setBlockAndUpdate(stand,mounted);
+        var source = new ModuleRule.Source(level,pos,rack,null,pos::equals);
+        t.assertFalse(new ConduitModules().removable(source),"The attached bracket is outside the cut");
+        t.assertFalse(PipeCut.isolated(new ModuleRule.Source(level,stand,mounted,null,stand::equals)),
+                "Do not take a bracket off someone else's rack");
+        t.assertTrue(PipeCut.isolated(new ModuleRule.Source(level,stand,mounted,null,p -> p.equals(stand)||p.equals(pos))),
+                "A complete bracket and utility rack can be moved together");
+        t.assertFalse(LoomBrace.grips(level,pos,rack,UP),"A ceiling clamp above the gap cannot touch either service");
+        var plated = pos.east(2);
+        t.assertTrue(Conduits.set(level,plated,List.of(wire),true),"Build a covered utility bay");
+        var upper = new net.minecraft.world.phys.BlockHitResult(Vec3.atBottomCenterOf(plated.above()),UP,plated,false);
+        var upright = frame.getStateForPlacement(new net.minecraft.world.item.context.BlockPlaceContext(worker,
+                InteractionHand.MAIN_HAND,new ItemStack(PIPE_STAND_ITEM.get()),upper));
+        t.assertTrue(upright != null && upright.getValue(PipeStandBlock.FACING) == UP,
+                "A solid inspection cover still supports an upright. Do not reach through it.");
+        t.runAfterDelay(1,() -> {
+            var shoes = ((ConduitHost)level.getBlockEntity(pos)).conduits().geometry().braces();
+            t.assertValueEqual(shoes.size(),1,"Only a real, directed bracket extends into the bay");
+            t.assertTrue(shoes.getFirst().pad().minZ > 14,"The shoe lands on the nearest glass, not the cable behind it");
+            t.succeed();
+        });
     }
 
     private static void aimUnderBelt(GameTestHelper t, ServerPlayer worker, BlockPos pos) {

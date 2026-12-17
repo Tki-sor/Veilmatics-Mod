@@ -98,6 +98,10 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);
         LoomContact.refresh(level,pos);
+        if (state.getBlock() instanceof BlastFoundryBlock && old.side(Role.WATER) != side(Role.WATER)) {
+            BlastStoveBlock.Jacket.refreshCoolant(level,pos,old.side(Role.WATER));
+            BlastStoveBlock.Jacket.refreshCoolant(level,pos,side(Role.WATER));
+        }
         if (type == PortStencil.PRESS && old.side(Role.PRODUCT) != side(Role.PRODUCT))
             ModuleBench.clearPress(level, pos, true);
         if (refreshOutlet(level, pos, state, old))

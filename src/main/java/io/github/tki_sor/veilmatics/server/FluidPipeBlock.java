@@ -108,6 +108,8 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
         if (block instanceof SaddlePipeBlock) return face.getAxis().isHorizontal();
         if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;
+        if (block instanceof BlastStoveBlock.Jacket && level instanceof ServerLevel server)
+            return BlastStoveBlock.Jacket.coolant(server,pos,face) != null;
         return hasTerminal(state) && terminal(state, face, MachinePorts.resolve(level, pos, state));
     }
 
@@ -119,7 +121,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         var block = state.getBlock();
         return block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
-                || block instanceof BucketDockBlock || block instanceof CisternValveBlock
+                || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
     }
 
@@ -127,6 +129,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     /// the authoritative assignment. Do not assume default ports at a distance.
     public static boolean terminal(BlockState state, Direction face, MachinePorts ports) {
         var block = state.getBlock();
+        if (block instanceof BlastStoveBlock.Jacket) return state.getValue(BlastStoveBlock.FACING) == face;
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
         if (block instanceof BucketDockBlock) return ports.side(Role.WATER) == face;
         if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock)

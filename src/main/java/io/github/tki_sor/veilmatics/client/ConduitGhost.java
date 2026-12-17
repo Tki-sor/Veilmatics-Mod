@@ -72,6 +72,7 @@ final class ConduitGhost {
             int color = bad && site.conflict() == 0 ? 0xff6541 : switch (part.kind()) {
                 case WATER -> 0x52c9f6;
                 case CABLE -> 0xffbc71;
+                case SIGNAL -> 0x80cdb9;
                 case STEAM -> 0xd1ded9;
             };
             var centre = LoomGeometry.centre(part).scale(.0625).add(origin);

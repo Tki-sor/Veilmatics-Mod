@@ -77,7 +77,7 @@ public final class MakeupValveBlock extends Block implements PipeFitting.Support
             at = pos.relative(toward);
             tube = PowerCableBlock.loaded(level, at);
         }
-        var shell = defaultBlockState().setValue(FACING, toward).setValue(POWERED, level.hasNeighborSignal(pos));
+        var shell = defaultBlockState().setValue(FACING, toward).setValue(POWERED, SignalLanes.held(level,pos));
         return tube == null ? shell : fit(level, at, tube, toward, shell);
     }
 
@@ -96,7 +96,7 @@ public final class MakeupValveBlock extends Block implements PipeFitting.Support
 
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block changed,
                                              @Nullable Orientation orientation, boolean moved) {
-        if (level instanceof ServerLevel server && server.hasNeighborSignal(pos) != state.getValue(POWERED))
+        if (level instanceof ServerLevel server && SignalLanes.held(server,pos) != state.getValue(POWERED))
             server.scheduleTick(pos, this, 1);
     }
 
@@ -104,7 +104,7 @@ public final class MakeupValveBlock extends Block implements PipeFitting.Support
         var face = state.getValue(FACING);
         var at = pos.relative(face);
         var tube = PowerCableBlock.loaded(level, at);
-        var next = state.setValue(POWERED, level.hasNeighborSignal(pos));
+        var next = state.setValue(POWERED, SignalLanes.held(level,pos));
         if (tube != null) next = fit(level, at, tube, face, next);
         if (next != state && level.getBlockState(pos) == state) level.setBlock(pos, next, UPDATE_CLIENTS);
     }

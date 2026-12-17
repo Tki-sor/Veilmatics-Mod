@@ -209,10 +209,111 @@ public final class ConduitPowerTest {
                 "A conventional single-port neighbour cannot retune a passing cable");
     }
 
+    private static LoomPart wire(int id, int height, int offset, Direction from, Direction to) {
+        int ends = LoomPart.bit(from) | LoomPart.bit(to);
+        return new LoomPart(id,LoomPart.Kind.SIGNAL,8,height,offset,ends,0,ends,ends,true);
+    }
+
+    private static void restock(GameTestHelper test) {
+        var level = test.getLevel();
+        var at = new BlockPos(6,11,6);
+        var stock = at.east();
+        var sensor = stock.south();
+        var ctl = io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STOCK_SENSOR.get();
+        var unit = io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.METERED_FEEDER.get();
+        test.setBlock(stock,net.minecraft.world.level.block.Blocks.BARREL);
+        test.setBlock(at.west(),net.minecraft.world.level.block.Blocks.BARREL);
+        var dest = (net.minecraft.world.Container) level.getBlockEntity(test.absolutePos(stock));
+        var supply = (net.minecraft.world.Container) level.getBlockEntity(test.absolutePos(at.west()));
+        var iron = net.minecraft.world.item.Items.RAW_IRON;
+        dest.setItem(0,new net.minecraft.world.item.ItemStack(iron,15));
+        supply.setItem(0,new net.minecraft.world.item.ItemStack(iron,5));
+        test.setBlock(sensor,ctl.defaultBlockState().setValue(StockSensorBlock.FACING,NORTH));
+        test.setBlock(at,unit.defaultBlockState().setValue(MeteredFeederBlock.FACING,EAST));
+        var bend = at.south(2);
+        test.setBlock(bend,io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.BELT.get()
+                .defaultBlockState().setValue(TransportBlock.FACING,WEST));
+        mount(test,sensor.south(),wire(1,3,8,NORTH,WEST));
+        mount(test,bend,wire(1,3,8,EAST,NORTH));
+        mount(test,at.south(),wire(1,3,8,SOUTH,NORTH));
+        test.assertTrue(level.getBlockState(test.absolutePos(bend)).getValue(TransportBlock.UNDER),
+                "Live control conductor runs below a physical conveyor");
+        var probe=test.absolutePos(sensor);
+        var feeder=test.absolutePos(at);
+        Runnable sample=() -> { ctl.tick(level.getBlockState(probe),level,probe,level.getRandom()); SignalLanes.settle(level); };
+        Runnable dispatch=() -> unit.tick(level.getBlockState(feeder),level,feeder,level.getRandom());
+        sample.run(); dispatch.run();
+        test.assertValueEqual(dest.getItem(0).getCount(),16,"Delivery tops up warehouse stock to set point");
+        sample.run(); dispatch.run();
+        test.assertTrue(!level.hasNeighborSignal(feeder) && SignalLanes.held(level,feeder),
+                "Remote stock sensor holds feeder without leaking redstone from the belt");
+        test.assertValueEqual(supply.getItem(0).getCount(),4,"Full warehouse stops real material delivery");
+        dest.removeItem(0,1);
+        sample.run(); dispatch.run();
+        test.assertValueEqual(dest.getItem(0).getCount(),16,"Taking one reopens supply");
+        test.assertValueEqual(supply.getItem(0).getCount(),3,"Exactly one replacement leaves supply");
+    }
+
+    private static void controls(GameTestHelper test) {
+        var level = test.getLevel();
+        var rack = new BlockPos(7, 8, 7);
+        var left = rack.west();
+        var right = rack.east();
+        var source = left.west();
+        var spareSource = left.north();
+        var first = test.absolutePos(right.east());
+        var second = test.absolutePos(right.south());
+        var gate = io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_DISCONNECT.get()
+                .defaultBlockState().setValue(PowerDisconnectBlock.AUTOMATIC,true);
+        test.setBlock(right.east(),gate);
+        test.setBlock(right.south(),gate);
+        var w1 = wire(7,3,3,WEST,EAST);
+        var w2 = wire(6,13,13,WEST,EAST);
+        int upright = LoomPart.bit(UP) | LoomPart.bit(DOWN);
+        var cable = run(4,3,8,8,UP,DOWN);
+        var water = new LoomPart(9,LoomPart.Kind.WATER,13,8,8,upright,0,upright,upright,true);
+        mount(test,left,w1.withId(6),wire(7,13,13,NORTH,EAST));
+        mount(test,rack,w2,water,cable,w1);
+        mount(test,right,w1.withId(6),wire(7,13,13,WEST,SOUTH));
+        test.setBlock(source,net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+        SignalLanes.settle(level);
+        test.assertTrue(!PowerDisconnectBlock.closed(level,first,level.getBlockState(first))
+                && PowerDisconnectBlock.closed(level,second,level.getBlockState(second)),
+                "First signal opens only its knife switch; isolated lines do not share the carrier");
+        test.assertTrue(!level.hasNeighborSignal(first) && !level.hasNeighborSignal(second),
+                "Carrier never emits vanilla redstone into the adjacent room");
+        test.assertTrue(level.getBlockState(first).getValue(PowerDisconnectBlock.OPEN)
+                && !level.getBlockState(second).getValue(PowerDisconnectBlock.OPEN),
+                "Actual switch animation follows the selected wire");
+        var cell = Conduits.get(level,test.absolutePos(rack));
+        test.assertValueEqual(cell.signal(cell.parts().indexOf(w1)),14,"Signal drops one per cell");
+        test.setBlock(spareSource,net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+        SignalLanes.settle(level);
+        test.assertTrue(!PowerDisconnectBlock.closed(level,second,level.getBlockState(second)),
+                "Second switch responds to its own source");
+        var muted = new LoomPart(w1.id(),w1.kind(),w1.x(),w1.y(),w1.z(),w1.sides(),
+                LoomPart.bit(EAST),w1.input(),w1.output(),true);
+        mount(test,rack,w2,water,cable,muted);
+        SignalLanes.settle(level);
+        test.assertTrue(PowerDisconnectBlock.closed(level,first,level.getBlockState(first))
+                && !PowerDisconnectBlock.closed(level,second,level.getBlockState(second)),
+                "Closing one output only restores its own circuit");
+        mount(test,rack,w2,water,cable,w1);
+        test.setBlock(spareSource,net.minecraft.world.level.block.Blocks.AIR);
+        SignalLanes.settle(level);
+        test.assertTrue(!PowerDisconnectBlock.closed(level,first,level.getBlockState(first))
+                && PowerDisconnectBlock.closed(level,second,level.getBlockState(second)),
+                "Reconnected wire relays its source; removing the other source discharges the other line");
+        var drawing = new LoomDrawing(List.of(w1,w2),List.of(0L,0L));
+        test.assertValueEqual(LoomDrawing.read(drawing.note(ModuleRule.Note.EMPTY)),drawing,"Signal survives blueprint round-trip");
+    }
+
     private static void check(GameTestHelper test) {
         crossing(test);
         parallel(test);
         sameFace(test);
+        controls(test);
+        restock(test);
         test.succeed();
     }
 }

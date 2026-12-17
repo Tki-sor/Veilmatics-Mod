@@ -5,6 +5,8 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.LoomPart;
+import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -155,30 +157,79 @@ public final class HotBlastGameTests {
             var p = CELL.above(2).relative(side);
             t.setBlock(p, INDUCTION_COIL.get().preview(t.getLevel(), t.absolutePos(p), side));
         }
+        var sideFeed = CELL.above(2).west(2);
+        var upperBoiler = sideFeed.west();
+        t.setBlock(CELL.below(), Blocks.AIR);
+        t.setBlock(upperBoiler, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST)
+                .setValue(SteamGeneratorBlock.CHARGE,7));
+        var wire = new LoomPart(1,LoomPart.Kind.CABLE,8,8,8,48,0,63,63,true);
+        var pipe = new LoomPart(2,LoomPart.Kind.WATER,8,3,3,48,0,63,63,true);
+        t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(wire,pipe),false),"炉套接共格电缆");
         var inlet = store(t, CELL.south());
         var fire = store(t, CELL.east());
         var output = store(t, CELL.north());
         inlet.setItem(0, new ItemStack(CRUSHED_IRON.get(), 4));
-        feed(t, 750);
+        var tap = t.getLevel().getCapability(Capabilities.Fluid.BLOCK,t.absolutePos(sideFeed),Direction.WEST);
+        var jacketPos = CELL.above(2).west();
+        var jacket = t.getLevel().getCapability(Capabilities.Fluid.BLOCK,t.absolutePos(jacketPos),Direction.WEST);
+        t.assertTrue(tap != null && jacket != null,"同格上层水套实际水口");
+        var water = FluidResource.of(Fluids.WATER);
+        var f = t.absolutePos(CELL);
+        var body = t.getBlockState(CELL);
+        var ports = io.github.tki_sor.veilmatics.server.MachinePorts.resolve(t.getLevel(),f,body);
+        t.assertTrue(ports.with(WATER,Direction.NORTH).write(t.getLevel(),f,body),"移动炉座冷却口");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(jacket.insert(0,water,125,tx),0,"原方位炉套不能继续进水");
+            t.assertValueEqual(tap.insert(0,water,125,tx),0,"同格水管遵循冷却口分配");
+            tx.commit();
+        }
+        t.assertTrue(ports.write(t.getLevel(),f,body),"恢复冷却口");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(tap.insert(0,water,125,tx),125,"同格水路试注");
+        }
+        t.assertValueEqual(t.getBlockEntity(CELL,ProcessBuffer.class).waterMb(),0,"回滚不存水");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(tap.insert(0,FluidResource.of(Fluids.LAVA),1,tx),0,"冷却水路拒绝熔岩");
+            t.assertValueEqual(tap.insert(0,water,750,tx),750,"同格水管经高层炉套填入炉底");
+            t.assertValueEqual(jacket.extract(0,water,1,tx),0,"进水套不能反抽");
+            tx.commit();
+        }
         t.startSequence().thenExecuteAfter(68, () -> {
             var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
             t.assertValueEqual(output.countItem(Items.IRON_INGOT), 5, "感应补热炼四份铁矿砂");
             t.assertTrue(fire.isEmpty() && inlet.isEmpty(), "铁矿不需要燃料");
             t.assertValueEqual(bed.waterMb(), 500, "四份矿砂只需一炉冷却水");
             int supply = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
-            t.assertValueEqual(supply + bed.joules(), 28_000 - 8_280, "两件炉套补三份热量");
+            t.assertValueEqual(supply, 28_000, "底座电源未接通");
+            var reading = io.github.tki_sor.veilmatics.server.PowerCableBlock.inspect(t.getLevel(),t.absolutePos(CELL));
+            t.assertTrue(reading != null && t.absolutePos(upperBoiler).equals(reading.sourcePos()), "炉座电表追到高层真实电源");
+            int upper = EnergyBuffer.storedJ(t.getLevel(),t.absolutePos(upperBoiler),t.getBlockState(upperBoiler));
+            t.assertValueEqual(upper + bed.joules(), 28_000 - 8_280, "高层炉套经共格线实际补热");
             inlet.setItem(0, new ItemStack(IRON_PLATE.get(), 4));
         }).thenExecuteAfter(48, () -> {
             t.assertValueEqual(inlet.countItem(IRON_PLATE.get()), 4, "电热不能代替钢中的碳");
             t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 0, "不凭空炼钢");
             fire.setItem(0, new ItemStack(Items.CHARCOAL));
+            t.assertTrue(Conduits.set(t.getLevel(),t.absolutePos(sideFeed),List.of(pipe),false),"只拔电缆");
+        }).thenExecuteAfter(36, () -> {
+            t.assertValueEqual(t.getBlockEntity(CELL,ProcessBuffer.class).joules(),0,"拔掉唯一带电炉套后停机");
+            t.assertValueEqual(inlet.countItem(IRON_PLATE.get()),4,"断电未扣原料");
+            t.assertTrue(Conduits.at(t.getLevel(),t.absolutePos(sideFeed)).equals(List.of(pipe)),"同管廊水管仍在");
+            t.setBlock(CELL.below(),POWER_CABLE.get());
         }).thenExecuteAfter(113, () -> {
             t.assertTrue(inlet.isEmpty() && fire.isEmpty(), "铁板和一份木炭完成渗碳");
             t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 4, "输出四块钢板");
             var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
             int supply = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
-            t.assertValueEqual(supply + bed.joules(), 28_000 - 8_280 - 7_200, "两次热工能源核销");
+            int upper = EnergyBuffer.storedJ(t.getLevel(),t.absolutePos(upperBoiler),t.getBlockState(upperBoiler));
+            t.assertValueEqual(supply + upper + bed.joules(), 56_000 - 8_280 - 7_200, "两个实体端口总能量守恒");
             t.assertValueEqual(bed.waterMb(), 0, "两炉用水守恒");
+            t.setBlock(jacketPos,Blocks.AIR);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(jacket.insert(0,water,100,tx),0,"拆除后旧水套句柄不能继续进水");
+                t.assertValueEqual(tap.insert(0,water,100,tx),0,"原水管不再向已拆除炉套注水");
+                tx.commit();
+            }
         }).thenSucceed();
     }
 

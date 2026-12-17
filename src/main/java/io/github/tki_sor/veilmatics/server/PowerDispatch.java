@@ -94,6 +94,8 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         this.commit = commit;
     }
 
+    boolean full() { return received >= demand; }
+
     int finish() {
         if (commit && !charging) {
             grid.record(load, now, owner, rating, demand, received, priority);
