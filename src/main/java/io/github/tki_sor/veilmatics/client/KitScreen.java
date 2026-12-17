@@ -2,7 +2,10 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
+import io.github.tki_sor.veilmatics.research.TechTree;
+import io.github.tki_sor.veilmatics.research.Technology;
 import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.Manufacturing;
 import io.github.tki_sor.veilmatics.server.KitQuote;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
@@ -57,6 +60,22 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         super(menu, inventory, title);
         pack = inventory;
         firstDue();
+    }
+
+    // A requisition may list future machinery. Only preparing a new craft
+    // needs the technology; picking up or shipping finished stock never does.
+    static @Nullable Technology missing(Item product) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || player.hasInfiniteMaterials()) return null;
+        var tech = TechTree.forItem(product);
+        return tech != null && !ResearchClient.view().known(tech.id()) ? tech : null;
+    }
+
+    static Component requirement(Technology tech) {
+        var line = Manufacturing.requires(tech).copy().withColor(0xFFBB77);
+        int done = TechnologyPlot.portion(ResearchClient.view(), tech.id(), 100);
+        if (done > 0) line.append("  " + done + "%");
+        return line;
     }
 
     private void firstDue() {
@@ -217,6 +236,11 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         if (key != 2) {
             selected = Math.floorMod(selected + key - 2, bill.size());
         } else if (minecraft.gameMode != null && bill.get(selected).needed(pack) > 0) {
+            var tech = missing(bill.get(selected).item());
+            if (tech != null) {
+                if (minecraft.player != null) minecraft.player.sendOverlayMessage(requirement(tech));
+                return true;
+            }
             pending = bill.get(selected).button();
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, pending);
         }
@@ -270,7 +294,8 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         int need = entry.needed(pack);
         int x = g.mouseX() - leftPos, y = g.mouseY() - topPos;
         int hover = action(x, y);
-        int ink = need == 0 ? MINT : slip != null ? 0xFFFF9F6A : PAPER;
+        var blocked = need == 0 ? null : missing(entry.item());
+        int ink = need == 0 ? MINT : blocked != null || slip != null ? 0xFFFF9F6A : PAPER;
         // The index tabs occupy the ticket window, outside all vanilla slots.
         g.fill(88, 4, 173, 24, 0xFF091619);
         g.fill(101, 5, 160, 23, hover == 2 ? 0xFF375252 : 0xFF1D3338);
@@ -308,7 +333,11 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             var supply = Component.translatable(KIT + "stock", target.target(), target.count(pack));
             Component tap = Component.translatable(KIT + (hover != 2 ? "turn" : need == 0 ? "complete" : "tap"),
                     target.needed(pack));
-            g.setComponentTooltipForNextFrame(font, List.of(title, supply, tap), g.mouseX(), g.mouseY());
+            var tech = hover == 2 ? blocked : target.needed(pack) == 0 ? null : missing(target.item());
+            var lines = tech == null ? List.of(title, supply, tap)
+                    : hover == 2 ? List.of(title, supply, requirement(tech))
+                    : List.of(title, supply, requirement(tech), tap);
+            g.setComponentTooltipForNextFrame(font, lines, g.mouseX(), g.mouseY());
         }
         var card = slip;
         if (card == null) {

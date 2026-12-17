@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.KitQuote;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
@@ -139,9 +140,14 @@ final class DocketMargin {
         if (key < PART) return false;
         var input = forecast.inputs().get(key - PART);
         var content = new ArrayList<Component>();
-        content.add(tr("itemCount", example(input).getDefaultInstance().getHoverName(), input.amount()));
-        if (input.options().alternatives().size() > 1)
+        var item = example(input);
+        content.add(tr("itemCount", item.getDefaultInstance().getHoverName(), input.amount()));
+        if (input.options().alternatives().size() > 1) {
             content.add(tr("choice", input.options().alternatives().size()));
+        } else if (KitOrder.carrying(pack, item) < input.amount()) {
+            var tech = KitScreen.missing(item);
+            if (tech != null) content.add(KitScreen.requirement(tech));
+        }
         for (var pair : input.where())
             content.add(tr("itemCount", pair.product().getDefaultInstance().getHoverName(), pair.amount()));
         g.setComponentTooltipForNextFrame(Minecraft.getInstance().font, content, g.mouseX(), g.mouseY());

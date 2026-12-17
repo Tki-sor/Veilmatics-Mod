@@ -39,6 +39,7 @@ final class JigPattern {
             Map.entry(id("cable_from_strip"), id("power_cable")),
             Map.entry(id("shaft_from_plates"), id("shaft")),
             Map.entry(id("chute_from_steel"), id("chute")),
+            Map.entry(id("return_casing_from_bearing"), id("return_casing")),
             Map.entry(id("moon_lens_from_substrates"), id("moon_lens")));
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path); }

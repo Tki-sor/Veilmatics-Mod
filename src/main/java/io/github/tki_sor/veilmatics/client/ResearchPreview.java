@@ -19,7 +19,7 @@ public final class ResearchPreview {
                        int x, int y, int w, int h, float partialTick) {
         if (w < 2 || h < 2 || item.isEmpty()) return;
         if (scene == null || !Objects.equals(technology, techId) || !scene.displays(item)) {
-            scene = new ResearchScene(item);
+            scene = new ResearchScene(techId, item);
             technology = techId;
             ticks = scene.keyframe();
             last = System.nanoTime();

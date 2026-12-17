@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.GOLD;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.INK;
@@ -65,7 +66,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     private List<IRecipeSlotDrawable> adjustable = List.of();
     private final Ratings basic, alternate;
     private Object hover = Switch.NONE, pressed = Switch.NONE;
-    private enum Action { PAUSE, BASE, BOOST, SEEK, MEASURE, ADJUST, TITLE }
+    private enum Action { PAUSE, BASE, BOOST, SEEK, MEASURE, ADJUST, TITLE, COMPANION }
 
     ProcessPlate(MachineRecipe recipe, @Nullable Modes modes, Scrubber track) {
         this(recipe, modes, track, recipe.stats().fasterTicks());
@@ -257,10 +258,17 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     @Override public final void getTooltip(ITooltipBuilder tip, double x, double y) {
         Object target = hit(x, y);
         if (target == Action.TITLE) {
-            tip.add(displayTitle());
             var chapter = TechnologyAtlas.chapter(recipe);
-            if (chapter != null) TechnologyAtlas.describe(tip, chapter);
-            tip.addAll(recipe.conditions());
+            // The branch mark is a navigation target, not an instruction sheet.
+            // Keep long operating notes on the drawing's own title.
+            if (chapter != null && x < 19) {
+                TechnologyAtlas.describe(tip, chapter);
+                if (TechnologyAtlas.companion(recipe) != null)
+                    tip.add(text(this instanceof AnalysisPlate ? "analysis.process" : "analysis.bill"));
+            } else {
+                tip.add(displayTitle());
+                tip.addAll(recipe.conditions());
+            }
         } else if (target == Action.BASE || target == Action.BOOST) {
             boolean boost = target == Action.BOOST;
             if (modes != null) tip.add(boost ? modes.advanced : modes.basic);
@@ -283,6 +291,11 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     }
 
     @Override public final boolean mouseClicked(double x, double y, int button) {
+        if (button == MOUSE_BUTTON_RIGHT) {
+            if (hit(x, y) != Action.TITLE || TechnologyAtlas.companion(recipe) == null) return false;
+            pressed = Action.COMPANION;
+            return true;
+        }
         if (button != MOUSE_BUTTON_LEFT) return false;
         // A new press can arrive before the first frame after focus returns.
         pressed = Switch.NONE;
@@ -304,6 +317,13 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     }
 
     @Override public final boolean mouseReleased(double x, double y, int button) {
+        if (pressed == Action.COMPANION) {
+            if (button != MOUSE_BUTTON_RIGHT) return false;
+            pressed = Switch.NONE;
+            var next = TechnologyAtlas.companion(recipe);
+            if (next != null && hit(x, y) == Action.TITLE) MachineBook.open(next);
+            return true;
+        }
         if (button != MOUSE_BUTTON_LEFT || pressed == Switch.NONE) return false;
         Object action = pressed;
         pressed = Switch.NONE;

@@ -3,7 +3,9 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
+import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
@@ -18,6 +20,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -53,7 +56,7 @@ final class ResearchScene {
         }
     }
 
-    private final ItemStack item;
+    private final ItemStack icon, item;
     private final String name;
     private final Layout layout;
     private final AnalyzerPreview analyzer;
@@ -61,9 +64,11 @@ final class ResearchScene {
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
 
-    ResearchScene(ItemStack stack) {
-        item = stack.copy();
-        name = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+    ResearchScene(String techId, ItemStack stack) {
+        icon = stack.copy();
+        item = specimen(techId, icon);
+        var key = BuiltInRegistries.ITEM.getKey(item.getItem());
+        name = key.getNamespace().equals(Veilmatics.MOD_ID) ? key.getPath() : key.toString();
         analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
         layout = switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> FabricationPreview.layout(name);
@@ -88,7 +93,20 @@ final class ResearchScene {
         };
     }
 
-    boolean displays(ItemStack other) { return ItemStack.isSameItemSameComponents(item, other); }
+    /// Use the catalog's display model independently of the map icon and unlock
+    /// order. A removed optional model must never make a technology unreadable.
+    private static ItemStack specimen(String techId, ItemStack icon) {
+        var tech = TechTree.find(techId);
+        if (tech == null) return icon;
+        var ref = tech.preview();
+        var id = Identifier.tryParse(ref.contains(":") ? ref : Veilmatics.MOD_ID + ":" + ref);
+        if (id == null || id.equals(BuiltInRegistries.ITEM.getKey(icon.getItem()))) return icon;
+        var candidate = BuiltInRegistries.ITEM.getValue(id);
+        var shown = candidate == null ? ItemStack.EMPTY : candidate.getDefaultInstance();
+        return shown.isEmpty() ? icon : shown;
+    }
+
+    boolean displays(ItemStack other) { return ItemStack.isSameItemSameComponents(icon, other); }
     Layout layout() { return layout; }
 
     /// Open on an identifiable operation, including when motion is disabled:
@@ -96,7 +114,8 @@ final class ResearchScene {
     float keyframe() {
         return switch (name) {
             case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
-            case "freight_hub", "electrolysis_cell", "industrial_analyzer" -> 17;
+            case "freight_hub", "electrolysis_cell" -> 17;
+            case "industrial_analyzer" -> 5;
             case "electric_motor", "mechanical_press", "hydro_hoist" -> 32;
             case "crystal_retort", "power_accumulator" -> 54;
             case "moon_resonator" -> 8;

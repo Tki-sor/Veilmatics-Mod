@@ -113,14 +113,25 @@ public record ResearchView(long revision, Book book, Meter meter) {
 
     public static String key(Item item) { return BuiltInRegistries.ITEM.getKey(item).toString(); }
 
+    /// A patch may change a bill. Keep every original receipt in the save,
+    /// but never let extra plates pay for a missing cable on today's meter.
+    private static BigInteger credit(Map<String, BigInteger> entries, Item item, BigInteger total) {
+        return entries.getOrDefault(key(item), BigInteger.ZERO).min(total);
+    }
+
     public BigInteger paid(String id, Item item) {
-        return book.samples().getOrDefault(id, Map.of()).getOrDefault(key(item), BigInteger.ZERO);
+        var tech = TechTree.find(id);
+        var entries = book.samples().get(id);
+        if (tech == null || entries == null) return BigInteger.ZERO;
+        return credit(entries, item, tech.samples(item));
     }
 
     public BigInteger remaining(String id, Item item) {
         var tech = TechTree.find(id);
         if (tech == null || known(id)) return BigInteger.ZERO;
-        return tech.samples(item).subtract(paid(id, item)).max(BigInteger.ZERO);
+        var total = tech.samples(item);
+        var entries = book.samples().get(id);
+        return entries == null ? total : total.subtract(credit(entries, item, total));
     }
 
     public BigInteger required(String id) {
@@ -129,8 +140,12 @@ public record ResearchView(long revision, Book book, Meter meter) {
     }
 
     public BigInteger invested(String id) {
+        var entries = book.samples().get(id);
+        if (entries == null || entries.isEmpty()) return BigInteger.ZERO;
+        var tech = TechTree.find(id);
+        if (tech == null) return BigInteger.ZERO;
         var sum = BigInteger.ZERO;
-        for (var count : book.samples().getOrDefault(id, Map.of()).values()) sum = sum.add(count);
+        for (var cost : tech.costs()) sum = sum.add(credit(entries, cost.item(), cost.total()));
         return sum.multiply(BigInteger.valueOf(SAMPLE_J));
     }
 }

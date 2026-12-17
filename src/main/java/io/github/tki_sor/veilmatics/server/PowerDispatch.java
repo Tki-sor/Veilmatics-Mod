@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A demand follows the same bounded search as an ordinary probe. Consecutive generators
 /// may split a delivery but are debited against the same shared trunk and consumer budget.
-final class PowerDispatch {
+final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final ServerLevel level;
     private final @Nullable PowerCircuit grid;
     private final BlockPos load;
@@ -35,7 +35,8 @@ final class PowerDispatch {
     private int quota;
     private int governedLength;
 
-    void metGovernor() {
+    @Override
+    public void metGovernor() {
         metGovernor = true;
     }
 
@@ -114,7 +115,8 @@ final class PowerDispatch {
         }
     }
 
-    boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
+    @Override
+    public boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))

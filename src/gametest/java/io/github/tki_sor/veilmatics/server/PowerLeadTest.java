@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUSTRIAL_ANALYZER;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_ACCUMULATOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
@@ -67,9 +68,24 @@ public final class PowerLeadTest {
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.SOURCE, "Closed gate");
         test.assertValueEqual(lead.size(), 5, "Both terminals and three spans");
         test.assertValueEqual(lead.point(4), source, "Ends at the boiler");
+        var tap = load.west();
+        var store = SITE.west(3).south();
+        var battery = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.CHARGE, 5);
+        test.setBlock(store, battery.setValue(PowerAccumulatorBlock.FACING, Direction.SOUTH));
+        var rear = SupplyAudit.measure(level, tap, level.getBlockState(tap));
+        test.assertValueEqual(rear.capacityW(), 8000, "Installed rating of the boiler");
+        test.assertValueEqual(rear.reserveJ(), -1, "Do not meter the charging port as an outlet");
+        test.setBlock(store, battery.setValue(PowerAccumulatorBlock.FACING, Direction.NORTH));
+        var face = SupplyAudit.measure(level, tap, level.getBlockState(tap));
+        test.assertValueEqual(face.reserveJ(), 20_000, "Read stored energy without spending it");
+        test.assertValueEqual(face.capacityW(), 8000, "Reserve does not count as generation");
+        test.assertValueEqual(face.generatedW() + face.supportW() + face.throughW(), 0, "No test load");
+        test.setBlock(store, Blocks.AIR);
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling-1), End.UNKNOWN, "Cut above the camera");
         test.setBlock(SITE.west(2), gate.setValue(PowerDisconnectBlock.OPEN, true));
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.OPEN, "Open knife");
+        test.assertValueEqual(SupplyAudit.measure(level, tap, level.getBlockState(tap)).capacityW(), 0,
+                "A disconnected generator never contributes to supply");
         test.assertValueEqual(lead.point(lead.size()-1), load.west(2), "Halt before searching past a break");
         var diode = POWER_DISCONNECT.get().getStateDefinition().getPossibleStates().stream()
                 .filter(s -> PowerDisconnectBlock.port(s, Direction.WEST) && !s.getValue(PowerDisconnectBlock.OPEN)

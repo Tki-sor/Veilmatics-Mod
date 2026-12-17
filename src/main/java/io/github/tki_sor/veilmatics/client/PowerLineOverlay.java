@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.PowerLead;
 import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.PowerSweep;
+import io.github.tki_sor.veilmatics.server.SupplyAudit;
 import io.github.tki_sor.veilmatics.simulation.TransferPath;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -94,6 +95,10 @@ public final class PowerLineOverlay {
 
     @SubscribeEvent
     public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(SupplyAudit.TYPE, (audit, context) -> {
+            if (context.player().level() instanceof ClientLevel level
+                    && context.player().isHolding(ContentRegistry.POWER_PROBE.get())) SupplyDial.open(level, audit);
+        });
         event.register(PowerSweep.TYPE, (sweep, context) -> {
             if (!(context.player().level() instanceof ClientLevel level)
                     || !context.player().isHolding(ContentRegistry.POWER_PROBE.get())) return;
@@ -114,6 +119,7 @@ public final class PowerLineOverlay {
     /// Re-equipping the probe starts a new reading, not a flash of the last circuit.
     @SubscribeEvent
     public static void detach(ClientTickEvent.Post event) {
+        if (SupplyDial.active()) SupplyDial.tick(Minecraft.getInstance());
         if (count == 0 && seen.get() == null) return;
         var mc = Minecraft.getInstance();
         if (mc.level != null && mc.level == seen.get() && mc.player != null

@@ -516,17 +516,20 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                     : draft.size() == 0 ? "newDraft" : "estimateHelp"), g.mouseX(), g.mouseY());
             return;
         }
-        if (margin != null && over != BACK && over != USE) {
+        boolean row = over >= LINE && over < BACK;
+        if (margin != null && !row && over != BACK && over != USE) {
             if (!margin.detail(g, over)) g.setTooltipForNextFrame(margin.help(over), g.mouseX(), g.mouseY());
             return;
         }
-        if (over < TABS || over >= LINE && over < BACK) {
-            int id = over < TABS ? over : over - LINE;
+        if (over < TABS || row) {
+            int id = row ? over - LINE : over;
             int have = KitOrder.carrying(pack, parts[id].getItem()), n = draft.quantity(id);
             Component part = tr("itemCount", parts[id].getHoverName(), n);
             Component due = tr("lineShort", have, Math.max(0, n - have));
-            Component tip = tr(over >= LINE ? "tapRow" : draft.full(id) ? "twelve" : "tapParts");
-            g.setComponentTooltipForNextFrame(font, List.of(part, due, tip), g.mouseX(), g.mouseY());
+            Component tip = tr(margin != null ? "tapEstimate" : row ? "tapRow" : draft.full(id) ? "twelve" : "tapParts");
+            var tech = n > 0 && have >= n ? null : KitScreen.missing(parts[id].getItem());
+            var lines = tech == null ? List.of(part, due, tip) : List.of(part, due, KitScreen.requirement(tech), tip);
+            g.setComponentTooltipForNextFrame(font, lines, g.mouseX(), g.mouseY());
             return;
         }
         Component label = switch (over) {

@@ -4,7 +4,6 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
 import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.TechTree;
-import io.github.tki_sor.veilmatics.research.Technology;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -12,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -20,6 +20,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.math.BigInteger;
+import java.util.ArrayList;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static net.minecraft.core.Direction.*;
@@ -47,7 +50,18 @@ final class AnalyzerPreview {
         this.icons = icons;
         var tech = TechTree.find("electrolysis");
         if (tech == null) tech = TechTree.all().getFirst();
-        samples = tech.costs().stream().limit(3).map(Technology.Cost::item).toArray(Item[]::new);
+        /// The starter experiment fits in a single fire. For a catalog with an
+        /// enormous opening bill, show one representative of each material
+        /// instead of narrowing the total or building a list of every sample.
+        int capacity = Electrical.STEAM_BATCH_J / ResearchView.SAMPLE_J;
+        boolean fullRun = tech.samples().compareTo(BigInteger.valueOf(capacity)) <= 0;
+        var batch = new ArrayList<Item>(capacity);
+        for (var cost : tech.costs()) {
+            int count = fullRun ? cost.total().intValueExact() : 1;
+            for (int i = 0; i < count; i++) batch.add(cost.item());
+            if (batch.size() == capacity) break;
+        }
+        samples = batch.toArray(Item[]::new);
     }
 
     void draw(Canvas c, float tick) {
@@ -66,7 +80,7 @@ final class AnalyzerPreview {
         p.pushPose();
         p.rotateDegrees(Axis.YP, 180);
         p.translate(0, Y, 0);
-        contents(c, Items.COAL, -2.5f, 1);
+        if (work < 0) contents(c, Items.COAL, -2.5f, 1);
         int next = (int) ((t + STEP) / (2 * STEP));
         if (next < samples.length) contents(c, samples[next], 2.5f, 0);
         for (int i = 0; i < samples.length; i++) {
@@ -99,13 +113,13 @@ final class AnalyzerPreview {
         steam.facing = EAST;
         steam.active = work >= 0;
         steam.pilot = scope.lamp;
-        steam.level = .75f;
+        steam.level = steam.active ? 0 : (float) ProcessWater.BUCKET_MB / ProcessWater.CAPACITY_MB;
         steam.firing = steam.active ? .7f : 0;
         steam.flicker = WorkshopMotion.reduced() ? 0 : steam.firing;
         steam.time = tick;
         float spent = Math.max(0, work) * AnalyzerEntity.RATED_W
                 / (Electrical.TICKS_PER_SECOND * (float) Electrical.STEAM_BATCH_J);
-        steam.phase = 1 - spent;
+        steam.phase = steam.active ? 1 - spent : 0;
         steam.shaftAngle = SteamMotion.turns(spent) * (float) (2 * Math.PI);
         p.translate(-2, 0, 0);
         BoilerWorks.submit(steam, p, c.out(), camera);

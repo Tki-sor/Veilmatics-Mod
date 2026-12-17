@@ -486,9 +486,21 @@ public final class PowerCableBlock extends PipeBlock {
         }
     }
 
+    /// A read-only meter can share the dispatch walk, including all switch
+    /// positions and tap directions. Returning true ends the walk.
+    interface SourceVisitor {
+        default void metGovernor() {}
+        boolean visit(Link link, BlockPos pos, BlockState state, Direction output);
+    }
+
+    static Finding inspectSources(ServerLevel level, BlockPos tap, BlockState state, SourceVisitor visitor) {
+        if (!(state.getBlock() instanceof PowerCableBlock) || !activePosition(level, tap)) return Finding.UNAVAILABLE;
+        return route(level, new Link(tap, null, 1, state), Request.PROBE, null, tap, null, visitor).finding();
+    }
+
     /// 同一段铜缆上先用风。未试过的其它接头仍按原顺序处理，不提前加入搜索队列。
     private static Reading localWind(ServerLevel level, Link cable, int from, BlockPos start, LongOpenHashSet seen,
-                                     Request request, BlockState[] remaining, @Nullable PowerDispatch flow) {
+                                     Request request, BlockState[] remaining, @Nullable SourceVisitor flow) {
         Reading fallback = NO_SOURCE;
         for (int i = from; i < SIDES.length; i++) {
             Direction side = SIDES[i];
@@ -527,14 +539,14 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     private static Reading route(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
-                                 BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable PowerDispatch flow) {
+                                 BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable SourceVisitor flow) {
         try (Walk walk = Walk.borrow()) {
             return traverse(level, start, request, steamInlet, inventoryOwner, plate, flow, walk);
         }
     }
 
     private static Reading traverse(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
-                                    BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable PowerDispatch flow,
+                                    BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable SourceVisitor flow,
                                     Walk walk) {
         if (start.state.getBlock() instanceof AlloyFurnaceBlock) {
             var heater = AlloyFurnaceBlock.heater(level, start.pos);

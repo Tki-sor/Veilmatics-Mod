@@ -49,6 +49,7 @@ public final class ResearchLedger extends SavedData {
             .thenComparingInt(Station::charged).thenComparingInt(Station::watts).reversed();
 
     private final Set<String> known = new LinkedHashSet<>();
+    private final List<Technology> awards = new ArrayList<>();
     private final List<String> queue = new ArrayList<>();
     private final Map<String, Map<String, BigInteger>> receipts = new LinkedHashMap<>();
     private final Map<Item, BigInteger> need = new LinkedHashMap<>();
@@ -67,16 +68,29 @@ public final class ResearchLedger extends SavedData {
         version = book.version();
         known.addAll(book.known());
         book.samples().forEach((id, counts) -> receipts.put(id, new LinkedHashMap<>(counts)));
-        var restored = TechTree.find(book.project());
-        if (restored != null && available(restored)) choose(restored);
-        paused = technology != null && book.paused();
-        queue.addAll(book.queue());
-        prune();
+        // A definition may have acquired a prerequisite while this world
+        // was closed. Keep the player's destinations and insert only missing
+        // steps, rather than throwing out the route or resuming a paused lab.
+        var order = new LinkedHashSet<String>();
+        var project = TechTree.find(book.project());
+        if (project != null) collect(project, order);
+        for (String id : book.queue()) {
+            var step = TechTree.find(id);
+            if (step != null) collect(step, order);
+        }
+        queue.addAll(order);
         advance();
+        paused = technology != null && book.paused();
+        if (!awards.isEmpty() || !book.project().equals(project()) || !book.queue().equals(queue)
+                || paused != book.paused()) controlsChanged();
     }
 
     public static ResearchLedger get(ServerLevel level) {
-        return level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
+        var ledger = level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
+        // A lower price can complete one or more previously paid orders on
+        // load. Fire only once the ledger is installed and can be re-entered.
+        ledger.announce(level);
+        return ledger;
     }
 
     public static boolean has(ServerLevel level, String id) { return get(level).known.contains(id); }
@@ -109,6 +123,7 @@ public final class ResearchLedger extends SavedData {
         version = VERSION;
         advance();
         controlsChanged();
+        announce(player.level());
     }
 
     private boolean available(Technology value) {
@@ -156,12 +171,23 @@ public final class ResearchLedger extends SavedData {
 
     private void advance() {
         while (technology == null || known.contains(technology.id()) || need.isEmpty()) {
-            if (technology != null) known.add(technology.id());
+            if (technology != null && known.add(technology.id())) awards.add(technology);
             choose(null);
             if (queue.isEmpty()) return;
             var next = TechTree.find(queue.removeFirst());
             if (next != null && available(next)) choose(next);
         }
+    }
+
+    /// A workbench refresh can immediately consult the same ledger. Clear
+    /// the pending events first. Restored grants and old milestone evidence
+    /// are already in known and therefore never reach this method again.
+    private void announce(ServerLevel level) {
+        if (awards.isEmpty()) return;
+        var earned = List.copyOf(awards);
+        awards.clear();
+        PlantMilestone.RESEARCH.earn(level);
+        for (var entry : earned) NeoForge.EVENT_BUS.post(new ResearchUnlockedEvent(level, entry));
     }
 
     boolean select(long expected, Action action, String id) {
@@ -269,11 +295,9 @@ public final class ResearchLedger extends SavedData {
         if (remaining.signum() == 0) need.remove(sample.item());
         else need.put(sample.item(), remaining);
         if (need.isEmpty()) {
-            var mastered = technology;
             advance();
             controlsChanged();
-            PlantMilestone.RESEARCH.earn(level);
-            NeoForge.EVENT_BUS.post(new ResearchUnlockedEvent(level, mastered));
+            announce(level);
         } else {
             received = true;
             setDirty();
@@ -385,6 +409,7 @@ public final class ResearchLedger extends SavedData {
     }
 
     void publish(ServerLevel level) {
+        announce(level);
         if (!changed && !received && stations.isEmpty() && sent.equals(Meter.IDLE)) return;
         var live = meter(level);
         if (changed) {

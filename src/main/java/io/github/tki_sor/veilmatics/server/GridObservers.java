@@ -33,6 +33,7 @@ public final class GridObservers {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(PowerSweep.TYPE, PowerSweep.CODEC);
+        event.registrar("1").playToClient(SupplyAudit.TYPE, SupplyAudit.CODEC);
         event.registrar("3").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
     }
 

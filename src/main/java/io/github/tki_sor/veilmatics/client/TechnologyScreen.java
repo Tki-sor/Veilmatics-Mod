@@ -5,6 +5,7 @@ import static com.mojang.blaze3d.platform.InputConstants.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.research.ResearchView;
+import io.github.tki_sor.veilmatics.research.ResearchBill;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
 import io.github.tki_sor.veilmatics.client.TechnologyChart.Node;
@@ -46,7 +47,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private EditBox search;
     private String query = "", selected = "", field = "", watching = "";
     private int nav, side, split, header, footer, detailScroll, maxScroll, topicOffset;
-    private boolean compact, railIcons, readout, primer;
+    private boolean compact, railIcons, primer, billOpen;
     private int queueOffset, queueLimit, detailsSaved;
     private Box queueBounds=NONE;
     private Box viewport = NONE, scrollBox = NONE, grip = NONE, topicBox = NONE, searchBox = NONE;
@@ -144,6 +145,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private void select(String id) {
         if (chart.find(id)==null) return;
         if (primer) togglePrimer();
+        if (billOpen) toggleBill();
         if (!id.equals(selected)) detailScroll = 0;
         selected = id;
         chart.select(id);
@@ -277,6 +279,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             }
             return super.keyPressed(e);
         }
+        if (billOpen && key==KEY_ESCAPE) { toggleBill(); return true; }
         if (primer && key==KEY_ESCAPE) { togglePrimer(); return true; }
         if (Fieldbook.technologyKey(e)) { onClose(); return true; }
         switch (key) {
@@ -298,7 +301,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         state=ResearchClient.view();
         if (!watching.equals(state.project())) {
             watching=state.project();
-            if (!primer && !watching.isEmpty() && drag==Drag.NONE && !search.isFocused()) locate(watching);
+            if (billOpen && watching.isEmpty()) toggleBill();
+            if (!billOpen && !primer && !watching.isEmpty() && drag==Drag.NONE && !search.isFocused()) locate(watching);
         }
         long now=System.nanoTime();
         double dt=Math.max(0,Math.min(.2,(now-lastFrame)*1.e-9));
@@ -438,7 +442,10 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             label(g,info.getString(),x,mid+2,end-x,SOFT);
             return;
         }
-        end=drawQueue(g,start,end,mid);
+        int tally=Math.min(90,font.width(tr("bill_button"))+25);
+        if(end-start<tally+296) tally=22;
+        billButton(g,end-tally,mid,tally);
+        end=drawQueue(g,start,end-tally-4,mid);
         int ix=start+12;
         icon(g,active.icon(),ix,mid,compact?19:22);
         int tx=ix+16;
@@ -559,6 +566,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         int x=split+8, w=side-16, top=header;
         g.fill(split,top,width,height,0xff132933);
         g.fill(split,top,split+1,height,EDGE);
+        if (billOpen) { drawBill(g,n); return; }
         var tech=n.tech();
         boolean known=state.known(n.id()), active=n.id().equals(state.project()), ready=available(n,state);
         int tone=known?MINT:active?COPPER:ready?TEXT:SOFT;
@@ -595,6 +603,13 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         g.enableScissor(split+1,clipY,width,floor);
         int y=clipY+7-detailScroll;
         y=primer?primerNotes(g,x,y,w):technologyNotes(g,n,x,y,w,known,active);
+        finishNotes(g,y,floor);
+        if (primer) primerActions(g,floor,n);
+        else drawActions(g,n,floor,known,active,ready);
+    }
+
+    private void finishNotes(GuiGraphicsExtractor g,int y,int floor) {
+        int clipY=scrollBox.y;
         g.disableScissor();
         maxScroll=Math.max(0,y+detailScroll+8-floor);
         detailScroll=Math.min(maxScroll,detailScroll);
@@ -607,11 +622,114 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             g.fill(width-5,py,width-2,py+size,SOFT);
             grip=new Box(width-8,py,8,size);
         }
-        if (primer) primerActions(g,floor,n);
-        else drawActions(g,n,floor,known,active,ready);
+    }
+
+    private void toggleBill() {
+        if (primer) togglePrimer();
+        billOpen=!billOpen;
+        if (billOpen) detailsSaved=detailScroll;
+        detailScroll=billOpen?0:detailsSaved;
+    }
+
+    private void billButton(GuiGraphicsExtractor g,int x,int mid,int width) {
+        var area=new Box(x,mid-11,width,22);
+        boolean hot=area.hover(g);
+        g.fill(x,area.y,x+area.w,area.y+22,hot?EDGE:billOpen?0xff395651:PANEL);
+        int ink=billOpen?MINT:hot?TEXT:SOFT;
+        for(int i=0;i<3;i++) {
+            int py=mid-5+i*4;
+            g.fill(x+5,py,x+7,py+2,i==0?COPPER:ink);
+            g.fill(x+9,py,x+(i==2?14:17),py+1,ink);
+        }
+        if (width>24) label(g,tr("bill_button").getString(),x+21,mid-4,width-23,ink);
+        action(area,this::toggleBill);
+        hint(g,area,tr("bill_hint"));
+    }
+
+    /// Reuse the details column rather than opening another task screen.
+    /// This is a read-only tally: no items are reserved or spent here.
+    private void drawBill(GuiGraphicsExtractor g,Node previous) {
+        var bill=ResearchBill.of(state);
+        int x=split+8,w=side-16,y=header+7;
+        label(g,tr("bill_title").getString(),x,y,w-18,TEXT);
+        button(g,new Box(width-22,header+2,18,17),"×",SOFT,this::toggleBill,tr("primer_return",previous.tech().title()));
+        y+=14;
+        String energy=shortNumber(bill.joules())+" J";
+        int tw=font.width(energy);
+        label(g,tr("bill_energy",bill.projects().size()).getString(),x,y,w-tw-5,SOFT);
+        g.text(font,energy,x+w-tw,y,COPPER,false);
+        hint(g,new Box(x,y-1,w,12),tr("bill_joules",bill.joules().toString()));
+        y+=15;
+        g.fill(split+1,y-2,width,y-1,EDGE);
+        viewport=NONE;
+        int h=compact?17:20;
+        int floor=height-h-5;
+        scrollBox=new Box(split+1,y,side-1,floor-y);
+        g.enableScissor(split+1,y,width,floor);
+        y=section(g,"bill_needed",x,y+4-detailScroll,w);
+        boolean cleared=true;
+        for (var row:bill.rows()) {
+            if (row.missing().signum()==0) continue;
+            cleared=false;
+            var box=new Box(x-2,y,w+2,17);
+            if (visible(box)) {
+                var icon=row.item().getDefaultInstance();
+                var area=clipNotes(box);
+                boolean hot=area.hover(g);
+                boolean link=TechnologyGuide.available();
+                if (link) action(area,()->TechnologyGuide.forItem(icon,state.project(),false));
+                if (hot && link) g.fill(box.x,y,x+w,y+17,PANEL);
+                String need=shortNumber(row.missing());
+                int cw=font.width(need);
+                icon(g,icon,x+6,y+8,14);
+                var label=icon.getHoverName();
+                boolean first=state.remaining(state.project(),row.item()).signum()>0;
+                label(g,label.getString(),x+16,y+4,w-cw-20,first?TEXT:SOFT);
+                g.text(font,need,x+w-cw,y+4,first?COPPER:TEXT,false);
+                if (hot) {
+                    offer(icon,x,y,15,17);
+                    var hint=new ArrayList<Component>();
+                    hint.add(label);
+                    hint.add(tr("bill_due",row.remaining().toString()));
+                    hint.add(tr("in_lab",row.active(),row.stocked()));
+                    hint.add(tr("to_lab",row.missing().toString()));
+                    if (link) hint.add(tr("open_recipe").copy().withColor(MINT&0xffffff));
+                    g.setComponentTooltipForNextFrame(font,hint,g.mouseX(),g.mouseY());
+                }
+            }
+            y+=18;
+        }
+        y=paragraph(g,tr(cleared?"bill_supplied":"bill_credit"),x,y+3,w,cleared?MINT:SOFT)+6;
+        y=section(g,"bill_order",x,y,w);
+        int index=0;
+        for (String id:bill.projects()) {
+            var node=chart.find(id);
+            if (node==null) continue;
+            index++;
+            var box=new Box(x-2,y,w+2,19);
+            if (visible(box)) {
+                var area=clipNotes(box);
+                boolean hot=area.hover(g), current=state.project().equals(id);
+                if (hot) g.fill(box.x,y,x+w,y+19,PANEL);
+                int color=current?COPPER:hot?TEXT:SOFT;
+                label(g,""+index,x,y+5,14,color);
+                icon(g,node.icon(),x+21,y+9,14);
+                label(g,node.tech().title().getString(),x+31,y+5,w-39,color);
+                g.text(font,">",x+w-6,y+5,color,false);
+                action(area,()->locate(id));
+                hint(g,area,tr("locate",node.tech().title()));
+            }
+            y+=20;
+        }
+        finishNotes(g,y,floor);
+        g.fill(split+1,floor,width,height,BACK);
+        g.fill(split+1,floor,width,floor+1,EDGE);
+        button(g,new Box(x,floor+3,w,h),tr("primer_return",previous.tech().title()).getString(),
+                MINT,this::toggleBill,previous.tech().title());
     }
 
     private void togglePrimer() {
+        if (billOpen) toggleBill();
         primer=!primer;
         if (primer) detailsSaved=detailScroll;
         detailScroll=primer?0:detailsSaved;

@@ -1080,7 +1080,7 @@ def check_placement_variants(recipes):
         require(data["result"]["id"] not in forbidden, f"Crafting skips the placement form: {name}")
 
 
-def check_research(routes, starting):
+def check_research(routes, starting, client_files):
     """A branch has to fund its own research. Never assume unrelated branches are known."""
     catalog = load(DATA / "research/tree.json")
     fields = catalog["fields"]
@@ -1107,6 +1107,11 @@ def check_research(routes, starting):
                 for n in (entry["cycles"], *entry["cost"].values())), f"Invalid research bill: {name}")
         require(len(set(map(key, entry["cost"]))) == len(entry["cost"]),
                 f"Duplicate sample in research bill: {name}")
+        if "preview" in entry:
+            preview = key(entry["preview"])
+            require(re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", preview) and ".." not in preview
+                    and ":/" not in preview, f"Invalid research preview item: {name}")
+            item_ref(preview, client_files, f"research preview {name}")
         paths[name] = set(parents).union(*(paths[p] for p in parents))
         text.update((f"tech.veilmatics.{name}", f"tech.veilmatics.{name}.description"))
         for item in map(key, entry["unlocks"]):
@@ -1172,6 +1177,7 @@ def check_recipes(client_files):
               "load_specimen",
               "induction_specimen",
               "precision_bearing",
+              "return_casing_from_bearing",
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
@@ -1197,6 +1203,7 @@ def check_recipes(client_files):
         "indicator_rod": ("veilmatics:indicator_rod", 8),
         "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
+        "return_casing_from_bearing": ("veilmatics:return_casing", 4),
         "moon_lens_from_substrates": ("veilmatics:moon_lens", 4),
         "moon_lens": ("veilmatics:moon_lens", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
@@ -1320,6 +1327,8 @@ def check_recipes(client_files):
         "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
         "moon_carousel": Counter({"veilmatics:moon_steel": 1, "minecraft:copper_ingot": 2,
                                   "veilmatics:iron_plate": 2, "veilmatics:shaft": 1, "minecraft:glass": 2}),
+        "return_casing_from_bearing": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 2,
+                                                 "veilmatics:fluid_pipe": 2, "veilmatics:precision_bearing": 1}),
         "moon_lens_from_substrates": Counter({"veilmatics:moon_steel": 1, "veilmatics:copper_strip": 2,
                                                "veilmatics:silica_plate": 2, "minecraft:amethyst_shard": 1}),
         "crystal_bed": Counter({"minecraft:glass": 2, "minecraft:amethyst_shard": 1,
@@ -1469,7 +1478,7 @@ def check_recipes(client_files):
             "raw_iron_block", "raw_iron", "raw_copper", "hopper", "rail", "redstone", "redstone_torch", "shears", "stone",
         )),
     }
-    check_research(routes, available)
+    check_research(routes, available, client_files)
     while more := {item for item, needs in routes if needs <= available} - available:
         available.update(more)
     for item, needs in routes:

@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -185,6 +186,8 @@ public final class PowerProbeItem extends Item {
                 if (reading != null && target.getBlock() instanceof PowerAccumulatorBlock)
                     line = PowerAccumulatorBlock.inletStatus(server, pos, target, line);
                 if (!locate) {
+                    if (target.getBlock() instanceof PowerCableBlock && player instanceof ServerPlayer operator)
+                        SupplyAudit.report(operator, server, pos, target);
                     int delivered = PowerCircuit.actualW(server, pos);
                     int demand = PowerCircuit.requestedW(server, pos);
                     if (demand > delivered && local != null && !(local instanceof PowerAccumulatorBlock)

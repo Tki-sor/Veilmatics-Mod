@@ -30,6 +30,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     private final IJeiRuntime runtime;
     private final Map<Identifier, Technology> projects = new HashMap<>();
     private final Map<String, Identifier> chapters = new HashMap<>();
+    private final Map<String, Identifier> studies = new HashMap<>();
 
     static void attach(@Nullable IJeiRuntime runtime) {
         live = runtime == null ? null : new TechnologyAtlas(runtime);
@@ -45,6 +46,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
                 Technology owner = subject(machine, card);
                 if (owner == null) continue;
                 projects.put(card.id(), owner);
+                if (machine == MachineRecipe.Machine.ANALYSIS) studies.put(owner.id(), card.id());
                 int rating = rank(machine, card, owner);
                 if (rating <= ranks.getOrDefault(owner.id(), -1)) continue;
                 ranks.put(owner.id(), rating);
@@ -79,8 +81,8 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
         }
         // An extracted resource may have uses but no registered producer.
         // Prefer the exact bill it appears in rather than an unrelated usage.
-        return unlock ? open(project)
-                : chapters.containsKey(project) && MachineBook.open(MachineRecipe.Machine.ANALYSIS.recipeId(project));
+        var page = (unlock ? chapters : studies).get(project);
+        return page != null && MachineBook.open(page);
     }
 
     @Override public @Nullable Item pointingAt(Screen screen) {
@@ -150,6 +152,19 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
 
     static @Nullable Technology chapter(MachineRecipe card) {
         return live == null ? null : live.projects.get(card.id());
+    }
+
+    /// Pair each industrial illustration with its actual bill of research
+    /// materials. The return goes to the chapter's preferred running process;
+    /// JEI Back still returns to the exact variant and scrub position.
+    static @Nullable Identifier companion(MachineRecipe card) {
+        var topic = chapter(card);
+        if (live == null || topic == null) return null;
+        var bill = live.studies.get(topic.id());
+        if (bill == null) return null;
+        if (!bill.equals(card.id())) return bill;
+        var chapter = live.chapters.get(topic.id());
+        return bill.equals(chapter) ? null : chapter;
     }
 
     static void follow(MachineRecipe card) {

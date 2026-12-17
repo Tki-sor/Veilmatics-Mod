@@ -81,7 +81,7 @@ public final class PickingBenchBlock extends BaseEntityBlock implements PowerInl
     }
 
     @Override public Component readStatus(ServerLevel server, BlockPos pos, BlockState state) {
-        return server.getBlockEntity(pos) instanceof PickingEntity bench ? bench.read(server)
+        return server.getBlockEntity(pos) instanceof PickingEntity bench ? bench.read(server, null)
                 : Component.translatable("status.veilmatics.power_probe.unloaded");
     }
 
@@ -101,7 +101,7 @@ public final class PickingBenchBlock extends BaseEntityBlock implements PowerInl
             if (!stack.isEmpty()) bench.sample(server, worker, stack);
             else if (player.isSecondaryUseActive()) bench.clear(server);
             else if (bench.collect(server, worker)) return InteractionResult.SUCCESS;
-            worker.sendOverlayMessage(bench.read(server));
+            worker.sendOverlayMessage(bench.read(server, worker));
         }
         return InteractionResult.SUCCESS;
     }

@@ -150,7 +150,8 @@ public final class FactoryLabels {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void finish(RenderHudEvent.Post event) {
-        if (used == 0 && notes.isEmpty() && !FactoryPorts.active() && !BeltGhost.shown() && !ModulePlanner.active()) return;
+        if (used == 0 && notes.isEmpty() && !FactoryPorts.active() && !BeltGhost.shown()
+                && !ModulePlanner.active() && !SupplyDial.active()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         var g = event.getGuiGraphics();
@@ -161,6 +162,7 @@ public final class FactoryLabels {
         if (WorkshopDock.visible() && ModulePlanner.active()) ModuleCaption.draw(g, space);
         if (BeltGhost.shown()) BeltGhost.legend(g, space);
         if (WorkshopDock.visible()) FactoryPorts.draw(g, space);
+        if (SupplyDial.active()) SupplyDial.draw(g, space);
         int shown = 0, limit = Math.clamp(w/120, 2, 6);
         for (var note : notes) {
             int width = Math.min(Math.min(w-12, 180), font.width(note.label)+12);

@@ -207,6 +207,9 @@ public final class PickingEntity extends BlockEntity {
         if (busy || !linked(server)) return false;
         busy = true;
         try {
+            if (target != Items.AIR && !onTable() && !called && !player.hasInfiniteMaterials()
+                    && Manufacturing.missing(server, target) != null)
+                return false;
             if (target != Items.AIR && !onTable() && !order(server, player, false)) return false;
             if (!linked(server)) return false;
             edition++;
@@ -301,6 +304,7 @@ public final class PickingEntity extends BlockEntity {
                     && !bench.onTable() && worker.getRecipeBook().contains(recipe.id())) {
                 Item sample = BuiltInRegistries.ITEM.getOptional(recipe.id().identifier()).orElse(Items.AIR);
                 if (sample != Items.AIR && PickSheet.find(server, sample, 1) != null) {
+                    if (!canPrepare(worker, server, sample)) return PostPlaceAction.NOTHING;
                     return request(worker, server, sample, 1);
                 }
             }
@@ -317,7 +321,7 @@ public final class PickingEntity extends BlockEntity {
                     || bench.called || bench.onTable()) return false;
             var server = worker.level();
             int needed = order.needed(worker.getInventory());
-            if (needed <= 0) return false;
+            if (needed <= 0 || !canPrepare(worker, server, order.item())) return false;
             var sheet = PickSheet.find(server, order.item(), needed);
             if (sheet == null) return false;
             bench.busy = true;
@@ -345,6 +349,16 @@ public final class PickingEntity extends BlockEntity {
             }
         }
 
+        // Reject only explicit requests to fill this player's crafting grid.
+        // A redstone call on a running bench only moves goods, as before.
+        private static boolean canPrepare(ServerPlayer worker, ServerLevel server, Item product) {
+            if (worker.hasInfiniteMaterials()) return true;
+            var tech = Manufacturing.missing(server, product);
+            if (tech == null) return true;
+            worker.sendOverlayMessage(Manufacturing.requires(tech));
+            return false;
+        }
+
         private PostPlaceAction request(ServerPlayer worker, ServerLevel server, Item sample, int count) {
             bench.busy = true;
             try {
@@ -352,7 +366,7 @@ public final class PickingEntity extends BlockEntity {
                 bench.target = sample;
                 bench.requested = count;
                 if (!bench.order(server, worker, false)) {
-                    worker.sendOverlayMessage(bench.read(server));
+                    worker.sendOverlayMessage(bench.read(server, worker));
                     return PostPlaceAction.PLACE_GHOST_RECIPE;
                 }
                 if (worker.containerMenu == this && stillValid(worker) && receive(server)) bench.delivered(server);
@@ -376,9 +390,13 @@ public final class PickingEntity extends BlockEntity {
         }
     }
 
-    Component read(ServerLevel server) {
+    Component read(ServerLevel server, @Nullable Player worker) {
         if (phase == State.MISMATCH) return Component.translatable(KEY + "recipe");
         if (target == Items.AIR) return Component.translatable(KEY + "blank");
+        if (!onTable() && !called && worker != null && !worker.hasInfiniteMaterials()) {
+            var tech = Manufacturing.missing(server, target);
+            if (tech != null) return Manufacturing.requires(tech);
+        }
         var name = target.getDefaultInstance().getHoverName();
         return switch (phase) {
             case SHORT -> Component.translatable(KEY + "short", icons[Integer.numberOfTrailingZeros(missing)]
