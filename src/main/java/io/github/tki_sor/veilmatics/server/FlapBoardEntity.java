@@ -277,7 +277,7 @@ public final class FlapBoardEntity extends BlockEntity {
                 return new Reading(Feed.RESERVE, page, DemandWatch.percent(reserve), watch.comparator(), watch.shed());
             }
             if (watch.reserve()) return Reading.OFF;
-            boolean linked = core != null && PowerCableBlock.isConductor(core);
+            boolean linked = core != null && dial.connected(core);
             // A retained needle and a setting remain legible with the
             // cable disconnected; do not invent zero measured consumption.
             if (!linked && (page == 0 || page == 3)) return Reading.OFF;

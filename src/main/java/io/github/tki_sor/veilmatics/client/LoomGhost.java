@@ -6,6 +6,10 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.ConduitHost;
 import io.github.tki_sor.veilmatics.server.LoomContents;
+import io.github.tki_sor.veilmatics.server.LoomGeometry;
+import io.github.tki_sor.veilmatics.server.LoomGeometry.Form;
+import java.util.ArrayList;
+import net.minecraft.world.phys.Vec3;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -28,18 +32,65 @@ import net.neoforged.neoforge.client.event.RenderHudEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 final class LoomGhost {
     private static final int MINT = 0xff88e4d4, GOLD = 0xffefb275, WARN = 0xfff08660, SOFT = 0xffb9cec9;
-    private static final Direction[] FACES = Direction.values();
     private static final GizmoStyle SELECT = GizmoStyle.strokeAndFill(MINT,1.6f,0x2688e4d4);
     private static final GizmoStyle CLASH = GizmoStyle.strokeAndFill(WARN,1.4f,0x6fc95b36);
     private static final GizmoStyle NEED = GizmoStyle.strokeAndFill(GOLD,1.4f,0x5fdc9653);
     private static final GizmoStyle OK = GizmoStyle.strokeAndFill(0xe980e8d7,1.15f,0x5949ae9d);
     private static final GizmoStyle HOLD = GizmoStyle.strokeAndFill(0x737ab7bb,1f,0x10346e77);
     private static LoomSketch cached;
-    private static List<List<AABB>> hulls = List.of();
+    private record Ribbon(AABB box, GizmoStyle style, Direction.Axis axis) {}
+    private static List<Ribbon> routes = List.of();
+
+    private static Vec3 world(BlockPos pos, Vec3 local) {
+        return Vec3.atLowerCornerOf(pos).add(local.scale(1 / 16d));
+    }
+
+    private static AABB pipe(BlockPos pos, AABB local) {
+        return new AABB(local.minX/16,local.minY/16,local.minZ/16,
+                local.maxX/16,local.maxY/16,local.maxZ/16).move(pos);
+    }
+
+    /// Straight stock is rendered as one length between actual changes.
+    /// Outlining the voxel decomposition would draw a row of false clamps.
+    private static void add(List<Ribbon> path, BlockPos pos, LoomPart member,
+                            Form form, GizmoStyle style) {
+        var legs = form.legs();
+        double radius = member.kind().radius();
+        if (legs.size()==2 && legs.getFirst().socket().getOpposite()==legs.getLast().socket()) {
+            var a=legs.getFirst();
+            var b=legs.getLast();
+            var body=pipe(pos,a.tube(radius).minmax(b.tube(radius)));
+            if (!path.isEmpty()) {
+                var line = path.getLast();
+                var axis = a.axis();
+                if (line.style()==style && axis==line.axis()
+                        && line.box().inflate(.00001).intersects(body)) {
+                    var offset = body.getCenter().subtract(line.box().getCenter());
+                    double dist = offset.get(axis);
+                    if (Math.abs(offset.lengthSqr()-dist*dist) < .000001) {
+                        path.set(path.size()-1,new Ribbon(body.minmax(line.box()),style,axis));
+                        return;
+                    }
+                }
+            }
+            path.add(new Ribbon(body,style,a.axis()));
+        } else {
+            for (var leg:legs) path.add(new Ribbon(pipe(pos,leg.tube(radius)),style,null));
+        }
+    }
+
+    private static GizmoStyle style(WorkshopPlan.Cell cell) {
+        return switch (cell.status()) {
+            case BLOCKED -> CLASH;
+            case MISSING -> NEED;
+            case BUILT -> HOLD;
+            default -> OK;
+        };
+    }
 
     static void reset() {
         cached = null;
-        hulls = List.of();
+        routes = List.of();
     }
 
     static int color(LoomPart part) {
@@ -70,15 +121,21 @@ final class LoomGhost {
             if (focus == null) return false;
             var pos = focus.pos();
             var part = focus.part();
-            for (var box : Conduits.shape(mc.level,pos,part).toAabbs())
-                Gizmos.cuboid(box.inflate(.003).move(pos),SELECT).setAlwaysOnTop();
+            if (!(mc.level.getBlockEntity(pos) instanceof ConduitHost host)) return false;
+            var contents = host.conduits();
+            int index = contents.parts().indexOf(part);
+            if (index < 0) return false;
+            var form = contents.geometry().forms().get(index);
+            var picked = new ArrayList<Ribbon>(3);
+            add(picked,pos,part,form,SELECT);
+            for (var visual:picked)
+                Gizmos.cuboid(visual.box().inflate(.003),SELECT).setAlwaysOnTop();
             if (LoomDraft.probe(mc)) {
-                var center = LoomSketch.center(pos, part);
-                for (var side : FACES) {
-                    if ((part.sides() & LoomPart.bit(side)) == 0) continue;
-                    double reach = side.getAxisDirection() == Direction.AxisDirection.POSITIVE
-                            ? 1 - part.offset(side.getAxis()) / 16d : part.offset(side.getAxis()) / 16d;
-                    var port = center.relative(side, reach);
+                for (var leg : form.legs()) {
+                    if (!leg.last()) continue;
+                    var side=leg.socket();
+                    var center=world(pos,leg.from());
+                    var port=world(pos,leg.to());
                     if (!part.open(side)) Gizmos.point(port, WARN, 5).setAlwaysOnTop();
                     else if (part.sends(side) == part.accepts(side)) Gizmos.point(port,MINT,4).setAlwaysOnTop();
                     else if (part.sends(side)) Gizmos.arrow(center,port,GOLD,2).setAlwaysOnTop();
@@ -89,25 +146,24 @@ final class LoomGhost {
         }
         var frustum = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum;
         if (cached != sketch) {
-            var shapes = sketch.clear() ? Conduits.shapes(mc.level,sketch.path(),sketch.parts())
-                    : sketch.parts().stream().map(Conduits::shape).toList();
-            hulls = shapes.stream().map(s -> s.toAabbs()).toList();
+            var forms = sketch.clear() ? Conduits.forms(mc.level,sketch.path(),sketch.parts())
+                    : sketch.parts().stream().map(LoomGeometry::form).toList();
+            var drawn = new ArrayList<Ribbon>();
+            for (int i=0; i<sketch.path().size(); ++i)
+                add(drawn,sketch.path().get(i),sketch.parts().get(i),forms.get(i),style(sketch.cells().get(i)));
+            routes = drawn;
             cached = sketch;
         }
         boolean seen = false;
+        for (var visual:routes) if (frustum.isVisible(visual.box())) {
+            Gizmos.cuboid(visual.box(),visual.style()).setAlwaysOnTop();
+            seen = true;
+        }
+        if (!seen) return false;
         for (int i = 0; i < sketch.cells().size(); i++) {
             var cell = sketch.cells().get(i);
             var pos = cell.pos();
-            if (!frustum.isVisible(new AABB(pos))) continue;
-            seen = true;
-            var style = switch (cell.status()) {
-                case BLOCKED -> CLASH;
-                case MISSING -> NEED;
-                case BUILT -> HOLD;
-                default -> OK;
-            };
-            for (var box : hulls.get(i))
-                Gizmos.cuboid(box.move(pos),style).setAlwaysOnTop();
+            var style = style(cell);
             boolean tip = i == 0 || i + 1 == sketch.path().size();
             var p = sketch.parts().get(i);
             if (tip || style == CLASH) {
@@ -118,7 +174,7 @@ final class LoomGhost {
                 } else Gizmos.point(center,color(p),6).setAlwaysOnTop();
             }
         }
-        if (seen && sketch.snap() >= 0) {
+        if (sketch.snap() >= 0) {
             var p = sketch.path().getLast();
             for (int i = 0; i < 9; ++i) {
                 var point = LoomSketch.guide(sketch.kind(), sketch.along(), i, LoomSketch.axisMask(sketch.along()));
@@ -126,7 +182,7 @@ final class LoomGhost {
                 Gizmos.point(LoomSketch.center(p,point),color,i == sketch.snap() ? 7 : 3).setAlwaysOnTop();
             }
         }
-        return seen;
+        return true;
     }
 
     /// Pulse receipts are deliberately coalesced by the renderer. They tell us

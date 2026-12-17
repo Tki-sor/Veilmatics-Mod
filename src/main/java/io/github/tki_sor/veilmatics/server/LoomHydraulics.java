@@ -72,7 +72,9 @@ public final class LoomHydraulics {
                 if (ports.side(Role.PRODUCT) == socket) second = Role.BYPRODUCT;
                 else first = Role.BYPRODUCT;
             }
-        } else if (block instanceof BucketDockBlock) first = Role.WATER;
+        } else if (block instanceof CisternValveBlock)
+            first = machine.getValue(CisternValveBlock.OUTLET) ? Role.PRODUCT : Role.WATER;
+        else if (block instanceof BucketDockBlock) first = Role.WATER;
         else if (block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
                  && !(block instanceof RefluxStillBlock || block instanceof RiverPumpBlock
                      || block instanceof HeadRunnerBlock || block instanceof LavaLadleBlock)) {

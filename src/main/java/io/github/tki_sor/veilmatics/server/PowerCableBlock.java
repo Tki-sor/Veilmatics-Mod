@@ -183,11 +183,14 @@ public final class PowerCableBlock extends PipeBlock {
                 || SpanMastBlock.supplies(state);
     }
 
+    public static boolean storageHead(BlockState state) {
+        return state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof GravityWinchBlock;
+    }
+
     /// Two terminals may share the same face of a storage head, but must
     /// never make that block a passive bypass between its input and its load.
     public static boolean paired(Level level, BlockPos pos, BlockState state, Direction side) {
-        if (!(state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof GravityWinchBlock))
-            return false;
+        if (!storageHead(state)) return false;
         var ports = MachinePorts.resolve(level, pos, state);
         return ports.side(Role.POWER) == side && ports.side(Role.POWER_OUT) == side;
     }

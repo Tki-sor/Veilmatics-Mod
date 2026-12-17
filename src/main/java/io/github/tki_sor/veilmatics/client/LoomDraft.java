@@ -7,7 +7,6 @@ import io.github.tki_sor.veilmatics.server.LoomOrder;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
-import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -32,8 +31,8 @@ public final class LoomDraft {
     private LoomDraft() {}
 
     private static boolean precise;
-    private static int lock = -1, axis = -1, cycle;
-    private static @Nullable BlockPos cycling;
+    private static int lock = -1, axis = -1;
+    private static @Nullable Focus selectedPart;
     private static @Nullable LoomSketch draft;
     private static @Nullable LoomSketch shown;
     private static @Nullable Focus focus;
@@ -55,7 +54,7 @@ public final class LoomDraft {
             if (reply.success()) {
                 if (batch) WorkshopPlan.completed(paid);
                 draft = shown = null;
-                cycle = 0;
+                selectedPart = null;
             } else if (mc.player != null) mc.player.sendOverlayMessage(word("changed"));
             batch = false;
         });
@@ -65,8 +64,8 @@ public final class LoomDraft {
         cancel();
         precise = used = false;
         axis = lock = -1;
-        pending = cycle = 0;
-        cycling = null;
+        pending = 0;
+        selectedPart = null;
         focus = null;
         LoomGhost.reset();
     }
@@ -118,22 +117,23 @@ public final class LoomDraft {
         if (!ChunkView.loaded(mc.level, p)) return null;
         var rack = Conduits.at(mc.level, p);
         if (rack.isEmpty()) return null;
-        if (!p.equals(cycling)) {
-            cycle = 0;
-            cycling = p.immutable();
-        }
+        // Keep a cycled part by identity, not by ray depth. A tiny change of
+        // perspective must not switch which parallel line a click will remove.
+        if (selectedPart != null && (!p.equals(selectedPart.pos()) || !rack.equals(selectedPart.rack())))
+            selectedPart = null;
         var eye = mc.gameRenderer.mainCamera().position();
         var end = eye.add(ray(mc).scale(eye.distanceTo(Vec3.atCenterOf(p)) + 2));
-        int id = Conduits.select(mc.level, p, eye, end, cycle);
+        int front = Conduits.select(mc.level, p, eye, end, 0);
+        if (front < 0 && !probe(mc)) return null;
         // Bare hands target the lid or belt deck they actually hit. A probe
         // is the explicit way to reach a buried line through that cover.
-        if (id > 0 && mc.player.getMainHandItem().isEmpty() && !probe(mc)) {
-            int front = cycle == 0 ? id : Conduits.select(mc.level, p, eye, end, 0);
+        if (mc.player.getMainHandItem().isEmpty() && !probe(mc)) {
             var part = Conduits.find(mc.level,p,front);
             var ray = part == null ? null : Conduits.shape(mc.level,p,part).clip(eye,end,p);
             if (ray == null || eye.distanceToSqr(hit.getLocation()) + .0001 < eye.distanceToSqr(ray.getLocation())) return null;
         }
-        for (var part : rack) if (part.id() == id) return new Focus(p, part, rack);
+        if (selectedPart != null) return selectedPart;
+        for (var part : rack) if (part.id() == front) return new Focus(p.immutable(), part, rack);
         return null;
     }
 
@@ -172,6 +172,18 @@ public final class LoomDraft {
         if (precise && lock < 0 && draft != null && draft.snap() >= 0) lock = draft.snap();
     }
 
+    static int peg() {
+        return locked() ? lock : draft != null ? draft.snap() : -1;
+    }
+
+    static void choose(int slot) {
+        if (slot < 0 || slot > 8 || submitted()) return;
+        precise = lock != slot;
+        lock = precise ? slot : -1;
+        if (!precise) axis = -1;
+        draft = shown = null;
+    }
+
     static void shift(int delta) {
         if (submitted()) return;
         int base = lock >= 0 ? lock : draft != null && draft.snap() >= 0 ? draft.snap() : 4;
@@ -207,9 +219,21 @@ public final class LoomDraft {
         if (swap || guide) {
             var selected = pick(mc);
             if (selected != null) {
-                cycle = (cycle + 1) % selected.rack().size();
-                focus = pick(mc);
+                var rack = selected.rack();
+                int next = (rack.indexOf(selected.part()) + 1) % rack.size();
+                focus = selectedPart = new Focus(selected.pos(), rack.get(next), rack);
                 return true;
+            }
+            // A service cover may hide every bore at this angle. The probe
+            // can deliberately enter that rack without guessing at a target.
+            if (probe(mc) && (!CameraController.active() || CameraController.worldPointer())
+                    && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                    && ChunkView.loaded(mc.level, hit.getBlockPos())) {
+                var rack = Conduits.at(mc.level, hit.getBlockPos());
+                if (!rack.isEmpty()) {
+                    focus = selectedPart = new Focus(hit.getBlockPos().immutable(), rack.getFirst(), rack);
+                    return true;
+                }
             }
         }
         return false;
@@ -244,7 +268,7 @@ public final class LoomDraft {
 
     static boolean bundle(Minecraft mc, BlockPos pos) {
         return ChunkView.loaded(mc.level, pos) && (!Conduits.preview(mc.level, pos).isEmpty()
-                || mc.level.getBlockState(pos).getBlock() instanceof TransportBlock.Belt
+                || Conduits.canHost(mc.level.getBlockState(pos))
                 || (precise || mc.player.isShiftKeyDown()) && mc.level.getBlockState(pos).getBlock() instanceof ServiceDeckBlock);
     }
 
@@ -270,6 +294,7 @@ public final class LoomDraft {
             batch = false;
         }
         focus = pick(mc);
+        if (focus == null) selectedPart = null;
         if (!enabled(mc) || !held(mc.player.getMainHandItem())) {
             draft = shown = null;
             return;

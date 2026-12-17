@@ -239,6 +239,8 @@ public final class WorkshopHud {
             } else if (building && !WorkshopPlan.confirmed()) {
                 if (CanopyDraft.active()) {
                     value(g,layout,2,Component.empty(),CanopyDraft.wide() ? "5×5" : "3×3",TEXT);
+                } else if (WorkshopPlan.loom()) {
+                    if (Tool.PEG.enabled()) pegPicker(g,layout,hover);
                 } else if (!WorkshopPlan.fixedSpacing())
                     value(g,layout,2,label("pitch"),Integer.toString(WorkshopPlan.spacing()),TEXT);
             }
@@ -256,6 +258,30 @@ public final class WorkshopHud {
 
     static void divider(GuiGraphicsExtractor g, Layout l, int y) {
         g.fill(5,y,3+l.rail(),y+1,0xBD739095);
+    }
+
+    /// Compact, fixed version of the cross-section shown at the cursor.
+    /// Snapping is optional. An unlit board leaves the full run on automatic.
+    private static void pegPicker(GuiGraphicsExtractor g, Layout layout, Button hover) {
+        var sketch = LoomDraft.sketch();
+        int peg = LoomDraft.peg();
+        for (int i = 0; i < 9; i++) {
+            Button b = layout.peg(i);
+            register(b);
+            boolean picked = i == peg;
+            boolean hot = b.equals(hover);
+            boolean surveyed = sketch != null && sketch.snap() >= 0;
+            int ink = !surveyed ? DIM : (sketch.choices() & 1 << i) != 0 ? MINT : 0xffe49162;
+            int x = b.x(), y = b.y(), w = b.w(), h = b.h();
+            int core = picked || hot ? 4 : 2;
+            int u = x + (w - core)/2, v = y + (h - core)/2;
+            g.fill(x,y,x+w,y+h,PANEL);
+            if (hot || picked) {
+                g.fill(x,y,x+w,y+h,hot ? TEXT : LoomDraft.locked() ? AMBER : MINT);
+                g.fill(x+1,y+1,x+w-1,y+h-1,0xff1b3440);
+            }
+            g.fill(u,v,u+core,v+core,surveyed || !picked ? ink : AMBER);
+        }
     }
 
     /// A live, non-clickable readout between its two adjustments. In a
@@ -822,6 +848,9 @@ public final class WorkshopHud {
             detail = hud("pipe_crossed", WorkshopPlan.pipeCrossings());
         else if (warnings.getSiblings().isEmpty() && EqualizerGuide.hint() != null) detail = EqualizerGuide.hint();
         else if (warnings.getSiblings().isEmpty() && shaftTurn()) detail = hud("shaft_turn").copy().withColor(AMBER & 0xffffff);
+        if (WorkshopPlan.loom() && LoomDraft.sketch() != null && !LoomDraft.submitted()
+                && detail == warnings && warnings.getSiblings().isEmpty() && CameraController.worldPointer())
+            return null; // The cursor already quotes new stock versus retained pieces.
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;
         int y = layout.height()-Math.max(61,layout.statusHeight()+2)-h;
@@ -912,6 +941,9 @@ public final class WorkshopHud {
         } else if (t == Tool.PIN) {
             help = mc.options.keyUse.isUnbound() ? label("tip.pin_click")
                     : label(WorkshopPlan.belt() ? "tip.pin_belt" : "tip.pin",mc.options.keyUse.getTranslatedKeyMessage());
+        } else if (WorkshopPlan.loom() && (t == Tool.LESS || t == Tool.MORE || t == Tool.PEG)) {
+            help = LoomDraft.word(t == Tool.PEG && LoomDraft.locked() && LoomDraft.peg() == b.slot()
+                    ? "unpin_hint" : "pin_hint");
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {
             help = label("fixed");
         }

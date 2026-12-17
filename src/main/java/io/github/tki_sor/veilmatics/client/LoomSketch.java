@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.LoomGeometry;
 import io.github.tki_sor.veilmatics.server.LoomOrder;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
@@ -56,7 +57,7 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
     }
 
     static Vec3 center(BlockPos p, LoomPart part) {
-        return Vec3.atLowerCornerOf(p).add(part.x() / 16d, part.y() / 16d, part.z() / 16d);
+        return Vec3.atLowerCornerOf(p).add(LoomGeometry.centre(part).scale(1/16d));
     }
 
     /// Closest point in the projected cross-section, not the screen corner.

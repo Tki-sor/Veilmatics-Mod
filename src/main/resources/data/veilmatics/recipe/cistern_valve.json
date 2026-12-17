@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "F": "veilmatics:fluid_pipe",
+    "Q": "veilmatics:silica_plate"
+  },
+  "pattern": [
+    " C ",
+    "FQF",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:cistern_valve",
+    "count": 2
+  }
+}

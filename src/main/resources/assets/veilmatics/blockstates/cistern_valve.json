@@ -1,0 +1,22 @@
+{
+  "multipart": [
+    {"when":{"facing":"north","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve"}},
+    {"when":{"facing":"east","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve","y":90}},
+    {"when":{"facing":"south","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve","y":180}},
+    {"when":{"facing":"west","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve","y":270}},
+    {"when":{"facing":"up","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve","x":270}},
+    {"when":{"facing":"down","powered":"false","outlet":"false"},"apply":{"model":"veilmatics:block/cistern_valve","x":90}},
+    {"when":{"facing":"north","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out"}},
+    {"when":{"facing":"east","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out","y":90}},
+    {"when":{"facing":"south","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out","y":180}},
+    {"when":{"facing":"west","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out","y":270}},
+    {"when":{"facing":"up","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out","x":270}},
+    {"when":{"facing":"down","powered":"false","outlet":"true"},"apply":{"model":"veilmatics:block/cistern_valve_out","x":90}},
+    {"when":{"facing":"north","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed"}},
+    {"when":{"facing":"east","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed","y":90}},
+    {"when":{"facing":"south","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed","y":180}},
+    {"when":{"facing":"west","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed","y":270}},
+    {"when":{"facing":"up","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed","x":270}},
+    {"when":{"facing":"down","powered":"true"},"apply":{"model":"veilmatics:block/cistern_valve_closed","x":90}}
+  ]
+}

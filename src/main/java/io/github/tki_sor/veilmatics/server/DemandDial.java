@@ -38,6 +38,67 @@ public final class DemandDial extends BlockEntity {
 
     public DemandWatch watch() { return watch; }
 
+    /// Stable local identity: inserting a second, closer wire must not steal
+    /// the pickup. If a wire is removed, wait for an explicit new choice.
+    private int contact;
+    public int contact() { return contact; }
+
+    public @org.jspecify.annotations.Nullable LoomPart pickup() {
+        if (level == null || contact <= 0) return null;
+        var part = Conduits.find(level, worldPosition.below(), contact);
+        return part != null && part.kind() == LoomPart.Kind.CABLE ? part : null;
+    }
+
+    boolean connected(BlockState support) {
+        return PowerCableBlock.isConductor(support) || Conduits.is(support) && pickup() != null;
+    }
+
+    private static int rank(LoomPart p) {
+        return (13 - p.y()) * 256 + p.z() * 16 + p.x();
+    }
+
+    private int next(ServerLevel server) {
+        var parts = Conduits.at(server, worldPosition.below());
+        var pinned = contact == 0 ? null : Conduits.find(parts, contact);
+        int after = pinned != null && pinned.kind() == LoomPart.Kind.CABLE ? rank(pinned) : -1;
+        int choice = 0, best = Integer.MAX_VALUE;
+        for (int i = 0; i < parts.size(); i++) {
+            var p = parts.get(i);
+            if (p.kind() != LoomPart.Kind.CABLE) continue;
+            int key = rank(p);
+            if (key <= after) key += 4096;
+            if (key < best) {
+                best = key;
+                choice = p.id();
+            }
+        }
+        return choice;
+    }
+
+    void nextCable(ServerLevel server) {
+        int id = next(server);
+        if (id == 0 || id == contact) return;
+        contact = id;
+        spool = null;
+        watch.restore(watch.notch(), 0, false);
+        var state = getBlockState();
+        if (state.getValue(DemandWatchBlock.TRIPPED)) {
+            state = state.setValue(DemandWatchBlock.TRIPPED, false);
+            server.setBlock(worldPosition, state, Block.UPDATE_ALL);
+            if (isRemoved()) return;
+            DemandWatchBlock.notifyLine(server, worldPosition, state);
+        }
+        if (isRemoved()) return;
+        ComparatorOutput.update(server, worldPosition, state.getBlock());
+        if (!isRemoved()) publish(server, true);
+    }
+
+    /// Blueprints retain only the physical clamp, never a paid sample or an alarm.
+    void orient(int id) {
+        contact = Math.max(0, id);
+        setChanged();
+    }
+
     public float needle(long tick, float partial) {
         if (movement == Long.MIN_VALUE || movement > tick || tick - movement >= 5) return watch.reading();
         float t = Math.clamp((tick - movement + partial) / 5, 0, 1);
@@ -85,9 +146,15 @@ public final class DemandDial extends BlockEntity {
         var below = worldPosition.below();
         var core = PowerCableBlock.loaded(level, below);
         long old = watch.face();
+        int former = contact;
         int analog = watch.comparator();
         int held = watch.peak();
         boolean reserve = watch.reserve();
+        if (contact > 0 && core != null && (storage(core) || PowerCableBlock.isConductor(core))) {
+            contact = 0;
+            spool = null;
+            watch.restore(watch.notch(), 0, false);
+        }
         if (storage(core)) {
             int heldJ, goalJ;
             if (core.getBlock() instanceof PowerAccumulatorBlock) {
@@ -109,7 +176,14 @@ public final class DemandDial extends BlockEntity {
             }
             watch.sampleReserve(heldJ, goalJ);
         } else {
-            int watts = core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1;
+            if (contact == 0 && core != null && Conduits.is(core)) {
+                contact = next(level);
+                if (contact > 0) {
+                    spool = null;
+                    watch.restore(watch.notch(), 0, false);
+                }
+            }
+            int watts = core != null && connected(core) ? PowerCircuit.laneW(level, below, contact) : -1;
             if (reserve) watch.restore(watch.notch(), 0, false);
             if (spool == null && watts >= 0) spool = new DemandTape.Spool();
             if (spool != null) spool.take(level.getGameTime(), watch, watts);
@@ -117,7 +191,7 @@ public final class DemandDial extends BlockEntity {
         }
         var state = getBlockState();
         boolean edge = state.getValue(DemandWatchBlock.TRIPPED) != watch.shed();
-        if (old == watch.face() && !edge) return;
+        if (old == watch.face() && !edge && former == contact) return;
         if (edge) {
             state = state.setValue(DemandWatchBlock.TRIPPED, watch.shed());
             level.setBlock(worldPosition, state, Block.UPDATE_ALL);
@@ -126,7 +200,7 @@ public final class DemandDial extends BlockEntity {
             level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .26F, watch.shed() ? .62F : 1.05F);
         } else level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         if (isRemoved()) return;
-        if (reserve != watch.reserve() || held != watch.peak()) setChanged();
+        if (reserve != watch.reserve() || held != watch.peak() || former != contact) setChanged();
         if (analog != watch.comparator()) ComparatorOutput.update(level, worldPosition, state.getBlock());
     }
 
@@ -152,7 +226,7 @@ public final class DemandDial extends BlockEntity {
     @org.jspecify.annotations.Nullable DemandTape print(ServerLevel level) {
         var core = PowerCableBlock.loaded(level, worldPosition.below());
         if (core == null || spool == null || !spool.available(level.getGameTime())) return null;
-        if (!watch.reserve()) return PowerCableBlock.isConductor(core) ? spool.cut() : null;
+        if (!watch.reserve()) return connected(core) ? spool.cut() : null;
         if (!storage(core) || watch.incomplete() || cabinet != (core.getBlock() instanceof CapacitorBankBlock))
             return null;
         var tape = spool.cut();
@@ -173,6 +247,7 @@ public final class DemandDial extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (contact > 0) output.putInt("contact", contact);
         output.putInt("peak", watch.peak());
         output.putInt("setting", watch.notch());
         if (watch.reserve()) output.putBoolean("reserve", true);
@@ -180,12 +255,14 @@ public final class DemandDial extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        int oldContact = contact;
+        contact = Math.max(0, input.getIntOr("contact", 0));
         long panel = input.getLongOr("panel", -1);
         if (panel >= 0) {
             int old = watch.reading();
             boolean frozen = watch.incomplete(), reserve = watch.reserve();
             watch.receive(panel);
-            if (frozen || watch.incomplete() || reserve != watch.reserve()) movement = Long.MIN_VALUE;
+            if (oldContact != contact || frozen || watch.incomplete() || reserve != watch.reserve()) movement = Long.MIN_VALUE;
             else if (old != watch.reading()) {
                 previous = old;
                 movement = level == null ? Long.MIN_VALUE : level.getGameTime();
@@ -203,6 +280,7 @@ public final class DemandDial extends BlockEntity {
 
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
+        if (contact > 0) tag.putInt("contact", contact);
         tag.putLong("panel", watch.face());
         return tag;
     }

@@ -241,6 +241,10 @@ final class LoomEditor extends Screen {
         }
     }
 
+    /// The rack is a work overlay, not a pause menu. Leave the exposed
+    /// section in focus so a player can follow its neighbors while editing.
+    @Override public void extractBackground(GuiGraphicsExtractor g) {}
+
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
         int x = (width-W)/2, y = (height-H)/2, over = hit(g.mouseX(),g.mouseY());
         g.fill(0,0,width,height,0x58061117);

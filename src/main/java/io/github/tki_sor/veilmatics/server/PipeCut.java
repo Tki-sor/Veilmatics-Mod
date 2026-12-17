@@ -112,8 +112,11 @@ final class PipeCut {
 
     /// The water port wins when someone deliberately stacks both ports on
     /// the same face, just as in FluidLine.offer. An empty tank has a medium.
-    private static int terminal(BlockState state, MachinePorts ports, Direction face) {
-        if (!FluidPipeBlock.terminal(state, face, ports)) return CLOSED;
+    private static int terminal(BlockState state, @Nullable MachinePorts ports, Direction face) {
+        // A wall flange has a physical face but no configurable PortStencil.
+        if (state.getBlock() instanceof CisternValveBlock)
+            return state.getValue(CisternValveBlock.FACING) == face ? WATER : CLOSED;
+        if (ports == null || !FluidPipeBlock.terminal(state, face, ports)) return CLOSED;
         if (state.getBlock() instanceof LavaLadleBlock) return LAVA;
         if (state.getBlock() instanceof ProcessBuffer.Host tank && tank.hasCore()
                 && ports.side(tank.tankPort()) != face) return LAVA;
@@ -137,7 +140,7 @@ final class PipeCut {
         }
         if (!FluidPipeBlock.hasTerminal(state)) return CLOSED;
         var ports = site.plannedPorts(at);
-        return ports == null ? CLOSED : terminal(state, ports, back);
+        return terminal(state, ports, back);
     }
 
     private record Leg(BlockPos pos, int lane) {}
@@ -305,7 +308,7 @@ final class PipeCut {
     }
 
     static int terminalConflict(Site s) {
-        if (!FluidPipeBlock.hasTerminal(s.state()) || s.ports() == null) return 0;
+        if (!FluidPipeBlock.hasTerminal(s.state())) return 0;
         int bad = 0;
         for (var side : FluidPipeBlock.SIDES) {
             int expected = terminal(s.state(), s.ports(), side);

@@ -337,7 +337,7 @@ public final class ProcessBuffer extends EnergyBuffer {
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
-                ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get());
+                ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get(), ContentRegistry.CISTERN_VALVE.get());
     }
 
     /// Existing saves may have an old machine block without data. Never allocate storage for a probe.

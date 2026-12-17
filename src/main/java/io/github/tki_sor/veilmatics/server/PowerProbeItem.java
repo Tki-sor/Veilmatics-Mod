@@ -168,6 +168,11 @@ public final class PowerProbeItem extends Item {
                     default -> "status.veilmatics.press.unloaded";
                 };
                 player.sendOverlayMessage(Component.translatable(key));
+            } else if (secondary && local instanceof DemandWatchBlock dial && player instanceof ServerPlayer operator
+                    && MachinePorts.permitted(operator, server, pos) && level.isAreaLoaded(pos, 2)
+                    && TransportBlockEntity.present(server, pos) instanceof DemandDial instrument) {
+                instrument.nextCable(server);
+                player.sendOverlayMessage(dial.readStatus(server, pos, target));
             } else if (secondary && local instanceof WorkLampBlock lamp && player.mayBuild()) {
                 player.sendOverlayMessage(lamp.reverse(server, pos, target));
             } else if (secondary && local instanceof TransportBlock) {

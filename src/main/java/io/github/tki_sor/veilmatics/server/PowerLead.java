@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /// Starting at one confirmed machine socket, walk the visible, unambiguous part of
 /// the feeder. This is continuity, *not* a power measurement. Never inspect a fuel
@@ -30,6 +31,27 @@ public final class PowerLead {
 
     public boolean lowerLane(int index) {
         return lower[java.util.Objects.checkIndex(index, count)];
+    }
+
+    /// The two clips on a storage face are not interchangeable. A client
+    /// cannot infer the player's sockets from the front of a cabinet.
+    /// Use the same public seats as the model, never its private settings.
+    private static int contact(Level level, BlockPos at, Direction side, BlockState machine, boolean inlet) {
+        var lines = Conduits.get(level, at);
+        if (lines == null) return -1;
+        var parts = lines.parts();
+        if (!PowerCableBlock.storageHead(machine))
+            return LoomLinks.entry(parts, LoomPart.Kind.CABLE, side);
+        if (level.isClientSide()) {
+            for (int i = 0; i < parts.size(); i++) {
+                var line = parts.get(i);
+                if (line.kind() == LoomPart.Kind.CABLE && lines.socket(i, side) == (inlet ? 1 : 2))
+                    return line.id();
+            }
+            return -1;
+        }
+        boolean paired = PowerCableBlock.paired(level, at.relative(side), machine, side.getOpposite());
+        return LoomLinks.terminal(parts, side, paired, inlet);
     }
 
     /// Stations with no assigned socket accept all six faces. A second lead
@@ -71,8 +93,9 @@ public final class PowerLead {
             if (state == null) return End.UNKNOWN;
             LoomPart cable = null;
             if (Conduits.is(state)) {
-                int id = expected > 0 ? expected : LoomLinks.terminal(Conduits.at(level, at), heading.getOpposite(),
-                        count == 1 && PowerCableBlock.paired(level, load, terminal, heading), true);
+                int id = expected > 0 ? expected : count == 1
+                        ? contact(level, at, heading.getOpposite(), terminal, true)
+                        : LoomLinks.entry(Conduits.at(level, at), LoomPart.Kind.CABLE, heading.getOpposite());
                 if (id < 1) return count == 1 ? End.SOCKET : End.CABLE;
                 cable = Conduits.find(level, at, id);
                 if (cable == null) return End.UNKNOWN;
@@ -136,8 +159,7 @@ public final class PowerLead {
                     if (candidate == null || !LoomLinks.sends(candidate, side.getOpposite())) continue;
                 } else {
                     if (!PowerCableBlock.isSource(neighbour) && !PowerCableBlock.isConductor(neighbour)) continue;
-                    if (cable != null && LoomLinks.terminal(Conduits.at(level, at), side,
-                            PowerCableBlock.paired(level, cursor, neighbour, side.getOpposite()), false) != cable.id()) continue;
+                    if (cable != null && contact(level, at, side, neighbour, false) != cable.id()) continue;
                 }
                 if (next != null) return End.FORK;
                 expected = id;

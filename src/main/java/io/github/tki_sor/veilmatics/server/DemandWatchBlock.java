@@ -122,7 +122,7 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (traced != null) {
             var support = PowerCableBlock.loaded(server, pos.below());
             if (support == null || (traced.reserve() ? !DemandDial.storage(support)
-                    : !PowerCableBlock.isConductor(support))) {
+                    : !dial.connected(support))) {
                 viewer.sendOverlayMessage(Component.translatable(KEY + (traced.reserve() ? "storage_only" : "cable_only")));
                 return InteractionResult.SUCCESS;
             }
@@ -167,9 +167,20 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (watch.reserve()) return Component.translatable(KEY + "checking");
         var trip = EngineeringUnits.power(watch.threshold());
         var peak = EngineeringUnits.power(watch.peak());
-        if (below == null || !PowerCableBlock.isConductor(below))
+        if (below != null && Conduits.is(below) && dial.contact() > 0 && dial.pickup() == null)
+            return Component.translatable(KEY + "missing");
+        if (below == null || !dial.connected(below))
             return Component.translatable(KEY + "off", peak, trip);
         var load = Component.literal(EngineeringUnits.power(watch.watts()));
+        var wire = dial.pickup();
+        if (wire != null) {
+            var band = Component.translatable(KEY + (wire.y() < 8 ? "bottom" : wire.y() > 8 ? "top" : "middle"));
+            var local = Component.empty();
+            if (wire.z() != 8) local.append(Component.translatable("factory.veilmatics.side." + (wire.z() < 8 ? "north" : "south")));
+            if (wire.x() != 8) local.append(Component.translatable("factory.veilmatics.side." + (wire.x() < 8 ? "west" : "east")));
+            if (wire.x() != 8 || wire.z() != 8) band.append(" ").append(local);
+            load = band.append("  ").append(load);
+        }
         if (below.getBlock() instanceof WireBridgeBlock)
             load = Component.translatable("status.veilmatics.wire_bridge." + WireBridgeBlock.rail(below, false).getSerializedName())
                     .append(" ").append(load);

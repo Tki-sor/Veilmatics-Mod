@@ -48,34 +48,32 @@ public final class LoomLinks {
     /// Face points *from the wires toward the machine*. A shared storage
     /// face has two independent terminals, not a tee. An explicit check
     /// direction beats height; otherwise low is charge and high is output.
-    /// On a horizontal plane north and west stand in for the lower contact.
+    /// Stable local ids break ties: rotating a ceiling duct or reflecting
+    /// two side-by-side lanes must never swap the source with the sink.
     public static int terminal(List<LoomPart> parts, Direction face, boolean twin, boolean intoMachine) {
         int first = entry(parts, Kind.CABLE, face);
         if (!twin || first < 1) return first;
         int second = entry(parts, Kind.CABLE, face, first);
-        int a = preference(parts, first, face);
-        if (second < 1) return (a > 0) == intoMachine && a != 0 ? first : -1;
-        int b = preference(parts, second, face);
-        if (a == 0 || b == 0 || a == b && Math.abs(a) == 2) {
-            if (a != 0 && (a > 0) == intoMachine) return first;
-            return b != 0 && (b > 0) == intoMachine ? second : -1;
+        var a = Conduits.find(parts, first);
+        var b = Conduits.find(parts, second);
+        if (a == null) return -1;
+        int left = preference(a, face);
+        int right = b == null ? 0 : preference(b, face);
+        if (left == 0 || right == 0 || left == right && Math.abs(left) == 2) {
+            if (left != 0 && (left > 0) == intoMachine) return first;
+            return right != 0 && (right > 0) == intoMachine ? second : -1;
         }
-        boolean firstIn = Math.abs(b) > Math.abs(a) ? b < 0 : a > 0;
+        boolean firstIn;
+        if (Math.abs(left) == 2 || Math.abs(right) == 2) firstIn = left == 2 || right == -2;
+        else if (b != null && face.getAxis() != Direction.Axis.Y && a.y() != b.y()) firstIn = a.y() < b.y();
+        else firstIn = first < second;
         return firstIn == intoMachine ? first : second;
     }
 
-    private static int preference(List<LoomPart> parts, int id, Direction face) {
-        for (int i = 0; i < parts.size(); ++i) {
-            var p = parts.get(i);
-            if (p.id() != id) continue;
-            if (!p.sends(face)) return p.accepts(face) ? -2 : 0;
-            if (!p.accepts(face)) return 2;
-            var plane = face.getAxis();
-            int high = plane == Direction.Axis.Y ? p.z() : p.y();
-            if (high == 8) high = plane == Direction.Axis.X ? p.z() : p.x();
-            return high > 8 ? -1 : 1;
-        }
-        return 0;
+    private static int preference(LoomPart p, Direction face) {
+        if (!p.sends(face)) return p.accepts(face) ? -2 : 0;
+        if (!p.accepts(face)) return 2;
+        return face.getAxis() == Direction.Axis.Y || p.y() <= 8 ? 1 : -1;
     }
 
     /// One traditional socket cannot bridge two same-kind lanes. Prefer
@@ -107,6 +105,12 @@ public final class LoomLinks {
     public static int mate(List<LoomPart> here, List<LoomPart> there, LoomPart part, Direction side) {
         if (!part.open(side)) return -1;
         var back = side.getOpposite();
+        if (there instanceof Conduits.Legacy) {
+            var slot = there.getFirst();
+            return slot.kind() == part.kind() && (slot.blocked() & LoomPart.bit(back)) == 0
+                    && entry(here,part.kind(),side) == part.id() ? slot.id() : -1;
+        }
+        if (here instanceof Conduits.Legacy) return entry(there,part.kind(),back);
         int direct = aligned(there, part, back);
         if (direct != -1) return direct;
         int other = -1;

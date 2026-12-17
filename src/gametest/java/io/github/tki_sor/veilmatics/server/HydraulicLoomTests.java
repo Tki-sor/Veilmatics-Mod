@@ -1,0 +1,289 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static net.minecraft.core.Direction.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
+import io.github.tki_sor.veilmatics.simulation.RelayGear;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class HydraulicLoomTests {
+    private static final BlockPos A = new BlockPos(2, 2, 4), B = A.east(5);
+    private static final int E = LoomPart.bit(EAST), W = LoomPart.bit(WEST);
+    private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
+            POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
+            BANK = id("loom_bank_mouths");
+
+    private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
+
+    @SubscribeEvent
+    public static void functions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(DUAL, HydraulicLoomTests::dual);
+            r.register(PUMP, HydraulicLoomTests::pump);
+            r.register(POWER, HydraulicLoomTests::electrolysis);
+            r.register(STEAM, HydraulicLoomTests::steam);
+            r.register(LID, HydraulicLoomTests::grate);
+            r.register(BANK, HydraulicLoomTests::bank);
+        });
+    }
+
+    @SubscribeEvent
+    public static void tests(RegisterGameTestsEvent event) {
+        var group = event.registerEnvironment(DUAL);
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK))
+            event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
+                    new TestData<>(group, id("workshop_test"), 220, 0, true)));
+    }
+
+    private static LoomPart lane(int id, Kind kind, int y) {
+        return new LoomPart(id, kind, 8, y, 8, E | W, 0, 63, 63, true);
+    }
+
+    private static LoomPart valve(int id, boolean forward) {
+        return new LoomPart(id, Kind.STEAM, 8, 3, 8, E | W, 0, forward ? W : E, forward ? E : W, true);
+    }
+
+    private static void fit(GameTestHelper t, BlockPos pos, LoomPart... parts) {
+        t.assertTrue(Conduits.set(t.getLevel(), t.absolutePos(pos), List.of(parts), false), "layout at " + pos);
+    }
+
+    private static int fill(PipeTap tap, boolean lava, int amount, boolean pay) {
+        try (var tx = Transaction.openRoot()) {
+            int pushed = tap.insert(0, FluidResource.of(lava ? Fluids.LAVA : Fluids.WATER), amount, tx);
+            if (pay) tx.commit();
+            return pushed;
+        }
+    }
+
+    private static void dual(GameTestHelper t) {
+        var level = t.getLevel();
+        var machine = t.absolutePos(B);
+        t.setBlock(B, ROCK_CONDENSER.get());
+        var state = level.getBlockState(machine);
+        t.assertTrue(MachinePorts.resolve(level, machine, state).with(WATER, WEST).with(MEDIUM, WEST)
+                .write(level, machine, state), "water and hot core on one face");
+        for (int i = 1; i <= 4; i++)
+            fit(t, A.east(i), lane(100 + i, Kind.WATER, 3), lane(20 + i, Kind.CABLE, 13), lane(30 + i, Kind.WATER, 8));
+        var edge = t.absolutePos(A.east());
+        var cold = new PipeTap(level, edge, null, 31);
+        var hot = new PipeTap(level, edge, null, 101);
+        var c = Conduits.get(level, edge);
+        t.assertTrue(fill(cold, true, 250, true) == 0 && fill(hot, false, 250, true) == 0, "reject wrong medium");
+        t.assertTrue(fill(hot, true, 420, false) == 420 && fill(cold, false, 240, false) == 240, "quote");
+        t.assertTrue(ProcessBuffer.water(level, machine) == 0 && ProcessBuffer.lava(level, machine) == 0
+                && c.receipt(0).value() == 0 && c.receipt(2).value() == 0, "quotes never move liquid");
+        t.assertTrue(fill(cold, false, 125, true) == 125 && fill(hot, true, 500, true) == 500, "two chambers");
+        t.assertTrue(c.receipt(0).value() == -500 && c.receipt(2).value() == 125 && c.receipt(1).value() == 0,
+                "each local id has its own signed receipt");
+        var tip = machine.west();
+        var scan = new ModuleRule.Source(level, tip, level.getBlockState(tip), null, tip::equals);
+        var marks = LoomDrawing.read(new ConduitModules().read(scan));
+        t.assertTrue(marks.edge(0, EAST) != 0 && marks.edge(2, EAST) != 0
+                && marks.edge(0, EAST) != marks.edge(2, EAST), "distinct external sockets in the copied tip");
+        fit(t, A.east(2), lane(32, Kind.WATER, 8), lane(22, Kind.CABLE, 13));
+        t.assertTrue(fill(cold, false, 125, true) == 125 && fill(hot, true, 500, true) == 0,
+                "cut lane cannot steal a mate");
+        t.assertTrue(ProcessBuffer.water(level, machine) == 250 && ProcessBuffer.lava(level, machine) == 500,
+                "no spill or crossfeed");
+        t.succeed();
+    }
+
+    private static void bank(GameTestHelper t) {
+        var level = t.getLevel();
+        var section = A.east(2);
+        var root = section.south(2);
+        var out = section.east();
+        var in = section.west();
+        var tank = t.absolutePos(root);
+        var outlet = t.absolutePos(out);
+        var inlet = t.absolutePos(in);
+        var port = CISTERN_VALVE.get().defaultBlockState();
+        t.setBlock(root, SURGE_TANK.get());
+        t.setBlock(root.north(), CISTERN.get());
+        t.setBlock(section, CISTERN.get());
+        t.setBlock(in, port.setValue(CisternValveBlock.FACING, WEST));
+        t.setBlock(out, port.setValue(CisternValveBlock.FACING, EAST).setValue(CisternValveBlock.OUTLET, true));
+        fit(t, A, lane(2, Kind.CABLE, 3), lane(9, Kind.WATER, 8));
+        fit(t, out.east(), lane(17, Kind.CABLE, 3), lane(6, Kind.WATER, 8));
+        var source = new PipeTap(level, inlet.west(), null, 9);
+        var target = new PipeTap(level, outlet.east(), null, 6);
+        t.assertTrue(fill(source, false, 2000, false) == 2000 && target.getAmountAsLong(0) == 0,
+                "quoting a remote fill must not start the compensator");
+        t.assertTrue(fill(source, false, 2000, true) == 2000 && ProcessBuffer.water(level, tank) == 2000
+                && ProcessBuffer.water(level, t.absolutePos(section)) == 0, "only the service tank receives the stroke");
+        t.assertTrue(fill(target, false, 250, true) == 0 && source.getAmountAsLong(0) == 0
+                && fill(new PipeTap(level, inlet, UP), false, 125, true) == 0, "wrong direction or side");
+        var release = FluidLine.tapped(level, outlet.east(), 6, true);
+        var receive = FluidLine.tapped(level, inlet.west(), 9, false);
+        t.assertTrue(release.available() == 2000 && release.passTo(receive, 125) == 0,
+                "pumping back into the same bank through a different wall is a short");
+        try (var tx = Transaction.openRoot()) {
+            t.assertTrue(target.extract(0, FluidResource.of(Fluids.WATER), 750, tx) == 750, "actual valve draw");
+            tx.commit();
+        }
+        t.assertTrue(ProcessBuffer.water(level, tank) == 1250, "water is not duplicated in the manifold");
+        t.setBlock(out.above(), Blocks.REDSTONE_BLOCK);
+        t.assertTrue(target.getAmountAsLong(0) == 0, "redstone locks an individual valve");
+        t.setBlock(out.above(), Blocks.AIR);
+        t.assertTrue(target.getAmountAsLong(0) == 1250, "same capability reopens");
+        t.setBlock(section.north(), SURGE_TANK.get());
+        t.assertTrue(target.getAmountAsLong(0) == 0 && receive.supply(250, null) == 0,
+                "multiple controllers: suspend fresh scans and already quoted transfers");
+        t.setBlock(section.north(), Blocks.AIR);
+        t.setBlock(root.north(), Blocks.AIR);
+        t.assertTrue(fill(source, false, 500, true) == 0 && target.getAmountAsLong(0) == 0
+                && ProcessBuffer.water(level, tank) == 1250, "a detached wall cannot reach the old controller");
+        t.setBlock(section, Blocks.AIR);
+        t.assertTrue(level.getBlockState(inlet).isAir() && level.getBlockState(outlet).isAir(),
+                "no unsupported wall ports");
+        t.succeed();
+    }
+
+    private static void steam(GameTestHelper t) {
+        var level = t.getLevel();
+        var target = t.absolutePos(B);
+        t.setBlock(A, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST)
+                .setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(B, IMPULSE_TURBINE.get().defaultBlockState().setValue(ImpulseTurbineBlock.FACING, EAST));
+        for (int i = 1; i <= 4; i++) fit(t, A.east(i), lane(9, Kind.WATER, 8), valve(i, i != 2));
+        t.assertTrue(SteamMain.select(level, target, WEST).take(level, true) == 0, "wrong valve direction");
+        fit(t, A.east(2), valve(2, true), lane(9, Kind.WATER, 8));
+        var supply = SteamMain.select(level, target, WEST);
+        int quote = supply.take(level, false);
+        t.assertBlockProperty(A, SteamGeneratorBlock.CHARGE, 7);
+        int paid = supply.take(level, true);
+        t.assertTrue(paid > 0 && paid == quote && supply.take(level, true) == 0, "one paid stroke");
+        t.assertBlockProperty(A, SteamGeneratorBlock.CHARGE, 6);
+        var network = LoomHydraulics.read(level, t.absolutePos(A.east()), 1);
+        t.assertTrue(network.sources() == 1 && network.users() == 1 && network.length() == 4, "read both directions");
+        for (int i = 1; i <= 4; i++) {
+            var c = Conduits.get(level, t.absolutePos(A.east(i)));
+            int slot = c.parts().getFirst().kind() == Kind.STEAM ? 0 : 1;
+            var r = c.receipt(slot);
+            t.assertTrue(r.value() == paid && r.in() == W && r.out() == E && c.receipt(1 - slot).value() == 0,
+                    "steam direction at span " + i);
+        }
+        t.succeed();
+    }
+
+    private static BarrelBlockEntity bin(GameTestHelper t, BlockPos p) {
+        t.setBlock(p, Blocks.BARREL);
+        return t.getBlockEntity(p, BarrelBlockEntity.class);
+    }
+
+    private static void electrolysis(GameTestHelper t) {
+        var level = t.getLevel();
+        t.setBlock(A, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST));
+        bin(t, A.above()).setItem(0, new ItemStack(Items.COAL));
+        bin(t, A.west()).setItem(0, new ItemStack(Items.WATER_BUCKET));
+        bin(t, B.south()).setItem(0, new ItemStack(Items.COPPER_INGOT));
+        bin(t, B.above()).setItem(0, new ItemStack(Items.AMETHYST_SHARD));
+        var chips = bin(t, B.north());
+        var offcuts = bin(t, B.east());
+        t.setBlock(B, ELECTROLYSIS_CELL.get());
+        var cell = t.absolutePos(B);
+        var state = level.getBlockState(cell);
+        t.assertTrue(MachinePorts.resolve(level, cell, state).with(MEDIUM, WEST).with(MachinePorts.Role.POWER, WEST)
+                .write(level, cell, state), "share a face");
+        for (int i = 1; i <= 4; i++) fit(t, A.east(i), lane(100 + i, Kind.CABLE, 8), lane(i, Kind.WATER, 3));
+        var tap = new PipeTap(level, t.absolutePos(A.east()), WEST);
+        t.assertTrue(fill(tap, false, 250, true) == 250, "one batch");
+        t.startSequence().thenExecuteAfter(92, () -> {
+            t.assertValueEqual(chips.countItem(ETCHED_CRYSTAL.get()), 1, "etched crystal");
+            t.assertValueEqual(offcuts.countItem(Items.COPPER_NUGGET), 1, "copper");
+            t.assertValueEqual(ProcessBuffer.water(level, cell), 0, "spent water");
+        }).thenSucceed();
+    }
+
+    private static void pump(GameTestHelper t) {
+        var level = t.getLevel();
+        var pos = t.absolutePos(A);
+        var lift = pos.east();
+        var src = pos.north();
+        var dest = pos.south();
+        t.setBlock(A.east(), RELAY_PUMP.get());
+        t.setBlock(A.north(), SURGE_TANK.get());
+        t.setBlock(A.south(), SURGE_TANK.get());
+        var shell = level.getBlockState(lift);
+        t.assertTrue(MachinePorts.resolve(level, lift, shell).with(WATER, WEST).with(PRODUCT, WEST)
+                .write(level, lift, shell), "pump ports");
+        for (var tank : List.of(src, dest)) {
+            var state = level.getBlockState(tank);
+            t.assertTrue(MachinePorts.resolve(level, tank, state).with(WATER, tank == src ? SOUTH : NORTH)
+                    .write(level, tank, state), "reservoir ports");
+        }
+        int n = LoomPart.bit(NORTH), s = LoomPart.bit(SOUTH);
+        var take = new LoomPart(10, Kind.WATER, 8, 3, 8, E | n, 0, n, E, true);
+        var send = new LoomPart(9, Kind.WATER, 8, 8, 8, E | s, 0, E, s, true);
+        fit(t, A, take, send);
+        try (var tx = Transaction.openRoot()) {
+            var tap = level.getCapability(Capabilities.Fluid.BLOCK, src, SOUTH);
+            t.assertTrue(tap != null && tap.insert(0, FluidResource.of(Fluids.WATER), 2200, tx) == 2200, "prime");
+            tx.commit();
+        }
+        var state = level.getBlockState(lift);
+        t.assertTrue(EnergyBuffer.storeJ(level, lift, state, 1000), "credit");
+        var result = RelayPumpBlock.cycle(level, lift, state, true);
+        int moved = ProcessBuffer.water(level, dest);
+        int left = EnergyBuffer.storedJ(level, lift, level.getBlockState(lift));
+        t.assertTrue(result == RelayPumpBlock.Phase.FLOW && moved > 0
+                && ProcessBuffer.water(level, src) + moved == 2200 && left == 1000 - moved * RelayGear.J_PER_MB,
+                "conservation of water and work");
+        fit(t, A, send);
+        t.assertTrue(RelayPumpBlock.cycle(level, lift, level.getBlockState(lift), true) == RelayPumpBlock.Phase.RETURN
+                && ProcessBuffer.water(level, dest) == moved, "lone hose is not a loop");
+        t.succeed();
+    }
+
+    private static void grate(GameTestHelper t) {
+        var level = t.getLevel();
+        var pos = t.absolutePos(A);
+        var plate = SERVICE_DECK.get().defaultBlockState().setValue(ServiceDeckBlock.AXIS, Axis.X);
+        t.setBlock(A, plate);
+        var parts = List.of(lane(4, Kind.WATER, 3), valve(12, true).move(8, 8, 8));
+        t.assertTrue(!Conduits.set(level, pos, List.of(lane(1, Kind.CABLE, 13)), true), "overlapping lid");
+        t.assertTrue(level.getBlockState(pos) == plate && Conduits.set(level, pos, parts, true), "two low fittings");
+        var state = level.getBlockState(pos);
+        var rule = new ConduitModules();
+        var shell = rule.shell(state);
+        var note = rule.read(new ModuleRule.Source(level, pos, state, null, pos::equals));
+        t.assertTrue(rule.material(shell, note) == SERVICE_DECK_ITEM.get() && rule.extras(shell, note).size() == 2,
+                "two lines and one grating");
+        t.assertTrue(ConduitBlock.standalone(shell.rotate(Rotation.CLOCKWISE_90)).getValue(ServiceDeckBlock.AXIS)
+                == Axis.Z, "rotation preserves stringer direction");
+        var contents = level.getBlockEntity(pos).saveWithFullMetadata(level.registryAccess());
+        var restored = (ConduitEntity) BlockEntity.loadStatic(pos, state, contents, level.registryAccess());
+        t.assertTrue(restored.conduits().parts().equals(parts), "ids, offsets and check valves survive storage");
+        t.setBlock(A.above(), Blocks.RAIL);
+        t.assertTrue(Conduits.set(level, pos, List.of(), true) && level.getBlockState(pos) == plate
+                && level.getBlockState(pos.above()).is(Blocks.RAIL), "last line out leaves the aligned rail support");
+        t.succeed();
+    }
+
+    private HydraulicLoomTests() {}
+}

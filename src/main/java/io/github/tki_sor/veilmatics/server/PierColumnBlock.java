@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Stackable pier. The web is continuous; only the foot, capital and actual
 /// side bearings interrupt it. All seven flags are derived locally on placement.
-public final class PierColumnBlock extends Block implements SimpleWaterloggedBlock {
+public class PierColumnBlock extends Block implements SimpleWaterloggedBlock {
     private static final BooleanProperty BASE = BooleanProperty.create("foot");
     private static final BooleanProperty CAP = BooleanProperty.create("capital");
     private static final BooleanProperty WET = BlockStateProperties.WATERLOGGED;
@@ -132,9 +132,13 @@ public final class PierColumnBlock extends Block implements SimpleWaterloggedBlo
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES[mask(state)];
+    }
+
+    static int mask(BlockState state) {
         int mask = (state.getValue(BASE) ? 16 : 0) | (state.getValue(CAP) ? 32 : 0);
         for (var side : Direction.Plane.HORIZONTAL)
             if (state.getValue(SOCKET.get(side))) mask |= 1 << side.get2DDataValue();
-        return SHAPES[mask];
+        return mask;
     }
 }

@@ -97,6 +97,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);
+        LoomContact.refresh(level,pos);
         if (type == PortStencil.PRESS && old.side(Role.PRODUCT) != side(Role.PRODUCT))
             ModuleBench.clearPress(level, pos, true);
         if (refreshOutlet(level, pos, state, old))

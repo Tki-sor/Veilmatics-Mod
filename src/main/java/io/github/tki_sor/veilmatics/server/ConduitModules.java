@@ -22,22 +22,25 @@ final class ConduitModules implements ModuleRule {
     private static final int LINE = 10, SUPPLY = 11, DRAW = 12, HOT = 13, WATER = 14, STEAM = 15;
 
     @Override public boolean matches(BlockState live) {
-        return live.getBlock() instanceof ConduitBlock || live.getValueOrElse(TransportBlock.UNDER, false);
+        return Conduits.is(live);
     }
 
     @Override public BlockState shell(BlockState live) {
+        if (live.getBlock() instanceof SleevedPierBlock) return live.getBlock().defaultBlockState();
         return live.getBlock() instanceof ConduitBlock ? ModuleRule.keep(live, ConduitBlock.DECK, ConduitBlock.TREAD)
                 : BELTS.shell(live).setValue(TransportBlock.UNDER, true);
     }
 
-    private static boolean deck(BlockState state) { return state.getValueOrElse(ConduitBlock.DECK, false); }
+    @Override public BlockState rotate(BlockState shell, Rotation turn) {
+        return shell.getBlock() instanceof ConduitBlock ? shell.rotate(turn) : ModuleRule.turn(shell,turn);
+    }
     private static boolean belt(BlockState state) { return state.getValueOrElse(TransportBlock.UNDER, false); }
 
     @Override public boolean complete(Source s) {
         if (belt(s.live()) && !(BeltLoom.supports(s.live()) && BELTS.complete(s)
                 && BeltLoom.clearBelow(s.level(), s.pos()))) return false;
         var parts = Conduits.at(s.level(), s.pos());
-        return !parts.isEmpty() && Conduits.fits(parts, deck(s.live()), belt(s.live()));
+        return !parts.isEmpty() && Conduits.fits(parts, s.live(), null);
     }
 
     @Override public boolean removable(Source s) {
@@ -52,14 +55,14 @@ final class ConduitModules implements ModuleRule {
         return true;
     }
 
-    private static int contact(ServerLevel level, BlockPos at, List<LoomPart> here, LoomPart p, Direction side) {
+    static int contact(ServerLevel level, BlockPos at, List<LoomPart> here, LoomPart p, Direction side) {
         if (!p.open(side)) return 0;
         var live = PowerCableBlock.loaded(level, at);
         if (live == null || live.isAir()) return 0;
         var adjacent = Conduits.at(level, at);
         if (!adjacent.isEmpty()) {
             int target = LoomLinks.mate(here, adjacent, p, side);
-            for (var peer : adjacent) if (peer.id() == target) return LoomDrawing.pin(peer, side);
+            for (var peer : adjacent) if (peer.id() == target) return LoomDrawing.contact(peer, side);
             // The other layer may itself be a track, never a legacy wire.
             return 0;
         }
@@ -72,13 +75,20 @@ final class ConduitModules implements ModuleRule {
             // A pump with both hoses on one side must not let a drawing
             // exchange the return and delivery ends at an existing station.
             if (live.getBlock() instanceof RelayPumpBlock) return port == MachinePorts.Role.WATER ? DRAW : SUPPLY;
+            if (live.getBlock() instanceof CisternValveBlock) return port == MachinePorts.Role.PRODUCT ? DRAW : SUPPLY;
             if (live.getBlock() instanceof WeirBlock) return port == MachinePorts.Role.PRODUCT ? SUPPLY : WATER;
             return WATER;
+        }
+        if (p.kind() == LoomPart.Kind.CABLE && PowerCableBlock.paired(level, at, live, back)) {
+            if (LoomLinks.terminal(here, side, true, true) == p.id() && p.sends(side)) return DRAW;
+            if (LoomLinks.terminal(here, side, true, false) == p.id() && p.accepts(side)) return SUPPLY;
+            return 0;
         }
         if (LoomLinks.entry(here, p.kind(), side) != p.id()) return 0;
         return switch (p.kind()) {
             case CABLE -> !PowerCableBlock.connects(level, at, side, live) ? 0
-                    : PowerCableBlock.isConductor(live) ? LINE : PowerCableBlock.isSource(live) ? SUPPLY : DRAW;
+                    : PowerCableBlock.isConductor(live) ? LINE
+                    : PowerCableBlock.supplyPort(level, at, live, side) ? SUPPLY : DRAW;
             case WATER -> !FluidPipeBlock.inlet(level, at, live, back) ? 0 : PipeCut.pipe(live)
                     ? LINE : live.getBlock() instanceof LavaLadleBlock ? HOT : WATER;
             case STEAM -> !SteamDuctBlock.socket(level, at, live, back) ? 0
@@ -88,12 +98,12 @@ final class ConduitModules implements ModuleRule {
 
     @Override public Note read(Source s) {
         var parts = Conduits.at(s.level(), s.pos());
-        var masks = new ArrayList<Integer>(parts.size());
+        var masks = new ArrayList<Long>(parts.size());
         for (var p : parts) {
-            int mask = 0;
+            long mask = 0;
             for (var side : SIDES) {
                 var at = s.pos().relative(side);
-                if (!s.inside(at)) mask |= contact(s.level(), at, parts, p, side) << (side.ordinal()*4);
+                if (!s.inside(at)) mask |= (long)contact(s.level(), at, parts, p, side) << (side.ordinal()*6);
             }
             masks.add(mask);
         }
@@ -101,14 +111,15 @@ final class ConduitModules implements ModuleRule {
     }
 
     @Override public @Nullable Item material(BlockState shell, Note note) {
+        if (shell.getBlock() instanceof SleevedPierBlock) return ContentRegistry.PIER_COLUMN_ITEM.get();
         if (belt(shell)) return ContentRegistry.BELT_ITEM.get();
-        return deck(shell) ? ConduitBlock.standalone(shell).getBlock().asItem() : null;
+        return Conduits.deck(shell) ? ConduitBlock.standalone(shell).getBlock().asItem() : null;
     }
 
     @Override public List<Cost> extras(BlockState shell, Note note) {
         var loom = LoomDrawing.read(note);
         boolean track = belt(shell);
-        if ((track && !BeltLoom.supports(shell)) || !Conduits.fits(loom.parts(), deck(shell), track)
+        if ((track && !BeltLoom.supports(shell)) || !Conduits.fits(loom.parts(),shell,null)
                 || note.ids().size() > (track ? 1 : 0) || !track && (note.number(0) != 0 || note.number(1) != 0))
             throw new IllegalArgumentException("Invalid conduit bill");
         var bill = new ArrayList<Cost>();
@@ -131,7 +142,7 @@ final class ConduitModules implements ModuleRule {
         var at = s.pos().relative(side);
         var next = s.planned(at);
         if (next == null) return Conduits.preview(s.level(), at);
-        return next.getBlock() instanceof ConduitBlock || belt(next)
+        return Conduits.is(next)
                 ? preview(s.plannedNote(at), s.rotation()) : List.of();
     }
 
@@ -142,7 +153,7 @@ final class ConduitModules implements ModuleRule {
                     || !BeltLoom.clearBelow(s.level(), s.pos())) return ModuleIssue.SUPPORT;
         }
         var parts = preview(s.note(), s.rotation());
-        if (!Conduits.fits(parts, deck(s.state()), belt(s.state()), face -> adjacent(s, face)))
+        if (!Conduits.fits(parts,s.state(),face -> adjacent(s,face)))
             return ModuleIssue.OBSTRUCTED;
         for (var p : parts) if (!s.level().isUnobstructed(null, Conduits.form(parts, p, d -> adjacent(s, d)).outline().move(s.pos())))
             return ModuleIssue.OBSTRUCTED;
@@ -178,6 +189,10 @@ final class ConduitModules implements ModuleRule {
         var parts = preview(s.note(), s.rotation());
         host.conduits().stage(parts);
         return parts.equals(host.conduits().parts());
+    }
+
+    @Override public BlockState place(Site s) {
+        return s.state().getBlock() instanceof SleevedPierBlock ? StructureModules.diagram(s) : s.state();
     }
 
     @Override public void ready(Site s) {

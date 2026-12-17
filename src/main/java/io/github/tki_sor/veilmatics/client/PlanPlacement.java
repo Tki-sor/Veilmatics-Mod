@@ -919,7 +919,7 @@ public final class PlanPlacement {
         // This is a top seat only, not a general-purpose automatic interaction.
         boolean seatBelt = projected == null && lift == 0 && face == Direction.UP
                 && desired != null && desired.is(ContentRegistry.BELT.get()) && !base.hasBlockEntity()
-                && (base.is(ContentRegistry.PIER_COLUMN.get()) || base.is(ContentRegistry.GALLERY_TRUSS.get())
+                && (base.getBlock() instanceof io.github.tki_sor.veilmatics.server.PierColumnBlock || base.is(ContentRegistry.GALLERY_TRUSS.get())
                 || base.is(ContentRegistry.BAY_PANEL.get()) || base.is(ContentRegistry.SERVICE_DECK.get()));
         if (!seatBelt && !tube && !gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap
                 && !transport(base)

@@ -104,7 +104,10 @@ final class ResearchScene {
             case "freight_gallery", "freight_gate" -> "freight_hub";
             default -> name;
         };
-        reservoir = name.equals("cistern") ? new ReservoirPreview() : null;
+        reservoir = switch (name) {
+            case "cistern", "cistern_valve" -> new ReservoirPreview(name.equals("cistern_valve"));
+            default -> null;
+        };
         analyzer = switch (name) {
             case "industrial_analyzer" -> AnalyzerPreview.starter(icons);
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
@@ -141,6 +144,7 @@ final class ResearchScene {
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
+            case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
             case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
             case "annealing_roll" -> new Layout(-19, 39, 3, 1, 2, .08f);
             case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
@@ -188,6 +192,7 @@ final class ResearchScene {
             case "wire_mill" -> new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "cistern" -> new BenchStand(2, 2, -1);
+            case "cistern_valve" -> new BenchStand(3, 3, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
             case "phase_lens" -> new BenchStand(2, 1, -.5);
             case "reflux_still" -> new BenchStand(3, 2, name.equals("wash_gallery") ? -1.4

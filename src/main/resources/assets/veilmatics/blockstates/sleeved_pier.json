@@ -1,0 +1,60 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/sleeved_pier"
+      }
+    },
+    {
+      "when": {
+        "foot": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_foot"
+      }
+    },
+    {
+      "when": {
+        "capital": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_capital"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_bracket"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_bracket",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_bracket",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sleeved_bracket",
+        "y": 270
+      }
+    }
+  ]
+}

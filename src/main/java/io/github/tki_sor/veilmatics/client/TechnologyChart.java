@@ -169,7 +169,11 @@ final class TechnologyChart {
             // Keep the selected node on screen even when the remaining
             // unlocked branches are a long way away from one another.
             double limit=Math.max(0,height*.5/scale-48);
-            follow(n.x,Math.clamp((y0+y1)*.5, n.y-limit, n.y+limit),scale,true);
+            double center=Math.clamp((y0+y1)*.5, n.y-limit, n.y+limit);
+            // On a new chart, keep the first row whole rather than showing
+            // half an icon above and half another below the viewport.
+            if (y0==0 && y1>2*limit && n.y<=2*limit) center=limit;
+            follow(n.x,center,scale,true);
         }
 
         void show(Node n) {

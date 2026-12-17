@@ -98,7 +98,8 @@ final class PowerModules implements ModuleRule {
     @Override public Note read(Source s) {
         if (s.live().getBlock() instanceof DemandWatchBlock
                 && TransportBlockEntity.present(s.level(), s.pos()) instanceof DemandDial dial)
-            return Note.of(dial.watch().notch());
+            return dial.contact() == 0 ? Note.of(dial.watch().notch())
+                    : Note.of(dial.watch().notch(), dial.contact());
         if (!PowerCableBlock.isConductor(s.live())) return Note.EMPTY;
         int[] allowed = new int[3];
         for (var side : FACES) {
@@ -238,6 +239,7 @@ final class PowerModules implements ModuleRule {
             int notch = site.note().number(0);
             if (notch < 1 || notch > 4 || !(site.level().getBlockEntity(site.pos()) instanceof DemandDial dial))
                 return false;
+            dial.orient(site.note().number(1));
             dial.setNotch(site.level(), notch);
         }
         return true;

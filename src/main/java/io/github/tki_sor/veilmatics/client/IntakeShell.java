@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
+import io.github.tki_sor.veilmatics.server.CisternValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
 import io.github.tki_sor.veilmatics.server.WashGalleryBlock;
@@ -101,7 +102,8 @@ final class IntakeShell implements BlockStateModel {
     }
 
     static boolean meter(BlockState state, Direction facing) {
-        return state.getBlock() instanceof FloatSwitchBlock && state.getValue(FloatSwitchBlock.FACING) == facing;
+        return state.getBlock() instanceof FloatSwitchBlock && state.getValue(FloatSwitchBlock.FACING) == facing
+                || state.getBlock() instanceof CisternValveBlock && state.getValue(CisternValveBlock.FACING) == facing.getOpposite();
     }
 
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {

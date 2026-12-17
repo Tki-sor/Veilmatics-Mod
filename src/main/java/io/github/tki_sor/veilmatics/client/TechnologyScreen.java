@@ -837,7 +837,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
                     ?tr("state."+state.status().name().toLowerCase(Locale.ROOT)).getString():duration;
             int space=Math.min(w/2,font.width(forecast));
             dial(g,x,y,DIM);
-            label(g,tr("queue_eta").getString(),x+12,y,w-space-16,SOFT);
+            label(g,tr(w<107?"eta":"queue_eta").getString(),x+12,y,w-space-16,SOFT);
             label(g,forecast,x+w-space,y,space,bill.estimatedSeconds()==null?AMBER:MINT);
             hint(g,new Box(x,y-1,w,12),tr("eta_read"));
             y+=14;
@@ -907,16 +907,23 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         icon(g,node.icon(),x+26,y+8,14);
         label(g,node.tech().title().getString(),x+36,y+4,edge-x-38,ink);
         String each=time(step.seconds()), running=time(step.cumulative());
-        int span=w-(active?0:43);
+        int span=w-43;
         int offset=span>=96?18:0;
         int half=(span-offset-2)/2;
+        // A very narrow inspector has room for only one clock. Keep
+        // the running total intact and put both durations in the hint.
+        if (half<Math.max(font.width(each),font.width(running))) {
+            each="";
+            offset=0;
+            half=span;
+        }
         int baseline=y+(tight?19:16);
         label(g,each,x+offset,baseline,half,step.seconds()==null?DIM:SOFT);
-        label(g,running,x+offset+half+2,baseline,half,step.cumulative()==null?DIM:MINT);
+        label(g,running,x+offset+(each.isEmpty()?0:half+2),baseline,half,step.cumulative()==null?DIM:MINT);
         if (hot) {
             var tips=new ArrayList<Component>();
             tips.add(tr("locate",node.tech().title()));
-            if (step.seconds()!=null) tips.add(tr("queue_time",each,running));
+            if (step.seconds()!=null) tips.add(tr("queue_time",time(step.seconds()),running));
             else tips.add(tr("eta_read"));
             for (var parent:node.tech().prerequisites()) if (!state.known(parent))
                 tips.add(tr("queue_after",chart.find(parent).tech().title()).copy().withColor(COPPER&0xffffff));

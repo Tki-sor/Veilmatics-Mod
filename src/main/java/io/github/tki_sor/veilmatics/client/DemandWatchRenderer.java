@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.DemandWatchBlock;
 import io.github.tki_sor.veilmatics.server.DemandDial;
+import io.github.tki_sor.veilmatics.server.LoomGeometry;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -32,7 +33,7 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
     }
 
     public static final class State extends BlockEntityRenderState {
-        float yaw, needle;
+        float yaw, needle, tapX, tapY, tapZ;
         int held, set, strip;
         boolean alarm, near, mounted, sleeve, storage;
         SolidView eye = SolidView.RELATIVE;
@@ -60,9 +61,18 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
                 camera.z - pos.getZ() - .5, face.getStepX(), face.getStepZ());
         state.near = pos.distToCenterSqr(camera) < 24 * 24;
         var below = level == null ? null : level.getBlockState(pos.below());
+        var tap = dial.pickup();
+        state.tapY = 0;
+        if (tap != null) {
+            var centre = LoomGeometry.centre(tap);
+            float dx = (float) centre.x - 8, dz = (float) centre.z - 8;
+            state.tapX = 8 + dz * face.getStepX() - dx * face.getStepZ();
+            state.tapZ = 8 - dx * face.getStepX() - dz * face.getStepZ();
+            state.tapY = (float) centre.y - 16;
+        }
         state.storage = DemandDial.storage(below);
         state.mounted = state.storage ? watch.reserve() && !watch.incomplete()
-                : !watch.reserve() && below != null && PowerCableBlock.isConductor(below);
+                : !watch.reserve() && below != null && (PowerCableBlock.isConductor(below) || tap != null);
         state.sleeve = state.near && below != null && below.getBlock() instanceof PowerCableBlock;
         state.alarm = block.getValue(DemandWatchBlock.TRIPPED);
         state.current = (!state.mounted ? RunLight.OFF : watch.reading() > 0 ? RunLight.WORK : RunLight.IDLE).still();
@@ -86,7 +96,18 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
 
     private static void draw(PoseStack.Pose pose, VertexConsumer out, State s) {
         int light = s.lightCoords;
-        if (s.mounted) {
+        if (s.mounted && s.tapY < 0) {
+            // A split-core pickup clips around only the watched wire. No rod
+            // through another conductor or a glass water main above it.
+            if (s.near) {
+                float x = s.tapX, y = s.tapY, z = s.tapZ;
+                LiquidMesh.solid(s.eye,pose,out,light,x-1.81f,y-1.81f,z-1.81f,x+1.81f,y+1.81f,z+1.81f,
+                        0xFFC49157,0xFF805030,0xFF453832);
+                LiquidMesh.solid(s.eye,pose,out,light,x-1.86f,y-.75f,z-1.86f,x+1.86f,y+.75f,z+1.86f,
+                        0xFF627679,0xFF36505B,0xFF142936);
+                LiquidMesh.cap(pose,out,s.current.light(light),x-.9f,y+1.84f,z-.9f,x+.9f,z+.9f,s.current.top());
+            }
+        } else if (s.mounted) {
             /// Reach the three-pixel run as well as the taller elbow and bridge casings.
             LiquidMesh.solid(s.eye,pose,out,light,6.75f,s.storage ? -.75f : -7.25f,6.75f,9.25f,.1f,9.25f,
                     0xFFDFA565,0xFF91603A,0xFF30242B);
@@ -102,6 +123,15 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
         if (s.alarm) LiquidMesh.solid(s.eye,pose,out,bright,6.7f,8.8f,.11f,9.3f,9.91f,.99f,
                 0xFFFFBE72,0xFFDC6747,0xFF8C382A);
         if (s.eye.y() <= 9.5) return;
+        if (s.near && s.tapY < 0) {
+            // Three short notches mirror the height of the selected conductor.
+            int active = s.tapY > -6 ? 0 : s.tapY > -11 ? 1 : 2;
+            for (int row = 0; row < 3; row++) {
+                float z = 11.45f + .83f * row;
+                LiquidMesh.cap(pose,out,light,12.2f,9.6f,z,13.7f,z+.48f,
+                        row == active ? 0xFFE4AF6B : 0xFF324954);
+            }
+        }
         /// Three concentric bands keep the setting, peak and live needle distinct.
         if (s.near) {
             for (int i=0; i<=8; ++i) {

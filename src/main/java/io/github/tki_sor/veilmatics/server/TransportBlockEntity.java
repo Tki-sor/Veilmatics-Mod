@@ -1951,6 +1951,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
     @Override
     public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
+        if (chase != null) chase.stamp(tag);
         if (sampleTrip != null) {
             tag.remove("sample_target");
             tag.remove("sample_departed");

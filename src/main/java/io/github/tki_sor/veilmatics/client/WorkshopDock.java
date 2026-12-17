@@ -12,7 +12,7 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH;
+        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH, PEG;
 
         Tool context(boolean belt) {
             return switch (this) {
@@ -86,6 +86,8 @@ public final class WorkshopDock {
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
                 case STANCE -> !ModulePlanner.active();
+                case PEG -> editable && draft == Draft.ROUTE && WorkshopPlan.loom()
+                        && LoomDraft.held(mc.player.getMainHandItem());
                 case PANEL -> false;
                 default -> true;
             };
@@ -112,6 +114,7 @@ public final class WorkshopDock {
                     inventory.setSelectedSlot(slot);
                     WorkshopPlan.finishRefill(inventory, source, slot);
                 }
+                case PEG -> LoomDraft.choose(slot);
                 case PANEL -> {}
             }
         }
@@ -120,6 +123,7 @@ public final class WorkshopDock {
             return switch (this) {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
+                case PEG -> LoomDraft.word("pins");
                 case LESS -> CanopyDraft.active() ? Component.literal("3×3") : WorkshopPlan.loom() ? LoomDraft.word("prev") : label("less");
                 case MORE -> CanopyDraft.active() ? Component.literal("5×5") : WorkshopPlan.loom() ? LoomDraft.word("next") : label("more");
                 case BEND -> RollDraft.active() ? label("roll_switch")
@@ -184,6 +188,16 @@ public final class WorkshopDock {
 
         Button readout(int row) {
             return panel(4+edge(),row(row),rail()-2*edge(),stride()-1);
+        }
+
+        /// Each hole fills a third of the existing spacing readout. Use
+        /// half-open edge cuts to avoid dead pixels on narrow, odd widths.
+        Button peg(int slot) {
+            Button b = readout(2);
+            int u = slot % 3, v = 2 - slot / 3;
+            int x = b.w()*u/3, y = b.h()*v/3;
+            return new Button(Tool.PEG, b.x()+x, b.y()+y,
+                    b.w()*(u+1)/3-x, b.h()*(v+1)/3-y, slot);
         }
 
         /// A contextual chip is not a tool. Suppress it *before* registering

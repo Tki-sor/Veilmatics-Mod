@@ -9,6 +9,8 @@ import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.DemandDial;
+import io.github.tki_sor.veilmatics.server.DemandWatchBlock;
 import io.github.tki_sor.veilmatics.server.LoomGeometry;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
@@ -167,6 +169,14 @@ public final class PowerLineOverlay {
         var cursor = target(mc);
         int ceiling = WorkshopCutaway.ceiling();
         var state = cursor != null && cursor.getY() <= ceiling ? PowerCableBlock.loaded(level, cursor) : null;
+        int pinned = 0;
+        if (state != null && state.getBlock() instanceof DemandWatchBlock
+                && level.getBlockEntity(cursor) instanceof DemandDial dial && dial.contact() > 0) {
+            if (dial.pickup() == null) return;
+            cursor = cursor.below();
+            state = PowerCableBlock.loaded(level, cursor);
+            pinned = dial.contact();
+        }
         var chosen = state == null ? null : cursor;
         boolean motor = state != null && state.getBlock() instanceof ElectricMotorBlock;
         boolean starter = state != null && state.getBlock() instanceof FlywheelStarterBlock;
@@ -182,7 +192,7 @@ public final class PowerLineOverlay {
         boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
         int missing = 0;
         boolean bridge = state != null && state.getBlock() instanceof WireBridgeBlock;
-        int selected = chosen == null ? 0 : Math.max(0, LoomDraft.selected(chosen));
+        int selected = chosen == null ? 0 : pinned > 0 ? pinned : Math.max(0, LoomDraft.selected(chosen));
         long address = chosen == null ? 0 : CircuitTrace.channel(chosen.asLong(), selected);
         boolean focused = chosen != null && (bridge
                 ? route.selectBoth(chosen.asLong(), CircuitTrace.lowerLane(chosen.asLong()))

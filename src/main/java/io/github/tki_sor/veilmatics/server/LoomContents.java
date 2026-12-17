@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Direction;
@@ -167,6 +168,7 @@ public final class LoomContents {
             changed.add(part);
         }
         layout = List.copyOf(changed);
+        sockets = NO_SOCKETS;
         geometry = null;
         outline = combined;
         receipts = updated;
@@ -182,7 +184,7 @@ public final class LoomContents {
             owner.setChanged();
             if (owner instanceof ConduitHost host) host.conduitsChanged();
             var state = owner.getBlockState();
-            server.invalidateCapabilities(pos);
+            FluidPipeBlock.refreshMachinePorts(server,pos,state);
             server.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
             PowerCableBlock.refreshMachinePorts(server,pos,state);
             server.updateNeighborsAt(pos, state.getBlock());
@@ -198,10 +200,22 @@ public final class LoomContents {
     public void drop(ServerLevel server) {
         if (released) return;
         for (var part : release()) Block.popResource(server, owner.getBlockPos(), part.kind().item().getDefaultInstance());
+        if (owner.getBlockState().getBlock() instanceof SleevedPierBlock)
+            Block.popResource(server,owner.getBlockPos(),ContentRegistry.PIER_COLUMN_ITEM.get().getDefaultInstance());
         if (owner.getBlockState().getValueOrElse(ConduitBlock.DECK, false))
             Block.popResource(server, owner.getBlockPos(), ConduitBlock.standalone(owner.getBlockState()).getBlock().asItem().getDefaultInstance());
     }
 
+    private static final int[] NO_SOCKETS = {};
+    private int[] sockets = NO_SOCKETS;
+
+    public int socket(int index, Direction side) {
+        return index >= 0 && index < sockets.length ? sockets[index] >> (side.ordinal()*2) & 3 : 0;
+    }
+    void stamp(net.minecraft.nbt.CompoundTag tag) {
+        if (!layout.isEmpty() && owner.getLevel() instanceof ServerLevel server)
+            LoomContact.stamp(server,owner.getBlockPos(),layout,tag);
+    }
     public void save(ValueOutput out) {
         if (layout.isEmpty()) return;
         int[] words = new int[1 + layout.size() * 3];
@@ -233,5 +247,7 @@ public final class LoomContents {
         }
         if (words[0] > 0 && words[0] < Integer.MAX_VALUE) next = words[0];
         stage(parts);
+        int[] seats = in.getIntArray(LoomContact.KEY).orElse(NO_SOCKETS);
+        sockets = seats.length == parts.size() ? seats : NO_SOCKETS;
     }
 }

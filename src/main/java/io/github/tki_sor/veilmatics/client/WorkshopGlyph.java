@@ -97,6 +97,13 @@ final class WorkshopGlyph {
     };
 
     static void draw(GuiGraphicsExtractor g, Tool tool, int x, int y, int ink) {
+        if ((tool == Tool.LESS || tool == Tool.MORE) && WorkshopPlan.loom()) {
+            for (int i = -4; i <= 4; i++) {
+                int u = x + 5 + (tool == Tool.LESS ? 1 : -1) * (Math.abs(i) - 2);
+                g.fill(u, y+6+i, u+3, y+7+i, ink);
+            }
+            return;
+        }
         int[] rows = switch (tool) {
             case STANCE -> WorkshopMode.combat() ? SWORD : HAMMER;
             case MODE -> MODE;

@@ -17,6 +17,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jspecify.annotations.Nullable;
 import static io.github.tki_sor.veilmatics.server.Conduits.*;
 
@@ -27,6 +29,8 @@ final class LoomRoute {
     private LoomRoute() {}
     private static final int[] STOP = {8,3,13};
     private record Cell(BlockPos pos, BlockState state, List<LoomPart> before, int mask) {}
+    private record Placement(BlockPos pos, BlockState before, BlockState after,
+                             List<LoomPart> old, List<LoomPart> next) {}
     private record Run(int score, List<LoomPart> picked) {}
 
     private static Direction direction(BlockPos a, BlockPos b) {
@@ -105,17 +109,23 @@ final class LoomRoute {
         if (cost >= maximum) return null;
         var surveyed = new HashMap<BlockPos,List<LoomPart>>();
         var selected = new ArrayList<LoomPart>(cells.size());
+        boolean changed = false;
         for (int i = 0; i < cells.size(); i++) {
             var cell = cells.get(i);
             var p = reuse(cell,template.withSides(cell.mask),i == 0 || i + 1 == cells.size());
             if (p == null) return null;
+            changed |= p.id() == 0 || !cell.before.contains(p);
             if (p.id() == 0) cost += 32;
             if (cost >= maximum) return null;
-            var result = keyed(substitute(cell.before,p.id(),p));
-            if (!fits(result,deck(cell.state),BeltLoom.supports(cell.state))) return null;
+            var result = p.id() > 0 && cell.before.contains(p) ? cell.before : keyed(substitute(cell.before,p.id(),p));
+            if (!fits(result,cell.state,null)) return null;
             surveyed.put(cell.pos,result);
             selected.add(p);
         }
+        // Repeating an entire drag in automatic mode adds another straight
+        // run rather than accepting a zero-material operation. A precise
+        // selection, or an extension with shared endpoints, still reuses it.
+        if (!changed && !template.fixed()) return null;
         Function<BlockPos,List<LoomPart>> previous = p -> world.computeIfAbsent(p,q -> preview(level,q));
         Function<BlockPos,List<LoomPart>> current = p -> surveyed.containsKey(p) ? surveyed.get(p) : previous.apply(p);
         for (int i = 0; i < cells.size(); i++) {
@@ -129,7 +139,8 @@ final class LoomRoute {
                 var next = c.pos.relative(d);
                 var there = current.apply(next);
                 var mate = find(there,LoomLinks.mate(here,there,p,d));
-                if (surveyed.containsKey(next)) {
+                if ((i > 0 && next.equals(cells.get(i-1).pos))
+                        || (i+1 < cells.size() && next.equals(cells.get(i+1).pos))) {
                     if (mate == null || !same(p,mate,d.getAxis())) return null;
                 } else {
                     if (mate != null && !same(p,mate,d.getAxis())) cost += 320;
@@ -146,7 +157,7 @@ final class LoomRoute {
                                         Function<BlockPos,List<LoomPart>> before,
                                         Function<BlockPos,List<LoomPart>> after) {
         var state = PowerCableBlock.loaded(level,pos);
-        if (state == null || !fits(after.apply(pos),deck(state),BeltLoom.supports(state),
+        if (state == null || !fits(after.apply(pos),state,
                 d -> after.apply(pos.relative(d)))) return false;
         for (var d : FACES) {
             var next = pos.relative(d);
@@ -156,7 +167,7 @@ final class LoomRoute {
             var peer = after.apply(next);
             if (!peer.isEmpty()) {
                 var block = PowerCableBlock.loaded(level,next);
-                if (block == null || !fits(peer,deck(block),BeltLoom.supports(block),
+                if (block == null || !fits(peer,block,
                         s -> after.apply(next.relative(s)))) return false;
             }
             for (var p : old) {
@@ -164,8 +175,12 @@ final class LoomRoute {
                 var change = find(now,p.id());
                 if (change == null || !change.open(d)) continue;
                 if (was.isEmpty()) {
-                    if (peer.isEmpty() && LoomLinks.entry(old,p.kind(),d) == p.id()
-                            && LoomLinks.entry(now,p.kind(),d) != p.id()) return false;
+                    if (!peer.isEmpty() || old == now || now.size() <= old.size()) continue;
+                    var adjacent = PowerCableBlock.loaded(level,next);
+                    if (adjacent == null) return false;
+                    if (adjacent.isAir()) continue;
+                    int current = LoomContact.role(level,pos,old,p,d,adjacent);
+                    if (current != 0 && LoomContact.role(level,pos,now,change,d,adjacent) != current) return false;
                     continue;
                 }
                 int prior = LoomLinks.mate(old,was,p,d);
@@ -217,22 +232,73 @@ final class LoomRoute {
         int cost = 0;
         for (var part : run) if (part.id() == 0) cost++;
         if (obtain(player,kind,cost,false) != 0) return false;
-        var before = new ArrayList<Cell>(path.size());
-        for (var pos : path) before.add(new Cell(pos,level.getBlockState(pos),preview(level,pos),0));
-        for (int i = 0; i < run.size(); i++) {
-            var c = before.get(i);
-            var p = run.get(i);
-            if (p.id() > 0 && c.before.contains(p)) continue;
-            if (!set(level,c.pos,substitute(c.before,p.id(),p),deck(c.state))) {
-                for (int j = i; j >= 0; j--) {
-                    var old = before.get(j);
-                    if (is(old.state) || BeltLoom.supports(old.state)) set(level,old.pos,old.before,deck(old.state));
-                    else level.setBlock(old.pos,old.state,Block.UPDATE_ALL | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+        if (level.captureBlockSnapshots || level.restoringBlockSnapshots || !level.getServer().isSameThread())
+            return false;
+        var changes = new ArrayList<Placement>();
+        for (int i = 0; i < path.size(); i++) {
+            var pos = path.get(i);
+            var line = run.get(i);
+            var row = preview(level,pos);
+            if (line.id() > 0 && row.contains(line)) continue;
+            var existing = level.getBlockState(pos);
+            var host = shell(existing,false,deck(existing),ConduitBlock.tread(existing));
+            changes.add(new Placement(pos,existing,host,row,substitute(row,line.id(),line)));
+        }
+        if (changes.isEmpty()) return false;
+        var shells = new ArrayList<BlockSnapshot>();
+        var events = new ArrayList<BlockSnapshot>();
+        boolean paid = false;
+        try {
+            for (var change : changes) {
+                if (change.after == change.before) {
+                    // Extra lanes inside an occupied box still need the same
+                    // protection decision as placing a new shell.
+                    events.add(BlockSnapshot.create(level.dimension(),level,change.pos));
+                } else {
+                    if (!ModuleStage.write(level,shells,change.pos,change.after)) return false;
+                    events.add(shells.getLast());
                 }
-                return false;
+            }
+            if (events.size() == 1 ? EventHooks.onBlockPlace(player,events.getFirst(),Direction.UP)
+                    : EventHooks.onMultiBlockPlace(player,List.copyOf(events),Direction.UP)) return false;
+            if (!player.isAlive() || player.isSpectator() || !player.mayBuild() || player.level() != level
+                    || !player.isHolding(kind.item()) || obtain(player,kind,cost,false) != 0) return false;
+            var check = new ModuleDatum(player);
+            for (var change : changes) {
+                if (PowerCableBlock.loaded(level,change.pos) != change.after || !check.permitted(change.pos)
+                        || !player.mayUseItemAt(change.pos,Direction.UP,hand)) return false;
+                var tray = get(level,change.pos);
+                if (tray == null || !(is(change.before) ? tray.parts().equals(change.old) : tray.parts().isEmpty()))
+                    return false;
+            }
+            // No trip through a live network or observer before the last
+            // shell and all hooks succeeded. stage() has no side effects.
+            obtain(player,kind,cost,true);
+            paid = true;
+            for (var change : changes) get(level,change.pos).stage(change.next);
+        } finally {
+            if (!paid && !shells.isEmpty()) {
+                level.restoringBlockSnapshots = true;
+                try {
+                    for (var prior : shells.reversed()) ModuleStage.restore(level,prior);
+                } finally {
+                    level.restoringBlockSnapshots = false;
+                }
             }
         }
-        obtain(player,kind,cost,true);
+        for (var prior : shells) {
+            var pos = prior.getPos();
+            level.getBlockState(pos).onPlace(level,pos,prior.getState(),false);
+        }
+        for (var change : changes) {
+            var tray = get(level,change.pos);
+            if (tray != null) tray.invalidate();
+        }
+        for (var prior : shells) {
+            var pos = prior.getPos();
+            level.markAndNotifyBlock(pos,level.getChunkAt(pos),prior.getState(),level.getBlockState(pos),
+                    Block.UPDATE_ALL,Block.UPDATE_LIMIT);
+        }
         level.playSound(null,path.getFirst(),SoundEvents.IRON_TRAPDOOR_CLOSE,SoundSource.BLOCKS,.62f,1.2f);
         level.gameEvent(player,GameEvent.BLOCK_PLACE,path.getFirst());
         player.containerMenu.broadcastChanges();

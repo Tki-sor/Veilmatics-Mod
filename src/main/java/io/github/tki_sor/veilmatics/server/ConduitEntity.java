@@ -10,9 +10,23 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class ConduitEntity extends BlockEntity implements ConduitHost {
     private final LoomContents contents = new LoomContents(this);
+
+    private VoxelShape fittings = Shapes.empty(), frame = Shapes.empty(), union = Shapes.empty();
+
+    VoxelShape around(VoxelShape column) {
+        var bore = contents.shape();
+        if (column != frame || bore != fittings) {
+            frame = column;
+            fittings = bore;
+            union = Shapes.or(column,bore);
+        }
+        return union;
+    }
 
     public ConduitEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.CONDUIT_ENTITY.get(), pos, state);
@@ -36,6 +50,8 @@ public final class ConduitEntity extends BlockEntity implements ConduitHost {
         return ClientboundBlockEntityDataPacket.create(this);
     }
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
-        return saveCustomOnly(registries);
+        var tag = saveCustomOnly(registries);
+        contents.stamp(tag);
+        return tag;
     }
 }

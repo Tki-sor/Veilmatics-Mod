@@ -42,9 +42,17 @@ final class ConduitGhost {
             for (var cell : original.cells()) if (!cell.runs().isEmpty())
                 loom.put(cell.offset(original.span(),turn),cell.runs().stream().map(p -> p.rotate(turn)).toList());
         }
-        if (stamp.shape().getBlock() instanceof ConduitBlock && stamp.shape().getValue(ConduitBlock.DECK))
+        if (stamp.shape().getBlock() instanceof ConduitBlock && stamp.shape().getValue(ConduitBlock.DECK)) {
             Gizmos.cuboid(new AABB(0,.8125,0,1,1,1).move(at),
                     GizmoStyle.strokeAndFill(0x98708c92,1.0f,0x186a929d)).setAlwaysOnTop();
+            int tread = ConduitBlock.tread(stamp.shape().rotate(rotation));
+            if (tread != 0) for (int i=1; i<=4; i++) {
+                double cross = .2*i;
+                var p = Vec3.atLowerCornerOf(at).add(tread == 1 ? .04 : cross,1,tread == 1 ? cross : .04);
+                Gizmos.line(p,p.add(tread == 1 ? .92 : 0,0,tread == 1 ? 0 : .92),
+                        0x988dd3d6,1.5f).setAlwaysOnTop();
+            }
+        }
         var pipes = outlines.get(stamp.key());
         if (pipes == null) {
             var local = stamp.offset(original.span(),rotation);

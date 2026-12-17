@@ -42,7 +42,7 @@ final class FluidLine {
         int id() { return lane == null ? 0 : lane.id(); }
     }
     private record Sink(BlockPos pos, Direction face, int pipe, boolean core, boolean reserve,
-                        int room, int available, int volume, int capacity) {}
+                        int room, int available, int volume, int capacity, @Nullable BlockPos valve) {}
 
     private FluidLine(ServerLevel level) { this.level = level; }
 
@@ -114,7 +114,7 @@ final class FluidLine {
             var sink = line.sinks.get(i);
             int gap = Math.max(0, sink.capacity * line.mark / 4 - sink.volume);
             line.sinks.set(i, new Sink(sink.pos, sink.face, sink.pipe, sink.core, sink.reserve,
-                    gap, sink.available, sink.volume, sink.capacity));
+                    gap, sink.available, sink.volume, sink.capacity, sink.valve));
             line.room += gap;
         }
         if (line.sinks.size() > 1) line.sinks.sort(DISPATCH);
@@ -202,7 +202,7 @@ final class FluidLine {
                 boolean conduit = sharedCell || next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
-                        || next.getBlock() instanceof WeirBlock
+                        || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
@@ -266,6 +266,19 @@ final class FluidLine {
 
     private void offer(BlockPos pos, BlockState state, Direction side, int tube, boolean second) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
+        BlockPos valve = null;
+        if (state.getBlock() instanceof CisternValveBlock) {
+            if (state.getValue(CisternValveBlock.FACING) != side) return;
+            waterRoot = true;
+            var root = CisternValveBlock.service(level, pos, side, intake);
+            if (root == null) return;
+            valve = pos;
+            pos = root;
+            state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof SurgeTankBlock)) return;
+            // Two otherwise ordinary runs may now share a service tank.
+            shared = true;
+        }
         var ports = MachinePorts.resolve(level, pos, state);
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock
                 || state.getBlock() instanceof RefluxStillBlock)
@@ -276,7 +289,9 @@ final class FluidLine {
         if (state.getBlock() instanceof RelayPumpBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
-        boolean core = second || ports.side(host.tankPort()) != side;
+        boolean core = valve == null && (second || ports.side(host.tankPort()) != side);
+        if (host instanceof SurgeTankBlock)
+            for (var existing : sinks) if (existing.pos.equals(pos)) return;
         if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
         waterRoot |= !core;
         int max = core ? ProcessWater.QUENCH_LAVA_MB : host.tankCapacity();
@@ -290,9 +305,10 @@ final class FluidLine {
                 amount += stack.overhead();
             }
         }
-        int canDraw = !reserve || SurgeTankBlock.paused(level, pos) ? 0
+        int canDraw = !reserve || valve != null && !intake || SurgeTankBlock.paused(level, pos) ? 0
                 : ProcessBuffer.valve(level, pos).available(amount);
-        sinks.add(new Sink(pos, side, tube, core, reserve, max - amount, canDraw, amount, max));
+        sinks.add(new Sink(pos, side, tube, core, reserve,
+                max - amount, canDraw, amount, max, valve));
     }
 
     private void finish() {
@@ -316,7 +332,10 @@ final class FluidLine {
                     && SaddlePipeBlock.upper(level.getBlockState(tube.pos)) == tube.mask) y += 5;
             top = Math.max(top, y);
         }
-        for (var sink : sinks) top = Math.max(top, 16 * sink.pos.getY() + 8);
+        for (var sink : sinks) {
+            top = Math.max(top, 16 * sink.pos.getY() + 8);
+            if (sink.valve != null) top = Math.max(top, 16 * sink.valve.getY() + 8);
+        }
         return top;
     }
 
@@ -471,7 +490,11 @@ final class FluidLine {
     }
 
     private @Nullable ResourceHandler<FluidResource> endpoint(Sink sink) {
+        // Recheck the wall, selected direction and effective owner at transaction time.
+        if (sink.valve != null && !sink.pos.equals(CisternValveBlock.service(level, sink.valve, sink.face, intake)))
+            return null;
         var buffer = ProcessBuffer.get(level, sink.pos, true);
+        if (sink.valve != null) return buffer == null ? null : buffer.handler(null, false);
         return buffer == null ? null : buffer.pipeHandler(sink.face, sink.core);
     }
 

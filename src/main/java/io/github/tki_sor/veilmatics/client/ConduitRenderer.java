@@ -51,7 +51,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
         private List<LoomPart> parts = List.of();
         private LoomContents.Geometry geometry;
         private SolidView eye;
-        private int[] flow = {};
+        private int[] flow = {}, terminals = {};
         private float time;
         private boolean fine, glass;
     }
@@ -70,12 +70,25 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
         view.time = (now & 4095) + sub;
         view.fine = distance < 22*22;
         view.glass = false;
-        if (view.flow.length < view.parts.size()) view.flow = new int[view.parts.size()];
+        if (view.flow.length < view.parts.size()) {
+            view.flow = new int[view.parts.size()];
+            view.terminals = new int[view.parts.size()];
+        }
         for (int i = 0; i < view.parts.size(); i++) {
             view.glass |= view.parts.get(i).kind() == LoomPart.Kind.WATER;
+            int flag = view.geometry.joints().get(i);
+            int map = 0;
+            while (flag != 0) {
+                int j = Integer.numberOfTrailingZeros(flag);
+                map |= contents.socket(i,SOCKET[j]) << (2*j);
+                flag &= flag-1;
+            }
+            view.terminals[i] = map;
             var stamp = contents.receipt(i);
             long age = now - stamp.time();
-            view.flow[i] = age < 0 || age > 38 ? 0 :
+            // Show a quiet meniscus between full machine strokes. A pulse
+            // still moves for just twelve ticks and is never extrapolated.
+            view.flow[i] = stamp.value() == 0 || age < 0 || age > (view.parts.get(i).kind() == LoomPart.Kind.WATER ? 82 : 38) ? 0 :
                     stamp.in() | stamp.out()<<6 | (age <= 12 ? 4096 : 8192)
                             | (stamp.value() < 0 ? 16384 : 0) | (Math.abs(stamp.value()) > 1 ? 32768 : 0);
         }
@@ -93,6 +106,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
         poses.popPose();
     }
 
+    private static final Direction[] SOCKET = Direction.values();
     private static final int IRON = 0xFF57737B, SHADE = 0xFF273D48, BRASS = 0xFFE1A56C, COPPER = 0xFF97593D;
     private static void draw(View view,int light,PoseStack.Pose pose,VertexConsumer out,boolean glass) {
         var pen = new Pen(view.eye,light,pose,out);
@@ -110,7 +124,7 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
             boolean manifold = Integer.bitCount(part.sides()) != 2 ||
                     ((part.sides() & 3) != 3 && (part.sides() & 12) != 12 && (part.sides() & 48) != 48);
             if (!glass && manifold)
-                pen.hub(LoomGeometry.centre(part),r+.30f,IRON,SHADE);
+                pen.swivel(LoomGeometry.centre(part),r,part.kind(),active,lava,view.fine);
             for (var leg : form.legs()) {
                 pen.leg(leg);
                 int bit = LoomPart.bit(leg.socket());
@@ -165,12 +179,12 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
                     }
                 }
                 if (!leg.last()) {
-                    pen.hub(leg.to(),r+.22f,IRON,SHADE);
+                    pen.swivel(leg.to(),r,part.kind(),active,lava,view.fine);
                 } else if ((fittings & bit) != 0 || !part.accepts(leg.socket()) || !part.sends(leg.socket())) {
                     float face = forward ? 16 : 0;
                     int sign = forward ? -1 : 1;
                     pen.cuff(face,sign,r,part.open(leg.socket()),active,part.accepts(leg.socket()),
-                            part.sends(leg.socket()),view.fine);
+                            part.sends(leg.socket()),view.fine,view.terminals[i] >> (2*leg.socket().ordinal()) & 3);
                 }
             }
         }
@@ -200,11 +214,28 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
             cy = (float)(axis == Direction.Axis.X ? a.z : a.x);
             cz = (float)(axis == Direction.Axis.Y ? a.z : a.y);
         }
-        void hub(Vec3 c,float r,int top,int side) {
+        /// A short split sleeve around a bend. The copper band locates the
+        /// swivel, the recessed sight on the top follows the actual medium.
+        /// Straight through-runs have neither this body nor a repeated clamp.
+        void swivel(Vec3 c,float r,LoomPart.Kind kind,boolean active,boolean lava,boolean fine) {
             float x=(float)c.x,y=(float)c.y,z=(float)c.z;
-            solid(x-r,y-r,z-r,x+r,y+r,z+r,top,side);
+            float f=r+.145f;
+            solid(x-f,y-f,z-f,x+f,y+f,z+f,IRON,0xFF36515E);
+            if (!fine) return;
+            float b=r+.26f;
+            solid(x-b,y-.27f,z-b,x+b,y+.27f,z+b,BRASS,COPPER);
+            float a=r-.24f;
+            solid(x-a,y+f,z-a,x+a,y+b,z+a,0xFF1D3541,0xFF142A34);
+            float t=a*.67f;
+            int tint = switch(kind) {
+                case WATER -> active ? lava ? 0xFFFFAD54 : 0xFF5BD8ED : 0xFF53858F;
+                case STEAM -> active ? 0xFFFEFFED : 0xFF8F9997;
+                case CABLE -> active ? 0xFF9EEEE0 : BRASS;
+            };
+            solid(x-t,y+b,z-t,x+t,y+r+.36f,z+t,tint,COPPER);
         }
-        void cuff(float at,int sign,float r,boolean open,boolean active,boolean in,boolean out,boolean fine) {
+
+        void cuff(float at,int sign,float r,boolean open,boolean active,boolean in,boolean out,boolean fine,int slot) {
             float a = at + sign*.03f, b = at + sign*.93f, f = r+.315f, inner = r-.24f;
             float low = Math.min(a,b), high = Math.max(a,b);
             int top = open ? BRASS : 0xFFCD7654, side = open ? COPPER : 0xFF7F3F32;
@@ -215,8 +246,20 @@ public final class ConduitRenderer implements BlockEntityRenderer<ConduitEntity,
             if (fine) {
                 float c = at + sign*1.32f;
                 shaft(Math.min(b,c),Math.max(b,c),r+.12f,IRON,SHADE);
-                rect(low,high,-.58f,f-.04f,.58f,f+.05f,!open ? 0xFFE45334 :
-                        !in ? 0xFFF3C96F : !out || active ? 0xFF86FBE9 : 0xFF34515B,SHADE);
+                int key = !open ? 0xFFE45334 : slot == 3 ? 0xFFFFA557 :
+                        !in || slot == 1 ? 0xFFF3C96F : !out || slot == 2 || active ? 0xFF86FBE9 : 0xFF34515B;
+                rect(low,high,-.58f,f-.04f,.58f,f+.05f,key,SHADE);
+                if (slot != 0) {
+                    // An asymmetric pair of terminal teeth points into the
+                    // actual receiving socket or out of a delivery socket.
+                    float left = at+sign*(slot==2 ? 1.78f : .86f);
+                    float right = at+sign*(slot==2 ? .86f : 1.78f);
+                    float mid = (left+right)*.5f;
+                    rect(Math.min(mid,right),Math.max(mid,right),-.73f,r+.10f,.73f,r+.27f,key,COPPER);
+                    rect(Math.min(mid,left),Math.max(mid,left),-.28f,r+.11f,.28f,r+.28f,key,COPPER);
+                    rect(low,high,-f-.04f,-.52f,-f+.03f,.52f,key,key);
+                    rect(low,high,f-.03f,-.52f,f+.04f,.52f,key,key);
+                }
             }
         }
         void flash(float head,float width,float radius,int top,int side) {

@@ -176,7 +176,8 @@
       "cycles": 4,
       "unlocks": [
         "crystal_retort",
-        "cistern"
+        "cistern",
+        "cistern_valve"
       ],
       "milestone": "SILICA"
     },

@@ -29,7 +29,11 @@ public final class Conduits {
     static final Direction[] FACES = Direction.values();
 
     public static boolean is(BlockState state) {
-        return state.getBlock() instanceof ConduitBlock || state.getValueOrElse(TransportBlock.UNDER, false);
+        return state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock
+                || state.getValueOrElse(TransportBlock.UNDER, false);
+    }
+    public static boolean canHost(BlockState state) {
+        return BeltLoom.supports(state) || state.getBlock() instanceof PierColumnBlock && state.getFluidState().isEmpty();
     }
     static @Nullable LoomContents get(Level level, BlockPos pos) {
         var state = PowerCableBlock.loaded(level, pos);
@@ -64,10 +68,24 @@ public final class Conduits {
                 state.is(ContentRegistry.STEAM_DUCT.get()) ? Kind.STEAM : null;
     }
     static boolean site(Level level, BlockPos pos, BlockState state) {
-        if (state.getBlock() instanceof ConduitBlock) return get(level,pos) != null;
+        if (state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock)
+            return get(level,pos) != null;
+        if (state.getBlock() instanceof PierColumnBlock) return state.getFluidState().isEmpty();
         if (BeltLoom.supports(state)) return BeltLoom.clearBelow(level,pos) && get(level,pos) != null;
         return state.isAir() || state.is(ContentRegistry.MILL_FLOOR.get()) || raw(state) != null
                 || state.getBlock() instanceof ServiceDeckBlock && state.getFluidState().isEmpty();
+    }
+
+    /// A conventional pipe has a moulded centre socket. It may extend its
+    /// arm when the new frame arrives but cannot host an off-centre bend.
+    static final class Legacy extends java.util.AbstractList<LoomPart> implements java.util.RandomAccess {
+        private final LoomPart part;
+        Legacy(LoomPart part) { this.part = part; }
+        @Override public int size() { return 1; }
+        @Override public LoomPart get(int index) {
+            java.util.Objects.checkIndex(index,1);
+            return part;
+        }
     }
 
     /// Existing single pipes need not be rewritten just for a survey.
@@ -82,7 +100,7 @@ public final class Conduits {
         if (kind == Kind.WATER) blocked = LoomPart.ALL ^ state.getValue(FluidPipeBlock.JOINT).mask();
         if (kind == Kind.STEAM && state.getValue(SteamDuctBlock.CLOSED)) blocked = LoomPart.ALL;
         if (arms == 0) arms = LoomPart.bit(Direction.WEST) | LoomPart.bit(Direction.EAST);
-        return List.of(new LoomPart(1,kind,8,8,8,arms,blocked,63,63,blocked != 0));
+        return new Legacy(new LoomPart(1,kind,8,8,8,arms,blocked,63,63,blocked != 0));
     }
 
     public static VoxelShape shape(LoomPart part) { return LoomGeometry.form(part).outline(); }
@@ -102,14 +120,14 @@ public final class Conduits {
 
     /// Build just the preview members, using the same virtual neighbourhood as
     /// a paid run. A fresh member must get its future identity before pairing.
-    public static List<VoxelShape> shapes(Level level, List<BlockPos> path, List<LoomPart> run) {
+    public static List<LoomGeometry.Form> forms(Level level, List<BlockPos> path, List<LoomPart> run) {
         var future = new java.util.HashMap<BlockPos,List<LoomPart>>(path.size());
         for (int i=0; i<path.size(); ++i) {
             var pos = path.get(i);
             var part = run.get(i);
             future.put(pos,keyed(substitute(preview(level,pos),part.id(),part)));
         }
-        var result = new ArrayList<VoxelShape>(path.size());
+        var result = new ArrayList<LoomGeometry.Form>(path.size());
         for (int i=0; i<path.size(); ++i) {
             var pos = path.get(i);
             var part = run.get(i);
@@ -119,7 +137,7 @@ public final class Conduits {
                 var neighbor = pos.relative(side);
                 var planned = future.get(neighbor);
                 return planned == null ? preview(level,neighbor) : planned;
-            }).outline());
+            }));
         }
         return result;
     }
@@ -129,6 +147,7 @@ public final class Conduits {
     /// between pipes simply passing each other inside this cell.
     public static LoomGeometry.Form form(List<LoomPart> parts, LoomPart part,
                                   Function<Direction,List<LoomPart>> neighbor) {
+        if (parts instanceof Legacy) return LoomGeometry.form(part);
         Vec3[] bends = null;
         for (var face : FACES) {
             if (!part.open(face)) continue;
@@ -143,7 +162,7 @@ public final class Conduits {
             boolean positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
             double here = positive ? 16-local.get(axis) : local.get(axis);
             double there = positive ? remote.get(axis) : 16-remote.get(axis);
-            if (here < there || here == there && !positive) continue;
+            if (!(others instanceof Legacy) && (here < there || here == there && !positive)) continue;
             if (bends == null) bends = new Vec3[6];
             bends[face.ordinal()] = remote;
         }
@@ -168,7 +187,16 @@ public final class Conduits {
     }
     public static boolean fits(List<LoomPart> parts, boolean deck, boolean belt,
                                @Nullable Function<Direction,List<LoomPart>> neighbor) {
-        if (parts.size() > LoomContents.LIMIT || deck && belt) return false;
+        return fits(parts,deck,belt,false,neighbor);
+    }
+
+    static boolean fits(List<LoomPart> parts, BlockState state,
+                        @Nullable Function<Direction,List<LoomPart>> neighbor) {
+        return fits(parts,deck(state),BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,neighbor);
+    }
+    private static boolean fits(List<LoomPart> parts, boolean deck, boolean belt, boolean post,
+                                @Nullable Function<Direction,List<LoomPart>> neighbor) {
+        if (parts.size() > LoomContents.LIMIT || deck && (belt || post)) return false;
         var forms = new ArrayList<LoomGeometry.Form>(parts.size());
         double height = belt ? 5 : deck ? 13 : 16;
         var keyed = keyed(parts);
@@ -177,6 +205,7 @@ public final class Conduits {
             if (!p.valid() || p.id() < 1 || p.id() >= Integer.MAX_VALUE - LoomContents.LIMIT) return false;
             for (int j = 0; j < i; j++) if (keyed.get(j).id() == p.id()) return false;
             var form = neighbor == null ? LoomGeometry.form(p) : form(keyed,p,neighbor);
+            if (post && !SleevedPierBlock.clear(form)) return false;
             if (height < 16) for (var box : form.boxes()) if (box.maxY > height) return false;
             for (var prior : forms) if (prior.meets(form)) return false;
             forms.add(form);
@@ -199,8 +228,17 @@ public final class Conduits {
         if (state == null || !site(level,pos,state)) return false;
         var parts = preview(level,pos);
         int id = find(parts,candidate.id()) == null ? 0 : candidate.id();
-        return fits(substitute(parts,id,candidate),deck(state),BeltLoom.supports(state),
+        return fits(substitute(parts,id,candidate),state,
                 face -> preview(level,pos.relative(face)));
+    }
+
+    static BlockState shell(BlockState state, boolean empty, boolean deck, int tread) {
+        if (state.getBlock() instanceof PierColumnBlock) return SleevedPierBlock.convert(state,!empty);
+        if (BeltLoom.supports(state)) return state.setValue(TransportBlock.UNDER,!empty);
+        return empty
+                ? (deck ? ConduitBlock.covering(tread) : Blocks.AIR.defaultBlockState())
+                : ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK,deck)
+                        .setValue(ConduitBlock.TREAD, tread);
     }
 
     /// Apply a paid layout. Never load a chunk, displace a non-host or
@@ -213,17 +251,14 @@ public final class Conduits {
     static boolean set(ServerLevel level, BlockPos pos, List<LoomPart> parts, boolean deck, int tread) {
         var state = PowerCableBlock.loaded(level, pos);
         if (tread < 0 || tread > 2 || !deck && tread != 0 || state == null || !site(level,pos,state)
-                || !fits(parts,deck,BeltLoom.supports(state))) return false;
+                || !fits(parts,deck,BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,null)) return false;
         var storage = get(level,pos);
         if (BeltLoom.supports(state)) {
             if (storage == null) return false;
             storage.replace(parts);
             return true;
         }
-        var next = parts.isEmpty()
-                ? (deck ? ConduitBlock.covering(tread) : Blocks.AIR.defaultBlockState())
-                : ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK,deck)
-                        .setValue(ConduitBlock.TREAD, tread);
+        var next = shell(state,parts.isEmpty(),deck,tread);
         if (next != state && !level.setBlock(pos,next,Block.UPDATE_ALL_IMMEDIATE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS))
             return false;
         if (parts.isEmpty()) return true;

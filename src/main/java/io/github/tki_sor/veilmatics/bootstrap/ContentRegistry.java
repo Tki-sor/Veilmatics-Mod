@@ -127,6 +127,7 @@ import io.github.tki_sor.veilmatics.server.PenstockBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.CisternBlock;
+import io.github.tki_sor.veilmatics.server.CisternValveBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.RainCrownBlock;
 import io.github.tki_sor.veilmatics.server.RainTroughBlock;
@@ -142,6 +143,7 @@ import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.AzimuthTileBlock;
 import io.github.tki_sor.veilmatics.server.BayPanelBlock;
 import io.github.tki_sor.veilmatics.server.PierColumnBlock;
+import io.github.tki_sor.veilmatics.server.SleevedPierBlock;
 import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
 import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
@@ -430,8 +432,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<ConduitBlock> CONDUIT = BLOCKS.registerBlock(
             "conduit", ConduitBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(1.5F, 4.0F).pushReaction(PushReaction.IMMOVEABLE).dynamicShape().noOcclusion());
+    public static final DeferredBlock<SleevedPierBlock> SLEEVED_PIER = BLOCKS.registerBlock(
+            "sleeved_pier", SleevedPierBlock::new, p -> machine(p).dynamicShape().noOcclusion());
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ConduitEntity>> CONDUIT_ENTITY =
-            ENTITIES.register("conduit", () -> new BlockEntityType<>(ConduitEntity::new, CONDUIT.get()));
+            ENTITIES.register("conduit", () -> new BlockEntityType<>(ConduitEntity::new, CONDUIT.get(), SLEEVED_PIER.get()));
 
     public static final DeferredBlock<PowerCableBlock> POWER_CABLE = BLOCKS.registerBlock(
             "power_cable", PowerCableBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
@@ -1216,6 +1220,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CisternBlock> CISTERN = BLOCKS.registerBlock(
             "cistern", CisternBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CISTERN_ITEM = ITEMS.registerSimpleBlockItem(CISTERN);
+    public static final DeferredBlock<CisternValveBlock> CISTERN_VALVE = BLOCKS.registerBlock(
+            "cistern_valve", CisternValveBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CISTERN_VALVE_ITEM = ITEMS.registerSimpleBlockItem(CISTERN_VALVE);
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);

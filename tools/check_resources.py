@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "surplus_coil", "fuel_balancer", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "surplus_coil", "fuel_balancer", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
@@ -942,6 +942,9 @@ def check_blockstates():
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("split_yoke_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
+    compare("cistern_valve", lambda facing, outlet, powered: [
+        rotation("cistern_valve" + ("_closed" if powered else "_out" if outlet else ""), *branches[facing])
+    ], facing=branches, outlet=boolean, powered=boolean)
     compare("makeup_valve", lambda facing, seat, mark, powered: [
         rotation("makeup_valve", *branches[facing]),
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
@@ -1070,6 +1073,12 @@ def check_blockstates():
         *([rotation("pier_capital")] if capital else []),
         *(rotation("pier_bracket", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
     ], foot=boolean, capital=boolean, waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
+    compare("sleeved_pier", lambda foot, capital, waterlogged, **sides: [
+        rotation("sleeved_pier"),
+        *([rotation("sleeved_foot")] if foot else []),
+        *([rotation("sleeved_capital")] if capital else []),
+        *(rotation("sleeved_bracket", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
+    ], foot=boolean, capital=boolean, waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
     compare("gallery_truss", lambda axis, waterlogged: [rotation("gallery_truss", 0, 90 if axis == "z" else 0)],
             axis=("x", "z"), waterlogged=boolean)
     compare("gallery_steps", lambda facing, waterlogged: [rotation("gallery_steps", 0, DIRECTIONS.index(facing) * 90)],
@@ -1148,7 +1157,7 @@ def check_blockstates():
     count += 64
 
     states = {path.stem for path in (ASSETS / "blockstates").glob("*.json")}
-    require(states == checked == set(BLOCKS) | {"conduit"}, f"Missing or unchecked blockstates: {sorted(states ^ checked)}")
+    require(states == checked == set(BLOCKS) | {"conduit", "sleeved_pier"}, f"Missing or unchecked blockstates: {sorted(states ^ checked)}")
     return count
 
 
@@ -1429,6 +1438,7 @@ def check_recipes(client_files):
         "annealing_roll": ("veilmatics:annealing_roll", 4),
         "casting_trough": ("veilmatics:casting_trough", 4),
         "wash_gallery": ("veilmatics:wash_gallery", 4),
+        "cistern_valve": ("veilmatics:cistern_valve", 2),
         "pulp_screen": ("veilmatics:pulp_screen", 2),
         "cell_rack": ("veilmatics:cell_rack", 2),
         "capacitor_bank": ("veilmatics:capacitor_bank", 2),
@@ -1624,6 +1634,7 @@ def check_recipes(client_files):
         "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,
                                "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
         "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),
+        "cistern_valve": Counter({"minecraft:copper_ingot": 2, "veilmatics:fluid_pipe": 2, "veilmatics:silica_plate": 1}),
         "cistern": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 2,
                              "minecraft:glass": 2, "veilmatics:silica_plate": 1}),
         "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
@@ -1898,13 +1909,13 @@ def check_loot(client_files):
     stone = load(ROOT / "data/minecraft/tags/block/needs_stone_tool.json")
     axe = load(ROOT / "data/minecraft/tags/block/mineable/axe.json")
     metal = {f"veilmatics:{name}" for name in BLOCKS if name != "water_wheel"}
-    metal.add("veilmatics:conduit")
+    metal.update(("veilmatics:conduit", "veilmatics:sleeved_pier"))
     require(set(pickaxe["values"]) == set(stone["values"]) == metal, "Missing or incorrect mining/tool tier")
     require(set(axe["values"]) == {"veilmatics:water_wheel"}, "Water wheel should use an axe")
 
     paths = {path.stem: path for path in (DATA / "loot_table/blocks").glob("*.json")}
-    require(paths.keys() == set(BLOCKS) | {"conduit"}, f"Missing or unexpected block loot: {sorted(paths.keys() ^ set(BLOCKS))}")
-    require(load(paths["conduit"])["pools"] == [], "A loom drops real parts, never a second generic shell")
+    require(paths.keys() == set(BLOCKS) | {"conduit", "sleeved_pier"}, f"Missing or unexpected block loot: {sorted(paths.keys() ^ set(BLOCKS))}")
+    require(all(load(paths[name])["pools"] == [] for name in ("conduit", "sleeved_pier")), "A loom drops real parts, never a second generic shell")
     for name, path in paths.items():
         for pool in load(path)["pools"]:
             for entry in pool["entries"]:
@@ -2010,7 +2021,7 @@ def check_language():
                 "tooltip.veilmatics.mechanical_press", "tooltip.veilmatics.iron_plate", "tooltip.veilmatics.etched_crystal",
                 "tooltip.veilmatics.splitter", "dock.veilmatics.splitter_sample", "dock.veilmatics.right_short",
                 *(f"item.veilmatics.{i}" for i in ITEMS),
-                "block.veilmatics.conduit", *(f"block.veilmatics.{b}" for b in BLOCKS),
+                "block.veilmatics.conduit", "block.veilmatics.sleeved_pier", *(f"block.veilmatics.{b}" for b in BLOCKS),
                 *(f"status.veilmatics.press.{s}" for s in statuses),
                 *(f"status.veilmatics.alloy_furnace.{s}" for s in furnace),
                 *(f"status.veilmatics.moon_resonator.{s}" for s in resonator),
