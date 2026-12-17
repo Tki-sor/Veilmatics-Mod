@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "FKF",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "F": "veilmatics:plant_frame",
+    "K": "veilmatics:glass_kiln"
+  },
+  "result": {
+    "id": "veilmatics:glassworks_core",
+    "count": 1
+  }
+}

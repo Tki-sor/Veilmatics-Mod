@@ -26,7 +26,8 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int demand;
     private final int rating;
     private final int priority;
-    private final boolean windOnly, steamOnly, surplusOnly;
+    private final boolean windOnly, steamOnly, surplusOnly, yardCharging;
+    private @Nullable Long2IntOpenHashMap yardPreview;
     final int coilMask;
     private final boolean charging;
     private final boolean commit;
@@ -78,10 +79,11 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         this.rating = Math.min(rating, PowerWindow.LINE_J);
         var destination = level.getBlockState(load).getBlock();
         boolean lifting = destination instanceof GravityWinchBlock;
-        this.charging = lifting || destination instanceof PowerAccumulatorBlock;
+        this.charging = lifting || destination instanceof PowerAccumulatorBlock || destination instanceof SwitchyardBlock.Incoming;
         /// A pole transports power, not permission to mix sources. Keep the original
         /// storage inlet and background priority on both sides of the span.
         var client = destination instanceof SpanMastBlock ? PowerCableBlock.loaded(level, inventoryOwner) : null;
+        this.yardCharging=destination instanceof SwitchyardBlock.Incoming || client!=null&&client.getBlock() instanceof SwitchyardBlock.Incoming;
         this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
         boolean accumulator = destination instanceof PowerAccumulatorBlock
                 || client != null && client.getBlock() instanceof PowerAccumulatorBlock;
@@ -90,7 +92,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                 ? SurplusCoilBlock.mounts(level, inventoryOwner) : 0;
         this.surplusOnly = coilMask != 0;
         this.steamOnly = accumulator && !surplusOnly;
-        this.priority = windOnly || steamOnly || surplusOnly ? -1 : 0;
+        this.priority = windOnly || steamOnly || surplusOnly || yardCharging ? -1 : 0;
         this.commit = commit;
     }
 
@@ -145,6 +147,8 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private boolean visitOne(Link link,BlockPos pos,BlockState source,Direction output,BlockPos physical) {
         boolean plinth=!physical.equals(pos);
         boolean wind=source.getBlock() instanceof RidgeTurbineBlock;
+        if(yardCharging && (PowerCableBlock.storageHead(source) || source.getBlock() instanceof CapacitorTapBlock
+                || source.getBlock() instanceof SwitchyardBlock.Feeder))return false;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         if (steamOnly && !PowerCableBlock.chargingSource(source)) return false;
         if (surplusOnly && !SurplusCoilBlock.accepts(source)) return false;
@@ -171,6 +175,14 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                     && (preview != null || available + received < demand)) {
                 if (preview == null) preview = new Long2IntOpenHashMap();
                 supplied = tap.quote(level, pos, source, output, available, preview);
+            } else if (source.getBlock() instanceof SwitchyardBlock.Feeder) {
+                var yard=Switchyard.rack(level,pos);
+                if(yard!=null){
+                    long shared=yard.shape().core().asLong();
+                    int reserved=yardPreview==null?0:yardPreview.get(shared);
+                    supplied=Switchyard.send(level,pos,source,output,available,false,commit,reserved);
+                    if(!commit&&supplied>0){if(yardPreview==null)yardPreview=new Long2IntOpenHashMap();yardPreview.addTo(shared,supplied);}
+                }
             } else if (source.getBlock() instanceof PowerPlant plant) {
                 supplied = plant.serve(level, pos, source, output, available, false, commit);
             } else if (source.getBlock() instanceof GravityWinchBlock) {

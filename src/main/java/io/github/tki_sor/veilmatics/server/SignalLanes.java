@@ -42,7 +42,7 @@ public final class SignalLanes {
 
     static boolean receiver(BlockState state) {
         var block = state.getBlock();
-        return block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
+        return block instanceof SwitchyardBlock.Terminal || block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
                 || block instanceof PoweredMineBlock || block instanceof HydroHoistBlock
                 || block instanceof WireMillBlock || block instanceof GearLatheBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof BlastStoveBlock.Jacket || PowerDisconnectBlock.automatic(state)

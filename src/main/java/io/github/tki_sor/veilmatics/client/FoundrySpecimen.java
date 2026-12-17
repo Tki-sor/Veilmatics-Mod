@@ -36,11 +36,17 @@ final class FoundrySpecimen {
             for(int y=0;y<=4;y++)blocks.put(new BlockPos(4,y,2),PLANT_FRAME.get());
             blocks.put(new BlockPos(4,4,3),HEARTH_WINDING.get());
             blocks.put(new BlockPos(4,4,4),MELT_CRUCIBLE.get());
+            // A contiguous upper bath actually spans these two vessels.
+            blocks.put(new BlockPos(3,4,4),MELT_CRUCIBLE.get());
+            blocks.put(new BlockPos(3,3,4),HEARTH_WINDING.get());
         }
         var list=new ArrayList<Tile>(blocks.size());
         blocks.forEach((pos,part)->{
             var shell=part.defaultBlockState().setValue(VoxelPlantBlock.FORMED,true);
             for(var d:Direction.values())if(blocks.containsKey(pos.relative(d)))shell=shell.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d),true);
+            shell=((VoxelPlantBlock)part).formSurface(shell,pos,q->{
+                var neighbor=blocks.get(q);return neighbor==null?null:neighbor.defaultBlockState();
+            });
             list.add(new Tile(pos,shell));
         });
         tiles=List.copyOf(list);

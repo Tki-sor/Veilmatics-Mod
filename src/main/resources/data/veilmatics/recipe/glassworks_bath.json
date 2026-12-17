@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "BKB",
+    "III"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "minecraft:brick",
+    "K": "minecraft:furnace"
+  },
+  "result": {
+    "id": "veilmatics:glassworks_bath",
+    "count": 1
+  }
+}

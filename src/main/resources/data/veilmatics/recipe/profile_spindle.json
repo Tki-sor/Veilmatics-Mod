@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CG",
+    "SB ",
+    "I  "
+  ],
+  "key": {
+    "C": "veilmatics:steel_plate",
+    "G": "veilmatics:steel_gear",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "veilmatics:profile_spindle",
+    "count": 1
+  }
+}

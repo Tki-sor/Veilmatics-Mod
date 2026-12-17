@@ -97,6 +97,9 @@ public record HotBlast(int courses, boolean gentle) {
         }
     }
 
+    /// A crucible paired to one winding; used by the real furnace and its process sheet.
+    public static Load inductionHeat(int material) { return new Load(new HotBlast(1, false), 3, material, 1, 0); }
+
     public static Load load(int code) { return new Load(read(code), Integer.bitCount(banks(code)), code, coils(code), credit(code)); }
 
     public static int credit(int code) { return Math.min(MAX_CREDIT, code >>> 3 & 15); }

@@ -151,8 +151,10 @@
     "veilmatics:gear_lathe",
     "veilmatics:precision_works",
     "veilmatics:boring_slide",
+    "veilmatics:profile_spindle",
     "veilmatics:workholding_bed",
     "veilmatics:machining_port",
+    "veilmatics:machining_drive",
     "veilmatics:indexing_head",
     "veilmatics:wire_mill",
     "veilmatics:magnetic_separator",
@@ -245,6 +247,16 @@
     "veilmatics:melt_crucible",
     "veilmatics:hearth_winding",
     "veilmatics:charge_hatch",
-    "veilmatics:casting_tap"
+    "veilmatics:casting_tap",
+    "veilmatics:switchboard",
+    "veilmatics:storage_bay",
+    "veilmatics:bus_winding",
+    "veilmatics:incoming_feeder",
+    "veilmatics:outgoing_feeder",
+    "veilmatics:glassworks_core",
+    "veilmatics:glassworks_bath",
+    "veilmatics:glassworks_electrode",
+    "veilmatics:glassworks_mouth",
+    "veilmatics:foundry_tuyere"
   ]
 }

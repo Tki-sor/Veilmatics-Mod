@@ -32,12 +32,12 @@ final class MachineRecipes {
             case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();
             case CASTING -> CastingPlate.recipes();
-            case GEARWORK -> List.of(LathePlate.recipe(),BoringPlate.recipe());
+            case GEARWORK -> List.of(LathePlate.recipe(),BoringPlate.recipe(),ProfilePlate.recipe());
             case WIREWORK -> WirePlate.recipes();
             case SALVAGE -> SalvagePlate.jobs();
             case RESAW -> TimberPlate.recipes();
             case CARBONIZATION -> KilnPlate.recipes();
-            case BLAST -> BlastPlate.recipes();
+            case BLAST -> java.util.stream.Stream.concat(BlastPlate.recipes().stream(), VolumeMeltPlate.recipes().stream()).toList();
             case WASHING -> WashPlate.recipes();
             case PUMPING -> UtilityMachineRecipes.pumping();
             case INFUSION -> UtilityMachineRecipes.infusion();

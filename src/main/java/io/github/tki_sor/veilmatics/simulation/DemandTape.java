@@ -11,7 +11,9 @@ public record DemandTape(int source, int entry, int pin, List<Integer> loads, in
     public static final int LIMIT = 20;
     public static final int PERIOD = PowerWindow.TICKS;
 
-    public static final int MAX_J = (Electrical.CAPACITOR_LIMIT + 1) * Electrical.ACCUMULATOR_J;
+    // A freeform station may have hundreds of cupboards. The compact tape format
+    // already reserves three low bits for its switch, not for a fixed 17-cabinet layout.
+    public static final int MAX_J = Integer.MAX_VALUE >>> 3;
 
     public DemandTape(int source, int entry, int pin, List<Integer> loads) {
         this(source, entry, pin, loads, 0);

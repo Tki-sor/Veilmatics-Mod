@@ -63,6 +63,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     CASTING(CastingPlate::paint, CastingPlate::slots, CastingPlate::new),
+    PROFILE(ProfilePlate::background,ProfilePlate::slots,ProfilePlate::new),
     BORING(BoringPlate::background,BoringPlate::slots,BoringPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
     SALVAGE(SalvagePlate::paint, SalvagePlate::slots, SalvagePlate::new),
@@ -70,6 +71,7 @@ enum ProcessLayout {
     RESAW(TimberPlate::paint, TimberPlate::slots, TimberPlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     STOKER(StokerPlate::paint, StokerPlate::slots, StokerPlate::new),
+    VOLUME_MELT(VolumeMeltPlate::paint, VolumeMeltPlate::slots, VolumeMeltPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
     BRINE(BrinePlate::paint, BrinePlate::slots, BrinePlate::new),
@@ -215,6 +217,7 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "gearwork/bore_liner" -> BORING;
+            case "gearwork/mill_die" -> PROFILE;
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
             case "carbonization/stoker", "carbonization/trunk" -> STOKER;
@@ -246,6 +249,7 @@ enum ProcessLayout {
             case "warehousing/casing_press" -> REFIT;
             case "warehousing/district_freight" -> DISTRICT;
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
+            case "blast/volume_iron","blast/volume_copper","blast/volume_crushed_iron","blast/volume_crushed_copper","blast/volume_steel" -> VOLUME_MELT;
             case "mining/survey" -> SURVEY;
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;

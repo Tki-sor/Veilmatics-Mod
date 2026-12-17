@@ -39,17 +39,18 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
     public static final int MAX = 12;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty INLETS = IntegerProperty.create("inlets", 0, 7);
+    public static final IntegerProperty SPOUTS = IntegerProperty.create("spouts", 0, 7);
     private static final VoxelShape SHELL = box(0, 0, 0, 16, 10, 16);
     private static final int REAR = 1, LEFT = 2, RIGHT = 4;
     private static final Direction[] COMPASS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     public CastingTroughBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(INLETS, 0));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(INLETS, 0).setValue(SPOUTS,0));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, INLETS);
+        builder.add(FACING, INLETS, SPOUTS);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
@@ -60,11 +61,13 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
         var out = state.getValue(FACING);
         if (side == out || !side.getAxis().isHorizontal()) return state;
         int bit = side == out.getOpposite() ? REAR : side == out.getClockWise() ? RIGHT : LEFT;
-        boolean open = next != null && (next.getBlock() instanceof BlastFoundryBlock
+        boolean open = next != null && (next.getBlock() instanceof BlastFoundryBlock || next.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TAP.get())
                 || (next.getBlock() instanceof CastingTroughBlock || next.getBlock() instanceof CastingDiverterBlock)
                 && next.getValue(FACING) == side.getOpposite());
         int mask = state.getValue(INLETS);
-        return state.setValue(INLETS, open ? mask | bit : mask & ~bit);
+        boolean spout=next!=null && next.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TAP.get());
+        int sockets=state.getValue(SPOUTS);
+        return state.setValue(INLETS, open ? mask | bit : mask & ~bit).setValue(SPOUTS,spout?sockets|bit:sockets&~bit);
     }
 
     public static BlockState connected(Level level, BlockPos pos, BlockState state) {
@@ -89,7 +92,7 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
         if (side.getAxis().isHorizontal()) {
             var base = PowerCableBlock.loaded(level, pos.relative(side.getOpposite()));
             if (base != null && base.getBlock() instanceof ContinuousCasterBlock) out = side.getOpposite();
-            else if (base != null && (base.getBlock() instanceof BlastFoundryBlock || base.is(this)
+            else if (base != null && (base.getBlock() instanceof BlastFoundryBlock || base.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TAP.get()) || base.is(this)
                     || base.getBlock() instanceof CastingDiverterBlock)) out = side;
         }
         return connected(level, pos, defaultBlockState().setValue(FACING, out));
@@ -106,9 +109,10 @@ public final class CastingTroughBlock extends Block implements PowerProbeItem.Lo
 
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
         if (mirror == Mirror.NONE) return state;
-        int in = state.getValue(INLETS);
+        int in = state.getValue(INLETS), spouts=state.getValue(SPOUTS);
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
-                .setValue(INLETS, (in & REAR) | ((in & LEFT) << 1) | ((in & RIGHT) >> 1));
+                .setValue(INLETS, (in & REAR) | ((in & LEFT) << 1) | ((in & RIGHT) >> 1))
+                .setValue(SPOUTS,(spouts & REAR) | ((spouts & LEFT) << 1) | ((spouts & RIGHT) >> 1));
     }
 
     /// Source faces point upstream. A one-block free fall must land on a

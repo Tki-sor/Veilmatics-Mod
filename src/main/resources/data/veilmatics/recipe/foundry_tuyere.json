@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "CHC",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip",
+    "H": "veilmatics:iron_blank"
+  },
+  "result": {
+    "id": "veilmatics:foundry_tuyere",
+    "count": 1
+  }
+}

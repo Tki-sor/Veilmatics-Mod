@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "WSW",
+    " P "
+  ],
+  "key": {
+    "B": "veilmatics:electric_motor",
+    "S": "veilmatics:shaft",
+    "W": "veilmatics:power_cable",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:machining_drive",
+    "count": 1
+  }
+}

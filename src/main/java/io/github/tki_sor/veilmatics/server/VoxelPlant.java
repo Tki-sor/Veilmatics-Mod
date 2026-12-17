@@ -247,12 +247,20 @@ public final class VoxelPlant {
     public static Snapshot refresh(ServerLevel level, BlockPos pos) {
         var snapshot = read(level,pos);
         var cache = state(level);
+        java.util.function.Function<BlockPos,@Nullable BlockState> neighbor = p -> {
+            var part=snapshot.parts.get(p);
+            return part==null?null:part.state();
+        };
         for (var part : snapshot.parts.values()) {
             cache.pending.remove(part.pos);
             var now = PowerCableBlock.loaded(level,part.pos);
             if (now == null || now.getBlock() != part.state.getBlock()) continue;
             var formed = VoxelPlantBlock.shell(now,snapshot.formed(),~part.exposedMask);
-            if (formed != now) level.setBlock(part.pos,formed,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            formed=((VoxelPlantBlock)formed.getBlock()).formSurface(formed,part.pos(),neighbor);
+            if (formed != now) {
+                level.setBlock(part.pos,formed,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                ((VoxelPlantBlock)formed.getBlock()).shellChanged(level,part.pos,formed);
+            }
         }
         for (var part : snapshot.parts.values()) {
             if (!(part.state.getBlock() instanceof VoxelPlantBlock plate) || !plate.isPlantCore()) continue;

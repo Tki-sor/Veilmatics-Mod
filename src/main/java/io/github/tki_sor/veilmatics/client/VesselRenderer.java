@@ -86,7 +86,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
-        static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91, BORING_FIXTURE = 96;
+        static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91, BORING_FIXTURE = 96, ZONE_DRIVE = 97, STOCK_PORT = 98;
         static final int FOUNDRY_HEAT = 95;
         List<BlockPos> beds = List.of();
         int kind;
@@ -227,6 +227,20 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(WireMillBlock.FACING);
             materialStroke(entity, state, world, partial, WireMillBlock.CYCLE);
             WireWorks.sample(entity, state, world, range < 28 * 28);
+            return;
+        }
+        if (block.is(ContentRegistry.MACHINING_PORT.get())) {
+            if (!block.getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED) ||
+                    entity.recipe()==0 || state.blockPos.distToCenterSqr(camera)>28*28) return;
+            state.kind=State.STOCK_PORT;state.recipe=entity.recipe();return;
+        }
+        if (block.is(ContentRegistry.MACHINING_DRIVE.get())) {
+            if(!block.getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED)
+                    ||state.blockPos.distToCenterSqr(camera)>40*40)return;
+            state.kind=State.ZONE_DRIVE;
+            materialStroke(entity,state,world,partial,PowerWindow.TICKS);
+            float interval=state.active&&!WorkshopMotion.reduced()?1-Math.clamp(state.time/PowerWindow.TICKS,0,1):0;
+            state.phase=((entity.recipe()&255)-interval*entity.assemblyTicks())*360f/256f;
             return;
         }
         if (block.is(ContentRegistry.WORKHOLDING_BED.get())) {
@@ -610,6 +624,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if(state.kind==State.STOCK_PORT){PortCargo.draw(state,poses,out,camera);return;}
+        if (state.kind==State.ZONE_DRIVE) {
+            FeedMotorWheel.submit(state,poses,out,camera);return;
+        }
         if (state.kind==State.BORING_FIXTURE) {
             BoringCut.submit(state,poses,out,camera);
             return;

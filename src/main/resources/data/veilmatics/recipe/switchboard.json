@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " WI",
+    "MFP",
+    "PPP"
+  ],
+  "key": {
+    "W": "veilmatics:power_cable",
+    "I": "minecraft:redstone",
+    "M": "veilmatics:motor_coil",
+    "F": "veilmatics:plant_frame",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:switchboard",
+    "count": 1
+  }
+}

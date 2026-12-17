@@ -724,6 +724,10 @@
       "cycles": 3,
       "unlocks": [
         "glass_kiln",
+        "glassworks_core",
+        "glassworks_bath",
+        "glassworks_electrode",
+        "glassworks_mouth",
         "annealing_roll",
         "cooling_hood",
         "exhaust_duct"
@@ -749,8 +753,10 @@
         "steel_gear",
         "precision_works",
         "boring_slide",
+        "profile_spindle",
         "workholding_bed",
-        "machining_port"
+        "machining_port",
+        "machining_drive"
       ]
     },
     {
@@ -793,7 +799,8 @@
         "melt_crucible",
         "hearth_winding",
         "charge_hatch",
-        "casting_tap"
+        "casting_tap",
+        "foundry_tuyere"
       ]
     },
     {
@@ -921,6 +928,30 @@
       "cycles": 3,
       "unlocks": [
         "surplus_coil"
+      ]
+    },
+    {
+      "id": "substations",
+      "field": "power",
+      "lane": "power",
+      "column": 7,
+      "needs": [
+        "capacitor_storage",
+        "bearings"
+      ],
+      "cost": {
+        "motor_coil": 2,
+        "steel_plate": 2,
+        "power_cable": 2
+      },
+      "cycles": 3,
+      "preview": "switchboard",
+      "unlocks": [
+        "switchboard",
+        "storage_bay",
+        "bus_winding",
+        "incoming_feeder",
+        "outgoing_feeder"
       ]
     }
   ]

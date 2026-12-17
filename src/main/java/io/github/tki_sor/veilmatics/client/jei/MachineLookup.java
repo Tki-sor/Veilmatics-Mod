@@ -118,6 +118,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         if (menu.machine() == PortStencil.KILN)
             return List.of(new KilnSnapshot(menu.kilnSockets(), menu.kilnRecoveryOnly()
                     || io.github.tki_sor.veilmatics.simulation.KilnCycle.recovered(menu.programCode())));
+        if (menu.machine() == PortStencil.VOLUME_HEARTH)
+            return List.of((Heading)(factory, gui) -> MachineBook.open(Machine.BLAST.recipeId("volume_iron")));
         if (menu.machine() == PortStencil.BLAST)
             return List.of(new BlastSnapshot(menu.programCode(), menu.blastJackets()));
         if (actual.is(ContentRegistry.SALVAGE_BENCH_ITEM.get()))

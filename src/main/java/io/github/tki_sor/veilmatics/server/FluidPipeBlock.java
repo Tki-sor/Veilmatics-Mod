@@ -108,6 +108,8 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
         if (block instanceof SaddlePipeBlock) return face.getAxis().isHorizontal();
         if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;
+        if (block instanceof FoundryTuyere && level instanceof ServerLevel server)
+            return FoundryTuyere.owner(server,pos,face) != null;
         if (block instanceof BlastStoveBlock.Jacket && level instanceof ServerLevel server)
             return BlastStoveBlock.Jacket.coolant(server,pos,face) != null;
         return hasTerminal(state) && terminal(state, face, MachinePorts.resolve(level, pos, state));
@@ -119,7 +121,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
 
     public static boolean hasTerminal(BlockState state) {
         var block = state.getBlock();
-        return block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
+        return block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
                 || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
@@ -129,6 +131,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     /// the authoritative assignment. Do not assume default ports at a distance.
     public static boolean terminal(BlockState state, Direction face, MachinePorts ports) {
         var block = state.getBlock();
+        if (block instanceof FoundryTuyere) return state.getValue(VoxelPlantBlock.FORMED) && !VoxelPlantBlock.joined(state,face);
         if (block instanceof BlastStoveBlock.Jacket) return state.getValue(BlastStoveBlock.FACING) == face;
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
         if (block instanceof WaterworksBlock.Port) return state.getValue(WaterworksBlock.Port.FACING)==face;
@@ -140,7 +143,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof HeadRunnerBlock
                 || block instanceof RefluxStillBlock) return ports.side(Role.PRODUCT) == face;
         return !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
-                && (ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face);
+                && (host.waterFace(state,ports,face) || host.hasCore() && ports.side(Role.MEDIUM) == face);
     }
 
     /// Measured at the actual joint. The two horizontal tubes in a saddle

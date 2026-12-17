@@ -21,20 +21,20 @@
     {
       "when": {
         "formed": "true",
-        "up": "false"
+        "north": "false"
       },
       "apply": {
-        "model": "veilmatics:block/plant_viewport",
-        "x": 270
+        "model": "veilmatics:block/hearth_skirt"
       }
     },
     {
       "when": {
         "formed": "true",
-        "north": "false"
+        "east": "false"
       },
       "apply": {
-        "model": "veilmatics:block/plant_viewport"
+        "model": "veilmatics:block/hearth_skirt",
+        "y": 90
       }
     },
     {
@@ -43,7 +43,7 @@
         "south": "false"
       },
       "apply": {
-        "model": "veilmatics:block/plant_viewport",
+        "model": "veilmatics:block/hearth_skirt",
         "y": 180
       }
     },
@@ -53,226 +53,8 @@
         "west": "false"
       },
       "apply": {
-        "model": "veilmatics:block/plant_viewport",
+        "model": "veilmatics:block/hearth_skirt",
         "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_viewport",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_north"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_south"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_north"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_south"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_south_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_south_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_south_east"
       }
     },
     {
@@ -281,7 +63,7 @@
         "down": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
       }
     },
     {
@@ -291,7 +73,7 @@
         "up": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
       }
     },
     {
@@ -302,7 +84,7 @@
         "north": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
       }
     },
     {
@@ -314,7 +96,7 @@
         "south": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
       }
     },
     {
@@ -327,7 +109,7 @@
         "west": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
       }
     },
     {
@@ -341,7 +123,961 @@
         "east": "false"
       },
       "apply": {
-        "model": "veilmatics:block/melt_crucible"
+        "model": "veilmatics:block/hearth_refractory_bed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|2|4|6|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "1|3|5|7|9|11|13|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|10|12|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|4|5|8|9|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "2|3|6|7|10|11|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|4|5|6|8|9|10|12|13|14"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|3|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "4|5|6|7|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|3|4|5|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "8|9|10|11|12|13|14|15"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_sill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "hearth_join": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_corner",
+        "y": 270
       }
     }
   ]

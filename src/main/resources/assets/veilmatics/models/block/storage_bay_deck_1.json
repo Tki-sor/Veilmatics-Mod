@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "base": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "detail": "veilmatics:block/switchyard_contacts"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[4.35,5.1,0.021],"to":[11.65,10.9,0.93],"faces":{"down":{"texture":"#detail","uv":[12,0,16,4]},"up":{"texture":"#detail","uv":[0,0,4,4]},"north":{"texture":"#detail","uv":[0,0,4,4]},"south":{"texture":"#detail","uv":[12,0,16,4]},"west":{"texture":"#detail","uv":[12,0,16,4]},"east":{"texture":"#detail","uv":[12,0,16,4]}}},
+    {"from":[5.03,5.75,0.003],"to":[5.9,10.27,0.114],"faces":{"down":{"texture":"#detail","uv":[4,4,8,8]},"up":{"texture":"#detail","uv":[4,4,8,8]},"north":{"texture":"#detail","uv":[4,4,8,8]},"south":{"texture":"#detail","uv":[4,4,8,8]},"west":{"texture":"#detail","uv":[4,4,8,8]},"east":{"texture":"#detail","uv":[4,4,8,8]}}},
+    {"from":[6.3500000000000005,5.75,0.003],"to":[7.220000000000001,10.27,0.114],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}},
+    {"from":[7.67,5.75,0.003],"to":[8.54,10.27,0.114],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}},
+    {"from":[8.99,5.75,0.003],"to":[9.86,10.27,0.114],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}}
+  ]
+}

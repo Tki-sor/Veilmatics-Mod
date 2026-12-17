@@ -230,7 +230,7 @@ final class FluidLine {
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
-                        || next.getBlock() instanceof BlastStoveBlock.Jacket
+                        || next.getBlock() instanceof FoundryTuyere || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
                         || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
@@ -323,7 +323,12 @@ final class FluidLine {
                     tap.owner().rack.courses().capacity(),pos));
             return;
         }
-        if (state.getBlock() instanceof CisternValveBlock) {
+        if (state.getBlock() instanceof FoundryTuyere) {
+            waterRoot=true;
+            var root=intake?null:FoundryTuyere.owner(level,pos,side);
+            if(root==null)return;
+            valve=pos;pos=root;state=level.getBlockState(root);shared=true;
+        } else if (state.getBlock() instanceof CisternValveBlock) {
             if (state.getValue(CisternValveBlock.FACING) != side) return;
             waterRoot = true;
             var root = CisternValveBlock.service(level, pos, side, intake);
@@ -353,8 +358,8 @@ final class FluidLine {
         if (state.getBlock() instanceof RelayPumpBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
-        boolean core = valve == null && (second || ports.side(host.tankPort()) != side);
-        if (host instanceof SurgeTankBlock || host instanceof BlastFoundryBlock)
+        boolean core = valve == null && (second || !host.waterFace(state,ports,side));
+        if (host instanceof SurgeTankBlock || host instanceof BlastFoundryBlock || host instanceof InductionHearth)
             for (var existing : sinks) if (existing.pos.equals(pos)) return;
         if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
         waterRoot |= !core;
@@ -400,7 +405,7 @@ final class FluidLine {
             // The registered inventory can sit high above a volumetric inlet. The real
             // water path ends at its socket, not at the machine controller's height.
             var valve = sink.valve == null ? null : level.getBlockState(sink.valve).getBlock();
-            if (!(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain))
+            if (!(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain) && !(valve instanceof FoundryTuyere))
                 top = Math.max(top, 16 * sink.pos.getY() + 8);
             if (sink.valve != null) top = Math.max(top, 16 * sink.valve.getY() + 8);
         }
@@ -569,6 +574,10 @@ final class FluidLine {
             if (shell!=null && shell.getBlock() instanceof SteamCondenserBlock.Drain) {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;
                 return drain!=null && sink.pos.equals(drain.owner().getBlockPos()) ? drain : null;
+            }
+            if(shell!=null && shell.getBlock() instanceof FoundryTuyere) {
+                var tap=intake?null:FoundryTuyere.port(level,sink.valve,sink.face);
+                return tap!=null && tap.core().equals(sink.pos)?tap:null;
             }
             if(shell!=null && shell.getBlock() instanceof WaterworksBlock.Port) {
                 var tap=WaterworksEntity.tap(level,sink.valve,sink.face);

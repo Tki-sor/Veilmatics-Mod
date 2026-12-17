@@ -58,12 +58,14 @@ public final class ProcessBuffer extends EnergyBuffer {
             return new ProcessBuffer(pos, state);
         }
         default Role tankPort() { return Role.WATER; }
+        default boolean waterFace(BlockState shape,MachinePorts ports,Direction face){return ports!=null&&ports.side(tankPort())==face;}
         default int tankCapacity() { return ProcessWater.CAPACITY_MB; }
         default boolean hasCore() { return false; }
     }
 
     @Nullable WorkshopHatch hatch;
     int salvageOrder;
+    boolean millingJob; // A partly cut die cannot be cashed out through a different tool.
     @Nullable KilnCharge kiln;
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
@@ -341,6 +343,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
                 level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
+                world instanceof ServerLevel server ? FoundryTuyere.port(server,pos,side) : null, ContentRegistry.FOUNDRY_TUYERE.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
                 world instanceof ServerLevel server && (side==null || state.getValue(WaterworksBlock.Port.FACING)==side)
                         ?new WaterworksEntity.WallHandle(server,pos.immutable(),side):null,
                 ContentRegistry.VESSEL_PORT.get());
@@ -348,7 +352,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (!(world instanceof ServerLevel server)) return null;
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
-        }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
+        }, ContentRegistry.GLASSWORKS_MOUTH.get(), ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.INDUCTION_HEARTH.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
                 ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.CONTINUOUS_CASTER.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
@@ -795,7 +799,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         Host host = (Host) getBlockState().getBlock();
         if (host instanceof RiserGlassBlock || host instanceof CisternBlock) return null;
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
-        if (supply.capacity > 0 && (side == null || ports.side(host.tankPort()) == side)) return new Port(side, manual, supply);
+        if (supply.capacity > 0 && (side == null || host.waterFace(getBlockState(),ports,side))) return new Port(side, manual, supply);
         if (core != null && ports.side(Role.MEDIUM) == side) return new Port(side, manual, core);
         return null;
     }
@@ -829,7 +833,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (side == null) return true;
             var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
             var role = ((Host) getBlockState().getBlock()).tankPort();
-            return held.hot ? ports.side(Role.MEDIUM) == side && (bound || ports.side(role) != side) : ports.side(role) == side;
+            return held.hot ? ports.side(Role.MEDIUM) == side && (bound || ports.side(role) != side) : ((Host)getBlockState().getBlock()).waterFace(getBlockState(),ports,side);
         }
         @Override public int size() { return 1; }
         private @Nullable Column tower() {
@@ -885,6 +889,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
+        millingJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock && input.getBooleanOr("profile_job",false);
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
                 ? Math.max(0L, input.getLongOr("cast_bank", 0L)) : 0L;
@@ -934,6 +939,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
+        if (millingJob && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putBoolean("profile_job",true);
         if (casting != 0 && getBlockState().getBlock() instanceof ContinuousCasterBlock)
             output.putLong("cast_bank", casting);
         if (brine != 0 && getBlockState().getBlock() instanceof CrystalPanBlock)

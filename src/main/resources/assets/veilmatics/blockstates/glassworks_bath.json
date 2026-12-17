@@ -1,0 +1,495 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_deck",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_face"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_face",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_face",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_face",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "melt": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_liquid_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "melt": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "melt": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "melt": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "melt": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "melt": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_liquid_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "melt": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "melt": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "melt": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "melt": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "melt": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_liquid_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "melt": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "melt": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "melt": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "melt": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "melt": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_liquid_4",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "melt": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_4"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "melt": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "melt": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "melt": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glassworks_bath_gauge_4",
+        "y": 90
+      }
+    }
+  ]
+}

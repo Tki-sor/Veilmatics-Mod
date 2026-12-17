@@ -1,0 +1,220 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "skin": "veilmatics:block/blast_shell",
+    "ceramic": "veilmatics:block/blast_brick",
+    "lip": "veilmatics:block/blast_lining",
+    "copper": "veilmatics:block/induction_winding",
+    "steel": "veilmatics:block/induction_frame",
+    "particle": "#skin"
+  },
+  "elements": [
+    {
+      "name": "Corner key",
+      "from": [
+        0,
+        6.8,
+        0
+      ],
+      "to": [
+        2,
+        10.3,
+        2
+      ],
+      "faces": {
+        "up": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        },
+        "north": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2,
+            9.2
+          ]
+        },
+        "south": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2,
+            9.2
+          ]
+        },
+        "east": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2,
+            9.2
+          ]
+        },
+        "west": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2,
+            9.2
+          ]
+        }
+      }
+    },
+    {
+      "name": "Corner cap",
+      "from": [
+        0,
+        10.3,
+        0
+      ],
+      "to": [
+        2,
+        12,
+        2
+      ],
+      "faces": {
+        "up": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        },
+        "north": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            2,
+            5.7
+          ]
+        },
+        "south": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            2,
+            5.7
+          ]
+        },
+        "east": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            2,
+            5.7
+          ]
+        },
+        "west": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            2,
+            5.7
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bronze corner",
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        0.8,
+        12.55,
+        0.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            0.8,
+            0.8
+          ]
+        },
+        "down": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            0.8,
+            0.8
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4
+          ]
+        }
+      }
+    }
+  ]
+}

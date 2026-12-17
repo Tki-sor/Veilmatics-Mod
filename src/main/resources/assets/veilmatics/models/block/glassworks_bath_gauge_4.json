@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "base": "veilmatics:block/plant_shell_base",
+    "kiln": "veilmatics:block/glassworks_refractory"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[3.36,6.04,3.38],"to":[12.64,10.75,3.7],"faces":{"down":{"texture":"#kiln","uv":[0,4,4,8]},"up":{"texture":"#kiln","uv":[0,8,4,12]},"north":{"texture":"#kiln","uv":[0,8,4,12]},"south":{"texture":"#kiln","uv":[0,4,4,8]},"west":{"texture":"#kiln","uv":[0,4,4,8]},"east":{"texture":"#kiln","uv":[0,4,4,8]}}}
+  ]
+}

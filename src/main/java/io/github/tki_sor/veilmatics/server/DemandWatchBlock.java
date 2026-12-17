@@ -159,7 +159,8 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         var watch = dial.watch();
         if (DemandDial.storage(below)) {
             if (!watch.reserve() || watch.incomplete()) return Component.translatable(KEY + "checking");
-            String tap = below.getBlock() instanceof PowerAccumulatorBlock ? "bank" : "cell";
+            String tap = below.getBlock() instanceof PowerAccumulatorBlock ? "bank"
+                    : below.getBlock() instanceof SwitchyardBlock && !(below.getBlock() instanceof SwitchyardBlock.Cell) ? "yard" : "cell";
             return Component.translatable(KEY + tap, percent(watch.reading()), percent(watch.peak()))
                     .append(Component.translatable(KEY + (watch.shed() ? "release" : "protect"),
                             percent(watch.threshold()) + (watch.shed() ? 10 : 0)));

@@ -920,8 +920,11 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
-        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof WireMillBlock
+        if(endpoint instanceof ProcessBuffer aperture && aperture.getBlockState().getBlock() instanceof MachiningPortBlock && sealedCargo())return "port_recipe";
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MachiningPortBlock
+                || tank.getBlockState().getBlock() instanceof WireMillBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
+                || tank.getBlockState().getBlock() instanceof GlassworksBlock.Mouth
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
@@ -1720,7 +1723,8 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         }
         if (endpoint instanceof ProcessBuffer buffer) {
             if (descending || cargo.getCount() != 1
-                    || buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth && sealedCargo()
+                    || sealedCargo() && (buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth
+                            || buffer.getBlockState().getBlock() instanceof MachiningPortBlock)
                     || !WorkshopHatch.accepts(server, buffer, output.getOpposite(), cargo, true))
                 return Handoff.REJECTED;
             cargo = ItemStack.EMPTY;

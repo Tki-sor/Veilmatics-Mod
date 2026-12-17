@@ -60,6 +60,9 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
 
     protected @Nullable LayoutPort layoutPort(BlockState state) { return null; }
 
+    /// Some service sockets can be reassigned independently of the cabinet facing.
+    protected @Nullable LayoutPort layoutPort(ServerLevel level, BlockPos pos, BlockState state) { return layoutPort(state); }
+
     /// Explain a missing functional detail from the same structural snapshot.
     /// Read it once when probing, never in a tick or model extraction.
     protected @Nullable Component layoutHint(VoxelPlant.Snapshot snapshot) { return null; }
@@ -72,9 +75,18 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
     /// An intact but offline/incomplete core retains its own paid work and storage.
     protected void plantChanged(ServerLevel level, BlockPos pos, VoxelPlant.Snapshot snapshot) {}
 
+    /// The local exterior or formation flag changed. Blocks with real ports can
+    /// invalidate their adjacent networks without polling every machine tick.
+    protected void shellChanged(ServerLevel level, BlockPos pos, BlockState shell) {}
+
     public static boolean joined(BlockState state, Direction face) {
         return state.hasProperty(FORMED) && state.getValue(JOINED[face.get3DDataValue()]);
     }
+
+    /// Bake neighbouring *roles*, not merely occupied faces, into a static
+    /// surface. The default needs no neighbour lookups; callers can supply a
+    /// survey, a blueprint, or a real specimen without touching live chunks.
+    public BlockState formSurface(BlockState state, BlockPos pos, java.util.function.Function<BlockPos,@Nullable BlockState> neighbors) { return state; }
 
     static BlockState shell(BlockState state, boolean formed, int joined) {
         state = state.setValue(FORMED,formed);

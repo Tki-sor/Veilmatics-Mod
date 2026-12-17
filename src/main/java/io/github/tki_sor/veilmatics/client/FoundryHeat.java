@@ -30,6 +30,7 @@ final class FoundryHeat {
                 || VoxelPlantBlock.joined(shell,Direction.UP))return;
         s.kind=VesselRenderer.State.FOUNDRY_HEAT;
         s.facing=d;
+        s.outlets=shell.getValue(io.github.tki_sor.veilmatics.server.OpenCrucible.SEAMS);
         s.recipe=unit.recipe()&HotBlast.METAL;
     }
     static void submit(VesselRenderer.State s,PoseStack poses,SubmitNodeCollector out,CameraRenderState camera){
@@ -40,8 +41,15 @@ final class FoundryHeat {
         int lip=s.recipe==HotBlast.COPPER?0xffae6550:0xffa46b54;
         int light=LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,7);
         out.submitCustomGeometry(poses,RenderTypes.entitySolid(LiquidMesh.SPRITE),(pose,v)->{
-            LiquidMesh.cap(pose,v,light,4.82f,8.75f,4.82f,11.18f,11.18f,lip);
-            LiquidMesh.cap(pose,v,light,5.2f,8.77f,5.18f,10.76f,10.75f,top);
+            // Each coil owns only its paid tile of metal. Contiguous active
+            // cells have one continuous lip and a low refractory sill between
+            // pools, so unlike metals do not visibly pour into each other.
+            int m=s.outlets;
+            float x0=(m&8)!=0?.38f:2.6f,x1=(m&2)!=0?15.62f:13.4f;
+            float z0=(m&1)!=0?.38f:2.6f,z1=(m&4)!=0?15.62f:13.4f;
+            LiquidMesh.cap(pose,v,light,x0,7.15f,z0,x1,z1,lip);
+            LiquidMesh.cap(pose,v,light,x0+(x0<1?0:.32f),7.17f,z0+(z0<1?0:.32f),
+                    x1-(x1>15?0:.32f),z1-(z1>15?0:.32f),top);
         });
         poses.popPose();
     }

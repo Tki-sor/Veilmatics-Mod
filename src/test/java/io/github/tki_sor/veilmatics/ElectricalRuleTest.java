@@ -267,6 +267,15 @@ public final class ElectricalRuleTest {
         check(paper.cut().loads().size() == 1 && paper.cut().reading(0) == DemandWatch.MAX);
         paper.take(time + DemandTape.PERIOD, meter, 1000);
         check(!paper.cut().reserve() && paper.cut().entry() == 0);
+        // A sixty-four cupboard hall is outside the old 17-cell ceiling.
+        var bigWatch = new DemandWatch();
+        var bigSpool = new DemandTape.Spool();
+        for(int raw:new int[]{1_300_000, 1_024_001, 1_024_000, 1_024_000, 1_024_000}){
+            bigSpool.take(time += DemandTape.PERIOD, bigWatch, raw, 2_048_000);
+            bigWatch.sampleReserve(raw, 2_048_000);
+        }
+        check(bigSpool.cut().valid() && bigSpool.cut().loads().get(0)==1_300_000 && bigSpool.cut().loads().get(1)==1_024_001);
+        check(bigSpool.cut().replay().shed() && bigWatch.shed());
         check(!new DemandTape(2, 0, 1, java.util.List.of(1), 1201).valid());
         check(!new DemandTape(2, 0, 1, java.util.List.of(DemandTape.MAX_J+1), 32_000).valid());
     }

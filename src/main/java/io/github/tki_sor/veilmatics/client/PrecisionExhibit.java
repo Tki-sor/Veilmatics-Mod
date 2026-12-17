@@ -13,14 +13,21 @@ import net.minecraft.world.level.block.state.BlockState;
 /// in-world machines. Cache the actual joined block models at registry readiness.
 final class PrecisionExhibit {
     record Piece(BlockPos pos,BlockState state){}
-    static final List<Piece> ARCH=build();
-    private static List<Piece> build(){
+    static final List<Piece> ARCH=build(false,false), EQUIPPED=build(true,false), MILLED=build(false,true);
+    static List<Piece> view(String part){return part.equals("profile_spindle")?MILLED:part.equals("machining_drive")||part.equals("machining_port")?EQUIPPED:ARCH;}
+    private static List<Piece> build(boolean equipped,boolean mill){
         var cells=new LinkedHashMap<BlockPos,Block>();
         cells.put(BlockPos.ZERO,PRECISION_WORKS.get());
         cells.put(BlockPos.ZERO.east(),WORKHOLDING_BED.get());
-        cells.put(BlockPos.ZERO.east(2),BORING_SLIDE.get());
+        cells.put(BlockPos.ZERO.east(2),mill?PROFILE_SPINDLE.get():BORING_SLIDE.get());
         for(var q:new int[][]{{0,0,1},{0,0,2},{0,1,2},{0,2,2},{1,2,2},{2,2,2},{2,1,2},{2,0,2},{2,0,1}})
             cells.put(new BlockPos(q[0],q[1],q[2]),PLANT_FRAME.get());
+        if(equipped){
+            // Fit the optional drive and material hatch into the same real
+            // structure instead of showing their icons over an unrelated arch.
+            cells.put(new BlockPos(2,0,1),MACHINING_DRIVE.get());
+            cells.put(new BlockPos(0,0,1),MACHINING_PORT.get());
+        }
         var pieces=new ArrayList<Piece>();
         for(var e:cells.entrySet()){
             var s=e.getValue().defaultBlockState().setValue(VoxelPlantBlock.FORMED,true);

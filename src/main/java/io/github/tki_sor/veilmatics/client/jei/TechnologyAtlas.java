@@ -155,7 +155,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     private static @Nullable Technology subject(MachineRecipe.Machine machine, MachineRecipe card) {
         if (machine == MachineRecipe.Machine.SALVAGE) return TechTree.find("retooling");
         String path = card.id().getPath();
-        if (path.startsWith("blast/electric_")) return TechTree.find("induction");
+        if (path.startsWith("blast/electric_") || path.startsWith("blast/volume_")) return TechTree.find("induction");
         if (machine == MachineRecipe.Machine.ANALYSIS) return TechTree.find(path.substring(path.indexOf('/') + 1));
         String chapter = switch (path) {
             case "conveying/belt_line", "warehousing/belt_spur", "warehousing/check_rail" -> "handling";

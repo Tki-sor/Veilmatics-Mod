@@ -18,7 +18,7 @@ final class VoxelPlantProbe {
         var s=VoxelPlant.read(level,at);
         var clicked=s.parts().get(at);
         if(clicked==null || !(state.getBlock() instanceof VoxelPlantBlock fixture))return s.message();
-        var port=fixture.layoutPort(state);
+        var port=fixture.layoutPort(level,at,state);
         switch(s.phase()){
             case CONFLICT -> {
                 var cores=s.parts().values().stream().filter(p->((VoxelPlantBlock)p.state().getBlock()).isPlantCore())

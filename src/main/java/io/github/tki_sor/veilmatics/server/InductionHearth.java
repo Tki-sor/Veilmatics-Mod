@@ -137,25 +137,34 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
                   List<BlockPos> feeds,List<BlockPos> taps){}
     private record Job(Cell cell,Heat heat){}
     private record Stock(BlockPos pos,Container box){}
-    private record Outlet(BlockPos pos,Container box,List<Direction> ribbons){}
+    private record Outlet(BlockPos pos,Container box,List<Direction> ribbons,FoundryLaunder hot){
+        Outlet(BlockPos pos,Container box,List<Direction> ribbons){this(pos,box,ribbons,null);}
+    }
     private record Heat(Item input,Item output,HotBlast.Load bill){}
-    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat){}
+    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat,FoundryLaunder hot){}
 
-    @Override protected boolean accepts(VoxelPlant.Snapshot s) {
-        if(s.count(FEED)<1 || s.count(TAP)<1 || s.count(POT)<1 || s.count(WINDING)<1) return false;
-        boolean feed=false,tap=false,hot=false;
-        for(var part:s.parts().values()){
-            if(part.role().equals(POT) && !hot){
-                for(var d:Direction.values()){var coil=s.parts().get(part.pos().relative(d));if(coil!=null && coil.role().equals(WINDING)){hot=true;break;}}
-            } else if(part.role().equals(FEED)||part.role().equals(TAP)){
-                for(var d:Direction.values()) if(part.exposed(d)){
-                    if(part.role().equals(FEED)) feed=true; else tap=true;
-                    break;
+    private enum Fit { READY, NEED_VESSEL, NEED_WINDING, NEED_TOUCH, NEED_FEED, COVERED_FEED, NEED_TAP, COVERED_TAP }
+    private static Fit inspectShape(VoxelPlant.Snapshot s) {
+        boolean vessel=false,winding=false,hot=false,feed=false,tap=false,feedOutside=false,tapOutside=false;
+        for(var part:s.parts().values()) switch(part.role()){
+            case POT -> {
+                vessel=true;
+                if(!hot) for(var d:Direction.values()){
+                    var c=s.parts().get(part.pos().relative(d));
+                    if(c!=null&&c.role().equals(WINDING)){hot=true;break;}
                 }
             }
-            if(hot&&feed&&tap) return true;
+            case WINDING -> winding=true;
+            case FEED -> {feed=true;feedOutside|=part.exposedMask()!=0;}
+            case TAP -> {tap=true;tapOutside|=part.exposedMask()!=0;}
         }
-        return false;
+        return !vessel?Fit.NEED_VESSEL:!winding?Fit.NEED_WINDING:!hot?Fit.NEED_TOUCH:
+                !feed?Fit.NEED_FEED:!feedOutside?Fit.COVERED_FEED:!tap?Fit.NEED_TAP:!tapOutside?Fit.COVERED_TAP:Fit.READY;
+    }
+    @Override protected boolean accepts(VoxelPlant.Snapshot s){ return inspectShape(s)==Fit.READY; }
+    @Override protected Component layoutHint(VoxelPlant.Snapshot s){
+        var reason=inspectShape(s);
+        return reason==Fit.READY?null:Component.translatable("status.veilmatics.induction_hearth."+reason.name().toLowerCase(Locale.ROOT));
     }
 
     /// Find a maximum matching, not the nearest free winding. A bend can have a
@@ -272,7 +281,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             metal=copper?HotBlast.COPPER:HotBlast.IRON;
             if(i!=Items.RAW_IRON&&i!=Items.RAW_COPPER)metal|=HotBlast.CRUSHED;
         }else return null;
-        return new Heat(i,result,new HotBlast.Load(new HotBlast(1,false),3,metal,1,0));
+        return new Heat(i,result,HotBlast.inductionHeat(metal));
     }
     private static List<Stock> stocks(ServerLevel level,List<BlockPos> ps){
         var r=new ArrayList<Stock>();
@@ -302,6 +311,16 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
 
     private static List<Outlet> outputs(ServerLevel level,Layout plan){
         var out=new ArrayList<Outlet>();
+        // The player can pour directly while the metal is hot. A second exposed
+        // hatch or a crate remains a real fallback if the casting basin fills.
+        for(var p:plan.taps()){
+            if(SignalLanes.held(level,p))continue;
+            var wall=plan.shape().parts().get(p);
+            for(var side:Direction.Plane.HORIZONTAL)if(wall.exposed(side)){
+                var hot=FoundryLaunder.connect(level,p,side);
+                if(hot!=null)out.add(new Outlet(hot.receiver().getBlockPos(),hot.tray(),List.of(),hot));
+            }
+        }
         for(var store:stocks(level,plan.outlets()))out.add(new Outlet(store.pos(),store.box(),List.of()));
         for(var p:plan.taps()){
             if(SignalLanes.held(level,p))continue;
@@ -340,12 +359,13 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             var heat=heat(stack.getItem());
             if(heat==null || heat.bill().waterMb()>water || wanted!=null && !heat.equals(wanted))continue;
             for(var dest:out){
-                if(!ready(level,dest,heat.output(),staged))continue;
+                if(!ready(level,dest,heat.output(),staged) || dest.hot()!=null
+                        && !dest.hot().accepts(level,heat.output(),heat.bill().output(),staged))continue;
                 var batch=new ElectricWorkshopBlock.Batch(level,new ArrayList<>(staged.changes()));
                 if(!acquire(batch,in,heat.input(),heat.bill().size()))continue;
                 int coal=heat.bill().coal(0);
                 if(coal>0 && !acquireFuel(batch,in,coal))continue;
-                if(batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))return new Dispatch(batch,heat);
+                if(batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))return new Dispatch(batch,heat,dest.hot());
             }
         }
         return null;
@@ -402,12 +422,14 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             winding.store(winding.joules()-bill.workJ());
             live.batch().release();
             water.commit();
+            if(live.hot()!=null)live.hot().poured(level,heat.output(),bill.output());
             for(var tap:plan.taps()){
                 var tray=Mouth.product(level,tap);
                 if(tray!=null&&!tray.isEmpty()&&level.getBlockState(tap).getBlock() instanceof Mouth mouth)
                     level.scheduleTick(tap,mouth,1);
             }
         }
+        FoundryTuyere.recover(level,core,now,bill.waterMb());
         if(!core.isRemoved()) WorkshopMeter.observe(core,level.getGameTime(),live.heat().output(),bill.output(),true);
         return !core.isRemoved() && !winding.isRemoved();
     }
@@ -418,7 +440,24 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     }
     @Override public Component readStatus(ServerLevel level,BlockPos pos,BlockState state){
         var s=VoxelPlant.read(level,pos);
-        if(!s.formed())return s.message();
-        return Component.translatable("status.veilmatics.induction_hearth.pools",layout(s).cells().size(),ProcessBuffer.water(level,pos));
+        if(!s.formed()){
+            if(s.phase()==VoxelPlant.Phase.INCOMPLETE){var hint=layoutHint(s);if(hint!=null)return hint;}
+            return s.message();
+        }
+        var core=ProcessBuffer.get(level,pos,false);
+        var plan=core==null?null:CACHE.get(core);
+        if(plan==null||plan.shape()!=s){plan=layout(s);if(core!=null)CACHE.put(core,plan);}
+        int working=0;
+        for(var cell:plan.cells()){
+            var coil=ProcessBuffer.get(level,cell.coil(),false);
+            if(coil==null || coil.mode()!=ProcessBuffer.RUNNING)continue;
+            var face=coupledBath(coil.recipe());
+            if(face!=null&&cell.coil().relative(face).equals(cell.pot()))working++;
+        }
+        int total=plan.cells().size(),spares=s.count(POT)-total;
+        var msg=working==0?Component.translatable("status.veilmatics.induction_hearth.pools",total,ProcessBuffer.water(level,pos)):
+                Component.translatable("status.veilmatics.induction_hearth.firing",working,total,ProcessBuffer.water(level,pos));
+        if(spares>0)msg.append(" ").append(Component.translatable("status.veilmatics.induction_hearth.unpaired",spares));
+        return msg;
     }
 }

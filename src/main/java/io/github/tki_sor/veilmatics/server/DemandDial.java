@@ -28,7 +28,30 @@ public final class DemandDial extends BlockEntity {
     private final Object mount = new Object();
     private final DemandWatch watch = new DemandWatch();
     private DemandTape.Spool spool;
-    private boolean cabinet;
+    // A trace belongs to a physical kind of pickup, not just a matching capacity.
+    private StoreKind traceKind = StoreKind.NONE;
+    private enum StoreKind { NONE, ACCUMULATOR, CAPACITOR, YARD, BAY }
+    private record Store(StoreKind kind, int held, int target) {}
+    private static StoreKind kind(@org.jspecify.annotations.Nullable BlockState state) {
+        if(state==null)return StoreKind.NONE;
+        var b=state.getBlock();
+        if(b instanceof SwitchyardBlock.Cell)return StoreKind.BAY;
+        if(b instanceof SwitchyardBlock)return StoreKind.YARD;
+        if(b instanceof CapacitorBankBlock)return StoreKind.CAPACITOR;
+        if(b instanceof PowerAccumulatorBlock)return StoreKind.ACCUMULATOR;
+        return StoreKind.NONE;
+    }
+    private static Store sampleStorage(ServerLevel l, BlockPos p, BlockState s) {
+        return switch(kind(s)){
+            case ACCUMULATOR -> {var a=PowerAccumulatorBlock.reserve(l,p,s);yield new Store(StoreKind.ACCUMULATOR,a.held(),a.partial()?0:a.goal());}
+            case CAPACITOR -> new Store(StoreKind.CAPACITOR,s.getValue(CapacitorBankBlock.CHARGE)*Electrical.STORAGE_STEP_J,Electrical.ACCUMULATOR_J);
+            case BAY -> TransportBlockEntity.present(l,p) instanceof EnergyBuffer b && !b.isRemoved()
+                    ? new Store(StoreKind.BAY,b.joules(),Switchyard.CELL_J):new Store(StoreKind.BAY,0,0);
+            case YARD -> {var r=Switchyard.rack(l,p);int held=r==null?-1:Switchyard.chargeForGauge(l,r);
+                yield r==null||held<0?new Store(StoreKind.YARD,0,0):new Store(StoreKind.YARD,held,r.cells().size()*Switchyard.CELL_J);}
+            default -> new Store(StoreKind.NONE,0,0);
+        };
+    }
     private long movement = Long.MIN_VALUE;
     private int previous;
 
@@ -156,25 +179,14 @@ public final class DemandDial extends BlockEntity {
             watch.restore(watch.notch(), 0, false);
         }
         if (storage(core)) {
-            int heldJ, goalJ;
-            if (core.getBlock() instanceof PowerAccumulatorBlock) {
-                var bank = PowerAccumulatorBlock.reserve(level, below, core);
-                heldJ = bank.held();
-                goalJ = bank.partial() ? 0 : bank.goal();
-            } else {
-                // A single cabinet always reports its own capacity, even when
-                // its two neighbors have different refill targets.
-                heldJ = core.getValue(CapacitorBankBlock.CHARGE) * Electrical.STORAGE_STEP_J;
-                goalJ = Electrical.ACCUMULATOR_J;
-            }
-            if (goalJ == 0) spool = null;
+            var sample=sampleStorage(level,below,core);
+            if(sample.target()==0)spool=null;
             else {
-                if (spool == null || cabinet != (core.getBlock() instanceof CapacitorBankBlock))
-                    spool = new DemandTape.Spool();
-                cabinet = core.getBlock() instanceof CapacitorBankBlock;
-                spool.take(level.getGameTime(), watch, heldJ, goalJ);
+                if(spool==null||traceKind!=sample.kind())spool=new DemandTape.Spool();
+                traceKind=sample.kind();
+                spool.take(level.getGameTime(),watch,sample.held(),sample.target());
             }
-            watch.sampleReserve(heldJ, goalJ);
+            watch.sampleReserve(sample.held(),sample.target());
         } else {
             if (contact == 0 && core != null && Conduits.is(core)) {
                 contact = next(level);
@@ -205,8 +217,7 @@ public final class DemandDial extends BlockEntity {
     }
 
     public static boolean storage(@org.jspecify.annotations.Nullable BlockState core) {
-        return core != null && (core.getBlock() instanceof PowerAccumulatorBlock
-                || core.getBlock() instanceof CapacitorBankBlock);
+        return kind(core) != StoreKind.NONE;
     }
 
     void tap(ServerLevel level, boolean reset) {
@@ -227,13 +238,10 @@ public final class DemandDial extends BlockEntity {
         var core = PowerCableBlock.loaded(level, worldPosition.below());
         if (core == null || spool == null || !spool.available(level.getGameTime())) return null;
         if (!watch.reserve()) return connected(core) ? spool.cut() : null;
-        if (!storage(core) || watch.incomplete() || cabinet != (core.getBlock() instanceof CapacitorBankBlock))
-            return null;
-        var tape = spool.cut();
-        if (!cabinet) {
-            var bank = PowerAccumulatorBlock.reserve(level, worldPosition.below(), core);
-            if (bank.partial() || bank.goal() != tape.goalJ()) return null;
-        }
+        if(!storage(core)||watch.incomplete()||traceKind!=kind(core))return null;
+        var tape=spool.cut();
+        // Do not hand out the previous scale in the same tick a rack is resized or severed.
+        if(sampleStorage(level,worldPosition.below(),core).target()!=tape.goalJ())return null;
         return tape;
     }
 

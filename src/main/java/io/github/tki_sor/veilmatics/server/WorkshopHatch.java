@@ -79,14 +79,23 @@ final class WorkshopHatch {
         @Override public void setChanged() {
             revision++;
             lastWait = OutletWait.QUEUED;
-            if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
+            if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved()){
                 level.blockEntityChanged(owner.getBlockPos());
+                if(owner.getBlockState().getBlock() instanceof MachiningPortBlock port)
+                    level.scheduleTick(owner.getBlockPos(),port,1);
+            }
         }
 
         void held(ServerLevel level, Direction face, OutletWait reason) {
             lastWait = reason;
             observed = level.getGameTime();
             exit = face;
+        }
+
+        @Override public int getMaxStackSize() {
+            // One finished part can wait in a physical outfeed. A backed-up
+            // belt must stop machining rather than turn the hatch into a silo.
+            return this==main && owner.getBlockState().getBlock() instanceof MachiningPortBlock ? 1 : super.getMaxStackSize();
         }
 
         int inlet(ItemStack item, int cap) {
@@ -104,6 +113,8 @@ final class WorkshopHatch {
     /// Wire drawn by a fitted payoff is a real part. Use the same saveable
     /// inlet pocket that loose wire from the belt would have occupied.
     Tray wireFeed() { return feed; }
+
+    Tray machiningTray(Role role) {return tray(role);}
 
     boolean loadedProduct() { return !main.isEmpty(); }
 
@@ -258,6 +269,21 @@ final class WorkshopHatch {
     private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
                                     ItemStack stack, boolean commit) {
         var state = target.getBlockState();
+        if (state.getBlock() instanceof MachiningPortBlock) {
+            if (!MachiningPortBlock.open(state,face)) return Admission.WRONG_FACE;
+            if (stack.is(ContentRegistry.IRON_BLANK.get())) return collect(target,FEED,stack,4,commit);
+            if (stack.is(ContentRegistry.COPPER_STRIP.get())) return collect(target,REAGENT,stack,4,commit);
+            // Separate throats keep the original copper slot intact in old saves.
+            int slot=stack.is(ContentRegistry.STEEL_PLATE.get())?1:stack.is(ContentRegistry.IRON_PLATE.get())?2:stack.is(ContentRegistry.SHAFT_ITEM.get())?3:-1;
+            if(slot>=0){
+                if(!commit && target.hatch==null)return Admission.OPEN;
+                var pocket=target.workshop().reagent;var stored=pocket.getItem(slot);
+                if(!stored.isEmpty()&&!ItemStack.isSameItemSameComponents(stored,stack) || stored.getCount()>=4)return Admission.OCCUPIED;
+                if(commit)pocket.setItem(slot,stack.copyWithCount(stored.getCount()+1));
+                return Admission.OPEN;
+            }
+            return Admission.WRONG_RECIPE;
+        }
         if (state.getBlock() instanceof ContinuousCasterBlock caster) {
             var role = caster.accepts(stack.getItem()) ? FEED : BlastFoundryBlock.fuel(stack) ? FUEL : null;
             if (role == null) return Admission.WRONG_RECIPE;
@@ -288,6 +314,13 @@ final class WorkshopHatch {
             if (level == null) return Admission.UNLOADED;
             int room = role == FUEL ? 1 : 1 + Integer.bitCount(KilnChamberBlock.sockets(level, target.getBlockPos()));
             return collect(target, role, stack, room, commit);
+        }
+        if(state.getBlock() instanceof GlassworksBlock.Mouth){
+            if(state.getValue(GlassworksBlock.Mouth.OUTLET)||state.getValue(GlassworksBlock.Mouth.FACING)!=face)return Admission.WRONG_FACE;
+            if(!(target.getLevel() instanceof ServerLevel l)||!VoxelPlant.read(l,target.getBlockPos()).formed())return Admission.UNLOADED;
+            if(stack.is(Items.SAND))return collect(target,FEED,stack,16,commit);
+            if(stack.is(Items.CALCITE))return collect(target,REAGENT,stack,4,commit);
+            return Admission.WRONG_RECIPE;
         }
         if (state.getBlock() instanceof BlastFoundryBlock) {
             if (!(target.getLevel() instanceof ServerLevel level)) return Admission.UNLOADED;
@@ -628,6 +661,11 @@ final class WorkshopHatch {
 
     /// A belt pulls a single part on its own schedule, just as it would from a chest.
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
+        if(tank.getBlockState().getBlock() instanceof MachiningPortBlock){
+            if(tank.hatch==null || !MachiningPortBlock.open(tank.getBlockState(),face) ||
+                 SignalLanes.held(level,tank.getBlockPos()) || tank.hatch.main.isEmpty())return null;
+            return filter==null || tank.hatch.main.getItem(0).is(filter) ? tank.hatch.main : null;
+        }
         if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof WireMillBlock
@@ -737,7 +775,8 @@ final class WorkshopHatch {
     }
 
     static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
-        if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
+        if (!(owner.getBlockState().getBlock() instanceof MachiningPortBlock)
+                && !(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
                 && !(owner.getBlockState().getBlock() instanceof OpticalSpindleBlock)

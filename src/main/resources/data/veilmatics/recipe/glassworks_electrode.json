@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "ICI",
+    " I "
+  ],
+  "key": {
+    "W": "veilmatics:copper_wire",
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:glassworks_electrode",
+    "count": 1
+  }
+}

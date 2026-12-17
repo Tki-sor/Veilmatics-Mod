@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "base": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "detail": "veilmatics:block/switchyard_contacts"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[7.74,12.02,0.004],"to":[8.35,13.11,0.32],"faces":{"down":{"texture":"#detail","uv":[8,0,12,4]},"up":{"texture":"#detail","uv":[12,4,16,8]},"north":{"texture":"#detail","uv":[12,4,16,8]},"south":{"texture":"#detail","uv":[8,0,12,4]},"west":{"texture":"#detail","uv":[8,0,12,4]},"east":{"texture":"#detail","uv":[8,0,12,4]}}}
+  ]
+}

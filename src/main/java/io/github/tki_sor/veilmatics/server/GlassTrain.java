@@ -30,6 +30,7 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
     static boolean feeds(ServerLevel level, BlockPos pos, BlockState state, Direction toward, ModuleRule.@Nullable Draft plan) {
         if (state.getBlock() instanceof AnnealingRollBlock)
             return state.getValue(AnnealingRollBlock.FACING) == toward;
+        if(state.getBlock() instanceof GlassworksBlock.Mouth)return state.getValue(GlassworksBlock.Mouth.OUTLET)&&state.getValue(GlassworksBlock.Mouth.FACING)==toward;
         if (!(state.getBlock() instanceof GlassKilnBlock)) return false;
         var ports = plan == null ? MachinePorts.resolve(level, pos, state) : plan.plannedPorts(pos);
         return ports != null && ports.side(PRODUCT) == toward;

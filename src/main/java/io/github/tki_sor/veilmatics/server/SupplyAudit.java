@@ -281,10 +281,12 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
             var block = state.getBlock();
             if (block instanceof SteamGeneratorBlock || block instanceof MoonCellGeneratorBlock)
                 inspectGenerator(pos, state);
-            if (PowerCableBlock.storageHead(state) || block instanceof CapacitorTapBlock || SpanMastBlock.supplies(state)) {
+            if (PowerCableBlock.storageHead(state) || block instanceof SwitchyardBlock.Feeder || block instanceof CapacitorTapBlock || SpanMastBlock.supplies(state)) {
                 support += (readings.actualJ() - before) * 2;
                 if (mast == null && SpanMastBlock.supplies(state)) mast = pos.immutable();
-                if (block instanceof PowerAccumulatorBlock || block instanceof CapacitorTapBlock) {
+                if(block instanceof SwitchyardBlock.Feeder){
+                    var r=Switchyard.rack(level,pos);if(r!=null)reserve=Math.max(reserve,0)+r.uniqueJ(level,counted);
+                } else if (block instanceof PowerAccumulatorBlock || block instanceof CapacitorTapBlock) {
                     reserve = Math.max(reserve, 0) + EnergyBuffer.storedJ(level, pos, state);
                     var bank = block instanceof CapacitorTapBlock ? CapacitorTapBlock.rack(level, pos, state)
                             : CapacitorBus.attached(level, pos);

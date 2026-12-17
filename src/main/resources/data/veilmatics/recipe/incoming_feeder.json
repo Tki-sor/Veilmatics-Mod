@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " PI",
+    "WFW",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "I": "minecraft:iron_ingot",
+    "W": "veilmatics:power_cable",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:incoming_feeder",
+    "count": 1
+  }
+}

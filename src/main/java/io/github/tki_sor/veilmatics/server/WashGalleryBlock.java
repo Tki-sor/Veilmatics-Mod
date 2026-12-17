@@ -39,7 +39,8 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     public static boolean drains(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RecoverySluiceBlock && state.getValue(RecoverySluiceBlock.OUTLET) == RecoverySluiceBlock.Outlet.END
+        return block instanceof FoundryTuyere && state.getValue(VoxelPlantBlock.FORMED)
+                || block instanceof RecoverySluiceBlock && state.getValue(RecoverySluiceBlock.OUTLET) == RecoverySluiceBlock.Outlet.END
                 || block instanceof RiffleBlock || block instanceof PlatingBathBlock || block instanceof GlassKilnBlock || block instanceof OpticalPolisherBlock || block instanceof TimberMillBlock || block instanceof MagneticSeparatorBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock
                 || block instanceof ContinuousCasterBlock || block instanceof ChillRollBlock
@@ -47,7 +48,8 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
     }
 
     public static boolean drains(BlockState state, Direction outlet) {
-        return drains(state) && (!(state.getBlock() instanceof RecoverySluiceBlock)
+        return drains(state) && (!(state.getBlock() instanceof FoundryTuyere) || !VoxelPlantBlock.joined(state,outlet))
+                && (!(state.getBlock() instanceof RecoverySluiceBlock)
                 || state.getValue(RecoverySluiceBlock.FACING).getOpposite() == outlet);
     }
 

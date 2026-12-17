@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "base": "veilmatics:block/plant_shell_base",
+    "kiln": "veilmatics:block/glassworks_refractory"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[3.11,3.51,3.3499999999999996],"to":[12.89,12.49,6.79],"faces":{"down":{"texture":"#kiln","uv":[4,4,8,8]},"up":{"texture":"#kiln","uv":[12,4,16,8]},"north":{"texture":"#kiln","uv":[12,4,16,8]},"south":{"texture":"#kiln","uv":[4,4,8,8]},"west":{"texture":"#kiln","uv":[4,4,8,8]},"east":{"texture":"#kiln","uv":[4,4,8,8]}}},
+    {"from":[3.55,4.47,3.3179999999999996],"to":[12.42,5.25,3.4699999999999998],"faces":{"down":{"texture":"#kiln","uv":[0,4,4,8]},"up":{"texture":"#kiln","uv":[12,4,16,8]},"north":{"texture":"#kiln","uv":[12,4,16,8]},"south":{"texture":"#kiln","uv":[0,4,4,8]},"west":{"texture":"#kiln","uv":[0,4,4,8]},"east":{"texture":"#kiln","uv":[0,4,4,8]}}},
+    {"from":[4.69,10.91,3.3149999999999995],"to":[11.92,11.3,3.4899999999999998],"faces":{"down":{"texture":"#kiln","uv":[0,4,4,8]},"up":{"texture":"#kiln","uv":[12,4,16,8]},"north":{"texture":"#kiln","uv":[12,4,16,8]},"south":{"texture":"#kiln","uv":[0,4,4,8]},"west":{"texture":"#kiln","uv":[0,4,4,8]},"east":{"texture":"#kiln","uv":[0,4,4,8]}}}
+  ]
+}

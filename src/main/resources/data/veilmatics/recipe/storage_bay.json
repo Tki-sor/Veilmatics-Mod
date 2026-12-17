@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "BFB",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:capacitor_bank",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:storage_bay",
+    "count": 1
+  }
+}

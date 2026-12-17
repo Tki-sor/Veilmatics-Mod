@@ -103,6 +103,8 @@ public final class LoomHydraulics {
         var block = machine.getBlock();
         var socket = face.getOpposite();
         var ports = MachinePorts.resolve(level, pipe.relative(face), machine);
+        if (block instanceof FoundryTuyere && level instanceof ServerLevel server
+                && FoundryTuyere.owner(server,pipe.relative(face),socket)==null)return null;
         if (block instanceof BlastStoveBlock.Jacket && level instanceof ServerLevel server
                 && BlastStoveBlock.Jacket.coolant(server,pipe.relative(face),socket) == null) return null;
         return port(machine, ports, part, face, lanes);
@@ -133,7 +135,7 @@ public final class LoomHydraulics {
             first=machine.getValue(WaterworksBlock.Port.OUTLET)?Role.PRODUCT:Role.WATER;
         else if (block instanceof CisternValveBlock)
             first = machine.getValue(CisternValveBlock.OUTLET) ? Role.PRODUCT : Role.WATER;
-        else if (block instanceof BlastStoveBlock.Jacket || block instanceof BucketDockBlock) first = Role.WATER;
+        else if (block instanceof FoundryTuyere || block instanceof BlastStoveBlock.Jacket || block instanceof BucketDockBlock) first = Role.WATER;
         else if (block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
                  && !(block instanceof RefluxStillBlock || block instanceof RiverPumpBlock
                      || block instanceof HeadRunnerBlock || block instanceof LavaLadleBlock)) {

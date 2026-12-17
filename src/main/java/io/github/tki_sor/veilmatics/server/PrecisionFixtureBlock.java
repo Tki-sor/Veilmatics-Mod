@@ -11,6 +11,9 @@ public final class PrecisionFixtureBlock extends VoxelPlantBlock implements Proc
     @Override public int tankCapacity(){return 0;}
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
         var b=ProcessBuffer.get(l,p,false);
-        return Component.translatable("status.veilmatics.workholding_bed.cut",b==null?0:b.joules()*100/FormedBoring.WORK_J);
+        if(b!=null && (b.recipe()==4||b.recipe()==8))return Component.translatable(
+            b.millingJob?"status.veilmatics.workholding_bed.restore_mill":"status.veilmatics.workholding_bed.restore_bore");
+        return Component.translatable(b!=null&&b.millingJob?"status.veilmatics.workholding_bed.milling":"status.veilmatics.workholding_bed.cut",
+            b==null?0:b.joules()*100/(b.millingJob?FormedBoring.MILL_J:FormedBoring.WORK_J));
     }
 }

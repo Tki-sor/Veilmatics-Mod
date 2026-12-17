@@ -124,33 +124,46 @@ public final class RefluxStillBlock extends Block implements EnergyBuffer.Host, 
 
     private static void collect(ServerLevel level, BlockPos site, int spentMb, int rack,
                                 @org.jspecify.annotations.Nullable Direction outlet) {
-        int limit = Reflux.capture(spentMb, Reflux.TIERS, 0);
-        if (limit == 0) return;
-        RefluxDrive best = null;
-        int captured = 0;
+        var selection=new Capture(level,spentMb);
+        if(selection.limit==0)return;
         sites: for (int slot = 0; slot < ToolRackBlock.size(rack); slot++) {
             var seat = slot == 0 ? site : site.offset(ToolRackBlock.x(rack, slot), 0, ToolRackBlock.z(rack, slot));
             for (var side : FluidPipeBlock.SIDES) {
                 if (outlet != null && outlet != side) continue;
-                var next = seat.relative(side);
-                var state = PowerCableBlock.loaded(level, next);
-                if (state == null || !(state.getBlock() instanceof WashGalleryBlock)) continue;
-                var view = TOWER.read(level, next);
-                var owner = view.owner();
-                if (!view.active() || owner == null || !PowerCableBlock.activePosition(level, owner)
-                        || !(TransportBlockEntity.present(level, owner) instanceof RefluxDrive drive) || drive == best || drive.isRemoved()) continue;
-                int amount = Reflux.capture(spentMb, drive.tiers(view), drive.pendingMb());
-                if (amount > captured) {
-                    best = drive;
-                    captured = amount;
-                    if (amount == limit) break sites;
-                }
+                if(selection.consider(seat.relative(side)))break sites;
             }
         }
-        if (best != null) {
-            best.receive(level, captured);
-            if (!best.isRemoved() && best.getBlockState().getBlock() instanceof RefluxStillBlock still)
-                still.wake(level, best.getBlockPos());
+        selection.commit();
+    }
+
+    /// Each paid process supplies one receipt, not one receipt per drain.
+    /// The flat list consists only of cells directly outside real wet ports.
+    static void captureAt(ServerLevel level,int spentMb,Iterable<BlockPos> outside){
+        var selection=new Capture(level,spentMb);
+        if(selection.limit==0)return;
+        for(var p:outside)if(selection.consider(p))break;
+        selection.commit();
+    }
+
+    private static final class Capture {
+        final ServerLevel level; final int spent,limit;
+        int captured; RefluxDrive best;
+        Capture(ServerLevel level,int spent){this.level=level;this.spent=spent;this.limit=Reflux.capture(spent,Reflux.TIERS,0);}
+        boolean consider(BlockPos next){
+            var state=PowerCableBlock.loaded(level,next);
+            if(state==null||!(state.getBlock() instanceof WashGalleryBlock))return false;
+            var view=TOWER.read(level,next);var owner=view.owner();
+            if(!view.active()||owner==null||!PowerCableBlock.activePosition(level,owner)
+                    ||!(TransportBlockEntity.present(level,owner) instanceof RefluxDrive drive)||drive==best||drive.isRemoved())return false;
+            int amount=Reflux.capture(spent,drive.tiers(view),drive.pendingMb());
+            if(amount>captured){best=drive;captured=amount;}
+            return captured==limit;
+        }
+        void commit(){
+            if(best==null)return;
+            best.receive(level,captured);
+            if(!best.isRemoved()&&best.getBlockState().getBlock() instanceof RefluxStillBlock still)
+                still.wake(level,best.getBlockPos());
         }
     }
 

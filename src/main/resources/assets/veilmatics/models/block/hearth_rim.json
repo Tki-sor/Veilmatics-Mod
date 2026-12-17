@@ -1,0 +1,220 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "skin": "veilmatics:block/blast_shell",
+    "ceramic": "veilmatics:block/blast_brick",
+    "lip": "veilmatics:block/blast_lining",
+    "copper": "veilmatics:block/induction_winding",
+    "steel": "veilmatics:block/induction_frame",
+    "particle": "#skin"
+  },
+  "elements": [
+    {
+      "name": "Stepped firebrick kerb",
+      "from": [
+        2,
+        6.8,
+        0
+      ],
+      "to": [
+        14,
+        10.3,
+        2.6
+      ],
+      "faces": {
+        "up": {
+          "texture": "#ceramic",
+          "uv": [
+            2,
+            0,
+            14,
+            2.6
+          ]
+        },
+        "down": {
+          "texture": "#ceramic",
+          "uv": [
+            2,
+            0,
+            14,
+            2.6
+          ]
+        },
+        "north": {
+          "texture": "#ceramic",
+          "uv": [
+            2,
+            5.7,
+            14,
+            9.2
+          ]
+        },
+        "south": {
+          "texture": "#ceramic",
+          "uv": [
+            2,
+            5.7,
+            14,
+            9.2
+          ]
+        },
+        "east": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2.6,
+            9.2
+          ]
+        },
+        "west": {
+          "texture": "#ceramic",
+          "uv": [
+            0,
+            5.7,
+            2.6,
+            9.2
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rim retaining lip",
+      "from": [
+        2,
+        10.3,
+        0
+      ],
+      "to": [
+        14,
+        12,
+        1.9
+      ],
+      "faces": {
+        "up": {
+          "texture": "#lip",
+          "uv": [
+            2,
+            0,
+            14,
+            1.9
+          ]
+        },
+        "down": {
+          "texture": "#lip",
+          "uv": [
+            2,
+            0,
+            14,
+            1.9
+          ]
+        },
+        "north": {
+          "texture": "#lip",
+          "uv": [
+            2,
+            4,
+            14,
+            5.7
+          ]
+        },
+        "south": {
+          "texture": "#lip",
+          "uv": [
+            2,
+            4,
+            14,
+            5.7
+          ]
+        },
+        "east": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            1.9,
+            5.7
+          ]
+        },
+        "west": {
+          "texture": "#lip",
+          "uv": [
+            0,
+            4,
+            1.9,
+            5.7
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bronze fastening edge",
+      "from": [
+        2,
+        11.95,
+        0
+      ],
+      "to": [
+        14,
+        12.55,
+        0.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            2,
+            0,
+            14,
+            0.8
+          ]
+        },
+        "down": {
+          "texture": "#copper",
+          "uv": [
+            2,
+            0,
+            14,
+            0.8
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            2,
+            3.45,
+            14,
+            4.05
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            2,
+            3.45,
+            14,
+            4.05
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4.05
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            3.45,
+            0.8,
+            4.05
+          ]
+        }
+      }
+    }
+  ]
+}

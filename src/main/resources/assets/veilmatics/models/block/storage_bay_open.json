@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_enamel",
+    "base": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "panel": "veilmatics:block/plant_shell_enamel",
+    "roof": "veilmatics:block/plant_shell_roof",
+    "detail": "veilmatics:block/switchyard_contacts"
+  },
+  "ambientocclusion": true,
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        36,
+        0
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ],
+      "translation": [
+        0,
+        0.5,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[1.02,0.1,1.03],"to":[14.98,1.52,14.97],"faces":{"down":{"texture":"#detail","uv":[0,0,4,4]},"up":{"texture":"#base","uv":[0,0,16,16]},"north":{"texture":"#base","uv":[0,0,16,16]},"south":{"texture":"#detail","uv":[0,0,4,4]},"west":{"texture":"#detail","uv":[0,0,4,4]},"east":{"texture":"#detail","uv":[0,0,4,4]}}},
+    {"from":[1.29,1.52,1.28],"to":[14.71,14.45,14.72],"faces":{"down":{"texture":"#detail","uv":[12,0,16,4]},"up":{"texture":"#panel","uv":[0,0,16,16]},"north":{"texture":"#panel","uv":[0,0,16,16]},"south":{"texture":"#detail","uv":[12,0,16,4]},"west":{"texture":"#detail","uv":[12,0,16,4]},"east":{"texture":"#detail","uv":[12,0,16,4]}}},
+    {"from":[1,14.36,1.02],"to":[15,15.4,14.98],"faces":{"down":{"texture":"#detail","uv":[0,0,4,4]},"up":{"texture":"#roof","uv":[0,0,16,16]},"north":{"texture":"#roof","uv":[0,0,16,16]},"south":{"texture":"#detail","uv":[0,0,4,4]},"west":{"texture":"#detail","uv":[0,0,4,4]},"east":{"texture":"#detail","uv":[0,0,4,4]}}},
+    {"from":[1.05,1.43,2.0],"to":[1.65,14.1,13.9],"faces":{"down":{"texture":"#detail","uv":[0,0,4,4]},"up":{"texture":"#detail","uv":[12,0,16,4]},"north":{"texture":"#detail","uv":[12,0,16,4]},"south":{"texture":"#detail","uv":[0,0,4,4]},"west":{"texture":"#detail","uv":[0,0,4,4]},"east":{"texture":"#detail","uv":[0,0,4,4]}}},
+    {"from":[14.36,1.43,2.0],"to":[14.76,14.1,13.9],"faces":{"down":{"texture":"#detail","uv":[0,0,4,4]},"up":{"texture":"#detail","uv":[12,0,16,4]},"north":{"texture":"#detail","uv":[12,0,16,4]},"south":{"texture":"#detail","uv":[0,0,4,4]},"west":{"texture":"#detail","uv":[0,0,4,4]},"east":{"texture":"#detail","uv":[0,0,4,4]}}},
+    {"from":[4.13,4.29,1.2309999999999999],"to":[11.87,11.17,2.14],"faces":{"down":{"texture":"#detail","uv":[12,0,16,4]},"up":{"texture":"#detail","uv":[0,0,4,4]},"north":{"texture":"#detail","uv":[0,0,4,4]},"south":{"texture":"#detail","uv":[12,0,16,4]},"west":{"texture":"#detail","uv":[12,0,16,4]},"east":{"texture":"#detail","uv":[12,0,16,4]}}},
+    {"from":[4.91,5.01,1.2129999999999999],"to":[11.18,5.859999999999999,1.324],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}},
+    {"from":[4.91,6.33,1.2129999999999999],"to":[11.18,7.18,1.324],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}},
+    {"from":[4.91,7.65,1.2129999999999999],"to":[11.18,8.5,1.324],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}},
+    {"from":[4.91,8.969999999999999,1.2129999999999999],"to":[11.18,9.819999999999999,1.324],"faces":{"down":{"texture":"#detail","uv":[0,4,4,8]},"up":{"texture":"#detail","uv":[0,4,4,8]},"north":{"texture":"#detail","uv":[0,4,4,8]},"south":{"texture":"#detail","uv":[0,4,4,8]},"west":{"texture":"#detail","uv":[0,4,4,8]},"east":{"texture":"#detail","uv":[0,4,4,8]}}}
+  ]
+}

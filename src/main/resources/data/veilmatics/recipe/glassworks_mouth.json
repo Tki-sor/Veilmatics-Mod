@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "PKP",
+    " S "
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe",
+    "K": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:glassworks_mouth",
+    "count": 1
+  }
+}

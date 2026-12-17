@@ -16,11 +16,11 @@ final class BoringCut {
     static void read(ProcessBuffer bed,VesselRenderer.State s){
         float end=Math.clamp(bed.assemblyTicks()*.01f,0,1);
         s.recipe=bed.recipe();
-        s.ejecting=s.active && s.recipe==3;
-        s.quartet=(end>0 || s.active) && (s.recipe!=3 || s.ejecting)
+        s.ejecting=s.active && (s.recipe==3 || s.recipe==7);
+        s.quartet=(end>0 || s.active) && (s.recipe!=3 && s.recipe!=7 || s.ejecting)
                 && (s.mode!=ProcessBuffer.NO_STOCK || bed.faultPort()==MachinePorts.Role.REAGENT);
         float a=s.active&&!WorkshopMotion.reduced()?Math.clamp(s.time/PowerWindow.TICKS,0,1):1;
-        s.phase=Math.max(0,end-(1-a)*PowerWindow.TICKS/(float)FormedBoring.CYCLE);
+        s.phase=Math.max(0,end-(1-a)*PowerWindow.TICKS/(float)(s.recipe>=5?FormedBoring.MILL_TICKS:FormedBoring.CYCLE));
         s.arrival=s.ejecting?a:0;
     }
     static void submit(VesselRenderer.State s,PoseStack p,SubmitNodeCollector out,CameraRenderState camera){
@@ -31,6 +31,25 @@ final class BoringCut {
             int light=s.lightCoords;
             solid(eye,pose,v,light,11.6f,5.32f,11.82f,12.9f,5.54f,12.48f,s.pilot);
             if(!s.quartet)return;
+            if(s.recipe>=5){
+                // Plane the open die pocket along the ways; the two backing
+                // rails and locating shank are fitted after the rough pass.
+                float y=7.8f, cut=Math.min(1,s.phase*2);
+                int h=0xff9db2b4,m=0xff637f89,k=0xff364f59;
+                solid(eye,pose,v,light,4.7f,6.15f,5.4f,11.3f,y,6.2f,h,m,k);
+                solid(eye,pose,v,light,4.7f,6.15f,9.8f,11.3f,y,10.6f,h,m,k);
+                solid(eye,pose,v,light,4.7f,6.15f,6.2f,11.3f,6.7f,9.8f,h,m,k);
+                float edge=4.7f+6.6f*cut;
+                if(edge<11.29f)solid(eye,pose,v,light,edge,6.7f,6.2f,11.3f,y,9.8f,h,m,k);
+                if(s.phase>.5f){
+                    float rise=(1-s.phase)*2;
+                    solid(eye,pose,v,light,5.6f,7.0f+rise,6.7f,10.45f,7.7f+rise,7.25f,h,m,k);
+                    solid(eye,pose,v,light,5.6f,7.0f+rise,8.75f,10.45f,7.7f+rise,9.32f,h,m,k);
+                }else if(fine){
+                    solid(eye,pose,v,light,edge-.55f,7.0f,7.1f,edge+.55f,11.7f,8.9f,0xffc3b799,0xff8a7960,0xff514b3e);
+                }
+                return;
+            }
             // The jaws hold the flat blank on the ways. The middle disappears
             // only as the cut reaches depth. The thin copper sleeve follows.
             float t=s.phase, z=8-1.35f*s.arrival;
