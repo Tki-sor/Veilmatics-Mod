@@ -1,0 +1,15 @@
+{
+  "parent":"minecraft:block/block",
+  "textures":{"particle":"#steel","steel":"veilmatics:block/draft_stack_steel","rim":"veilmatics:block/draft_stack_flange","dark":"veilmatics:block/fin_seam"},
+  "elements":[
+    {"from":[2,0,4],"to":[14,2.15,12],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#rim"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[4,0,2],"to":[12,2.15,4],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#rim"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[4,0,12],"to":[12,2.15,14],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#rim"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[3.75,2.15,4.15],"to":[4.9,6.4,5.2],"faces":{"down":{"texture":"#rim"},"up":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"east":{"texture":"#rim"}}},
+    {"from":[3.75,2.15,10.8],"to":[4.9,6.4,11.850000000000001],"faces":{"down":{"texture":"#rim"},"up":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"east":{"texture":"#rim"}}},
+    {"from":[11.1,2.15,4.15],"to":[12.25,6.4,5.2],"faces":{"down":{"texture":"#rim"},"up":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"east":{"texture":"#rim"}}},
+    {"from":[11.1,2.15,10.8],"to":[12.25,6.4,11.850000000000001],"faces":{"down":{"texture":"#rim"},"up":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"east":{"texture":"#rim"}}},
+    {"from":[2.85,2.15,5],"to":[3.35,3.75,11],"faces":{"up":{"texture":"#steel"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[12.65,2.15,5],"to":[13.15,3.75,11],"faces":{"up":{"texture":"#steel"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}}
+  ]
+}

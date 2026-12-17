@@ -109,13 +109,13 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         return item == Items.COPPER_INGOT || item == ContentRegistry.COPPER_STRIP.get() ? 1 : 0;
     }
 
-    private record Load(Batch plan, Item product, int pieces, int lanes, boolean strip) {}
+    private record Load(Batch plan, Item product, int pieces, int lanes, boolean strip, int payoff) {}
 
     private static @Nullable Load load(ServerLevel level, BlockPos pos, MachinePorts ports, int heads, int lanes) {
         var inlet = pos.relative(ports.side(FEED));
         if (!ComparatorOutput.canNotify(level, inlet)) return null;
         var box = WorkshopHatch.input(level, pos, FEED, inlet);
-        if (box == null) return null;
+        if (box == null) return payoff(level, pos, heads, lanes);
         var outlet = pos.relative(ports.side(PRODUCT));
         var wire = ContentRegistry.COPPER_WIRE.get();
         var product = heads == 0 ? wire : ContentRegistry.MOTOR_COIL.get();
@@ -128,15 +128,46 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
             var batch = new Batch(level);
             if (!batch.reserve(box, metal, heads == 0 ? -1 : -2 * n)) continue;
             if (ComparatorOutput.canNotify(level, outlet) && batch.publish(pos, PRODUCT, outlet, product, n))
-                return new Load(batch, product, n, heads == 0 ? 1 : n, strip);
+                return new Load(batch, product, n, heads == 0 ? 1 : n, strip, 0);
             jam = true;
         }
-        return jam ? new Load(null, product, 0, 0, false) : null;
+        return jam ? new Load(null, product, 0, 0, false, 0) : payoff(level, pos, heads, lanes);
+    }
+
+    /// The outside stand draws a real strip into the mill before its head
+    /// can wind. A partly full wire pocket may still accept one whole draw.
+    private static @Nullable Load payoff(ServerLevel level, BlockPos pos, int heads, int lanes) {
+        if (heads == 0 || lanes == 0) return null;
+        var unit = ProcessBuffer.get(level, pos, false);
+        if (unit == null) return null;
+        var wire = ContentRegistry.COPPER_WIRE.get();
+        int staged = unit.staged(FEED, wire);
+        lanes = Math.min(lanes, Integer.bitCount(heads) - staged / 2);
+        if (lanes <= 0) return null;
+        var plan = new Batch(level);
+        int mask = 0;
+        for (int left = heads; left != 0 && lanes > 0; left &= left - 1) {
+            int bit = Integer.lowestOneBit(left);
+            var side = StripPayoffBlock.side(bit);
+            if (!StripPayoffBlock.fitted(level, pos, side)) continue;
+            var feed = pos.relative(side, 3);
+            var source = MechanicalPressBlock.inventory(level, feed);
+            if (source != null && ComparatorOutput.canMarkChanged(level, feed, source)
+                    && plan.reserve(source, ContentRegistry.COPPER_STRIP.get(), -1)) {
+                mask |= bit;
+                --lanes;
+            }
+        }
+        if (mask == 0) return null;
+        int count = Integer.bitCount(mask);
+        if (!plan.reserve(unit.workshop().wireFeed(), wire, 2 * count))
+            return new Load(null, wire, 0, 0, true, mask);
+        return new Load(plan, wire, 2 * count, count, true, mask);
     }
 
     private static void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit, MachinePorts ports) {
         int heads = WindingHeadBlock.sockets(level, pos);
-        if (level.hasNeighborSignal(pos)) {
+        if (SignalLanes.held(level, pos)) {
             rest(level, pos, ports, heads, PAUSED, null);
             return;
         }
@@ -151,7 +182,7 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         boolean water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
         int electric = demand.lanes - (water ? 1 : 0);
         if (electric > 0) GridWork.advance(level, pos, state, WORK_J * electric, CYCLE);
-        if (unit.isRemoved() || !ports.holds(level, pos, state) || level.hasNeighborSignal(pos)
+        if (unit.isRemoved() || !ports.holds(level, pos, state) || SignalLanes.held(level, pos)
                 || WindingHeadBlock.sockets(level, pos) != heads) return;
         if (water && electric > 0)
             water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
@@ -168,7 +199,7 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         live.plan.release();
         if (unit.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(unit, level.getGameTime(), live.product, live.pieces, cost > 0);
-        int program = WireRun.program(heads, live.lanes, live.strip);
+        int program = live.payoff == 0 ? WireRun.program(heads, live.lanes, live.strip) : WireRun.payoff(heads, live.payoff);
         ProcessBuffer.signal(level, pos, RUNNING, program, water, CellEnvelope.outlets(ports, false), 1, null);
     }
 
@@ -188,6 +219,8 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         int heads = WindingHeadBlock.sockets(level, pos);
         if (heads == 0) return Component.translatable(KEY + "draw");
         int spinning = unit != null && unit.mode() == RUNNING ? WireRun.active(unit.recipe()) & heads : 0;
+        if (spinning != 0 && WireRun.payingOff(unit.recipe()))
+            return Component.translatable(KEY + "payoff", Integer.bitCount(spinning));
         return Component.translatable(KEY + "wind", Integer.bitCount(spinning), Integer.bitCount(heads));
     }
 

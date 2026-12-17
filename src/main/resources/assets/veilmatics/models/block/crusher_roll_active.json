@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/crusher_roll",
+  "textures": {
+    "teeth": "veilmatics:block/crusher_roll_teeth_live"
+  }
+}

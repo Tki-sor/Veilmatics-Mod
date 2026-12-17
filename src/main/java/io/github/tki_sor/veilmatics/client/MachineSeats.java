@@ -47,8 +47,13 @@ public final class MachineSeats {
         if (sprite == null) return;
         var seats = new MachineSeats(new Material.Baked(sprite, false));
         var models = event.getBakingResult().blockStateModels();
-        models.computeIfPresent(ContentRegistry.RETURN_CASING.get().defaultBlockState(),
-                (state, model) -> FittedHousing.jacket(model, seats));
+        var casing = ContentRegistry.RETURN_CASING.get();
+        var blank = models.get(casing.defaultBlockState());
+        if (blank != null) {
+            var housing = FittedHousing.jacket(blank,seats);
+            for (var state : casing.getStateDefinition().getPossibleStates())
+                models.replace(state,housing);
+        }
         models.computeIfPresent(ContentRegistry.CELL_RACK.get().defaultBlockState(),
                 (state, model) -> FittedHousing.shelf(model, seats));
         seats.attach(event, ContentRegistry.INDUSTRIAL_ANALYZER.get(), Mill.ANALYZER);

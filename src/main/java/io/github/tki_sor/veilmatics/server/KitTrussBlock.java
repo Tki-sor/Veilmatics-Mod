@@ -43,6 +43,10 @@ public class KitTrussBlock extends PipeBlock implements PowerProbeItem.LocalRead
     }
 
     static boolean pickup(BlockState state) {
+        return docks(state) && !(state.getBlock() instanceof AssemblyOutfeedBlock);
+    }
+
+    static boolean docks(BlockState state) {
         return state.getBlock() instanceof KitTrussBlock beam && beam.pickup;
     }
 
@@ -58,7 +62,7 @@ public class KitTrussBlock extends PipeBlock implements PowerProbeItem.LocalRead
 
     static BlockState socket(BlockState state, Direction side, @Nullable BlockState other) {
         if (side == Direction.DOWN && state.getBlock() instanceof AssemblyGantryBlock) return state;
-        boolean connected = other != null && (side == Direction.DOWN && pickup(state)
+        boolean connected = other != null && (side == Direction.DOWN && docks(state)
                 ? WorksCrateBlock.accepts(other) || other.getBlock() instanceof PalletRackBlock
                 : join(state, side, other));
         return state.setValue(PROPERTY_BY_DIRECTION.get(side), connected);

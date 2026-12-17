@@ -38,8 +38,8 @@ final class GlassGauge {
     private static Component count(int n) { return Component.literal("×" + n); }
 
     static @Nullable List<Component> draw(GuiGraphicsExtractor g, MachinePortsMenu m, int mx, int my, double now) {
-        int program = m.recipe(), n = rollers(program), need = water(n), wet = m.waterMb();
-        var fault = GlassKilnBlock.trouble(m.programCode() >>> 8);
+        int program = m.recipe(), n = rollers(program), need = water(n + (m.programCode() >>> 12 & 3)), wet = m.waterMb();
+        var fault = GlassKilnBlock.trouble(m.programCode() >>> 8 & 15);
         boolean active = m.mode() == ProcessBuffer.RUNNING && !WorkshopMotion.reduced();
         boolean issued = (program & GlassKilnBlock.PAID) != 0;
         float phase = issued ? 1 : Math.clamp((float) m.storedJ() / WORK_J, 0, 1);

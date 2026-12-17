@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    " B ",
+    "ICI"
+  ],
+  "result": {
+    "id": "veilmatics:cooling_hood",
+    "count": 1
+  }
+}

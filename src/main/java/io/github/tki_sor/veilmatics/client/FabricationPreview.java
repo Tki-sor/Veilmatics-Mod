@@ -19,12 +19,15 @@ final class FabricationPreview {
     private FabricationPreview() {}
 
     static ResearchScene.Layout layout(String name) {
+        if (name.equals("assembly_outfeed")) return new ResearchScene.Layout(-54, 25, 2.3F, 3F, 2.35F);
         return name.equals("assembly_gantry") ? new ResearchScene.Layout(-24, 30, 3, 1.76F, 2)
                 : new ResearchScene.Layout(-14, 34, 1.13F, .78F, .81F, .04F);
     }
 
     static void draw(String name, BenchRenderer.Canvas canvas, float tick, DeckIcons icons) {
-        if (name.equals("assembly_gantry")) {
+        if (name.equals("assembly_outfeed")) {
+            shipping(canvas,icons,WorkshopMotion.reduced() ? 23 : tick % 42);
+        } else if (name.equals("assembly_gantry")) {
             machine(canvas, icons, WorkshopMotion.reduced() ? 22 : tick * .63F % 49);
         } else {
             parts(canvas, icons, name.equals("precision_bearing"), WorkshopMotion.reduced() ? 45 : (tick + 32) % 78);
@@ -61,6 +64,37 @@ final class FabricationPreview {
         c.pose().pushPose();
         c.pose().translate(x, y, z);
         CarriedPart.hold(icon, c.pose(), c.out(), LightCoordsUtil.FULL_BRIGHT, width, .14F, tilt);
+        c.pose().popPose();
+    }
+
+    /// Same three-edge turn/riser as a legal small cell. The last shelf
+    /// sits a floor above the die; the shaft really fits through the throat.
+    private static void shipping(BenchRenderer.Canvas c, DeckIcons icons, float tick) {
+        var beam = KITTING_RAIL.get().defaultBlockState();
+        float x=.5F, z=.5F;
+        c.block(LOCATOR_TABLE.get().defaultBlockState().setValue(HORIZONTAL_FACING, Direction.EAST),x,-.94,z,1);
+        c.block(JIG_TABLE.get().defaultBlockState().setValue(HORIZONTAL_FACING, Direction.EAST),x-1,-.94,z,1);
+        c.block(ASSEMBLY_GANTRY.get().defaultBlockState().setValue(HORIZONTAL_FACING,Direction.EAST).setValue(SOUTH,true),x,.06,z,1);
+        c.block(beam.setValue(NORTH,true).setValue(UP,true),x,.06,z-1,1);
+        c.block(beam.setValue(DOWN,true).setValue(EAST,true),x,1.06,z-1,1);
+        c.block(ASSEMBLY_OUTFEED.get().defaultBlockState().setValue(WEST,true).setValue(DOWN,true),x-1,1.06,z-1,1);
+        c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP),x-1,.06,z-1,1);
+        float move = tick-5;
+        if (move < 0 || move >= 26) return;
+        float south = Math.clamp(move/7,0F,1F), rise=Math.clamp((move-7)/7,0F,1F);
+        float east = Math.clamp((move-14)/7,0F,1F), drop=Math.clamp((move-21)/5,0F,1F);
+        c.pose().pushPose();
+        c.pose().translate(x-east,.23F+rise,z-south);
+        c.pose().rotateDegrees(Axis.YP,180);
+        c.pose().scale(.0625F,.0625F,.0625F);
+        var state = new AssemblyOutfeedRenderer.State();
+        state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
+        state.lower = drop;
+        state.moving = true;
+        state.eye = new SolidView(-150*Math.sin(Math.toRadians(c.yaw())),110,150*Math.cos(Math.toRadians(c.yaw())));
+        state.parcel = icons.icon(SHAFT_ITEM.get(),Minecraft.getInstance().level);
+        state.upright = CarriedPart.upright(SHAFT_ITEM.get(),state.parcel);
+        AssemblyOutfeedRenderer.trolley(state,c.pose(),c.out());
         c.pose().popPose();
     }
 

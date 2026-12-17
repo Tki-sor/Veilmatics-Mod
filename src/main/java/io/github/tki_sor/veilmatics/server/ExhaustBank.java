@@ -21,6 +21,8 @@ final class ExhaustBank {
     private static final Direction[] FACES = Direction.values();
     private static final String KEY = "status.veilmatics.exhaust_turbine.";
     private final ArrayList<BlockPos> fins = new ArrayList<>(2);
+    private final ArrayList<BlockPos> chimneys = new ArrayList<>(2);
+    private int stackParts;
     private final ArrayList<BlockPos> heads = new ArrayList<>(2);
     @Nullable BlockPos hub;
     private int vents;
@@ -46,7 +48,8 @@ final class ExhaustBank {
             var p = head.relative(side);
             var next = PowerCableBlock.loaded(level, p);
             if (next == null) continue;
-            if (next.getBlock() instanceof ReturnCasingBlock || next.getBlock() instanceof ExhaustTurbineBlock
+            if (next.getBlock() instanceof ReturnCasingBlock && ReturnCasingBlock.open(next,side.getOpposite())
+                    || next.getBlock() instanceof ExhaustTurbineBlock
                     && side.getAxis().isHorizontal() && front.getAxis() != side.getAxis()
                     && next.getValue(ExhaustTurbineBlock.FACING) == front)
                 return inspect(level, p);
@@ -58,7 +61,9 @@ final class ExhaustBank {
         for (int i = 0; i < CondensingJacket.MAX_FINS; i++) {
             fin = fin.relative(inward);
             var part = PowerCableBlock.loaded(level, fin);
-            if (!FinBankBlock.seated(part, inward)) return part != null && body(part) ? inspect(level, fin) : null;
+            if (!FinBankBlock.seated(part, inward))
+                return part != null && body(part) && ReturnCasingBlock.open(part,inward.getOpposite())
+                        ? inspect(level, fin) : null;
         }
         return null;
     }
@@ -114,10 +119,12 @@ final class ExhaustBank {
                 heads.add(pos);
             } else if (++casings > PART_LIMIT) return Stage.LONG;
             for (var face : FACES) {
+                if (!ReturnCasingBlock.open(part,face)) continue;
                 var p = pos.relative(face);
                 if (seen.contains(p.asLong())) continue;
                 var other = site.read(p);
                 if (other == null) return Stage.COLD;
+                if (!ReturnCasingBlock.open(other,face.getOpposite())) continue;
                 if (other.getBlock() instanceof ImpulseTurbineBlock) {
                     if (wheel) continue;
                     if (core && !direct(other, part, face)) {
@@ -129,6 +136,15 @@ final class ExhaustBank {
                 } else if (!(other.getBlock() instanceof ReturnCasingBlock)) {
                     if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(site, p, face))
                         return Stage.LONG;
+                    if (!wheel && face == Direction.UP && other.getBlock() instanceof DraftStackBlock) {
+                        var tower = DraftStackBlock.survey(site,p);
+                        if (tower.issue() == DraftStackBlock.Issue.UNLOADED) return Stage.COLD;
+                        stackParts += tower.sections();
+                        if (tower.issue() == DraftStackBlock.Issue.LIMIT || stackParts + fins.size() > PART_LIMIT)
+                            return Stage.LONG;
+                        if (tower.vents() != 0) chimneys.add(tower.top());
+                        vents += tower.vents();
+                    }
                     continue;
                 }
                 seen.add(p.asLong());
@@ -138,7 +154,7 @@ final class ExhaustBank {
         if (hub == null) return Stage.CORE;
         if (!site.open(hub)) return Stage.HELD;
         if (heads.isEmpty()) return skew ? Stage.ALIGN : Stage.LEFT;
-        if (fins.isEmpty()) return Stage.CAP;
+        if (fins.isEmpty() && stackParts == 0) return Stage.CAP;
         if (vents == 0) return Stage.BLOCKED;
         return vents < heads.size() ? Stage.HALF : Stage.READY;
     }
@@ -146,7 +162,7 @@ final class ExhaustBank {
     private boolean radiator(Site site, BlockPos p, Direction out) {
         var inward = out.getOpposite();
         for (int j = 0; j < CondensingJacket.MAX_FINS; ++j) {
-            if (fins.size() == PART_LIMIT) return false;
+            if (fins.size() + stackParts == PART_LIMIT) return false;
             fins.add(p);
             vents += FinBankBlock.ducts(p, inward, site::air);
             p = p.relative(out);
@@ -164,7 +180,8 @@ final class ExhaustBank {
     }
 
     void warm(ServerLevel level) {
-        for (var p : fins) FinBankBlock.warm(level, p);
+        for (var p : fins) FinBankBlock.warm(level,p);
+        for (var p : chimneys) DraftStackBlock.pulse(level,p);
     }
 
     int code() {

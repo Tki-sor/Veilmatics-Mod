@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "F": "minecraft:flint",
+    "B": "minecraft:copper_ingot",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "FSF",
+    "BIB"
+  ],
+  "result": {
+    "id": "veilmatics:crusher_roll",
+    "count": 1
+  }
+}

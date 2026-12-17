@@ -94,6 +94,10 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (old.equals(this)) return true;
         if (type == PortStencil.VALVE) return ShuttleValveBlock.wire(level, pos, state, this);
         bind(level, pos);
+        if (state.getBlock() instanceof GlassKilnBlock && old.side(Role.PRODUCT) != side(Role.PRODUCT)) {
+            AnnealingRollBlock.reseat(level,pos,old.side(Role.PRODUCT));
+            AnnealingRollBlock.reseat(level,pos,side(Role.PRODUCT));
+        }
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);

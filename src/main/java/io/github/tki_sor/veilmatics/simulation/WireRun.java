@@ -12,6 +12,9 @@ public final class WireRun {
         return sockets | spinning << 6 | (strip ? 4096 : 0);
     }
 
+    public static int payoff(int sockets, int active) { return sockets & 63 | (sockets & active & 63) << 6 | 12288; }
+    public static boolean payingOff(int program) { return (program & 8192) != 0; }
+
     public static int heads(int program) { return program & 63; }
     public static int active(int program) { return program >> 6 & 63; }
     public static boolean strip(int program) { return (program & 4096) != 0; }

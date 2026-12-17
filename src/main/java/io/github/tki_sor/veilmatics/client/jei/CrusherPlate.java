@@ -32,7 +32,8 @@ final class CrusherPlate extends ProcessPlate {
         var outputs = feed.ore() ? List.of(first, stack(Port.RIGHT, Items.SAND, 1)) : List.of(first);
         return card(Machine.MINING, feed.page(), "crusher." + feed.name().toLowerCase(java.util.Locale.ROOT),
                 List.of(stack(Port.REAR, feed.input, 1)),
-                List.of(stack(Port.BOTTOM, ContentRegistry.ORE_CRUSHER_ITEM.get(), 1)), outputs,
+                List.of(new MachineRecipe.Stack(Port.BOTTOM, List.of(ContentRegistry.ORE_CRUSHER_ITEM.get(),
+                        ContentRegistry.CRUSHER_ROLL_ITEM.get()), 1)), outputs,
                 new ProcessStats(ProcessStats.Power.GRID_IN, OreCrusherBlock.WORK_J, OreCrusherBlock.CYCLE, 0),
                 text(feed.ore() ? "crusher.separate" : "crusher.stages"), text("crusher.run"));
     }

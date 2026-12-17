@@ -141,6 +141,15 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof MineralMillBlock mill) return power(mill.ratedWatts());
         if (block instanceof WireMillBlock) {
             int heads = note.number(0);
+            // Captured outer stands promise coils from strips, not the faster
+            // loose-wire rate. Drawing and winding share the same spindle time.
+            int payoffs = Math.clamp(note.number(2), 0, heads);
+            if (payoffs > 0) {
+                boolean shaft = note.number(1) == 1;
+                int lanes = shaft ? 1 : payoffs;
+                int drawW = (int) Electrical.watts(WireMillBlock.WORK_J, WireMillBlock.CYCLE);
+                return batch(shaft ? 0 : drawW * lanes, ContentRegistry.MOTOR_COIL.get(), lanes, 2 * WireMillBlock.CYCLE);
+            }
             // A captured water-only shaft drives one lane, not the entire head bank.
             if (note.number(1) == 1)
                 return heads == 0 ? NONE : batch(0, ContentRegistry.MOTOR_COIL.get(), 1, WireMillBlock.CYCLE);

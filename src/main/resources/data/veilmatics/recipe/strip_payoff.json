@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "SAS",
+    "I I"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "A": "veilmatics:shaft",
+    "S": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "veilmatics:strip_payoff",
+    "count": 1
+  }
+}

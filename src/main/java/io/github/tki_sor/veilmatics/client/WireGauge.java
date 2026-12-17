@@ -42,20 +42,20 @@ final class WireGauge {
         int turning = running ? WireRun.active(pass) : 0;
         int n = Integer.bitCount(heads);
         int active = Integer.bitCount(turning);
-        boolean strip = WireRun.strip(pass);
+        boolean strip = WireRun.strip(pass), drawingStrip = running && WireRun.payingOff(pass);
         boolean jam = m.mode() == ProcessBuffer.JAMMED;
         float phase = running && !WorkshopMotion.reduced() ? (float)(time % CYCLE) / CYCLE : .25f;
         g.fill(0, 0, 204, 122, INK);
         g.fill(1, 1, 203, 121, 0xff172c36);
         g.fill(1, 18, 203, 19, FRAME);
-        header(g, m, n == 0 ? DRAW : WIND);
+        header(g, m, n == 0 || drawingStrip ? DRAW : WIND);
         socket(g, m, FEED, n > 0 ? WIRE : strip ? STRIP : BAR, 13, 40);
         if (n == 0 && !running) g.item(STRIP, 24, 46);
         socket(g, m, PRODUCT, n > 0 ? COIL : WIRE, 175, 40);
-        WireCutaway.draw(g, 51, 24, phase, heads, turning, running, strip,
+        WireCutaway.draw(g, 51, 24, phase, drawingStrip ? 0 : heads, turning, running, strip,
                 jam ? RED : running ? MINT : FRAME);
         gate(g, 162, 47, jam, running, time);
-        var ratio = n == 0 ? line("wire.yield") : line("wire.heads", active, n);
+        var ratio = drawingStrip ? line("wire.payoff", active, 2 * active) : n == 0 ? line("wire.yield") : line("wire.heads", active, n);
         text(g, ratio, 101, 74, 155, jam ? RED : GOLD);
         g.fill(7, 89, 197, 90, FRAME);
         g.fill(94, 93, 95, 117, FRAME);

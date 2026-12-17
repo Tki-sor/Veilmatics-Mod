@@ -1,0 +1,25 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/draft_stack"
+      }
+    },
+    {
+      "when": {
+        "top": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/draft_stack_mouth"
+      }
+    },
+    {
+      "when": {
+        "root": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/draft_stack_base"
+      }
+    }
+  ]
+}

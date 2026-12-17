@@ -1,0 +1,65 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static net.minecraft.core.Direction.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+@EventBusSubscriber(modid="veilmatics")
+public final class CrusherTrainTests {
+    private static final Identifier ID=Identifier.fromNamespaceAndPath("veilmatics","branched_crusher_line");
+    @SubscribeEvent static void functions(RegisterEvent e){e.register(Registries.TEST_FUNCTION,r->r.register(ID,CrusherTrainTests::run));}
+    @SubscribeEvent static void cases(RegisterGameTestsEvent e){
+        e.registerTest(ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,ID),
+                new TestData<>(e.registerEnvironment(ID),Identifier.fromNamespaceAndPath("veilmatics","press_test"),500,0,true)));
+    }
+    private static Container box(ServerLevel l,BlockPos p){return (Container)l.getBlockEntity(p);}
+    private static void barrel(ServerLevel l,BlockPos p){l.setBlockAndUpdate(p,Blocks.BARREL.defaultBlockState());}
+    private static void put(ServerLevel l,BlockPos p,Item item,int count){var b=box(l,p);b.setItem(0,new ItemStack(item,count));b.setChanged();}
+    private static void roll(ServerLevel l,BlockPos p,Direction face){l.setBlockAndUpdate(p,CRUSHER_ROLL.get().defaultBlockState().setValue(CrusherRollBlock.FACING,face));}
+    private static void fit(ServerLevel l,BlockPos p,Direction product,Direction residue,boolean head){
+        var s=l.getBlockState(p);var ports=MachinePorts.resolve(l,p,s).with(FEED,UP).with(PRODUCT,product).with(BYPRODUCT,residue);
+        if(head)ports=ports.with(POWER,WEST);
+        if(!ports.holds(l,p,s)&&!ports.write(l,p,s))throw new IllegalStateException("crusher hatch layout");
+    }
+    private static void run(GameTestHelper t){
+        var l=t.getLevel();var p=t.absolutePos(new BlockPos(3,1,3));var a=p.east();var b=a.south();
+        l.setBlockAndUpdate(p,ORE_CRUSHER.get().defaultBlockState());
+        l.setBlockAndUpdate(p.west(),STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING,EAST).setValue(SteamGeneratorBlock.CHARGE,7));
+        roll(l,a,WEST);roll(l,b,NORTH);
+        fit(l,p,NORTH,SOUTH,true);fit(l,a,NORTH,EAST,false);fit(l,b,EAST,SOUTH,false);
+        for(var pos:new BlockPos[]{p.above(),p.north(),p.south(),a.above(),a.north(),a.east(),b.above(),b.east(),b.south()})barrel(l,pos);
+        put(l,p.above(),Items.GRAVEL,1);put(l,a.above(),Items.RAW_COPPER,1);put(l,b.above(),Items.RAW_IRON,1);
+        var train=CrusherRollBlock.TRAIN.read(l,b);
+        t.assertTrue(train.active()&&p.equals(train.owner())&&train.parts().size()==2,"two real roll stands around an elbow");
+        int[] credit={0};int initial=EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west()));
+        t.startSequence().thenWaitUntil(()->t.assertTrue(box(l,a.north()).countItem(CRUSHED_COPPER.get())==1 &&
+                box(l,b.east()).countItem(CRUSHED_IRON.get())==1 && box(l,p.north()).countItem(Items.SAND)==1,"three feeds on the same drive"))
+            .thenExecute(()->{t.assertValueEqual(box(l,a.east()).countItem(Items.SAND)+box(l,b.south()).countItem(Items.SAND),2,"each real ore has its own tailings");
+             t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),6000,"2 kJ for each station");put(l,b.above(),Items.RAW_IRON,1);})
+            .thenWaitUntil(()->{var tank=ProcessBuffer.get(l,b,false);credit[0]=tank.joules();t.assertTrue(credit[0]>0&&credit[0]<2000,"partially paid downstream roll");})
+            .thenExecute(()->l.removeBlock(a,false))
+            .thenExecuteAfter(40,()->{var tank=ProcessBuffer.get(l,b,false);
+             t.assertValueEqual(tank.joules(),credit[0],"unpowered shaft keeps its paid work");t.assertTrue(!l.getBlockState(b).getValue(CrusherRollBlock.ACTIVE),"disconnected rollers stop");
+             t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_IRON),1,"unpaid ore stays in feed");roll(l,a,WEST);})
+            .thenWaitUntil(()->t.assertTrue(box(l,b.east()).countItem(CRUSHED_IRON.get())==2,"reconnecting the elbow resumes without duplicate material"))
+            .thenExecute(()->{t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),8000,"no charge for the downtime");
+             System.out.println("CRUSHER_TRAIN_PASS head=1 rolls=2 elbow=true products=sand:1,crushed_copper:1,crushed_iron:2 tailings=3 work=8000J held="+credit[0]+"J");})
+            .thenSucceed();
+    }
+}

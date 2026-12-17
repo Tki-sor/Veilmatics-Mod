@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "D": "veilmatics:steam_duct"
+  },
+  "pattern": [
+    "SCS",
+    " D ",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:draft_stack",
+    "count": 4
+  }
+}

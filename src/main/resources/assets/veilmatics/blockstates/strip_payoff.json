@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/strip_payoff",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/strip_payoff",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/strip_payoff",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/strip_payoff",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "veilmatics:block/strip_payoff",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "veilmatics:block/strip_payoff",
+      "x": 90
+    }
+  }
+}

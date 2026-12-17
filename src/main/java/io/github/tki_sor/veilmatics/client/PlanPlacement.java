@@ -377,6 +377,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FREIGHT_GALLERY_ITEM.get())
                 || held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get())
                 || held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())
+                || held.is(ContentRegistry.ASSEMBLY_OUTFEED_ITEM.get())
                 || held.is(ContentRegistry.PREASSEMBLY_HEAD_ITEM.get())
                 || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.SAMPLE_SORTER_ITEM.get())
                 || held.is(ContentRegistry.ROLL_STAND_ITEM.get()) || held.is(ContentRegistry.FUEL_BALANCER_ITEM.get())
@@ -465,6 +466,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())
+                || held.is(ContentRegistry.ASSEMBLY_OUTFEED_ITEM.get())
                 || held.is(ContentRegistry.PREASSEMBLY_HEAD_ITEM.get())) {
             if (base.getBlock() instanceof KitTrussBlock || base.is(ContentRegistry.ASSEMBLY_GANTRY.get()))
                 return face != Direction.DOWN || base.is(ContentRegistry.KITTING_RAIL.get());

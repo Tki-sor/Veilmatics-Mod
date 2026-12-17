@@ -20,7 +20,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-public final class OreCrusherBlock extends MineralMillBlock {
+public non-sealed class OreCrusherBlock extends MineralMillBlock {
     public static final int WORK_J = 2000, CYCLE = 20;
     private static final VoxelShape BED = Block.box(0, 0, 0, 16, 14, 16);
 
@@ -91,6 +91,17 @@ public final class OreCrusherBlock extends MineralMillBlock {
     @Override Cuts cuts(BlockState state, Item material) {
         var feed = Feed.of(material);
         return new Cuts(feed.program, feed.product(), 1, feed.ore() ? Items.SAND : null, feed.ore() ? 1 : 0);
+    }
+
+    @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moved){
+        super.onPlace(s,l,p,old,moved);
+        if (!(l instanceof ServerLevel server)) return;
+        if (!old.is(this) || old.getValue(FACING)!=s.getValue(FACING)) CrusherRollBlock.TRAIN.changed(server,p);
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState s,ServerLevel l,BlockPos p,boolean moved){
+        CrusherRollBlock.TRAIN.changed(l,p);
+        super.affectNeighborsAfterRemoval(s,l,p,moved);
     }
 
     @Override void delivered(ServerLevel level, int program) {

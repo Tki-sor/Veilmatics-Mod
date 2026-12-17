@@ -85,7 +85,7 @@ public final class GearLatheBlock extends MineralMillBlock {
         int width = IndexingHeadBlock.size(rack);
         int before = drive.joules();
         int booked = Math.min(width, drive.latheWidth);
-        if (level.hasNeighborSignal(pos)) {
+        if (SignalLanes.held(level, pos)) {
             show(level, pos, ports, PAUSED, rack, booked, before, before, false, null);
             return;
         }
@@ -123,7 +123,7 @@ public final class GearLatheBlock extends MineralMillBlock {
         }
         if (work == GridWork.READY) {
             // A grid callback can alter ports, containers or the bed itself.
-            if (level.hasNeighborSignal(pos) || IndexingHeadBlock.rack(level, pos) != rack) return;
+            if (SignalLanes.held(level, pos) || IndexingHeadBlock.rack(level, pos) != rack) return;
             var live = new Batch(level);
             var current = WorkshopHatch.input(level, pos, FEED, inlet);
             if (current == null || !reserve(live, current, count) || !gears(live, pos, outlet, count)

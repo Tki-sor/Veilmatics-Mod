@@ -13,10 +13,10 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
 /// Follow the actual roller outlets, not every adjacent roller. Two close
 /// parallel lanes are independent. A fan-in or return path isn't a way to
 /// share the last ejector or deliver twice.
-record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int program, Problem issue) {
+record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int program, int coolers, Problem issue) {
     enum Problem { NONE, OFFLINE, BACK, LONG, JOIN, HELD, BRAKE, HEADS, BANDS }
 
-    int water() { return GlassRun.water(GlassRun.rollers(program)); }
+    int water() { return GlassRun.water(GlassRun.rollers(program) + coolers); }
 
     private static @Nullable BlockState cell(ServerLevel level, BlockPos pos, ModuleRule.@Nullable Draft plan, boolean live) {
         if (plan != null) {
@@ -36,7 +36,7 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
     }
 
     private static GlassTrain trouble(BlockPos at, Problem problem) {
-        return new GlassTrain(at, at, null, problem.ordinal() << 25, problem);
+        return new GlassTrain(at, at, null, problem.ordinal() << 25, 0, problem);
     }
 
     static GlassTrain read(ServerLevel level, BlockPos kiln, Direction exit) {
@@ -53,7 +53,7 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
     private static GlassTrain trace(ServerLevel level, BlockPos kiln, Direction exit,
                                     ModuleRule.@Nullable Draft plan, boolean live) {
         BlockPos end = kiln;
-        int length = 0, path = 0;
+        int length = 0, path = 0, coolers=0;
         Direction outlet = exit;
         while (true) {
             var next = end.relative(outlet);
@@ -62,7 +62,7 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
             if (next.equals(kiln)) return trouble(next, Problem.BACK);
             if (outlet.getAxis().isHorizontal()) path |= outlet.get2DDataValue() << (2 * length);
             if (!(state.getBlock() instanceof AnnealingRollBlock)) {
-                int program = GlassRun.shape(length, path);
+                int program = GlassRun.shape(length, path) | Math.min(3,coolers) << 29;
                 BlockPos copper = null;
                 if (length > 0) for (var side : FluidPipeBlock.SIDES) {
                     if (side == outlet) continue;
@@ -74,7 +74,7 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
                     if (copper != null) return trouble(end, Problem.HEADS);
                     copper = head.relative(side);
                 }
-                return new GlassTrain(end, next, copper, copper == null ? program : program | GlassRun.MOLD, Problem.NONE);
+                return new GlassTrain(end, next, copper, copper == null ? program : program | GlassRun.MOLD, coolers, Problem.NONE);
             }
             if (length == GlassRun.LIMIT) return trouble(next, Problem.LONG);
             var facing = state.getValue(AnnealingRollBlock.FACING);
@@ -93,6 +93,16 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
                 var roll = ProcessBuffer.get(level, next, false);
                 if (roll == null) return trouble(next, Problem.OFFLINE);
                 if (roll.hatch != null && roll.hatch.loadedProduct()) return trouble(next, Problem.HELD);
+            }
+            // Only the installed table can use this chamber. A dead end, a
+            // canopy on the kiln, or a capped flue buys no water saving.
+            if (plan != null || state.getValue(AnnealingRollBlock.HOOD)) {
+                var hood = cell(level,next.above(),plan,live);
+                if (hood != null && hood.getBlock() instanceof CoolingHoodBlock) {
+                    var mouth = next.above(2);
+                    var vent = plan != null && plan.planned(mouth) == null ? PowerCableBlock.loaded(level,mouth) : cell(level,mouth,plan,live);
+                    if (vent != null && vent.isAir()) coolers++;
+                }
             }
             length++;
             end = next;

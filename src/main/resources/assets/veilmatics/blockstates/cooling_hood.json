@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,open=true": {
+      "model": "veilmatics:block/cooling_hood"
+    },
+    "facing=north,open=false": {
+      "model": "veilmatics:block/cooling_hood_closed"
+    },
+    "facing=east,open=true": {
+      "model": "veilmatics:block/cooling_hood",
+      "y": 90
+    },
+    "facing=east,open=false": {
+      "model": "veilmatics:block/cooling_hood_closed",
+      "y": 90
+    },
+    "facing=south,open=true": {
+      "model": "veilmatics:block/cooling_hood",
+      "y": 180
+    },
+    "facing=south,open=false": {
+      "model": "veilmatics:block/cooling_hood_closed",
+      "y": 180
+    },
+    "facing=west,open=true": {
+      "model": "veilmatics:block/cooling_hood",
+      "y": 270
+    },
+    "facing=west,open=false": {
+      "model": "veilmatics:block/cooling_hood_closed",
+      "y": 270
+    }
+  }
+}

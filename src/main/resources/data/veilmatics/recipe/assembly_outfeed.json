@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    " T "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:kitting_rail",
+    "T": "veilmatics:transfer_tray"
+  },
+  "result": {
+    "id": "veilmatics:assembly_outfeed",
+    "count": 1
+  }
+}

@@ -276,7 +276,8 @@
       },
       "cycles": 5,
       "unlocks": [
-        "ore_crusher"
+        "ore_crusher",
+        "crusher_roll"
       ],
       "milestone": "CRUSHED",
       "lane": "mechanics"
@@ -364,7 +365,8 @@
       "cycles": 5,
       "unlocks": [
         "exhaust_turbine",
-        "return_casing"
+        "return_casing",
+        "draft_stack"
       ]
     },
     {
@@ -434,6 +436,7 @@
         "kitting_rail",
         "stock_grip",
         "preassembly_head",
+        "assembly_outfeed",
         "locator_table",
         "jig_table",
         "die_drum",
@@ -606,6 +609,7 @@
       "unlocks": [
         "wire_mill",
         "winding_head",
+        "strip_payoff",
         "copper_wire",
         "motor_coil"
       ]
@@ -689,7 +693,8 @@
       "cycles": 3,
       "unlocks": [
         "glass_kiln",
-        "annealing_roll"
+        "annealing_roll",
+        "cooling_hood"
       ]
     },
     {

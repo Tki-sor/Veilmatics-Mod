@@ -1,0 +1,60 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/assembly_outfeed"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/kitting_rail_arm"
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/kitting_rail_arm",
+        "y": 90
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/kitting_rail_arm",
+        "y": 180
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/kitting_rail_arm",
+        "y": 270
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/kitting_rail_riser"
+      },
+      "when": {
+        "up": "true"
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/assembly_outfeed_skirt"
+      }
+    }
+  ]
+}

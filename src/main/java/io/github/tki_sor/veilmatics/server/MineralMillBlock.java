@@ -129,6 +129,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             level.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
+    GridWork advance(ServerLevel level,BlockPos pos,BlockState state,int cost,int duration) {
+        return GridWork.advance(level,pos,state,cost,duration);
+    }
+
     void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
         if (level.hasNeighborSignal(pos)) {
             report(level, pos, ports, PAUSED, 0, 0, null);
@@ -182,7 +186,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             return;
         }
         int before = tank.joules();
-        var stage = GridWork.advance(level, pos, state, required, cycle * passes);
+        var stage = advance(level, pos, state, required, cycle * passes);
         if (!ports.holds(level, pos, state) || tank.isRemoved()) return;
         if (stage != GridWork.READY) {
             boolean working = tank.joules() > before;

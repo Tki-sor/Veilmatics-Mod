@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 import io.github.tki_sor.veilmatics.client.SeatCasting.Piece;
 import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
+import io.github.tki_sor.veilmatics.server.DraftStackBlock;
 import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.ReturnCasingBlock;
 import java.util.List;
@@ -25,7 +26,7 @@ final class FittedHousing implements BlockStateModel {
     private final BlockStateModelPart[][] parts;
     private final int flags;
 
-    private interface Joint { int profile(BlockState adjacent, Direction face); }
+    private interface Joint { int profile(BlockState state, BlockState adjacent, Direction face); }
     private final Joint joint;
 
     static FittedHousing jacket(BlockStateModel source, MachineSeats foundry) {
@@ -40,10 +41,16 @@ final class FittedHousing implements BlockStateModel {
                 new Piece(4.3f,6.8f,.56f,2.4f,2.4f,1.82f,BRASS,false),
                 new Piece(9.3f,6.8f,.56f,2.4f,2.4f,1.82f,BRASS,false),
                 new Piece(3.87f,5.92f,0,8.26f,4.16f,.72f,IRON,false));
-        return new FittedHousing(source, foundry, List.of(seam, collar, fins), (neighbor, side) -> {
-            if (!ReturnCasingBlock.fits(neighbor, side)) return -1;
+        // A capped port wears a recessed dark blind flange and one low-key
+        // copper locking bar. Its outline deliberately ends before the face.
+        var blind = List.of(new Piece(4.25f,4.25f,1.58f,7.5f,7.5f,1.13f,IRON,true),
+                new Piece(5.05f,5.05f,1.35f,5.9f,5.9f,.32f,BLACK,false),
+                new Piece(5.95f,7.45f,1.08f,4.1f,1.1f,.33f,BRASS,true));
+        return new FittedHousing(source, foundry, List.of(seam, collar, fins, blind), (state, neighbor, side) -> {
+            if (!ReturnCasingBlock.open(state,side)) return 3;
+            if (!ReturnCasingBlock.fits(state,neighbor,side)) return -1;
             var block = neighbor.getBlock();
-            return block instanceof ReturnCasingBlock ? 0 : block instanceof FinBankBlock ? 2 : 1;
+            return block instanceof ReturnCasingBlock ? 0 : block instanceof FinBankBlock || block instanceof DraftStackBlock ? 2 : 1;
         });
     }
 
@@ -54,7 +61,7 @@ final class FittedHousing implements BlockStateModel {
                 new Piece(6.62f,4.12f,-.82f,2.76f,.54f,2.42f,BRASS,true));
         var socket = List.of(new Piece(6.24f,6.24f,0,3.52f,3.52f,1.03f,BRASS,false));
         var shoe = List.of(new Piece(6.69f,6.69f,-1.85f,2.62f,2.62f,1.98f,IRON,false));
-        return new FittedHousing(source, foundry, List.of(rail, dock, socket, shoe), (neighbor, side) -> {
+        return new FittedHousing(source, foundry, List.of(rail, dock, socket, shoe), (state, neighbor, side) -> {
             if (neighbor.getBlock() instanceof CellRackBlock) return side.getAxis().isHorizontal() ? 0 : 2;
             if (!(neighbor.getBlock() instanceof MoonCarouselBlock)) return -1;
             return side.getAxis().isHorizontal() ? 1 : side == Direction.DOWN ? 3 : 2;
@@ -98,7 +105,7 @@ final class FittedHousing implements BlockStateModel {
         var at = new BlockPos.MutableBlockPos();
         for (var side : SIDES) {
             var neighbor = world.getBlockState(at.setWithOffset(pos, side));
-            int profile = joint.profile(neighbor, side);
+            int profile = joint.profile(state, neighbor, side);
             if (profile >= 0) output.add(parts[profile][side.ordinal()]);
         }
     }

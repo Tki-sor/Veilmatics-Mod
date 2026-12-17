@@ -61,7 +61,7 @@ public final class MachineRoleLabels {
         // Neither machine assigns the generic BYPRODUCT role to waste.
         // The shaker can route either metal to its main chute; dies are fixed.
         if (mode == ProcessBuffer.JAMMED && (checked == Role.BYPRODUCT || checked == Role.PRODUCT)) {
-            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER || type == PortStencil.SALVAGE || type == PortStencil.MAGNET || type == PortStencil.SAWMILL) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
+            if (type == PortStencil.RIFFLE || (type == PortStencil.CRUSHER || type == PortStencil.CRUSHER_ROLL) || type == PortStencil.SALVAGE || type == PortStencil.MAGNET || type == PortStencil.SAWMILL) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
             if (type == PortStencil.SWAGE) return checked == Role.BYPRODUCT ? COPPER_CHUTE : IRON_CHUTE;
         }
         // A main product can have a completely free exit while a residual

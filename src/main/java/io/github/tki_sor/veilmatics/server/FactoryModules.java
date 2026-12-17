@@ -37,13 +37,14 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
-                || b instanceof AnnealingRollBlock
-                || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
+                || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock
+                || b instanceof WireMillBlock || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
                 || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock || b instanceof CastingDiverterBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
-                || b instanceof SteamDuctBlock || b instanceof ReturnCasingBlock || b instanceof TransportBlock.Belt
+                || b instanceof SteamDuctBlock || b instanceof ReturnCasingBlock || b instanceof DraftStackBlock
+                || b instanceof TransportBlock.Belt
                 || b instanceof TransportBlock.Splitter || b instanceof PairingDrumBlock
                 || b instanceof LotGateBlock || b instanceof MergeGateBlock || b instanceof SpurArmBlock || b instanceof RollStandBlock
                 || live.is(ContentRegistry.CHUTE.get())
@@ -74,7 +75,8 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof RiffleBlock) return keep(live, HORIZONTAL_FACING, PoweredMineBlock.SORTING_ROUTE);
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
-        if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock) return b.defaultBlockState();
+        if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock || b instanceof DraftStackBlock)
+            return b.defaultBlockState();
         if (b instanceof CanopyOpticBlock) return keep(live, CanopyOpticBlock.HUB);
         if (b instanceof CellDockBlock || b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
@@ -82,7 +84,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SampleTrackBlock)
             return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
-        if (live.is(Blocks.BARREL) || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
+        if (live.is(Blocks.BARREL) || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
         return keep(live, HORIZONTAL_FACING);
     }
 
@@ -101,10 +103,11 @@ final class FactoryModules implements ModuleRule {
             return SalvageBenchBlock.valid(SalvageBenchBlock.selection(source.level(), source.pos()));
         var element = source.live().getBlock();
         boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
+        boolean crusher = element instanceof OreCrusherBlock;
         boolean orchard = element instanceof CoppiceMillBlock || element instanceof CoppiceBedBlock;
         boolean bank = element instanceof SampleCarouselBlock || element instanceof SampleTrackBlock;
-        if (bank || paper || orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
-            var shape = bank ? SampleTrackBlock.BANK : paper ? TimberMillBlock.CROWN
+        if (bank || paper || crusher || orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
+            var shape = crusher ? CrusherRollBlock.TRAIN : bank ? SampleTrackBlock.BANK : paper ? TimberMillBlock.CROWN
                     : orchard ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
             var garden = shape.read(source.level(), source.pos());
             if (garden.status() == PlantShape.Status.EMPTY) return true;
@@ -237,7 +240,7 @@ final class FactoryModules implements ModuleRule {
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
                     ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
         }
-        if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock || b instanceof WindingHeadBlock)
+        if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock || b instanceof WindingHeadBlock)
             return WetBlueprint.rolls(source);
         if (b instanceof ContinuousCasterBlock) {
             int rack = ChillRollBlock.rack(source.level(), source.pos(), source::inside);
@@ -250,10 +253,13 @@ final class FactoryModules implements ModuleRule {
         }
         if (b instanceof WireMillBlock) {
             int heads = WindingHeadBlock.sockets(source.level(), source.pos());
-            int count = 0;
-            for (var side : Direction.values())
-                if ((heads & 1 << side.ordinal()) != 0 && source.inside(source.pos().relative(side))) count++;
-            return Note.of(count, PowerModules.wheelOnly(source) ? 1 : 0);
+            int count = 0, payoffs = 0;
+            for (var side : Direction.values()) {
+                if ((heads & 1 << side.ordinal()) == 0 || !source.inside(source.pos().relative(side))) continue;
+                count++;
+                if (source.inside(source.pos().relative(side, 2)) && StripPayoffBlock.fitted(source.level(),source.pos(),side)) payoffs++;
+            }
+            return Note.of(count, PowerModules.wheelOnly(source) ? 1 : 0, payoffs);
         }
         if (b instanceof RollStandBlock) {
             var bed = source.pos().below();
@@ -276,6 +282,9 @@ final class FactoryModules implements ModuleRule {
             if (key == null && b instanceof TransportBlock.Belt) return Note.EMPTY;
             return new Note(List.of(node.parcelSize(), b instanceof LotGateBlock ? node.ticket().goal() : node.indexMask()),
                     key == null ? List.of() : List.of(key));
+        }
+        if (b instanceof ReturnCasingBlock) {
+            return Note.of(ReturnCasingBlock.external(source.level(),source.pos(),live,source::inside));
         }
         if (b instanceof SteamDuctBlock) {
             int ends = 0;
@@ -301,6 +310,7 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int sockets(BlockState shell, Note note) {
         var b = shell.getBlock();
+        if (b instanceof ReturnCasingBlock) return note.number(0);
         if (b instanceof SteamDuctBlock) return note.number(0);
         if (b instanceof SpurArmBlock || b instanceof MergeGateBlock || b instanceof PhaseLensBlock
                 || b instanceof CanopyOpticBlock)
@@ -332,6 +342,11 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        if (state.getBlock() instanceof DraftStackBlock)
+            return DraftStackBlock.fitted(state,site.pos(),p -> {
+                var part = site.planned(p);
+                return part == null ? PowerCableBlock.loaded(site.level(),p) : part;
+            });
         if (state.getBlock() instanceof PulpScreenBlock)
             return PulpScreenBlock.fitted(state, site::planned, site.pos());
         if (state.getBlock() instanceof CastingDiverterBlock)
@@ -367,6 +382,14 @@ final class FactoryModules implements ModuleRule {
         if (site.state().getBlock() instanceof SalvageBenchBlock)
             return site.note().ids().isEmpty() && site.note().numbers().size() <= 1
                     && SalvageBenchBlock.valid(site.note().number(0));
+        if (site.state().getBlock() instanceof CrusherRollBlock)
+            return CrusherRollBlock.TRAIN.plan(site.pos(), site::planned).active();
+        if (site.state().getBlock() instanceof CoolingHoodBlock) {
+            var seat = site.pos().below();
+            var support = site.planned(seat);
+            if (support == null) support = PowerCableBlock.loaded(site.level(), seat);
+            return support != null && support.getBlock() instanceof AnnealingRollBlock;
+        }
         if (site.state().getBlock() instanceof CanopyOpticBlock) {
             var seat = site.pos().below();
             var support = site.planned(seat);
@@ -386,7 +409,10 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
-        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock || block instanceof WindingHeadBlock)
+        if (block instanceof ReturnCasingBlock)
+            return ReturnCasingBlock.external(site.level(),site.pos(),site.state(),site::inside)
+                    & ~ModuleRule.turn(site.note().number(0),site.rotation());
+        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock || block instanceof CoolingHoodBlock || block instanceof WindingHeadBlock)
             return WetBlueprint.crossings(site.level(), site.pos(), site.state(), site.ports(), site::inside);
         if (block instanceof SampleTrackBlock || block instanceof SampleCarouselBlock) {
             int blocked = 0;

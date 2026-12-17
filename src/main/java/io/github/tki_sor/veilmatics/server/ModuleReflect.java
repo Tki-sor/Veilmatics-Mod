@@ -21,7 +21,7 @@ final class ModuleReflect {
     private ModuleReflect() {}
 
     static ModuleDrawing of(ModuleDrawing plan, BlockPos pin) {
-        if (plan.parts.stream().noneMatch(p -> p.rule() instanceof ConduitModules))
+        if (plan.parts.stream().noneMatch(p -> p.rule() instanceof ConduitModules || p.shape().getBlock() instanceof ReturnCasingBlock))
             throw new Refused(ModuleIssue.REFLECT,pin);
         var parts = new ArrayList<Part>(plan.parts.size());
         var box = plan.span;
@@ -73,7 +73,7 @@ final class ModuleReflect {
         if (n.numbers().isEmpty()) return n;
         var b = p.shape().getBlock();
         var a = new ArrayList<>(n.numbers());
-        if (PipeCut.pipe(p.shape()) || b instanceof PenstockBlock || b instanceof SteamDuctBlock
+        if (PipeCut.pipe(p.shape()) || b instanceof PenstockBlock || b instanceof SteamDuctBlock || b instanceof ReturnCasingBlock
                 || PowerCableBlock.isConductor(p.shape()) || b instanceof CraneRailBlock || p.rule() instanceof KilnModules)
             a.replaceAll(ModuleReflect::mask);
         else if (b instanceof BridgeCraneBlock) a.set(1,mask(a.get(1)));

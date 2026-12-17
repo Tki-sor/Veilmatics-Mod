@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.WireMillBlock;
 import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
+import io.github.tki_sor.veilmatics.server.StripPayoffBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.WireRun;
@@ -30,7 +31,7 @@ final class WireWorks {
 
     static void sample(ProcessBuffer unit, VesselRenderer.State s, Level level, boolean close) {
         s.recipe = unit.recipe();
-        s.band = 0;
+        s.band = s.payoff = 0;
         s.vent = close;
         s.active &= unit.assemblyTicks() == 1;
         s.phase = s.active ? s.time / WireMillBlock.CYCLE : 0;
@@ -40,7 +41,11 @@ final class WireWorks {
             if (s.blockPos.getY() + side.getStepY() > WorkshopCutaway.ceiling()) continue;
             var head = PowerCableBlock.loaded(level, s.blockPos.relative(side));
             if (head != null && head.getBlock() instanceof WindingHeadBlock
-                    && head.getValue(WindingHeadBlock.FACING) == side.getOpposite()) s.band |= 1 << side.ordinal();
+                    && head.getValue(WindingHeadBlock.FACING) == side.getOpposite()) {
+                s.band |= 1 << side.ordinal();
+                if (WireRun.payingOff(s.recipe) && s.blockPos.getY() + 2 * side.getStepY() <= WorkshopCutaway.ceiling()
+                        && StripPayoffBlock.fitted(level, s.blockPos, side)) s.payoff |= 1 << side.ordinal();
+            }
         }
     }
 
@@ -93,7 +98,31 @@ final class WireWorks {
         for (int mask = s.band; mask != 0; mask &= mask - 1) {
             var side = CellEnvelope.port(s.facing, FACES[Integer.numberOfTrailingZeros(mask)]);
             spindle(side, eye, p, scratch, v, light, s.pilot, angle, sn, c);
+            if ((s.payoff & Integer.lowestOneBit(mask)) != 0)
+                payoff(side, eye, p, scratch, v, light, angle, sn, c);
         }
+    }
+
+private static void payoff(Port f, SolidView eye, PoseStack.Pose base, PoseStack.Pose scratch,
+                               VertexConsumer v, int light, float angle, float sn, float c) {
+        int x = 8 + 32 * f.x, y = 8 + 32 * f.y, z = 8 + 32 * f.z;
+        double a = eye.x() - x, b = eye.y() - y, d = eye.z() - z;
+        double depth = f.x * a + f.y * b + f.z * d;
+        double u = f.y != 0 ? a : a * f.z - d * f.x, height = f.y != 0 ? -d * f.y : b;
+        scratch.set(base);
+        scratch.translate(x, y, z);
+        if (f.y != 0) scratch.rotateDegrees(Axis.XP, -90 * f.y);
+        else if (f.x != 0) scratch.rotateDegrees(Axis.YP, 90 * f.x);
+        else if (f.z < 0) scratch.rotateDegrees(Axis.YP, 180);
+        var local = new SolidView(u, height, depth);
+        solid(local, scratch, v, light, -1.46f, -2.2f, -6.8f, 1.46f, -1.96f, .66f, COPPER);
+        scratch.translate(0, .70f, .70f);
+        scratch.rotate(Axis.XP, angle);
+        height -= .70; depth -= .70;
+        var roll = new SolidView(u, c * height + sn * depth, -sn * height + c * depth);
+        solid(roll, scratch, v, light, -2.70f, -2.90f, -1.40f, 2.70f, 2.90f, 1.40f, COPPER);
+        solid(roll, scratch, v, light, -2.70f, -1.40f, -2.90f, 2.70f, 1.40f, 2.90f, COPPER);
+        solid(roll, scratch, v, light, -2.69f, 2.9f, -.62f, 2.69f, 3.06f, .25f, LIP);
     }
 
     private static void reel(SolidView eye, PoseStack.Pose base, PoseStack.Pose scratch, VertexConsumer v,

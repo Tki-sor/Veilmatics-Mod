@@ -122,7 +122,7 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new BlastSnapshot(menu.programCode(), menu.blastJackets()));
         if (actual.is(ContentRegistry.SALVAGE_BENCH_ITEM.get()))
             return List.of(new SalvageSnapshot(menu.recipe(), menu.faultPort()));
-        if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
+        if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()) || actual.is(ContentRegistry.CRUSHER_ROLL_ITEM.get()))
             return List.of(new CrusherSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
             return List.of(new SluiceSnapshot(menu.recipe(), menu.programCode(), menu.waterMb(), menu.faultPort()));

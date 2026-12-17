@@ -44,7 +44,7 @@ public final class CrusherGauge {
         text(g, face(m, PRODUCT), 150, 23, 34, closed == 1 ? RED : MINT);
         if (split) text(g, face(m, BYPRODUCT), 150, 60, 34, closed == 2 ? RED : GOLD);
         meter(g, m, WORK_J);
-        Role role = target(PortStencil.CRUSHER, mx, my);
+        Role role = target(m.machine(), mx, my);
         if (role == null) return null;
         if (role == FEED && feed == null)
             return explain(m, role, WORK_J, CYCLE, Component.translatable(STATUS + "empty"));

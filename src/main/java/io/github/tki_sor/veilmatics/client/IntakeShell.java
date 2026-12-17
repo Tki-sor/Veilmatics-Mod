@@ -90,7 +90,8 @@ final class IntakeShell implements BlockStateModel {
         if (neighbour.getBlock() instanceof WashGalleryBlock)
             return stage.getBlock() instanceof RefluxStillBlock || WashGalleryBlock.drains(stage);
         if (!(stage.getBlock() instanceof ImpulseTurbineBlock)) return false;
-        if (neighbour.getBlock() instanceof ReturnCasingBlock) return true;
+        if (neighbour.getBlock() instanceof ReturnCasingBlock)
+            return ReturnCasingBlock.open(neighbour,side.getOpposite());
         return neighbour.getBlock() instanceof ExhaustTurbineBlock
                 && side.getAxis().isHorizontal() && stage.getValue(ImpulseTurbineBlock.FACING).getAxis() != side.getAxis()
                 && stage.getValue(ImpulseTurbineBlock.FACING) == neighbour.getValue(ExhaustTurbineBlock.FACING);

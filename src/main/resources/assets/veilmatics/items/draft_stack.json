@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/draft_stack"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/draft_stack_base"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/draft_stack_mouth"
+      }
+    ]
+  }
+}

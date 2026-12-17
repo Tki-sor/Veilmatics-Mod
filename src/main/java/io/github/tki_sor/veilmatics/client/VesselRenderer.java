@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
+import io.github.tki_sor.veilmatics.server.CrusherRollBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -84,6 +85,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
+        static final int CRUSHER_ROLL = 90;
         List<BlockPos> beds = List.of();
         int kind;
         int towerLinks;
@@ -102,7 +104,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         RunLight.Lens cellLens = RunLight.OFF.still();
         boolean effervescent;
         float arrival;
-        int band;
+        int band, payoff;
         public boolean active, cooling, boosted, ejecting, quartet;
         public Direction facing = Direction.NORTH;
     }
@@ -130,8 +132,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             if (lift == null) return bounds;
             return bounds.expandTowards(0, lift.tiers() + .0625, 0).inflate(lift.trays() > 0 ? 2 : 0, 0, lift.trays() > 0 ? 2 : 0);
         }
-        if (entity.getBlockState().getBlock() instanceof CharcoalKilnBlock
-                || entity.getBlockState().getBlock() instanceof WireMillBlock) return bounds.inflate(1);
+        if (entity.getBlockState().getBlock() instanceof CharcoalKilnBlock) return bounds.inflate(1);
+        if (entity.getBlockState().getBlock() instanceof WireMillBlock)
+            return bounds.inflate(io.github.tki_sor.veilmatics.simulation.WireRun.payingOff(entity.recipe()) ? 2 : 1);
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
         bounds = bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
         return HotBlast.banks(entity.recipe()) != 0 || HotBlast.coils(entity.recipe()) != 0
@@ -260,6 +263,18 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             SalvageWorks.extract(entity, state, icons, world, distance < 28 * 28);
+            return;
+        }
+        if (block.is(ContentRegistry.CRUSHER_ROLL.get())) {
+            if (state.blockPos.distToCenterSqr(camera) > 24 * 24) return;
+            state.recipe = entity.recipe();
+            if (OreCrusherBlock.Feed.read(state.recipe) == null) return;
+            state.kind = State.CRUSHER_ROLL;
+            state.facing = block.getValue(CrusherRollBlock.FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            state.active &= block.getValue(CrusherRollBlock.ACTIVE);
+            state.ejecting = state.active && (state.recipe & OreCrusherBlock.PAID) != 0;
+            if (!state.active && (state.recipe & OreCrusherBlock.PAID) != 0) state.kind = State.HIDDEN;
             return;
         }
         if (block.is(ContentRegistry.ORE_CRUSHER.get())) {
@@ -587,6 +602,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.SALVAGE) {
             SalvageWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.CRUSHER_ROLL) {
+            CrusherRollWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.CRUSHER) {

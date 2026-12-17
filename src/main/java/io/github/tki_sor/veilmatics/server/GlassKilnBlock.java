@@ -187,7 +187,7 @@ public final class GlassKilnBlock extends MineralMillBlock {
         var tank = ProcessBuffer.get(level, pos, false);
         int percent = tank == null ? 0 : progress(tank);
         if (count == 0) return Component.translatable("status.veilmatics.glass_kiln.mold", percent);
-        if (train.copper() != null && tank != null && tank.mode() == NO_STOCK && tank.recipe() >>> 25 == GlassTrain.Problem.BANDS.ordinal())
+        if (train.copper() != null && tank != null && tank.mode() == NO_STOCK && (tank.recipe() >>> 25 & 15) == GlassTrain.Problem.BANDS.ordinal())
             return Component.translatable("status.veilmatics.glass_kiln.bands");
         return Component.translatable(train.copper() == null ? "status.veilmatics.glass_kiln.cast" : "status.veilmatics.glass_kiln.tubes",
                 count, EngineeringUnits.volume(train.water()), percent);

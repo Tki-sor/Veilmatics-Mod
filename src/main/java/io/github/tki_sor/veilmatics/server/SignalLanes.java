@@ -44,6 +44,7 @@ public final class SignalLanes {
         var block = state.getBlock();
         return block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
                 || block instanceof PoweredMineBlock || block instanceof HydroHoistBlock
+                || block instanceof WireMillBlock || block instanceof GearLatheBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof BlastStoveBlock.Jacket || PowerDisconnectBlock.automatic(state)
                 || block instanceof EqualizingValveBlock || block instanceof MakeupValveBlock
                 || block instanceof MeteredFeederBlock || block instanceof DemandFeederBlock

@@ -576,6 +576,18 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     private boolean route(ServerLevel server, Direction out, ItemStack stack) {
+        return localRoute(server, out, stack) || shipping(server, out, stack) != null;
+    }
+
+    // A reserved research or replenishment order must reach its nominated
+    // endpoint. Ordinary work can leave by rail when the local exit is open.
+    private AssemblyOutfeedEntity.@Nullable Quote shipping(ServerLevel server, Direction out, ItemStack stack) {
+        var adjacent = PowerCableBlock.loaded(server, worldPosition.relative(out));
+        return replenishing == null && project.isEmpty() && adjacent != null && adjacent.isAir()
+                ? AssemblyOutfeedEntity.find(server, this, stack) : null;
+    }
+
+    private boolean localRoute(ServerLevel server, Direction out, ItemStack stack) {
         if (!server.hasChunkAt(worldPosition.relative(out))) return false;
         if (TransportBlockEntity.present(server, worldPosition.relative(out)) instanceof TwinOutfeedEntity tray)
             return tray.admits(server, out.getOpposite());
@@ -606,7 +618,7 @@ public final class JigTableEntity extends AssemblyBed {
             end.setItem(slot, cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount()));
             end.setChanged();
             observe(server, count);
-        } else if (replenishing == null && route(server, out, batch)) {
+        } else if (replenishing == null && localRoute(server, out, batch)) {
             ItemStack one = batch.split(1);
             var delivered = PickerRoute.offer(server, worldPosition, out, -1, one, true);
             if (delivered != null) {
@@ -620,6 +632,16 @@ public final class JigTableEntity extends AssemblyBed {
             } else if (!active(server)) Block.popResource(server, worldPosition, one);
             else if (batch.isEmpty()) batch = one;
             else batch.grow(1);
+        } else if (count > 0) {
+            var shipment = shipping(server, out, batch);
+            if (shipment != null) {
+                count = Math.min(count, shipment.capacity());
+                var real = batch.split(count);
+                dispatched(count);
+                phase = Phase.SENT;
+                shipment.head().launch(server, shipment.route(), real);
+                observe(server, count);
+            }
         }
     }
 

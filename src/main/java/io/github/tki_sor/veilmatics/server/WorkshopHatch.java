@@ -99,6 +99,10 @@ final class WorkshopHatch {
         }
     }
 
+    /// Wire drawn by a fitted payoff is a real part. Use the same saveable
+    /// inlet pocket that loose wire from the belt would have occupied.
+    Tray wireFeed() { return feed; }
+
     boolean loadedProduct() { return !main.isEmpty(); }
 
     int staged(Role role, Item item) {
@@ -239,7 +243,7 @@ final class WorkshopHatch {
         if (target.isRemoved()
                 || !TransportBlockEntity.available(level, pos) || target.getLevel() != level
                 || level.getBlockState(pos) != state || !level.isAreaLoaded(pos, 1)) return Admission.UNLOADED;
-        if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
+        if (SignalLanes.held(level, pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
         return routed(target, MachinePorts.resolve(level, pos, state), face, stack, commit);

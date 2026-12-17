@@ -190,7 +190,7 @@ final class WaterDrawing {
                 int beds = Math.clamp(part.note().number(0), 0, Coppice.LIMIT);
                 yield beds == 0 ? 0 : Coppice.WATER_MB * WaterSketch.MINUTE / Coppice.cycle(beds);
             }
-            case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0)) * WaterSketch.MINUTE / GlassRun.CYCLE;
+            case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0) + part.note().number(2)) * WaterSketch.MINUTE / GlassRun.CYCLE;
             case TimberMillBlock saw -> TimberMillBlock.water(part.note().number(0))
                     * WaterSketch.MINUTE / TimberMillBlock.CYCLE;
             case OpticalPolisherBlock lap -> OpticalPolisherBlock.WATER_MB * WaterSketch.MINUTE / OpticalPolisherBlock.CYCLE;
