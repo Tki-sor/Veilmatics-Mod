@@ -7,12 +7,16 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+import io.github.tki_sor.veilmatics.simulation.CrankTravel;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.PhaseWheel;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
@@ -32,16 +36,30 @@ final class DrivePreview {
     private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
     private DrivePreview() {}
 
-    static void coupling(Canvas c, float tick, DeckIcons icons) {
-        float t = tick % 60;
+    /// The boiler engine and electric drive pay the same two teeth per
+    /// press stroke. Neither should turn during the unpaid hand-off.
+    static void coupling(Canvas c, float tick, DeckIcons icons, boolean steam) {
+        int cycle = PressRule.cycleTicks(false);
+        float t = tick % cycle;
+        boolean driving = t < PressRule.READY * PressRule.STEP_TICKS;
         int step = Math.min(PressRule.READY, (int) t / PressRule.STEP_TICKS + 1);
         float age = t - (step - 1) * PressRule.STEP_TICKS;
         int charge = MotorTravel.STEPS - 2 * step;
-        var motor = ELECTRIC_MOTOR.get().defaultBlockState().setValue(ElectricMotorBlock.FACING, Direction.EAST)
-                .setValue(ElectricMotorBlock.WORK, charge);
+
         var shaft = SHAFT.get().defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.X);
-        var press = MECHANICAL_PRESS.get().defaultBlockState().setValue(MechanicalPressBlock.PROGRESS, t < 54 ? step : 0);
-        c.block(motor, 1, 0, 0, 1);
+        var press = MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.PROGRESS, driving ? step : 0);
+        if (steam) {
+            int turns = (int) (tick / cycle) * PressRule.READY + step;
+            crank(c, turns, age, driving);
+        } else {
+            var motor = ELECTRIC_MOTOR.get().defaultBlockState().setValue(ElectricMotorBlock.FACING, Direction.EAST)
+                    .setValue(ElectricMotorBlock.WORK, charge);
+            c.block(motor, 1, 0, 0, 1);
+        }
+        var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH);
+        c.belt(belt, Direction.NORTH, Direction.SOUTH, -1, 0, -1);
+        c.belt(belt, Direction.NORTH, Direction.SOUTH, -1, 0, 1);
         c.block(shaft, 0, 0, 0, 1);
         c.block(press, -1, 0, 0, 1);
         float angle = MotorTravel.degrees(charge + 2, 2, age);
@@ -52,26 +70,119 @@ final class DrivePreview {
         float depth = PressStroke.extension(dest, step, delta);
         float crown = PressStroke.crown(step, depth, delta < 1);
         float pin = step == PressRule.READY ? -1 : PressStroke.pilot(step, 0, depth, delta);
-        var head = new PressWorks.Head(.5f, -.5f, -.5f, depth, LIGHT, step, crown, pin, true,
-                RunLight.WORK.still(), Direction.NORTH, -1);
+        var head = new PressWorks.Head(.5f, -.5f, -.5f, depth, LIGHT, driving ? step : 0, crown, pin, driving,
+                (driving ? RunLight.WORK : RunLight.IDLE).still(), Direction.NORTH, -1);
         var eye = ResearchScene.observer(c).pos.add(.5, -.5, -.5);
         var poses = c.pose();
         poses.pushPose();
         poses.rotateDegrees(Axis.YP, 180);
         c.out().submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, sink) -> {
-            var motorPose = p.copy();
-            motorPose.translate(-1, 0, 0);
-            MotorWorks.display(motorPose, sink, eye, angle, engaged, rack, t < 45);
+            if (!steam) {
+                var motorPose = p.copy();
+                motorPose.translate(-1, 0, 0);
+                MotorWorks.display(motorPose, sink, eye, angle, engaged, rack, driving);
+            }
             head.draw(p, sink);
         });
-        if (t >= 54) {
-            var icon = icons.icon(IRON_PLATE.get(), Minecraft.getInstance().level);
-            poses.pushPose();
-            poses.translate(1, -.22f, -.15f - .14f * (t - 54));
-            if (icon != null) CarriedPart.rest(icon, poses, c.out(), LIGHT, .5f, .1f);
-            poses.popPose();
+        float release = (t + PressRule.STEP_TICKS) % cycle;
+        if (release < BeltTransfer.STANDARD_TICKS) {
+            float position = ConveyorMotion.discharge(release / BeltTransfer.STANDARD_TICKS, false);
+            float height = ConveyorMotion.DIE + ConveyorMotion.ejectLift(position, .25f);
+            parcel(c, icons, IRON_PLATE.get(), -.5f - position, height);
         }
+        float arrival = 1 - (cycle - t) / BeltTransfer.STANDARD_TICKS;
+        if (arrival >= 0) parcel(c, icons, Items.IRON_INGOT, 1.5f - arrival, ConveyorMotion.DECK);
         poses.popPose();
+    }
+
+    private static void parcel(Canvas c, DeckIcons icons, net.minecraft.world.item.Item item, float z, float h) {
+        var icon = icons.icon(item, Minecraft.getInstance().level);
+        if (icon == null) return;
+        var poses = c.pose();
+        poses.pushPose();
+        poses.translate(1, h - .495f, z);
+        CarriedPart.rest(icon, poses, c.out(), LIGHT, .48f, .1f);
+        poses.popPose();
+    }
+
+    private static void crank(Canvas c, int strokes, float age, boolean engaged) {
+        var s = new VesselRenderer.State();
+        s.facing = Direction.EAST;
+        s.blockPos = BlockPos.ZERO;
+        s.lightCoords = LIGHT;
+        s.kind = VesselRenderer.State.CRANK;
+        s.outlets = 2 | 3 << 3; // shaft forward, steam behind
+        s.shaftAngle = CrankTravel.angle(CrankTravel.advance((strokes - 1) * 2 % CrankTravel.TEETH, 2, false), age);
+        int fuel = CrankTravel.GAUGE_J;
+        int spent = (strokes - 1) * 2 * CrankTravel.TOOTH_J % fuel;
+        s.level = (fuel - spent - 2 * CrankTravel.TOOTH_J) / (float) fuel;
+        if (s.level < 0) s.level += 1;
+        s.pilot = (engaged ? RunLight.WORK : RunLight.IDLE).still();
+        c.block(STEAM_ENGINE.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, s.facing),
+                1, 0, 0, 1);
+        var poses = c.pose();
+        poses.pushPose();
+        poses.rotateDegrees(Axis.YP, 180);
+        poses.translate(-1.5f, -.5f, -.5f);
+        CrankWorks.submit(s, poses, c.out(), ResearchScene.observer(c));
+        poses.popPose();
+    }
+
+    /// The shaft occupies the back connection; bucket feed is routed to the open top.
+    /// A slice through the river shows the paddle race and the source under the pump.
+    static void pumping(Canvas c, float tick) {
+        var observer = ResearchScene.observer(c).pos;
+        var eye = observer.subtract(.5, .5, .5);
+        var axle = Direction.Axis.X;
+        c.block(WATER_WHEEL.get().defaultBlockState().setValue(BlockStateProperties.AXIS, axle), 1.5, 0, 0, 1);
+        c.block(SHAFT.get().defaultBlockState().setValue(BlockStateProperties.AXIS, axle), .5, 0, 0, 1);
+        c.block(RIVER_PUMP.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST),
+                -.5, 0, 0, 1);
+        c.block(SURGE_TANK.get().defaultBlockState(), -1.5, 0, 0, 1);
+
+        float age = tick % ProcessWater.PUMP_TICKS;
+        var wheel = new HydroKinetics.State();
+        wheel.blockPos = BlockPos.ZERO;
+        wheel.lightCoords = LIGHT;
+        wheel.show = wheel.close = wheel.wheel = true;
+        wheel.yaw = 90;
+        wheel.turns = age / ProcessWater.PUMP_TICKS;
+        wheel.eye = MillWheel.eye(axle, eye.x + 1.5, eye.y, eye.z, wheel.turns);
+        moving(c, wheel, -1.5f, 0, 0);
+
+        var pump = new HydroKinetics.State();
+        pump.blockPos = BlockPos.ZERO;
+        pump.lightCoords = LIGHT;
+        pump.show = pump.close = true;
+        pump.yaw = -90;
+        pump.eye = SolidView.facing(eye.x - .5, eye.y, eye.z, 1, 0);
+        pump.lamp = ProcessBuffer.RUNNING;
+        pump.waterLens = RunLight.WORK.still();
+        pump.head = pump.turns = wheel.turns;
+        pump.discharge = Math.max(0, 1 - age / PowerWindow.TICKS);
+        pump.releaseMb = pump.discharge > 0 ? ProcessWater.PUMP_MB : 0;
+        moving(c, pump, .5f, 0, 0);
+
+        var pose = c.pose();
+        pose.pushPose();
+        pose.rotateDegrees(Axis.YP, 180);
+        var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
+        c.out().submitCustomGeometry(pose, metal, (p, sink) -> {
+            LiquidMesh.volume(p, sink, LIGHT, -2, -.73f, -.62f, 1, -.5f, .62f, 0xff407f9b, 0xff2a586b, 0xff132836);
+            LiquidMesh.volume(p, sink, LIGHT, 1, -.73f, -.5f, 2, -.5f, .5f, 0xff536c70, 0xff304450, 0xff1b323d);
+            for (int i = 0; i < 5; i++) {
+                float x = -1.93f + .186f * i;
+                float z = .6f - (tick / 18 + .61f * i) % 1.33f;
+                LiquidMesh.cap(p, sink, LIGHT, x, -.497f, Math.max(-.619f, z), x + .045f,
+                        Math.min(.619f, z + .14f), 0xff72b2bd);
+            }
+        });
+        pose.translate(1, -.5f, -.5f);
+        var local = new SolidView(observer.x - 1.5, observer.y, observer.z);
+        float reserve = .625f - pump.discharge * ProcessWater.PUMP_MB / ProcessWater.RESERVE_MB;
+        c.out().submitCustomGeometry(pose, metal, (p, sink) ->
+                ReserveWindow.draw(local, p, sink, LIGHT, reserve, 0, true, false));
+        pose.popPose();
     }
 
     static void power(Canvas c, float tick) {
@@ -100,7 +211,7 @@ final class DrivePreview {
                 s.ore = s.turns >= .42f && s.turns < .95f ? 1 : 0;
                 moving(c, s, 0, 0, 0);
             }
-            case "moon_resonator" -> exchange(c, tick, s);
+            case "moon_resonator", "moon_cell_generator", "moon_carousel" -> exchange(c, tick, s);
             case "roll_stand" -> {
                 var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH);
                 for (int z = -1; z <= 1; z++) c.belt(belt, Direction.NORTH, Direction.SOUTH, 0, -.34, -z);

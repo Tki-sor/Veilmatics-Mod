@@ -79,11 +79,17 @@ final class TechnologyPlot {
         g.enableScissor(l,t,r,b);
         g.fill(l,t,r,b,PAPER);
         grid(l,t,r,b);
-        for (int stage = 0; stage < 4; stage++) {
-            for (var wire : chart.wires()) {
-                if (map.screenX(wire.from().x())>r || map.screenX(wire.to().x())<l) continue;
-                int kind = emphasis(wire);
-                if (stage == kind) trace(wire, kind);
+        for (var track : chart.paintOrder()) {
+            var wire = track.route();
+            if (!clock.closing(wire.from().id()) && !wire.to().id().equals(view.project()))
+                trace(wire, track.ink());
+        }
+        // Paid work and a breakthrough take precedence over every guide line.
+        if (!view.project().isEmpty() || clock.releasing()) {
+            for (var track : chart.paintOrder()) {
+                var wire = track.route();
+                if (clock.closing(wire.from().id()) || wire.to().id().equals(view.project()))
+                    trace(wire,3);
             }
         }
         Node hover = pick(chart,map,mx,my);
@@ -116,13 +122,6 @@ final class TechnologyPlot {
                 g.fill(x,y,x+1,y+1,0xff203945);
             }
         }
-    }
-
-    private int emphasis(Wire w) {
-        if (clock.closing(w.from().id()) || w.to().id().equals(view.project())) return 3;
-        if (w.to().id().equals(selected) || chart.before(w.to().id())) return 2;
-        if (w.from().id().equals(selected) || chart.after(w.from().id())) return 1;
-        return 0;
     }
 
     private void trace(Wire w, int kind) {
@@ -241,24 +240,28 @@ final class TechnologyPlot {
             g.fill(x+radius-5,y-radius-2,x+radius+3,y-radius+6,PAPER);
             g.fill(x+radius-4,y-radius-1,x+radius-2,y-radius+5,AMBER);
             g.fill(x+radius,y-radius-1,x+radius+2,y-radius+5,AMBER);
-        } else if (view.queue().contains(n.id())) {
-            String order=Integer.toString(view.queue().indexOf(n.id())+1);
+        } else if (clock.order(n.id())>0) {
+            String order=Integer.toString(clock.order(n.id()));
             if (map.z>.45) {
                 int px=x+radius-font.width(order)+3,py=y-radius-2;
                 g.fill(px-2,py-1,px+font.width(order)+1,py+9,PAPER);
                 g.text(font,order,px,py,COPPER,false);
             } else g.fill(x+radius-2,y-radius,x+radius+1,y-radius+3,COPPER);
         }
-        String title=n.tech().title().getString();
-        if (map.z>=LABEL_Z) {
+        boolean abbreviated = map.z < LABEL_Z;
+        if (!abbreviated) {
+            var caption=clock.caption(n,font);
+            String title=caption.text();
             int tint=hovered?TEXT:chosen || active?COPPER:flash>.1?MINT:dim?0xff88a8b1:known?MINT:free?TEXT:SOFT;
             int span=(int)Math.round(map.z*(PITCH-39))-4;
-            float textScale=(float)Math.clamp(Math.min(span/(double)Math.max(1,font.width(title)),map.z*1.55),.71,1);
+            float textScale=(float)Math.clamp(Math.min(span/(double)Math.max(1,caption.width()),map.z*1.55),.71,1);
             int capacity=(int)(span/textScale);
-            if (font.width(title)>capacity)
+            if (caption.width()>capacity) {
                 title=font.plainSubstrByWidth(title,capacity-font.width("…"))+"…";
+                abbreviated=true;
+            }
             int base=y+radius+(map.z<.56?2:map.z<.68?3:5);
-            int half=(font.width(title)+1)/2;
+            int half=((abbreviated?font.width(title):caption.width())+1)/2;
             var pose=g.pose();
             pose.pushMatrix();
             pose.translate(x,base);
@@ -267,7 +270,7 @@ final class TechnologyPlot {
             g.text(font,title,-half,0,tint,false);
             pose.popMatrix();
         }
-        if (hovered && (map.z<LABEL_Z || title.endsWith("…")))
+        if (hovered && abbreviated)
             g.setTooltipForNextFrame(n.tech().title(),mx,my);
     }
 

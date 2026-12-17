@@ -34,6 +34,9 @@ final class TechnologyChart {
     record Wire(Node from, Node to, int channel, int bypass, int inlet, boolean branch) {}
     record Point(double x, double y) {}
 
+    record Track(Wire route, int ink) {}
+
+    private final List<Track> paintOrder = new ArrayList<>();
     private final Map<String, Node> index = new LinkedHashMap<>();
     private final List<Wire> wires = new ArrayList<>();
     private final Set<String> before = new LinkedHashSet<>(), after = new LinkedHashSet<>();
@@ -122,6 +125,15 @@ final class TechnologyChart {
         after.clear();
         expand(id, before, true);
         expand(id, after, false);
+        paintOrder.clear();
+        for (var wire : wires) {
+            int ink = id.equals(wire.to.id()) || before.contains(wire.to.id()) ? 2
+                    : id.equals(wire.from.id()) || after.contains(wire.from.id()) ? 1 : 0;
+            paintOrder.add(new Track(wire, ink));
+        }
+        // Sort only on selection, never while the player is dragging. Keep the
+        // physical branch order inside a pass so its clearance stays stable.
+        paintOrder.sort(java.util.Comparator.comparingInt(Track::ink));
     }
 
     private void expand(String id, Set<String> result, boolean upstream) {
@@ -139,7 +151,7 @@ final class TechnologyChart {
     Node find(String id) { return index.get(id); }
     List<Node> nodes() { return nodes; }
     List<Node> topic(String key) { return topics.getOrDefault(key, List.of()); }
-    List<Wire> wires() { return wires; }
+    List<Track> paintOrder() { return paintOrder; }
     boolean before(String id) { return before.contains(id); }
     boolean after(String id) { return after.contains(id); }
 
@@ -177,8 +189,14 @@ final class TechnologyChart {
         // Crop to the workshop frontier, not the centre of an empty page.
         // At 560 × 340 GUI pixels this shows about five rows with legible icons.
         double startingZoom() {
-            double readable = Math.min(width / (3.*PITCH + 75), height / (4.*STEP + 78));
-            return Math.max(overview(), Math.clamp(readable, .63, .86));
+            double readable = Math.clamp(Math.min(width / (3.*PITCH + 75), height / (4.*STEP + 78)), .63, .86);
+            // Snap down at most six percentage points to finish a column.
+            // A 560-wide screen now opens with four complete labels, not
+            // three plus a clipped sliver of the turbines at the right.
+            int gaps = Math.min(maxX / PITCH, (int)Math.ceil((width / readable - 96) / PITCH));
+            double whole = width / (double)(Math.max(1,gaps)*PITCH + 96);
+            if (whole >= Math.max(.62,readable-.06)) readable = Math.min(readable,whole);
+            return Math.max(overview(), readable);
         }
 
         void begin(Node n, List<Node> ready) {
@@ -221,7 +239,7 @@ final class TechnologyChart {
         }
 
         private void follow(double u, double v, double scale, boolean immediate) {
-            double marginX=Math.min(maxX*.5,Math.max(0,width*.5/scale-58));
+            double marginX=Math.min(maxX*.5,Math.max(0,width*.5/scale-48));
             double marginY=Math.min(maxY*.5,Math.max(0,height*.5/scale-45));
             set(Math.clamp(u,marginX,maxX-marginX),
                     Math.clamp(v,marginY,maxY-marginY)+5,scale,immediate);

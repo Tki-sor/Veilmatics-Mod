@@ -51,6 +51,36 @@ final class DocketLayout {
         undo.addLast(new State(new LinkedHashMap<>(lines), selected));
     }
 
+    boolean fits(List<KitOrder> bill) {
+        int occupied = size();
+        for (var line : bill) {
+            int id = line.catalogIndex();
+            if (id < 0 || !lines.containsKey(id) && ++occupied > KitOrder.LINES) return false;
+        }
+        return true;
+    }
+
+    boolean covers(List<KitOrder> bill) {
+        for (var line : bill) if (quantity(line.catalogIndex()) < line.target()) return false;
+        return true;
+    }
+
+    /// These are target quantities, not a request for a second copy of
+    /// every line. Keep larger targets and undo the entire edit in one step.
+    boolean include(List<KitOrder> bill) {
+        if (!fits(bill) || covers(bill)) return false;
+        checkpoint();
+        int focus = -1;
+        for (var line : bill) {
+            int id = line.catalogIndex();
+            if (quantity(id) >= line.target()) continue;
+            if (focus < 0) focus = id;
+            lines.put(id, line.target());
+        }
+        select(focus);
+        return true;
+    }
+
     void undo() {
         if (!canUndo()) return;
         var last = undo.removeLast();

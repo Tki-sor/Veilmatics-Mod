@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.MoonArmature;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
+import io.github.tki_sor.veilmatics.server.SampleCarouselEntity;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
@@ -153,6 +154,15 @@ final class FactoryInspection {
             return new Row(cell.mode(), cell.status(details), details ? cell.work(true) : null);
         }
         var device = level.getBlockEntity(pos);
+        if (device instanceof SampleCarouselEntity table) {
+            int signal = switch (table.mode()) {
+                case IDLE -> ProcessBuffer.IDLE;
+                case TURNING -> ProcessBuffer.RUNNING;
+                case UNLOADED, PAUSED -> ProcessBuffer.PAUSED;
+                case SURPLUS, NO_BENCH, BLOCKED -> ProcessBuffer.JAMMED;
+            };
+            return new Row(signal, table.status(), null);
+        }
         if (device instanceof AnalyzerEntity lab) return MeterReadouts.research(lab, tick, details);
         var gaugeRow = HydraulicReadouts.read(state, device, details);
         if (gaugeRow != null) return gaugeRow;

@@ -413,7 +413,8 @@
         "stock_grip",
         "locator_table",
         "jig_table",
-        "die_drum"
+        "die_drum",
+        "sample_carousel"
       ],
       "milestone": "MACHINERY"
     },

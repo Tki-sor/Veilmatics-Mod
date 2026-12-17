@@ -61,7 +61,7 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
             case WORKING -> age >= 0 && age < 10 ? RunLight.WORK.still() : RunLight.OFF.still();
             case WAITING -> RunLight.FULL.still();
             case OFFLINE -> RunLight.OFF.still();
-            case IDLE, PAUSED -> RunLight.IDLE.still();
+            case IDLE, PAUSED, UNLOADED -> RunLight.IDLE.still();
         };
         state.phase = phase(entity.progressJ(), entity.requiredJ(), entity.watts(), age);
     }

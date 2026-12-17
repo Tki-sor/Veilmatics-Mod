@@ -175,7 +175,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
                 (float) Math.hypot(tip.x(), tip.z()), tip.y(), jaw);
     }
 
-    private static SolidView viewpoint(double dx, double dy, double dz, float yaw) {
+    static SolidView viewpoint(double dx, double dy, double dz, float yaw) {
         double theta = Math.toRadians(yaw);
         double sin = Math.sin(theta), cos = Math.cos(theta);
         return new SolidView(dx * cos - dz * sin, dy, dz * cos + dx * sin);
@@ -207,6 +207,10 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        display(state, poses, collector);
+    }
+
+    static void display(State state, PoseStack poses, SubmitNodeCollector collector) {
         if (!state.draw) return;
         int light = state.lightCoords;
         var lamp = state.lamp;

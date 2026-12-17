@@ -30,7 +30,7 @@ final class FactoryCatalog {
 
         var tools = tab(tabs, materials, "tools", POWER_PROBE,
                 GEOLOGIC_SAMPLER, POWER_PROBE, MOON_DRIVE,
-                INDUSTRIAL_ANALYZER_ITEM, BLUEPRINT_BENCH_ITEM, PICKING_BENCH_ITEM, SITE_DOCKET, SITE_CASE,
+                INDUSTRIAL_ANALYZER_ITEM, SAMPLE_CAROUSEL_ITEM, BLUEPRINT_BENCH_ITEM, PICKING_BENCH_ITEM, SITE_DOCKET, SITE_CASE,
                 DISPATCH_TABLE_ITEM, CASE_ROLLER_ITEM);
 
         var main = tab(tabs, tools, "main", MECHANICAL_PRESS_ITEM,

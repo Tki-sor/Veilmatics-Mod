@@ -68,7 +68,7 @@ public final class FreightGateEntity extends BlockEntity {
         var store = FreightBay.find(server, out);
         int capacity = Math.min(stack.getMaxStackSize(), RopeSpan.BATCH);
         if (store != null) return Math.min(capacity, FreightBay.capacity(store, stack));
-        if (TransportBlockEntity.present(server, out) instanceof AnalyzerEntity lab)
+        if (TransportBlockEntity.present(server, out) instanceof SampleIntake lab)
             return lab.receive(server, stack, false) ? Math.min(capacity, lab.deficit(server, stack.getItem())) : 0;
         return sendOne(server, out, stack.copyWithCount(1), false) ? capacity : 0;
     }
@@ -77,7 +77,7 @@ public final class FreightGateEntity extends BlockEntity {
         var target = TransportBlockEntity.present(level, pos);
         if (target instanceof TransportBlockEntity belt)
             return belt.receivePick(level, worldPosition, face(), one, commit);
-        if (target instanceof AnalyzerEntity lab) return lab.receive(level, one, commit);
+        if (target instanceof SampleIntake lab) return lab.receive(level, one, commit);
         if (target instanceof AssemblyBed jig)
             return jig.receive(level, face().getOpposite(), -1, one, commit) >= 0;
         return target instanceof ProcessBuffer tank

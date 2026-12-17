@@ -155,6 +155,15 @@ public final class SteamWindows {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE),snapshot::draw);
     }
 
+    /// A sample duct on the research bench, in model space. Reuse the two
+    /// real sight lines without publishing synthetic transport to the world.
+    static void straight(PoseStack.Pose pose, VertexConsumer sink, float clock) {
+        Frame.window(pose, sink, 0, 0, 0, LightCoordsUtil.FULL_BRIGHT, Direction.EAST, true,
+                Frame.front(clock, 0, true));
+        Frame.window(pose, sink, 0, 0, 0, LightCoordsUtil.FULL_BRIGHT, Direction.WEST, false,
+                Frame.front(clock, 0, false));
+    }
+
     private static final class Frame {
         private static final float SLIT = 4.85f; // steam_duct_arm, in model pixels
         private static final float CLOUD = 7.5f;
@@ -175,12 +184,17 @@ public final class SteamWindows {
 
         /// Clip a single moving cloud against the real apertures. It crosses
         /// the joint uninterrupted and disappears under the central casting.
-        private void slot(float x, float y, float z, int light, Direction side, boolean inlet, float clock, int index) {
+        private static float front(float clock, int index, boolean inlet) {
             float front = SteamCourse.plume(clock,index,inlet) * SteamCourse.PITCH;
             if (!inlet) {
                 front += SLIT;
                 if (front >= SteamCourse.PITCH) front -= SteamCourse.PITCH;
             }
+            return front;
+        }
+
+        private void slot(float x, float y, float z, int light, Direction side, boolean inlet, float clock, int index) {
+            float front = front(clock, index, inlet);
             if (front <= 0 || front >= SLIT + CLOUD) return;
             if (size == data.length) data = Arrays.copyOf(data,2 * size);
             data[size++] = x;
@@ -198,14 +212,20 @@ public final class SteamWindows {
                 var side = SIDES[(int) data[i+4]];
                 float front = Math.abs(data[i+5]);
                 boolean inlet = data[i+5] < 0;
-                float lo = Math.max(0, front - CLOUD), hi = Math.min(SLIT, front);
-                // Both halves use the same coupling, not two block centres at the LOD boundary.
-                float u = x + .5f*side.getStepX(), v = y + .5f*side.getStepY(), w = z + .5f*side.getStepZ();
-                float detail = Math.clamp((20*20 - u*u - v*v - w*w) / (20*20 - 17*17), 0, 1);
-                float neck = Math.clamp(front - 1.6f*detail,lo,hi);
-                if (neck > lo) band(pose,output,x,y,z,light,side,inlet,lo,neck,false);
-                if (hi > neck) band(pose,output,x,y,z,light,side,inlet,neck,hi,true);
+                window(pose, output, x, y, z, light, side, inlet, front);
             }
+        }
+
+        private static void window(PoseStack.Pose pose, VertexConsumer output, float x, float y, float z, int light,
+                                   Direction side, boolean inlet, float front) {
+            if (front <= 0 || front >= SLIT + CLOUD) return;
+            float lo = Math.max(0, front - CLOUD), hi = Math.min(SLIT, front);
+            // Both halves use the same coupling, not two block centres at the LOD boundary.
+            float u = x + .5f*side.getStepX(), v = y + .5f*side.getStepY(), w = z + .5f*side.getStepZ();
+            float detail = Math.clamp((20*20 - u*u - v*v - w*w) / (20*20 - 17*17), 0, 1);
+            float neck = Math.clamp(front - 1.6f*detail,lo,hi);
+            if (neck > lo) band(pose,output,x,y,z,light,side,inlet,lo,neck,false);
+            if (hi > neck) band(pose,output,x,y,z,light,side,inlet,neck,hi,true);
         }
 
         private static void band(PoseStack.Pose pose, VertexConsumer output, float x, float y, float z,

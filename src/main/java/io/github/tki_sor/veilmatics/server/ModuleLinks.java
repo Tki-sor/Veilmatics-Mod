@@ -161,12 +161,14 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
-        if (a.getBlock() instanceof IndustrialAnalyzerBlock) {
+        if (BeltSeam.sample(a)) {
+            if (BeltSeam.sample(b)) return side.getAxis().isHorizontal()
+                    && (a.getBlock() instanceof SampleCarouselBlock) != (b.getBlock() instanceof SampleCarouselBlock);
             if (b.getBlock() instanceof TransportBlock) return BeltSeam.sends(b, back);
             if (b.getBlock() instanceof FreightGateBlock) return b.getValue(FreightGateBlock.FACING) == back;
             return b.getBlock() instanceof PickerArmBlock && exits(b, bPorts, back);
         }
-        if (b.getBlock() instanceof IndustrialAnalyzerBlock) return goods(b, bPorts, back, a, aPorts);
+        if (BeltSeam.sample(b)) return goods(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof FreightHubBlock) return side.getAxis().isHorizontal()
                 && b.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.slope(b) == TransportBlock.Slope.FLAT
                 && TransportBlock.output(b) == back;
@@ -225,7 +227,7 @@ final class ModuleLinks {
     static int contacts(Source source) {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
-                || state.getBlock() instanceof IndustrialAnalyzerBlock
+                || BeltSeam.sample(state)
                 || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
                 || warehouse(state) || source.ports() != null)) return 0;
         int result = 0;
@@ -307,7 +309,7 @@ final class ModuleLinks {
     static int conflict(Site site, int seam) {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
-                || state.getBlock() instanceof IndustrialAnalyzerBlock
+                || BeltSeam.sample(state)
                 || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
                 || warehouse(state) || site.ports() != null)) return 0;
         int bad = 0;

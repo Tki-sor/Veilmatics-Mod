@@ -66,7 +66,9 @@ public final class ResearchPreview {
         float scale = scene.layout().fit(w, h, spin, pitch) * zoom * (1 - .07f * settle);
         var subject = scene;
         float time = ticks;
-        g.submitPictureInPictureRenderState(new BenchRenderer.View(new ScreenRectangle(x, y, w, h),
+        var area = new ScreenRectangle(x, y, w, h);
+        ResearchBackdrop.draw(g, area);
+        g.submitPictureInPictureRenderState(new BenchRenderer.View(area,
                 spin, pitch, scale, canvas -> subject.draw(canvas, time)));
     }
 

@@ -139,9 +139,9 @@ public final class DemandFeederEntity extends BlockEntity {
         if (!TransportBlockEntity.available(server, pos) || !server.getBlockState(pos).is(ContentRegistry.BELT.get())
                 || !(TransportBlockEntity.present(server, pos) instanceof TransportBlockEntity first))
             return Pull.stopped(Phase.LINE);
-        if (!first.cargo().isEmpty()) return Pull.stopped(Phase.BUSY);
+        if (first.hasCargo()) return Pull.stopped(Phase.BUSY);
 
-        var traffic = new ArrayList<ItemStack>(REACH);
+        var traffic = new ArrayList<TransportBlockEntity>(REACH);
         Direction entering = nose;
         boolean descending = false;
         for (int n = 0; n <= REACH; n++) {
@@ -154,11 +154,11 @@ public final class DemandFeederEntity extends BlockEntity {
                     return Pull.stopped(Phase.LINE);
                 return dispense(server, first, nose, jig::request, traffic);
             }
-            if (!descending && endpoint instanceof AnalyzerEntity lab) {
+            if (!descending && endpoint instanceof SampleIntake lab) {
                 supplyingLab = true;
                 if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
                 var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
-                        samples(world, lab, trail, depth, stock, start), traffic);
+                        samples(world, lab, trail, traffic, depth, stock, start), traffic);
                 if (request.phase() == Phase.SENT) first.sampleSent(server, lab);
                 return request;
             }
@@ -166,8 +166,7 @@ public final class DemandFeederEntity extends BlockEntity {
                     || !(endpoint instanceof TransportBlockEntity belt) || belt.isRemoved()
                     || !ConveyorGeometry.admits(state, entering, descending, false))
                 return Pull.stopped(Phase.LINE);
-            var cargo = belt.cargo();
-            if (!cargo.isEmpty()) traffic.add(cargo);
+            if (belt.hasCargo()) traffic.add(belt);
             var slope = ConveyorGeometry.slope(state);
             if (slope != Slope.FLAT && (!TransportBlockEntity.available(server, pos.above()) || !server.isEmptyBlock(pos.above())))
                 return Pull.stopped(Phase.CLOSED);
@@ -183,16 +182,19 @@ public final class DemandFeederEntity extends BlockEntity {
     /// The analyzer asks for individual samples rather than grid positions.
     /// Count only the real pieces still moving on this feeder's belt. Requote
     /// the entire route when a rotary arm returns with a sample in its jaws.
-    private static Pull samples(ServerLevel server, AnalyzerEntity lab, List<ItemStack> trail, int depth,
-                                Container stock, int cursor) {
+    private static Pull samples(ServerLevel server, SampleIntake lab, List<ItemStack> trail,
+                                List<TransportBlockEntity> carriers, int depth, Container stock, int cursor) {
         if (server.hasNeighborSignal(lab.getBlockPos())) return Pull.IDLE;
-        int open = 0;
-        for (int i = 0; i < lab.getContainerSize(); i++) if (lab.getItem(i).isEmpty()) open++;
+        int open = lab.room(server);
         if (open == 0) return Pull.READY;
         var ledger = ResearchLedger.get(server);
         if (ledger.request() == null) return Pull.IDLE;
-        for (var held : trail) {
-            if (held.getCount() != 1 || !held.isComponentsPatchEmpty() || lab.deficit(server, held.getItem()) == 0)
+        for (int i = 0; i < trail.size(); i++) {
+            var held = trail.get(i);
+            // Switching topics does not turn an ordered sample into a jam.
+            // Unrelated parts on a shared line must still stop withdrawals.
+            if (held.getCount() != 1 || !held.isComponentsPatchEmpty()
+                    || lab.deficit(server, held.getItem()) == 0 && !carriers.get(i).sampleFor(server, lab))
                 return Pull.STRAY;
         }
         if (trail.size() >= Math.min(open, depth)) return Pull.READY;
@@ -221,7 +223,9 @@ public final class DemandFeederEntity extends BlockEntity {
     }
 
     private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, Order order,
-                          ArrayList<ItemStack> traffic) {
+                          List<TransportBlockEntity> carriers) {
+        List<ItemStack> traffic = carriers.isEmpty() ? List.of() : new ArrayList<>(carriers.size());
+        for (var carrier : carriers) traffic.add(carrier.cargo());
         var pos = worldPosition.relative(nose.getOpposite());
         if (FreightBay.online(server, pos) && TransportBlockEntity.present(server, pos) instanceof StockCarouselEntity arm) {
             var pull = arm.dispatch(server, this, first, nose, order, traffic, 1 << pitch);

@@ -11,6 +11,8 @@ import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.ConnectedBeltModel;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -34,6 +36,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.View> {
@@ -93,27 +96,58 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
         view.subject.submit(new Canvas(pose,out,view.yaw,view.pitch));
     }
 
-    public record Canvas(PoseStack pose, SubmitNodeCollector out, float yaw, float pitch) {
+    /// Local to one exhibit. Models describe immutable states and belt inlets,
+    /// not a pose or a block entity. A resource reload replaces the whole set.
+    public static final class Models {
+        private record Belt(BlockState state, Direction exit, Direction inlet) {}
+
+        private final Object set = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+        private final IdentityHashMap<BlockState, BlockModelRenderState> fixtures = new IdentityHashMap<>();
+        private final HashMap<Belt, BlockModelRenderState> lines = new HashMap<>();
+
+        public boolean current() { return set == Minecraft.getInstance().getModelManager().getBlockStateModelSet(); }
+
+        public Canvas on(Canvas c) { return new Canvas(c.pose, c.out, c.yaw, c.pitch, this); }
+    }
+
+    public record Canvas(PoseStack pose, SubmitNodeCollector out, float yaw, float pitch, @Nullable Models models) {
+        public Canvas(PoseStack pose, SubmitNodeCollector out, float yaw, float pitch) {
+            this(pose, out, yaw, pitch, null);
+        }
+
         void solid(Consumer<BenchMesh> parts) {
             out.submitCustomGeometry(pose,PARTS,(frame,vertices) -> parts.accept(new BenchMesh(frame,vertices,yaw,pitch)));
         }
         void glass(Consumer<BenchMesh> liquid) {
             out.order(1).submitCustomGeometry(pose,GLASS,(frame,vertices) -> liquid.accept(new BenchMesh(frame,vertices,yaw,pitch)));
         }
-        public void block(BlockState state,double x,double y,double z,double edge) {
+        public void block(BlockState state, double x, double y, double z, double edge) {
+            var model = models == null ? bake(state) : models.fixtures.computeIfAbsent(state, Canvas::bake);
+            block(model, x, y, z, edge);
+        }
+
+        private static BlockModelRenderState bake(BlockState state) {
             var model = new BlockModelRenderState();
-            Minecraft.getInstance().getBlockModelResolver().update(model,state,BlockDisplayContext.create());
-            block(model,x,y,z,edge);
+            Minecraft.getInstance().getBlockModelResolver().update(model, state, BlockDisplayContext.create());
+            return model;
         }
-        public void belt(BlockState state,Direction exit,Direction inlet,double x,double y,double z) {
+
+        public void belt(BlockState state, Direction exit, Direction inlet, double x, double y, double z) {
+            var model = models == null ? belt(state, exit, inlet)
+                    : models.lines.computeIfAbsent(new Models.Belt(state, exit, inlet),
+                    key -> belt(key.state(), key.exit(), key.inlet()));
+            block(model, x, y, z, 1);
+        }
+
+        private static BlockModelRenderState belt(BlockState state, Direction exit, Direction inlet) {
             var baked = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
-            if (baked instanceof ConnectedBeltModel line) {
-                var model = new BlockModelRenderState();
-                model.setupModel(new Matrix4f(),false).add(line.singleInlet(exit,inlet));
-                block(model,x,y,z,1);
-            } else block(state,x,y,z,1);
+            if (!(baked instanceof ConnectedBeltModel line)) return bake(state);
+            var model = new BlockModelRenderState();
+            model.setupModel(new Matrix4f(), false).add(line.singleInlet(exit, inlet));
+            return model;
         }
-        private void block(BlockModelRenderState model,double x,double y,double z,double edge) {
+
+        public void block(BlockModelRenderState model,double x,double y,double z,double edge) {
             pose.pushPose();
             pose.translate((float)x,(float)y,(float)z);
             pose.scale((float)edge,(float)edge,(float)edge);

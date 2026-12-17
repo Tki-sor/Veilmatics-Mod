@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "B": "veilmatics:belt",
+    "C": "veilmatics:control_circuit",
+    "A": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    " C ",
+    "BAB",
+    "PMP"
+  ],
+  "result": {
+    "id": "veilmatics:sample_carousel",
+    "count": 1
+  }
+}

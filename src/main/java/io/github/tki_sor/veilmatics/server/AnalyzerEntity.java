@@ -33,8 +33,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The turntable holds physical samples. A partly analyzed sample keeps its
 /// subject and its paid work when the team changes research.
-public final class AnalyzerEntity extends BlockEntity implements WorldlyContainer {
-    public enum Mode { IDLE, WAITING, OFFLINE, WORKING, PAUSED }
+public final class AnalyzerEntity extends BlockEntity implements WorldlyContainer, SampleIntake {
+    public enum Mode { IDLE, WAITING, OFFLINE, WORKING, PAUSED, UNLOADED }
     public static final int RATED_W = ResearchView.ANALYZER_W;
     private static final int STEP_J = RATED_W / 2;
     private static final String KEY = "status.veilmatics.industrial_analyzer.";
@@ -87,7 +87,14 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         return -1;
     }
 
-    public int deficit(ServerLevel server, Item item) {
+    @Override public int room(ServerLevel server) {
+        if (processing || server != level || isRemoved()) return 0;
+        int open = 0;
+        for (int slot : SLOTS) if (tray[slot].isEmpty()) open++;
+        return open;
+    }
+
+    @Override public int deficit(ServerLevel server, Item item) {
         if (server != level || isRemoved() || vacant() < 0) return 0;
         var ledger = ResearchLedger.get(server);
         if (ledger.request(item) == null) return 0;
@@ -115,14 +122,14 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         return null;
     }
 
-    public boolean receive(ServerLevel server, ItemStack one, boolean commit) {
+    @Override public boolean receive(ServerLevel server, ItemStack one, boolean commit) {
         if (processing || one.isEmpty() || !one.isComponentsPatchEmpty() || deficit(server, one.getItem()) == 0)
             return false;
         if (commit) insert(vacant(), one);
         return true;
     }
 
-    boolean receiveFromBelt(ServerLevel server, ItemStack one, boolean commit) {
+    @Override public boolean receiveFromBelt(ServerLevel server, ItemStack one, boolean commit) {
         if (processing || server != level || isRemoved() || vacant() < 0
                 || one.getCount() != 1 || !one.isComponentsPatchEmpty()) return false;
         var transit = ResearchLedger.get(server).dispatch;
@@ -245,10 +252,13 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     }
 
     private void analyze(ServerLevel server, ResearchLedger ledger) {
-        if (server.hasNeighborSignal(worldPosition) || ledger.paused()) {
+        // Reading a conductor's indirect power can cross a second block.
+        // Do not fetch an unloaded neighbor or run as though it had no signal.
+        boolean missingArea = !ledger.paused() && !server.isAreaLoaded(worldPosition, 2);
+        if (ledger.paused() || missingArea || server.hasNeighborSignal(worldPosition)) {
             int held = current(ledger, null);
             ledger.observePaused(server, this, held < 0 ? null : plans[held], held < 0 ? 0 : paid[held]);
-            display(server, Mode.PAUSED, held, 0);
+            display(server, missingArea ? Mode.UNLOADED : Mode.PAUSED, held, 0);
             return;
         }
         int slot = current(ledger, server);
@@ -332,6 +342,8 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
                 EngineeringUnits.power(inputAt(level.getGameTime())), percentAt(level.getGameTime()));
         if (mode == Mode.OFFLINE) return Component.translatable(KEY + "offline");
         if (mode == Mode.PAUSED) return Component.translatable(KEY + "paused");
+        if (mode == Mode.UNLOADED) return Component.translatable(KEY + "unloaded");
+        if (mode == Mode.WAITING && vacant() < 0) return Component.translatable(KEY + "full");
         var item = missing(level);
         if (item != null) return Component.translatable(KEY + "waiting", item.getDefaultInstance().getHoverName());
         return Component.translatable(KEY + (isEmpty() ? "idle" : "loaded"));

@@ -63,6 +63,8 @@ final class MeterReadouts {
                     details && power > 0 ? Component.translatable(key + "input", EngineeringUnits.power(power), tray) : tray);
             case OFFLINE -> new Row(ProcessBuffer.UNPOWERED,
                     Component.translatable(key + "offline", lab.percentAt(tick)), tray);
+            case UNLOADED -> new Row(ProcessBuffer.PAUSED,
+                    Component.translatable("status.veilmatics.industrial_analyzer.unloaded"), tray);
             case PAUSED -> new Row(ProcessBuffer.PAUSED, Component.translatable(key
                     + (ResearchClient.view().paused() ? "paused" : "signal")), tray);
             case WAITING -> new Row(count == lab.getContainerSize() ? ProcessBuffer.JAMMED : ProcessBuffer.NO_STOCK,

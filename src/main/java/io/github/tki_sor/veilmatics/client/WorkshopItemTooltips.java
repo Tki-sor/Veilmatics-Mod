@@ -173,6 +173,7 @@ public final class WorkshopItemTooltips {
                 about(BANDER_ITEM, "flow", "select", "take", "casing"),
                 about(BLUEPRINT_BENCH_ITEM, "mount", "copy", "limit"),
                 about(INDUSTRIAL_ANALYZER_ITEM, "feed", "power", "stop"),
+                about(SAMPLE_CAROUSEL_ITEM, "feed", "power", "stop"),
                 about(PICKING_BENCH_ITEM, "order", "book", "grid", "ticket", "power", "casing"),
                 about(PARCEL, "wrap", "tag"),
                 about(MOON_INFUSER_ITEM, "mode"),

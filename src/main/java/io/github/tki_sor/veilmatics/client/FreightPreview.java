@@ -5,13 +5,16 @@ import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity.SplitGuide;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
+import io.github.tki_sor.veilmatics.simulation.GripperMotion;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
@@ -74,6 +77,49 @@ final class FreightPreview {
     private void belt(float x, float y, float z, Direction dir) {
         var state = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, dir);
         c.belt(state, dir, dir.getOpposite(), -x, y, -z);
+    }
+
+    /// The twin wrist can reload while its other side returns. The plain arm
+    /// must sweep back empty; show the real difference in delivery rate.
+    void picker(float tick, boolean twin) {
+        int half = AssemblyClock.ARM_HALF_TICKS;
+        int period = AssemblyClock.armTicks(twin);
+        float t = tick % period, fraction = (t % half) / half;
+        boolean carrying = t < half;
+        float pickup = carrying ? 12 : -12;
+        var arm = PICKER_ARM.get().defaultBlockState()
+                .setValue(PickerArmBlock.FACING, WEST).setValue(PickerArmBlock.ROTARY, twin);
+        c.block(arm, 0, 0, 0, 1);
+        belt(1, 0, 0, WEST);
+        belt(-1, 0, 0, WEST);
+        var s = new PickerArmRenderer.State();
+        s.draw = s.detailed = s.near = true;
+        s.installed = twin;
+        s.lightCoords = LIGHT;
+        s.facing = WEST;
+        s.front = 180 - WEST.toYRot();
+        s.pose = GripperMotion.stroke(pickup, 8, 0, -pickup, 8, 0, s.front, fraction, carrying, false);
+        var eye = ResearchScene.observer(c).pos;
+        double dx = 16 * (eye.x - .5), dy = 16 * eye.y, dz = 16 * (eye.z - .5);
+        s.rotary = PickerArmRenderer.viewpoint(dx, dy, dz, s.pose.yaw());
+        s.lamp = s.wrist = RunLight.WORK.still();
+        if (twin) {
+            s.opposing = GripperMotion.returning(-12, 8, 0, 12, 8, 0, -12, 0, fraction);
+            s.other = PickerArmRenderer.viewpoint(dx, dy, dz, s.opposing.yaw());
+        }
+        if (carrying) {
+            s.cargo = icons.icon(IRON_PLATE.get(), Minecraft.getInstance().level);
+            s.cargoHeight = PickerArmRenderer.GRIP_HEIGHT;
+            s.cargoSpan = PickerArmRenderer.GRIP_SPAN;
+            s.cargoTilt = 12 * Math.clamp(Math.min(fraction, 1 - fraction) * 4, 0, 1);
+        }
+        start(0, 0, 0);
+        PickerArmRenderer.display(s, c.pose(), c.out());
+        c.pose().popPose();
+        float floor = ConveyorMotion.DECK - .495f;
+        if (period - t <= 6) stock(IRON_PLATE.get(), .75f + (period - t) / 8, floor, 0, 0);
+        float released = t - (twin ? 0 : half);
+        if (released >= 0 && released <= 6) stock(IRON_PLATE.get(), -.75f - released / 8, floor, 0, 0);
     }
 
     void splitter(float tick) {

@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import java.util.List;
+import java.util.function.Function;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -91,8 +92,13 @@ final class CisternShell implements BlockStateModel {
             collectParts(random, out);
             return;
         }
-        var above = level.getBlockState(pos.above());
-        var below = level.getBlockState(pos.below());
+        assemble(pos, level::getBlockState, out);
+    }
+
+    /// The same wall, skirt and service connections on the workbench and in a chunk.
+    void assemble(BlockPos pos, Function<BlockPos, BlockState> blocks, List<BlockStateModelPart> out) {
+        var above = blocks.apply(pos.above());
+        var below = blocks.apply(pos.below());
         boolean top = !(above.getBlock() instanceof CisternBlock);
         boolean base = !(below.getBlock() instanceof CisternBlock);
         out.add(floor);
@@ -103,7 +109,7 @@ final class CisternShell implements BlockStateModel {
         var cursor = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 4; i++) {
             var side = SIDES[i];
-            var other = level.getBlockState(cursor.setWithOffset(pos,side));
+            var other = blocks.apply(cursor.setWithOffset(pos,side));
             if (top) out.add(rim[i]);
             if (other.getBlock() instanceof CisternBlock) out.add(joint[i]);
             else {

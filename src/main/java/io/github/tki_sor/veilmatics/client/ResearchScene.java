@@ -5,16 +5,20 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
+import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
+import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.HydraulicLift;
+import io.github.tki_sor.veilmatics.simulation.PressureBank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
@@ -24,7 +28,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -42,7 +48,7 @@ final class ResearchScene {
         /// Keep the same magnification while orbiting until a long girder or
         /// conveyor would leave the frame. Explicit wheel zoom still wins.
         float fit(int w, int h, float heading, float elevation) {
-            double home = .92 * span(w, h, yaw, pitch);
+            double home = .89 * span(w, h, yaw, pitch);
             if (heading == yaw && elevation == pitch) return (float) home;
             return (float) Math.min(home, .965 * span(w, h, heading, elevation));
         }
@@ -57,9 +63,13 @@ final class ResearchScene {
     }
 
     private final ItemStack icon, item;
-    private final String name;
+    private final String name, exhibit;
+    private static final List<Direction> FLANKS = List.of(Direction.WEST, Direction.EAST);
     private final Layout layout;
+    private final BenchStand stand;
+    private final BenchRenderer.Models models = new BenchRenderer.Models();
     private final AnalyzerPreview analyzer;
+    private final ReservoirPreview reservoir;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
@@ -69,27 +79,77 @@ final class ResearchScene {
         item = explicit ? icon : specimen(techId, icon);
         var key = BuiltInRegistries.ITEM.getKey(item.getItem());
         name = key.getNamespace().equals(Veilmatics.MOD_ID) ? key.getPath() : key.toString();
+        // Keep the part in context. A bed with no retort or a bare rail tells
+        // very little about what the player actually connects it to.
+        exhibit = switch (name) {
+            case "crystal_bed" -> "crystal_retort";
+            case "hoist_frame", "return_tray" -> "hydro_hoist";
+            case "blast_section", "blast_stove" -> "blast_foundry";
+            case "kitting_rail", "stock_grip", "locator_table", "jig_table" -> "assembly_gantry";
+            case "rope_loader" -> "ropeway_station";
+            case "freight_gallery", "freight_gate" -> "freight_hub";
+            default -> name;
+        };
+        reservoir = name.equals("cistern") ? new ReservoirPreview() : null;
         analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
         layout = switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> FabricationPreview.layout(name);
+            case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
+            case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
+            case "stock_grip" -> new Layout(137, 22, 3, 1.76f, 2);
+            case "locator_table" -> new Layout(-9, 18, 3, 1.76f, 2);
+            case "jig_table" -> new Layout(29, 26, 3, 1.76f, 2);
+            case "rope_loader" -> new Layout(-27, 21, 5, 2, 1, .05f);
+            case "freight_gallery" -> new Layout(28, 49, 3, .62f, 3, -.18f);
+            case "freight_gate" -> new Layout(61, 28, 3, .62f, 3, -.18f);
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
             case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3, -.18f);
+            case "arcane_assembler" -> new Layout(-34, 30, 1, 1, 1, .09f);
             case "electrolysis_cell" -> new Layout(-28, 42, 1, .94f, 1, .125f);
             case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2, .08f);
             case "steam_generator" -> new Layout(42, 25, 1, 1, 1);
-            case "electric_motor", "mechanical_press" -> new Layout(-24, 24, 3, 1, 1, .045f);
+            case "electric_motor", "mechanical_press", "steam_engine" -> new Layout(-14, 22, 3, 1, 3, .06f);
+            case "river_pump" -> new Layout(-24, 24, 4, 1.32f, 1.24f, .04f);
+            case "steam_duct" -> new Layout(-14, 31, 3, 1, 1, .04f);
+            case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
             case "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
+            case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
+            case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
+            case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
+            case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
+            case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
+            case "hoist_frame" -> new Layout(35, 14, 3, 2, 1);
+            case "return_tray" -> new Layout(-157, 39, 3, 2, 1);
+            case "blast_section" -> new Layout(39, 18, 1, 3, 1);
+            case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
+        };
+        stand = switch (exhibit) {
+            case "river_pump" -> new BenchStand(4, 1.24, -.73);
+            case "cistern" -> new BenchStand(2, 2, -1);
+            case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
+            case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
+            case "bridge_crane" -> new BenchStand(4, 1, -1.5);
+            case "ropeway_station" -> new BenchStand(5, 1, -1);
+            case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
+            case "hydro_hoist" -> new BenchStand(1, 1, -1);
+            case "exhaust_turbine" -> new BenchStand(3, 1, -1);
+            case "assembly_gantry" -> new BenchStand(3, 2, -.85);
+            case "roll_stand" -> new BenchStand(1, 3, -.84);
+            case "precision_bearing", "control_circuit" -> new BenchStand(1.13, .81, -.37);
+            case "picker_arm", "rotary_gripper" -> new BenchStand(3, 1, -.5);
+            case "splitter", "freight_hub" -> new BenchStand(3, 3, -.5);
+            default -> new BenchStand(layout.width(), layout.depth(), -.5);
         };
     }
 
@@ -106,20 +166,25 @@ final class ResearchScene {
         return shown.isEmpty() ? icon : shown;
     }
 
-    boolean displays(ItemStack other) { return ItemStack.isSameItemSameComponents(icon, other); }
+    boolean displays(ItemStack other) {
+        return models.current() && ItemStack.isSameItemSameComponents(icon, other);
+    }
     boolean presents(ItemStack other) { return ItemStack.isSameItemSameComponents(item, other); }
     Layout layout() { return layout; }
 
     /// Open on an identifiable operation, including when motion is disabled:
     /// an ore bucket between decks, for example, rather than behind its station.
     float keyframe() {
-        return switch (name) {
+        return switch (exhibit) {
             case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
             case "industrial_analyzer" -> 5;
-            case "electric_motor", "mechanical_press", "hydro_hoist" -> 32;
+            case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
+            case "electric_motor", "mechanical_press", "steam_engine" -> 46;
+            case "hydro_hoist" -> 32;
+            case "steam_duct", "steam_drum" -> 53;
             case "crystal_retort", "power_accumulator" -> 54;
-            case "moon_resonator" -> 8;
+            case "moon_resonator", "moon_carousel", "moon_cell_generator" -> 8;
             default -> 0;
         };
     }
@@ -128,18 +193,31 @@ final class ResearchScene {
         var pose = canvas.pose();
         pose.pushPose();
         pose.translate(0, layout.lift(), 0);
-        render(canvas, tick);
+        stand.submit(canvas);
+        render(models.on(canvas), tick);
         pose.popPose();
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if (reservoir != null) {
+            reservoir.draw(canvas, tick);
+            return;
+        }
         if (analyzer != null) {
             analyzer.draw(canvas, tick);
             return;
         }
-        switch (name) {
+        switch (exhibit) {
+            case "geologic_sampler" -> {
+                survey(canvas, tick);
+                return;
+            }
+            case "picker_arm", "rotary_gripper" -> {
+                new FreightPreview(canvas, icons).picker(tick, name.equals("rotary_gripper"));
+                return;
+            }
             case "precision_bearing", "control_circuit", "assembly_gantry" -> {
-                FabricationPreview.draw(name, canvas, tick, icons);
+                FabricationPreview.draw(exhibit, canvas, tick, icons);
                 return;
             }
         }
@@ -153,14 +231,18 @@ final class ResearchScene {
             return;
         }
         var state = block.getBlock().defaultBlockState();
-        switch (name) {
+        switch (exhibit) {
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
             case "ropeway_station" -> new FreightPreview(canvas, icons).crossing(tick);
             case "freight_hub" -> new FreightPreview(canvas, icons).junction(tick);
-            case "electric_motor", "mechanical_press" -> DrivePreview.coupling(canvas, tick, icons);
+            case "electric_motor", "mechanical_press", "steam_engine" ->
+                    DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
+            case "river_pump" -> DrivePreview.pumping(canvas, tick);
+            case "steam_duct", "steam_drum" -> pressure(canvas, tick);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
-            case "roll_stand", "powered_mine", "moon_resonator" -> DrivePreview.shaft(canvas, name, tick, icons);
+            case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator" ->
+                    DrivePreview.shaft(canvas, name, tick, icons);
             case "hydro_hoist" -> {
                 canvas.block(ContentRegistry.HOIST_FRAME.get().defaultBlockState(), 0, .5, 0, 1);
                 for (var tray : TRAYS) {
@@ -169,7 +251,7 @@ final class ResearchScene {
                             .setValue(HoistFrameBlock.Tray.FACING, side);
                     canvas.block(frame, -tray.getX(), .5, 0, 1);
                 }
-                machine(canvas, state, 0, -.5f, 0, tick);
+                machine(canvas, ContentRegistry.HYDRO_HOIST.get().defaultBlockState(), 0, -.5f, 0, tick);
             }
             case "impulse_turbine" -> {
                 machine(canvas, ContentRegistry.STEAM_GENERATOR.get().defaultBlockState(), 0, 0, .5f, tick);
@@ -182,12 +264,7 @@ final class ResearchScene {
                 canvas.block(ContentRegistry.FIN_BANK.get().defaultBlockState().setValue(FinBankBlock.DRAFT, 2), 0, .5, 0, 1);
                 machine(canvas, state, 0, -.5f, 0, tick);
             }
-            case "blast_foundry" -> {
-                var section = ContentRegistry.BLAST_SECTION.get().defaultBlockState()
-                        .setValue(BlastSectionBlock.COURSE, 1).setValue(BlastSectionBlock.CROWN, true);
-                canvas.block(section, 0, .5, 0, 1);
-                machine(canvas, state, 0, -.5f, 0, tick);
-            }
+            case "blast_foundry" -> furnace(canvas, tick);
             case "crystal_retort" -> {
                 for (var pos : GARDEN) {
                     var bed = ContentRegistry.CRYSTAL_BED.get().defaultBlockState();
@@ -197,7 +274,7 @@ final class ResearchScene {
                     }
                     canvas.block(bed, .5f - pos.getX(), 0, .5f - pos.getZ(), 1);
                 }
-                machine(canvas, state, -.5f, 0, -.5f, tick);
+                machine(canvas, ContentRegistry.CRYSTAL_RETORT.get().defaultBlockState(), -.5f, 0, -.5f, tick);
             }
             default -> machine(canvas, state, 0, 0, 0, tick);
         }
@@ -206,6 +283,54 @@ final class ResearchScene {
     private static final List<BlockPos> TRAYS = List.of(BlockPos.ZERO.above().east(), BlockPos.ZERO.above().west());
     private static final HydraulicLift LIFT = new HydraulicLift(1, TRAYS.size());
     private static final List<BlockPos> GARDEN = List.of(BlockPos.ZERO.east(), BlockPos.ZERO.south(), BlockPos.ZERO.east().south());
+
+    private void furnace(BenchRenderer.Canvas c, float tick) {
+        int courses = name.equals("blast_section") ? 2 : 1;
+        float hearth = -.5f * courses;
+        for (int i = 1; i <= courses; ++i) {
+            var section = ContentRegistry.BLAST_SECTION.get().defaultBlockState()
+                    .setValue(BlastSectionBlock.COURSE, i).setValue(BlastSectionBlock.CROWN, i == courses)
+                    .setValue(BlastSectionBlock.LIT, true);
+            c.block(section, 0, hearth + i, 0, 1);
+        }
+        if (name.equals("blast_stove")) {
+            for (var side : FLANKS) {
+                var stove = ContentRegistry.BLAST_STOVE.get().defaultBlockState().setValue(BlastStoveBlock.FACING, side);
+                c.block(stove, -side.getStepX(), hearth + 1, 0, 1);
+            }
+        }
+        machine(c, ContentRegistry.BLAST_FOUNDRY.get().defaultBlockState(), 0, hearth, 0, tick);
+    }
+
+    /// Inspect a slice of rock, without suggesting that the tool mines it.
+    private void survey(BenchRenderer.Canvas c, float tick) {
+        c.block(Blocks.STONE.defaultBlockState(), -.62, -.36, 0, .62);
+        c.block(Blocks.IRON_ORE.defaultBlockState(), 0, -.36, 0, .62);
+        c.block(Blocks.ANDESITE.defaultBlockState(), .62, -.36, 0, .62);
+        var probe = icons.icon(item.getItem(), Minecraft.getInstance().level);
+        if (probe == null) return;
+        double sweep = Math.sin(tick * Math.PI / 49);
+        var pose = c.pose();
+        pose.pushPose();
+        pose.translate((float) (.16 + .46 * sweep), (float) (.44 + .055 * sweep * sweep), 0);
+        pose.rotateDegrees(Axis.YP, 180);
+        CarriedPart.hold(probe, pose, c.out(), LightCoordsUtil.FULL_BRIGHT, .92f, .1f, 68);
+        pose.popPose();
+    }
+
+    private void pressure(BenchRenderer.Canvas c, float tick) {
+        var boiler = ContentRegistry.STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        var drum = ContentRegistry.STEAM_DRUM.get().defaultBlockState()
+                .setValue(SteamDrumBlock.FACING, Direction.EAST).setValue(SteamDrumBlock.POLICY, PressureBank.CHARGE);
+        var duct = ContentRegistry.STEAM_DUCT.get().defaultBlockState()
+                .setValue(BlockStateProperties.EAST, true).setValue(BlockStateProperties.WEST, true);
+        machine(c, boiler, -1, 0, 0, tick);
+        c.block(duct, 0, 0, 0, 1);
+        c.out().submitCustomGeometry(c.pose(), net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                (pose, sink) -> SteamWindows.straight(pose, sink, tick));
+        machine(c, drum, 1, 0, 0, tick);
+    }
 
     private void machine(BenchRenderer.Canvas canvas, BlockState state, float x, float y, float z, float tick) {
         canvas.block(state, -x, y, -z, 1);
@@ -231,6 +356,7 @@ final class ResearchScene {
         s.blockPos = BlockPos.ZERO;
         s.lightCoords = LightCoordsUtil.FULL_BRIGHT;
         s.outlets = CellMotion.Port.DEFAULT;
+        s.facing = state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
         s.mode = ProcessBuffer.RUNNING;
         s.recipe = 1;
         s.active = true;
@@ -261,6 +387,14 @@ final class ResearchScene {
                 s.cassette = assembling.pose(s, (ElectricWorkshopBlock) state.getBlock(), Minecraft.getInstance().level, true);
                 AssemblyWorks.submit(s, poses, out, camera);
             }
+            case "steam_drum" -> {
+                s.kind = VesselRenderer.State.DRUM;
+                s.mode = state.getValue(SteamDrumBlock.POLICY);
+                s.boosted = true;
+                s.recipe = 1 + (int) (tick / PressureBank.RECOVERY_TICKS) % PressureBank.SLOTS;
+                s.phase = Math.min(1, tick % PressureBank.RECOVERY_TICKS / 6);
+                DrumWorks.submit(s, poses, out, camera);
+            }
             case "steam_generator" -> {
                 s.firing = s.flicker = 1;
                 s.vent = !WorkshopMotion.reduced();
@@ -272,8 +406,13 @@ final class ResearchScene {
                 CrusherWorks.submit(s, poses, out, camera);
             }
             case "blast_foundry" -> {
-                s.recipe = new HotBlast(1, false).pack(4, HotBlast.IRON, s.ejecting, false);
-                s.blastCourses = 1;
+                s.blastCourses = name.equals("blast_section") ? 2 : 1;
+                s.stoveCaps = name.equals("blast_stove") ? 0b1010 : 0;
+                var column = new HotBlast(s.blastCourses, false);
+                var charge = new HotBlast.Load(column, Integer.bitCount(s.stoveCaps), HotBlast.IRON);
+                s.phase = tick % charge.ticks() / charge.ticks();
+                s.ejecting = s.phase >= .75f;
+                s.recipe = column.pack(4, HotBlast.IRON, s.ejecting, false) | s.stoveCaps << HotBlast.BANK_SHIFT;
                 s.crownLight = s.lightCoords;
                 BlastWorks.submit(s, poses, out, camera);
             }

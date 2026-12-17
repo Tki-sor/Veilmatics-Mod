@@ -142,6 +142,14 @@ public final class TransportBlockEntity extends BlockEntity {
         super(ContentRegistry.TRANSPORT.get(), pos, state);
     }
 
+    boolean hasCargo() { return !cargo.isEmpty(); }
+
+    /// Keep the identity check inside the carrier; order calculations only
+    /// see copies of the cargo and cannot mutate an in-flight specimen.
+    boolean sampleFor(ServerLevel level, SampleIntake recipient) {
+        return ResearchLedger.get(level).dispatch.boundFor(level, recipient, cargo);
+    }
+
     public ItemStack cargo() {
         return cargo.copy();
     }
@@ -629,7 +637,7 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// Retain the identity of the piece that actually reached this belt,
     /// not a preview copy, a proposed withdrawal or a part still in the claw.
-    void sampleSent(ServerLevel server, AnalyzerEntity lab) {
+    void sampleSent(ServerLevel server, SampleIntake lab) {
         if (!isRemoved() && !cargo.isEmpty()) ResearchLedger.get(server).dispatch.sent(server, lab, cargo);
     }
 
@@ -761,8 +769,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return flatBelt() && hub.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
-        if (endpoint instanceof AnalyzerEntity lab)
-            return cargo.getCount() == 1 && lab.receiveFromBelt(server, cargo, false) ? "ready" : "full";
+        if (endpoint instanceof SampleIntake lab)
+            return cargo.getCount() == 1 && lab.receiveFromBelt(server, cargo, false, output.getOpposite()) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
@@ -1014,7 +1022,7 @@ public final class TransportBlockEntity extends BlockEntity {
             intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
             if (result != Handoff.ACCEPTED)
                 return intoLift || result == Handoff.DEFERRED ? LiftStep.REST : LiftStep.REFUSED;
-        } else if (endpoint instanceof AnalyzerEntity lab) {
+        } else if (endpoint instanceof SampleIntake lab) {
             if (cargo.getCount() != 1 || !lab.receive(server, cargo, false)) return LiftStep.REFUSED;
         } else if (endpoint instanceof ProcessBuffer tank) {
             if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return LiftStep.REFUSED;
@@ -1404,11 +1412,11 @@ public final class TransportBlockEntity extends BlockEntity {
             loader.collect(server, delivery);
             return Handoff.ACCEPTED;
         }
-        if (endpoint instanceof AnalyzerEntity lab) {
-            if (descending || cargo.getCount() != 1 || !lab.receiveFromBelt(server, cargo, false)) return Handoff.REJECTED;
+        if (endpoint instanceof SampleIntake lab) {
+            if (descending || cargo.getCount() != 1 || !lab.receiveFromBelt(server, cargo, false, output.getOpposite())) return Handoff.REJECTED;
             var delivery = cargo;
             cargo = ItemStack.EMPTY;
-            if (lab.receiveFromBelt(server, delivery, true)) return Handoff.ACCEPTED;
+            if (lab.receiveFromBelt(server, delivery, true, output.getOpposite())) return Handoff.ACCEPTED;
             cargo = delivery;
             return Handoff.REJECTED;
         }

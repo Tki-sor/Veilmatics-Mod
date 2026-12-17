@@ -211,6 +211,8 @@ import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
+import io.github.tki_sor.veilmatics.server.SampleCarouselBlock;
+import io.github.tki_sor.veilmatics.server.SampleCarouselEntity;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
 import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
@@ -864,6 +866,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> INDUSTRIAL_ANALYZER_ITEM = ITEMS.registerSimpleBlockItem(INDUSTRIAL_ANALYZER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnalyzerEntity>> ANALYZER =
             ENTITIES.register("industrial_analyzer", () -> new BlockEntityType<>(AnalyzerEntity::new, INDUSTRIAL_ANALYZER.get()));
+    public static final DeferredBlock<SampleCarouselBlock> SAMPLE_CAROUSEL = BLOCKS.registerBlock(
+            "sample_carousel", SampleCarouselBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> SAMPLE_CAROUSEL_ITEM = ITEMS.registerSimpleBlockItem(SAMPLE_CAROUSEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SampleCarouselEntity>> CAROUSEL =
+            ENTITIES.register("sample_carousel", () -> new BlockEntityType<>(SampleCarouselEntity::new, SAMPLE_CAROUSEL.get()));
     public static final DeferredBlock<PickingBenchBlock> PICKING_BENCH = BLOCKS.registerBlock(
             "picking_bench", PickingBenchBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PICKING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(PICKING_BENCH);
