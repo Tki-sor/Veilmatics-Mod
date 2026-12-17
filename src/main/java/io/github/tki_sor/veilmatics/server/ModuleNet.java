@@ -153,7 +153,7 @@ public final class ModuleNet {
         @Override public Type<Report> type() { return TYPE; }
 
         /// A local geometry index. No extra survey or wire payload.
-        public byte[] beltIntakes() { return ModuleLinks.beltIntakes(this); }
+        public byte[] deckContacts() { return ModuleLinks.deckContacts(this); }
 
         public int boxed() {
             int quantity = 0;

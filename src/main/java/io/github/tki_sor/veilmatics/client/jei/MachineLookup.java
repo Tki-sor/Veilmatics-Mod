@@ -102,6 +102,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
         if (menu.machine() == PortStencil.HOIST)
             return List.of(new HoistSnapshot(menu.programCode()));
+        if (menu.machine() == PortStencil.WIRE)
+            return List.of(new WireSnapshot(menu.programCode(), menu.accelerated()));
         if (menu.machine() == PortStencil.KILN)
             return List.of(new KilnSnapshot(menu.kilnSockets(), menu.kilnRecoveryOnly()
                     || io.github.tki_sor.veilmatics.simulation.KilnCycle.recovered(menu.programCode())));
@@ -214,6 +216,16 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             boolean copper = HydroHoistBlock.source(sample) == HydroHoistBlock.COPPER;
             MachineBook.open(Machine.MINING.recipeId(copper ? "hoist_copper" : "hoist_iron"), page -> {
                 if (page instanceof HoistPlate rig) rig.inspect(sample);
+            });
+        }
+    }
+
+    private record WireSnapshot(int sample, boolean water) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            int n = Integer.bitCount(io.github.tki_sor.veilmatics.simulation.WireRun.heads(sample));
+            String id = n > 0 ? "coil" : io.github.tki_sor.veilmatics.simulation.WireRun.strip(sample) ? "strip" : "ingot";
+            MachineBook.open(Machine.WIREWORK.recipeId(id), page -> {
+                if (page instanceof WirePlate mill) mill.inspect(n, water);
             });
         }
     }

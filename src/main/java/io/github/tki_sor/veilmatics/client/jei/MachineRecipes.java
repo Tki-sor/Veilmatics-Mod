@@ -30,6 +30,7 @@ final class MachineRecipes {
             case PRESS -> MetallurgyRecipes.press();
             case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();
+            case WIREWORK -> WirePlate.recipes();
             case CARBONIZATION -> KilnPlate.recipes();
             case BLAST -> BlastPlate.recipes();
             case WASHING -> WashPlate.recipes();

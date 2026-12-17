@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "export_full=true": { "model": "veilmatics:block/cell_dock" },
+    "export_full=false": { "model": "veilmatics:block/cell_dock_return" }
+  }
+}

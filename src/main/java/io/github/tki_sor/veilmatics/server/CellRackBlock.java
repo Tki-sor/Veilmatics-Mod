@@ -35,6 +35,16 @@ import org.jspecify.annotations.Nullable;
 /// An open four-way battery shelf. Cells are actual items held captive,
 /// not a pooled capacity copied onto every member of the bank.
 public final class CellRackBlock extends Block implements EntityBlock, PowerProbeItem.LocalReadout {
+    public static boolean hardware(BlockState state) {
+        var part = state.getBlock();
+        return part instanceof CellRackBlock || part instanceof MoonCarouselBlock || part instanceof CellDockBlock;
+    }
+
+    /// Adjacent terminals never swap cells without a rack between them.
+    public static boolean joint(BlockState a, BlockState b) {
+        return a.getBlock() instanceof CellRackBlock && hardware(b) || b.getBlock() instanceof CellRackBlock && hardware(a);
+    }
+
     public static final int REACH = CellRackBus.REACH;
     private static final String STATUS = "status.veilmatics.cell_rack.";
     private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 5, 16),

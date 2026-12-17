@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -58,6 +59,9 @@ public final class JigTableEntity extends AssemblyBed {
     private String project = "";
     private @Nullable Direction replenishing;
     private boolean stockTool, dryPickup;
+    // A standard drawing selected in the catalogue keeps its ingredient
+    // tags, but is no more replaceable than a hand-laid industrial die.
+    private boolean standardOnly;
     private StudyFeed supply = StudyFeed.OPEN;
 
     public JigTableEntity(BlockPos pos, BlockState state) {
@@ -159,7 +163,7 @@ public final class JigTableEntity extends AssemblyBed {
         token = 0;
         project = "";
         replenishing = null;
-        stockTool = dryPickup = false;
+        standardOnly = stockTool = dryPickup = false;
         supply = StudyFeed.OPEN;
     }
     int signal() {
@@ -272,11 +276,11 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     private Component program(ServerLevel server, Item target, Item @Nullable [] grid) {
-        return program(server, target, grid, this, 0);
+        return program(server, target, grid, this, 0, false);
     }
 
     private Component program(ServerLevel server, Item target, Item @Nullable [] grid, Container candidate,
-                              long previousTicket) {
+                              long previousTicket, boolean selected) {
         if (busy || !batch.isEmpty()) return read();
         var tech = Manufacturing.missing(server, target);
         if (tech != null && !signed(previousTicket)) return Manufacturing.requires(tech);
@@ -288,6 +292,7 @@ public final class JigTableEntity extends AssemblyBed {
         receipts = null;
         product = target;
         imprint = grid;
+        standardOnly = selected;
         resolve(server);
         issue = pattern.notReady(this);
         phase = issue < 0 ? Phase.POWER : getItem(issue).isEmpty() ? Phase.PARTS : Phase.EXTRA;
@@ -378,25 +383,32 @@ public final class JigTableEntity extends AssemblyBed {
     /// A hand-laid imprint, including a mirrored or off-centre one, is
     /// deliberate. Swap it back to the ordinary drawing only if this drum
     /// cut the imprint itself. Do not disturb preloaded or powered fixtures.
-    @Nullable JigPattern fallback(ServerLevel server, Item item) {
-        if (!isEmpty() || charge != 0 || isLocked()) return null;
-        if (item == product && imprint != null)
-            return stockTool ? JigPattern.find(server, item, null) : null;
-        return JigPattern.alternate(server, item);
+    List<JigPattern> alternatives(ServerLevel server, Item item) {
+        if (!isEmpty() || charge != 0 || isLocked()) return List.of();
+        if (item == product && standardOnly) return List.of();
+        if (item != product || imprint == null) return JigPattern.alternatives(server, item);
+        if (!stockTool) return List.of();
+        var options = new java.util.ArrayList<JigPattern>();
+        var standard = JigPattern.find(server, item, null);
+        if (standard != null) options.add(standard);
+        for (var other : JigPattern.alternatives(server, item))
+            if (!other.sameAs(die)) options.add(other);
+        return options;
     }
 
     boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket, String topic,
                   @Nullable Direction warehouse, @Nullable JigPattern change) {
         if (serial == 0 || !active(server) || booked()) return false;
         if (change != null) {
-            if (warehouse == null || !batch.isEmpty() || !change.sameAs(fallback(server, next.item()))) return false;
-            if (change.imprinted()) industrial(server, new ItemStack(next.item()));
+            if (warehouse == null || !batch.isEmpty() || !change.current(server)
+                    || alternatives(server, next.item()).stream().noneMatch(change::sameAs)) return false;
+            if (change.imprinted()) industrial(server, new ItemStack(next.item()), change.key());
             else program(server, next.item(), null);
             if (!active(server) || !change.sameAs(die)) return false;
             stockTool = change.imprinted();
         } else if (next.item() != product) {
             if (!batch.isEmpty() || !isEmpty()) return false;
-            program(server, next.item(), null, this, previousTicket);
+            program(server, next.item(), null, this, previousTicket, false);
             if (next.item() != product || !active(server)) return false;
         }
         order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial, topic, warehouse);
@@ -436,11 +448,23 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     Component industrial(ServerLevel server, ItemStack sample) {
+        return industrial(server, sample, null);
+    }
+
+    Component industrial(ServerLevel server, ItemStack sample, @Nullable Identifier requested) {
         if (busy || booked() || !isEmpty() || !batch.isEmpty())
             return Component.translatable("status.veilmatics.assembly_gantry.clear");
         if (!sample.isComponentsPatchEmpty()) return Component.translatable(KEY + "unsupported");
-        var grid = JigPattern.industrial(server, sample.getItem());
-        return grid == null ? setSample(server, sample) : capture(server, grid, sample.getItem());
+        var target = BuiltInRegistries.ITEM.getKey(sample.getItem());
+        var key = requested == null ? JigPattern.preferred(target) : requested;
+        if (key.equals(target)) {
+            if (requested == null || JigPattern.preferred(target).equals(target)) return setSample(server, sample);
+            return program(server, sample.getItem(), null, this, 0, true);
+        }
+        var grid = JigPattern.industrial(server, sample.getItem(), key);
+        if (grid == null) return requested == null ? setSample(server, sample) : Component.translatable(KEY + "unsupported");
+        if (!JigPattern.matches(server, grid, key)) return Component.translatable(KEY + "unsupported");
+        return capture(server, grid, sample.getItem());
     }
 
     Component capture(ServerLevel server) {
@@ -450,7 +474,7 @@ public final class JigTableEntity extends AssemblyBed {
     private Component capture(ServerLevel server, Container sample, Item target) {
         Item[] grid = new Item[SLOTS];
         for (int i = 0; i < SLOTS; i++) grid[i] = sample.getItem(i).getItem();
-        return program(server, target, grid, sample, 0);
+        return program(server, target, grid, sample, 0, false);
     }
 
     Component release(ServerLevel server, ServerPlayer player) {
@@ -740,7 +764,9 @@ public final class JigTableEntity extends AssemblyBed {
         ids.add(BuiltInRegistries.ITEM.getKey(product));
         if (imprint != null) for (var item : imprint) ids.add(BuiltInRegistries.ITEM.getKey(item));
         var plan = JigPattern.find(server, product, imprint);
-        return new ModuleRule.Note(java.util.List.of(plan == null ? 0 : plan.amount(), paired ? 1 : 0, quota), ids);
+        int amount = plan == null ? 0 : plan.amount();
+        return new ModuleRule.Note(standardOnly ? List.of(amount, paired ? 1 : 0, quota, 1)
+                : List.of(amount, paired ? 1 : 0, quota), ids);
     }
 
     /// Prove an exact die with temporary one-piece samples. They go only
@@ -748,7 +774,8 @@ public final class JigTableEntity extends AssemblyBed {
     boolean installDie(ServerLevel server, ModuleRule.Note note) {
         if (!blank() || !isEmpty() || !batch.isEmpty() || isLocked()) return false;
         if (note.ids().isEmpty()) return note.numbers().isEmpty();
-        if (note.numbers().size() != 3 || note.number(2) < 0 || note.number(2) > KitOrder.AMOUNT) return false;
+        boolean standard = note.numbers().size() == 4 && note.number(3) == 1 && note.ids().size() == 1;
+        if (note.numbers().size() != 3 && !standard || note.number(2) < 0 || note.number(2) > KitOrder.AMOUNT) return false;
         var target = AssemblyModules.item(note, 0);
         if (target == Items.AIR || Manufacturing.missing(server, target) != null) return false;
         Item[] exact = null;
@@ -766,6 +793,7 @@ public final class JigTableEntity extends AssemblyBed {
                 || exact != null && pattern.proof(server, grid).isEmpty()) return false;
         product = target;
         imprint = exact;
+        standardOnly = standard;
         quota = note.number(2);
         resolve(server);
         issue = pattern.notReady(this);
@@ -806,6 +834,7 @@ public final class JigTableEntity extends AssemblyBed {
         }
         output.store("slide", ItemStack.OPTIONAL_CODEC, batch);
         if (!blank()) output.putString("product", BuiltInRegistries.ITEM.getKey(product).toString());
+        if (standardOnly) output.putBoolean("standard_only", true);
         if (imprint != null) {
             output.putBoolean("custom", true);
             for (int i = 0; i < SLOTS; i++) if (imprint[i] != Items.AIR)
@@ -858,7 +887,9 @@ public final class JigTableEntity extends AssemblyBed {
         phase = replenishing != null && batch.isEmpty() && charge == 0 && input.getBooleanOr("deferred", false)
                 ? Phase.DEFERRED : Phase.BLANK;
         imprint = null;
+        standardOnly = !blank() && input.getBooleanOr("standard_only", false);
         if (input.getBooleanOr("custom", false)) {
+            standardOnly = false;
             imprint = new Item[SLOTS];
             for (int i = 0; i < SLOTS; i++) imprint[i] = item(input, "exact" + i);
         }

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
 import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
@@ -454,8 +455,9 @@ public final class WorkshopOverlay {
             Direction nose = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             facingArrow(center, nose.getClockWise(), style.stroke());
             facingArrow(center, nose.getCounterClockWise(), style.stroke());
-        } else if (state.is(ContentRegistry.MOON_CAROUSEL.get()) || state.is(ContentRegistry.CELL_RACK.get())
-                || state.is(ContentRegistry.PHASE_LENS.get()) || state.is(ContentRegistry.SAMPLE_CAROUSEL.get())) {
+        } else if (CellRackBlock.hardware(state)) {
+            ExchangeGhost.draw(pos, center, state, style, inlet);
+        } else if (state.is(ContentRegistry.PHASE_LENS.get()) || state.is(ContentRegistry.SAMPLE_CAROUSEL.get())) {
             profile(pos, state, style, false);
         } else if (state.is(ContentRegistry.DUSK_GLASS.get()) || state.is(ContentRegistry.DEMAND_WATCH.get())
                 || state.is(ContentRegistry.MOON_LENS.get())) {

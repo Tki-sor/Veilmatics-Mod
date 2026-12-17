@@ -41,7 +41,9 @@ record KittingTransfer(IRecipeTransferHandlerHelper helper)
         var tech = TechTree.forItem(product);
         if (tech != null && !ResearchClient.view().known(tech.id()))
             return helper.createUserErrorWithTooltip(Manufacturing.requires(tech));
-        int action = menu.requestAssembly(product);
+        String path = context.getRecipe().id().getPath();
+        if (!path.startsWith("kitting/")) return helper.createInternalError();
+        int action = menu.requestAssembly(product, path.substring("kitting/".length()));
         var mc = Minecraft.getInstance();
         if (mc.gameMode == null || mc.player == null || mc.player.containerMenu != menu || action < 0)
             return helper.createInternalError();

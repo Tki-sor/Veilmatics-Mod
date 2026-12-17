@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BlockItem;
@@ -32,6 +33,9 @@ public final class AssemblyProgram {
     // Raw components and new machines not on a site docket yet. Keep the
     // existing portable machine numbers stable, even if one graduates.
     private static final int MACHINES = 32;
+    // 0..31: parts. 32..287: the append-only KitOrder catalogue. The
+    // extension is independent of recipe order and remains below 512.
+    private static final int EXTENSION = 320;
     private static final List<Supplier<? extends Item>> PARTS = List.of(
             PRECISION_BEARING, CONTROL_CIRCUIT, MACHINE_CASING,
             CRYSTAL_RETORT_ITEM, ORE_CRUSHER_ITEM, EXHAUST_TURBINE_ITEM,
@@ -53,7 +57,21 @@ public final class AssemblyProgram {
         return code >= 0 && code < PARTS.size() ? PARTS.get(code).get() : null;
     }
 
-    public record Bill(Item product, int units, List<List<Item>> slots) {}
+    /// Preserve the original machine pages and requests. Extra pages
+    /// address a particular, predeclared route, never an arbitrary recipe.
+    static int index(Item item, String page) {
+        int base = index(item);
+        if (base < 0) return -1;
+        var id = BuiltInRegistries.ITEM.getKey(item);
+        if (id.getPath().equals(page)) return base;
+        for (int i = 0; i < JigPattern.FORMS.size(); i++) {
+            var form = JigPattern.FORMS.get(i);
+            if (form.product().equals(id) && form.page().equals(page)) return EXTENSION + i;
+        }
+        return -1;
+    }
+
+    public record Bill(Item product, int units, List<List<Item>> slots, String page) {}
 
     /// Decode the same shaped/shapeless recipes as the live die. Don't teach
     /// the catalogue a second set of quantities or display a missing recipe.
@@ -62,17 +80,21 @@ public final class AssemblyProgram {
         for (int code = 0; code < MACHINES + KitOrder.capacity(); code++) {
             Item item = product(code);
             if (item == null || index(item) != code) continue;
-            var bill = read(recipes, item);
-            if (bill != null) list.add(bill);
+            var id = BuiltInRegistries.ITEM.getKey(item);
+            var main = read(recipes, item, JigPattern.preferred(id), id.getPath());
+            if (main != null) list.add(main);
+            for (var form : JigPattern.FORMS) {
+                if (!form.product().equals(id)) continue;
+                var bill = read(recipes, item, form.extra(), form.page());
+                if (bill != null) list.add(bill);
+            }
         }
         return List.copyOf(list);
     }
 
-    private static @Nullable Bill read(RecipeMap recipes, Item item) {
-        var id = BuiltInRegistries.ITEM.getKey(item);
-        var token = recipes.byKey(ResourceKey.create(Registries.RECIPE, JigPattern.preferred(id)));
-        boolean imprint = token != null && !token.id().identifier().equals(id);
-        if (token == null) token = recipes.byKey(ResourceKey.create(Registries.RECIPE, id));
+    private static @Nullable Bill read(RecipeMap recipes, Item item, Identifier drawing, String page) {
+        var token = recipes.byKey(ResourceKey.create(Registries.RECIPE, drawing));
+        boolean imprint = !drawing.equals(BuiltInRegistries.ITEM.getKey(item));
         if (token == null || !(token.value() instanceof CraftingRecipe cut)) return null;
         var sheet = PickSheet.inspect(token, item, 1);
         if (sheet == null || sheet.result() > item.getDefaultInstance().getMaxStackSize()) return null;
@@ -91,16 +113,28 @@ public final class AssemblyProgram {
             }
         }
         for (var rest : cut.getRemainingItems(CraftingInput.of(3, 3, check))) if (!rest.isEmpty()) return null;
-        return new Bill(item, sheet.result(), List.copyOf(slots));
+        return new Bill(item, sheet.result(), List.copyOf(slots), page);
     }
 
     record Station(State state, @Nullable LocatorTableEntity bed, @Nullable JigTableEntity jig) {
         boolean apply(ServerPlayer player, int code) {
-            Item item = product(code);
-            if (state != State.READY || bed == null || jig == null || item == null || index(item) != code) return false;
-            // loadProgram resolves and verifies the current recipe on the
-            // server again; it never moves an item into either inventory.
-            player.sendOverlayMessage(bed.loadProgram(player.level(), player, new ItemStack(item)));
+            if (state != State.READY || bed == null || jig == null) return false;
+            Item item;
+            Identifier key;
+            if (code >= EXTENSION) {
+                if (code - EXTENSION >= JigPattern.FORMS.size()) return false;
+                var form = JigPattern.FORMS.get(code - EXTENSION);
+                item = BuiltInRegistries.ITEM.getOptional(form.product()).orElse(null);
+                if (item == null || index(item, form.page()) != code) return false;
+                key = form.extra();
+            } else {
+                item = product(code);
+                if (item == null || index(item) != code) return false;
+                key = JigPattern.preferred(BuiltInRegistries.ITEM.getKey(item));
+            }
+            // The projection transmits a bounded drawing number, not item
+            // data. Re-resolve the live recipe before touching either bed.
+            player.sendOverlayMessage(bed.loadProgram(player.level(), player, new ItemStack(item), key));
             return jig.product() == item;
         }
     }

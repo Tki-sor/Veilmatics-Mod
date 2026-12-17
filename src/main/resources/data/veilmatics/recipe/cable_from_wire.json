@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "W": "veilmatics:copper_wire",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "WWP",
+    "WW "
+  ],
+  "result": {
+    "id": "veilmatics:power_cable",
+    "count": 16
+  }
+}

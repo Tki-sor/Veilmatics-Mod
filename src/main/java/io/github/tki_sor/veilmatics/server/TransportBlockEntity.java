@@ -259,6 +259,8 @@ public final class TransportBlockEntity extends BlockEntity {
         return item == Items.BUCKET || item == Items.WATER_BUCKET || ore(item)
                 || item == Items.COAL || item == Items.CHARCOAL || item == Items.LAVA_BUCKET
                 || item == Items.COPPER_INGOT || item == ContentRegistry.SHAFT_ITEM.get()
+                || item == ContentRegistry.COPPER_STRIP.get() || item == ContentRegistry.COPPER_WIRE.get()
+                || item == ContentRegistry.MOTOR_COIL.get()
                 || item == Items.AMETHYST_SHARD || item == ContentRegistry.IRON_PLATE.get()
                 || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.ARCANE_CHIP.get()
                 || item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET
@@ -688,7 +690,8 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
-        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
+        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof WireMillBlock
+                || state.getBlock() instanceof SwageBlock
                 || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof CoppiceMillBlock
                 || state.getBlock() instanceof CharcoalKilnBlock
@@ -780,12 +783,15 @@ public final class TransportBlockEntity extends BlockEntity {
             return flatBelt() && hub.incoming(server, worldPosition, cargo, sampleTarget(server)).room() > 0 ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
+        if (endpoint instanceof CellDockEntity dock)
+            return flatBelt() && dock.receive(server, cargo, output.getOpposite(), false) ? "ready" : "full";
         if (endpoint instanceof SampleIntake lab)
             return cargo.getCount() == 1 && lab.receiveFromBelt(server, cargo, false, output.getOpposite()) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
-        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof SwageBlock
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof WireMillBlock
+                || tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
@@ -1460,6 +1466,14 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = ItemStack.EMPTY;
             loader.collect(server, delivery);
             return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof CellDockEntity dock) {
+            if (!flatBelt() || descending || !dock.receive(server, cargo, output.getOpposite(), false)) return Handoff.REJECTED;
+            var delivery = cargo;
+            cargo = ItemStack.EMPTY;
+            if (dock.receive(server, delivery, output.getOpposite(), true)) return Handoff.ACCEPTED;
+            cargo = delivery;
+            return Handoff.REJECTED;
         }
         if (endpoint instanceof SampleIntake lab) {
             if (descending || cargo.getCount() != 1 || !lab.receiveFromBelt(server, cargo, false, output.getOpposite())) return Handoff.REJECTED;

@@ -104,7 +104,7 @@ public final class ShaftLineModel implements BlockStateModel {
             return other.getValue(ShaftForkBlock.FACING) == face ? CAP : SEAT;
         if (other.is(SHAFT_ELBOW.get()))
             return ShaftElbowBlock.otherPort(other.getValue(ShaftElbowBlock.FACING), face) == null ? CAP : SEAT;
-        return other.is(RIVER_PUMP.get()) || other.is(STEAM_ENGINE.get()) || other.is(MECHANICAL_LIFT.get())
+        return other.is(WIRE_MILL.get()) || other.is(RIVER_PUMP.get()) || other.is(STEAM_ENGINE.get()) || other.is(MECHANICAL_LIFT.get())
                 || other.is(STACKER.get()) || other.is(BANDER.get()) || other.is(PICKING_BENCH.get())
                 || other.is(DISPATCH_TABLE.get()) ? SEAT : CAP;
     }

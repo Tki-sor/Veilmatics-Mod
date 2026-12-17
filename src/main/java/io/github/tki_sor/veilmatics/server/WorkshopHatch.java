@@ -139,6 +139,10 @@ final class WorkshopHatch {
                     ? tray.lastWait.ordinal() : OutletWait.QUEUED.ordinal();
         }
         var state = owner.getBlockState();
+        if (state.getBlock() instanceof WireMillBlock) {
+            var level = owner.getLevel();
+            return level == null ? 1 : Math.max(1, WireMillBlock.allowance(level, owner.getBlockPos(), tray.getItem(local(index)).getItem()));
+        }
         if (state.getBlock() instanceof SwageBlock) return SwageBlock.PIECES;
         if (!(state.getBlock() instanceof ElectricWorkshopBlock machine)) return 1;
         var role = tray == feed ? FEED : tray == cell ? CELL : REAGENT;
@@ -227,6 +231,13 @@ final class WorkshopHatch {
     private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
                                     ItemStack stack, boolean commit) {
         var state = target.getBlockState();
+        if (state.getBlock() instanceof WireMillBlock) {
+            if (ports.side(FEED) != face) return Admission.WRONG_FACE;
+            var level = target.getLevel();
+            if (level == null) return Admission.UNLOADED;
+            int cap = WireMillBlock.allowance(level, target.getBlockPos(), stack.getItem());
+            return cap == 0 ? Admission.WRONG_RECIPE : collect(target, FEED, stack, cap, commit);
+        }
         if (state.getBlock() instanceof SwageBlock) {
             var role = stack.is(Items.IRON_NUGGET) ? FEED : stack.is(Items.COPPER_NUGGET) ? REAGENT : null;
             if (role == null) return Admission.WRONG_RECIPE;
@@ -491,6 +502,7 @@ final class WorkshopHatch {
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
         if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof WireMillBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof HydroHoistBlock
@@ -575,6 +587,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof CoppiceMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof BlastFoundryBlock)
                 && !(owner.getBlockState().getBlock() instanceof CharcoalKilnBlock)
+                && !(owner.getBlockState().getBlock() instanceof WireMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;

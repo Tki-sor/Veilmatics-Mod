@@ -125,6 +125,13 @@ public final class MachineRoleLabels {
     /// A recipe with reversible or alternative inputs only identifies a
     /// socket. A generic socket label is not the name of a missing item.
     static @Nullable Component material(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.WIRE) {
+            boolean winding = (program & 63) != 0;
+            if (role == Role.FEED) return Component.translatable(winding
+                    ? "item.veilmatics.copper_wire" : "status.veilmatics.wire_mill.copper");
+            if (role == Role.PRODUCT) return Component.translatable(winding
+                    ? "item.veilmatics.motor_coil" : "item.veilmatics.copper_wire");
+        }
         if (machine == PortStencil.KILN) {
             if (role == Role.FEED) return ForgingBench.line("kiln.logs");
             if (role == Role.FUEL) return ForgingBench.line("kiln.coal");

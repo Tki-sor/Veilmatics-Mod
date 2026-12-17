@@ -257,7 +257,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         var side = OUTLETS[port];
         var target = worldPosition.relative(side);
         if (!(TransportBlockEntity.present(server, target) instanceof TransportBlockEntity belt)
-                || !BeltSeam.returnTrack(belt.getBlockState(), side)) return null;
+                || !BeltSeam.levelTrack(belt.getBlockState(), side)) return null;
         return belt;
     }
 

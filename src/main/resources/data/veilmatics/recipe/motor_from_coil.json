@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "W": "veilmatics:power_cable",
+    "C": "veilmatics:motor_coil",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "SWS",
+    "CAC"
+  ],
+  "result": {
+    "id": "veilmatics:electric_motor",
+    "count": 1
+  }
+}

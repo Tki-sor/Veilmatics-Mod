@@ -97,6 +97,8 @@ import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
+import io.github.tki_sor.veilmatics.server.WireMillBlock;
+import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
@@ -231,6 +233,8 @@ import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonLensBlock;
+import io.github.tki_sor.veilmatics.server.CellDockBlock;
+import io.github.tki_sor.veilmatics.server.CellDockEntity;
 import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
@@ -343,6 +347,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
     public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
     public static final DeferredItem<Item> IRON_BLANK = ITEMS.registerSimpleItem("iron_blank");
+    public static final DeferredItem<Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");
+    public static final DeferredItem<Item> MOTOR_COIL = ITEMS.registerSimpleItem("motor_coil");
     public static final DeferredItem<Item> COPPER_STRIP = ITEMS.registerSimpleItem("copper_strip");
     public static final DeferredItem<Item> MACHINE_CASING = ITEMS.registerSimpleItem("machine_casing");
     public static final DeferredItem<Item> CONTROL_CIRCUIT = ITEMS.registerSimpleItem("control_circuit");
@@ -449,6 +455,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MOON_LENS_ITEM = ITEMS.registerSimpleBlockItem(MOON_LENS);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonLensBlock.Eye>> MOON_EYE =
             ENTITIES.register("moon_eye", () -> new BlockEntityType<>(MoonLensBlock.Eye::new, MOON_LENS.get()));
+    public static final DeferredBlock<CellDockBlock> CELL_DOCK = BLOCKS.registerBlock(
+            "cell_dock", CellDockBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CELL_DOCK_ITEM = ITEMS.registerSimpleBlockItem(CELL_DOCK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CellDockEntity>> CELL_DOCK_LIFT =
+            ENTITIES.register("cell_dock_lift", () -> new BlockEntityType<>(CellDockEntity::new, CELL_DOCK.get()));
     public static final DeferredBlock<CellRackBlock> CELL_RACK = BLOCKS.registerBlock(
             "cell_rack", CellRackBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CELL_RACK_ITEM = ITEMS.registerSimpleBlockItem(CELL_RACK);
@@ -469,6 +480,13 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DEMAND_WATCH_ITEM = ITEMS.registerSimpleBlockItem(DEMAND_WATCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemandDial>> DEMAND_DIAL =
             ENTITIES.register("demand_dial", () -> new BlockEntityType<>(DemandDial::new, DEMAND_WATCH.get()));
+
+    public static final DeferredBlock<WireMillBlock> WIRE_MILL = BLOCKS.registerBlock(
+            "wire_mill", WireMillBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WIRE_MILL_ITEM = ITEMS.registerSimpleBlockItem(WIRE_MILL);
+    public static final DeferredBlock<WindingHeadBlock> WINDING_HEAD = BLOCKS.registerBlock(
+            "winding_head", WindingHeadBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WINDING_HEAD_ITEM = ITEMS.registerSimpleBlockItem(WINDING_HEAD);
 
     public static final DeferredBlock<SwageBlock> SWAGE_MILL = BLOCKS.registerBlock(
             "swage_mill", SwageBlock::new, p -> machine(p).noOcclusion());
@@ -1056,7 +1074,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 

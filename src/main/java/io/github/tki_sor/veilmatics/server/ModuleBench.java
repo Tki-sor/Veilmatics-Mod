@@ -114,7 +114,7 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
         }
         boolean table = machine instanceof CrystalRetortBlock
                 || machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
-                || machine instanceof MineralMillBlock || machine instanceof SwageBlock;
+                || machine instanceof WireMillBlock || machine instanceof MineralMillBlock || machine instanceof SwageBlock;
         if (machine instanceof ElectricMotorBlock || machine instanceof PowerInlet && !table) {
             int watts = PowerCircuit.actualW(level, pos);
             return power(watts, shortfall(level, pos, watts));

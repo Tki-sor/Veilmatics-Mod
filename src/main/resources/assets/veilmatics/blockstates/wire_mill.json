@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/wire_mill"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/wire_mill",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/wire_mill",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/wire_mill",
+      "y": 270
+    }
+  }
+}

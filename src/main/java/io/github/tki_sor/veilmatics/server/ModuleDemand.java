@@ -96,6 +96,12 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
         if (block instanceof HydroHoistBlock) return power(HoistModules.plan(note).watts());
         if (block instanceof MineralMillBlock mill) return power(mill.ratedWatts());
+        if (block instanceof WireMillBlock) {
+            int heads = note.number(0);
+            int watts = (int) Electrical.watts(WireMillBlock.WORK_J, WireMillBlock.CYCLE);
+            return heads > 0 ? batch(heads * watts, ContentRegistry.MOTOR_COIL.get(), heads, WireMillBlock.CYCLE)
+                    : power(watts);
+        }
         if (block instanceof SwageBlock) return power((int) Electrical.watts(SwageBlock.WORK_J, SwageBlock.CYCLE));
         if (block instanceof PoweredMineBlock) return power(Electrical.MINE_W);
         if (block instanceof AmethystCollectorBlock) return power(Electrical.GROWTH_W);

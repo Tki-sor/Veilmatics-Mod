@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_wire",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "ICI",
+    " A "
+  ],
+  "result": {
+    "id": "veilmatics:winding_head",
+    "count": 1
+  }
+}

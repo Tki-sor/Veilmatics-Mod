@@ -156,7 +156,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         var block = entity.getBlockState();
         boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
-        boolean placed = false;
+        boolean placed = false, fromCellDock = false;
         float loaderY = Float.NaN;
         boolean freight = false;
         JigTableEntity die = null;
@@ -167,6 +167,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
             placed = feeder.getBlock() instanceof PickerArmBlock && block.is(ContentRegistry.BELT.get());
+            fromCellDock = feeder.is(ContentRegistry.CELL_DOCK.get()) && grade(block, entry) == 0
+                    && (kind == ContentRegistry.MOON_CELL.get() || kind == ContentRegistry.CHARGED_MOON_CELL.get());
             if (progress < .5F && feeder.getBlock() instanceof JigTableBlock
                     && level.getBlockEntity(source) instanceof JigTableEntity table
                     && table.dispatchedAt() == entity.receivedAt() && table.product() == kind
@@ -209,7 +211,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         grip *= grip * (3 - 2 * grip);
         progress = placed ? ConveyorMotion.setDown(progress, splitter)
                 : fromPress ? ConveyorMotion.discharge(progress, splitter)
-                : ConveyorMotion.position(progress, fromSorter || Float.isFinite(loaderY), splitter);
+                : ConveyorMotion.position(progress, fromSorter || fromCellDock || Float.isFinite(loaderY), splitter);
         float seat = 0;
         if (fromWing) {
             // The receiving belt now owns the article, but its centre is

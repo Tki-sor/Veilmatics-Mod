@@ -53,7 +53,7 @@ final class WarehousePlate extends ProcessPlate {
                 PickerPlate.recipe(), JigPlate.recipe(), PairedDiePlate.recipe(), OutfeedPlate.recipe(), FollowerPlate.recipe(),
                 BandingPlate.recipe(), PrismPlate.recipe(),
                 RopePlate.recipe(), LoaderPlate.recipe(), RailPlate.recipe(), WeighPlate.recipe(), SpurPlate.recipe(),
-                FreightPlate.recipe(), SampleBankPlate.recipe(), SampleSorterPlate.recipe());
+                FreightPlate.recipe(), SampleRoutePlate.recipe(), SampleBankPlate.recipe(), SampleSorterPlate.recipe());
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {

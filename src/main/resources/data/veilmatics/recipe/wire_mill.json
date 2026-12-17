@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "A": "veilmatics:shaft",
+    "S": "veilmatics:steel_plate",
+    "W": "veilmatics:power_cable",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CAC",
+    "SWS",
+    "IAI"
+  ],
+  "result": {
+    "id": "veilmatics:wire_mill",
+    "count": 1
+  }
+}

@@ -24,7 +24,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof CellRackBlock || b instanceof MoonCarouselBlock
+        return b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
                 || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
                 || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
@@ -34,6 +34,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
+                || b instanceof WireMillBlock || b instanceof WindingHeadBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
@@ -69,12 +70,12 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
         if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock) return b.defaultBlockState();
-        if (b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
+        if (b instanceof CellDockBlock || b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
         if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock)
             return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
-        if (live.is(Blocks.BARREL)) return keep(live, BlockStateProperties.FACING);
+        if (live.is(Blocks.BARREL) || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
         return keep(live, HORIZONTAL_FACING);
     }
 
@@ -160,6 +161,9 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean removable(Source source) {
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof CellDockBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof CellDockEntity dock
+                    && dock.getBlockState() == state && dock.clearForRemoval();
         if (state.getBlock() instanceof CellRackBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof CellRackBlock.Shelf shelf
                     && shelf.getBlockState() == state && shelf.seats() == 0;
@@ -204,6 +208,13 @@ final class FactoryModules implements ModuleRule {
         }
         var live = source.live();
         var b = live.getBlock();
+        if (b instanceof WireMillBlock) {
+            int heads = WindingHeadBlock.sockets(source.level(), source.pos());
+            int count = 0;
+            for (var side : Direction.values())
+                if ((heads & 1 << side.ordinal()) != 0 && source.inside(source.pos().relative(side))) count++;
+            return Note.of(count);
+        }
         if (b instanceof RollStandBlock) {
             var bed = source.pos().below();
             return Note.of(source.inside(bed) && source.level().getBlockState(bed).getValueOrElse(TransportBlock.UPGRADED, false) ? 1 : 0);

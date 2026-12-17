@@ -312,6 +312,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
+                || held.is(ContentRegistry.CELL_DOCK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
@@ -349,8 +350,10 @@ public final class PlanPlacement {
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
+        if (held.is(ContentRegistry.CELL_DOCK_ITEM.get())) return base.is(ContentRegistry.CELL_RACK.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
-            return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get());
+            return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get())
+                    || base.is(ContentRegistry.CELL_DOCK.get());
         if (held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))
             return base.is(ContentRegistry.CELL_RACK.get())
                     || base.is(ContentRegistry.MOON_INFUSER.get()) || base.is(ContentRegistry.MOON_RESONATOR.get())

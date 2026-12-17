@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,24 +28,53 @@ final class JigPattern {
     private final PickSheet sheet;
     private final RecipeHolder<?> authority;
 
-    // A part sample is still unambiguous: it means the default recipe.
-    /// Alternate routes always carry a full, server-verified imprint.
-    private static final Map<Identifier, Identifier> ALTERNATES = Map.ofEntries(
-            Map.entry(id("belt_from_bearing"), id("belt")),
-            Map.entry(id("pipe_from_silica"), id("fluid_pipe")),
-            Map.entry(id("press_from_casing"), id("mechanical_press")),
-            Map.entry(id("motor_from_casing"), id("electric_motor")),
-            Map.entry(id("picker_from_casing"), id("picker_arm")),
-            Map.entry(id("locator_from_casing"), id("locator_table")),
-            Map.entry(id("jig_from_casing"), id("jig_table")),
-            Map.entry(id("cable_from_strip"), id("power_cable")),
-            Map.entry(id("shaft_from_plates"), id("shaft")),
-            Map.entry(id("chute_from_steel"), id("chute")),
-            Map.entry(id("return_casing_from_bearing"), id("return_casing")),
-            Map.entry(id("moon_lens_from_substrates"), id("moon_lens")));
+    /// Declaration order matters: the first industrial drawing for each
+    /// product is what a sample at the gantry selects. Further variations
+    /// are available on a signed drawing or a replenishment roll. Append
+    /// only: AssemblyProgram uses these positions for extra menu actions.
+    record Form(Identifier product, Identifier recipe) {
+        Form(String product, String recipe) { this(id(product), id(recipe)); }
+
+        // The primary drawing has a product code of its own. Use the
+        // additional page for the standard recipe in that case.
+        Identifier extra() { return preferred(product).equals(recipe) ? product : recipe; }
+        String page() { return product.getPath() + "/" + extra().getPath(); }
+    }
+
+    static final List<Form> FORMS = List.of(
+            new Form("belt", "belt_from_bearing"),
+            new Form("fluid_pipe", "pipe_from_silica"),
+            new Form("mechanical_press", "press_from_casing"),
+            new Form("electric_motor", "motor_from_casing"),
+            new Form("picker_arm", "picker_from_casing"),
+            new Form("locator_table", "locator_from_casing"),
+            new Form("jig_table", "jig_from_casing"),
+            new Form("power_cable", "cable_from_strip"),
+            new Form("shaft", "shaft_from_plates"),
+            new Form("chute", "chute_from_steel"),
+            new Form("return_casing", "return_casing_from_bearing"),
+            new Form("moon_lens", "moon_lens_from_substrates"),
+            new Form("electric_motor", "motor_from_windings"),
+            new Form("electric_motor", "motor_from_coil"),
+            new Form("power_cable", "cable_from_wire"));
+
+    private static final Map<Identifier, Identifier> PRODUCTS;
+    private static final Map<Identifier, List<Identifier>> ROUTES;
+    static {
+        var results = new HashMap<Identifier, Identifier>();
+        var paths = new HashMap<Identifier, List<Identifier>>();
+        for (var form : FORMS) {
+            if (results.put(form.recipe(), form.product()) != null)
+                throw new IllegalStateException("Repeated die " + form.recipe());
+            paths.computeIfAbsent(form.product(), key -> new ArrayList<>()).add(form.recipe());
+        }
+        PRODUCTS = Map.copyOf(results);
+        paths.replaceAll((product, pathsForProduct) -> List.copyOf(pathsForProduct));
+        ROUTES = Map.copyOf(paths);
+    }
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path); }
-    private static Identifier productOf(Identifier key) { return ALTERNATES.getOrDefault(key, key); }
+    private static Identifier productOf(Identifier key) { return PRODUCTS.getOrDefault(key, key); }
 
     private final Item[] models = new Item[PickSheet.AREA];
     private final boolean exact;
@@ -69,7 +100,7 @@ final class JigPattern {
                 || imprint != null && imprint.length != PickSheet.AREA) return null;
         var recipes = level.recipeAccess();
         RecipeHolder<?> token;
-        if (imprint != null && ALTERNATES.containsValue(target)) {
+        if (imprint != null && ROUTES.containsKey(target)) {
             // Reconstruct the signed recipe from the approved nine icons.
             // This also runs on chunk load and M rotation. Never accept a
             // recipe ID, quantity or private component from a client.
@@ -88,16 +119,14 @@ final class JigPattern {
     }
 
     static Identifier preferred(Identifier target) {
-        for (var entry : ALTERNATES.entrySet()) if (entry.getValue().equals(target)) return entry.getKey();
-        return target;
+        var drawing = ROUTES.get(target);
+        return drawing == null ? target : drawing.getFirst();
     }
 
     /// A sample at the overhead feeder selects the industrial bill. The die
     /// itself still stores just nine icons and survives removal of the feeder.
-    static @Nullable SimpleContainer industrial(ServerLevel level, Item product) {
-        var target = BuiltInRegistries.ITEM.getKey(product);
-        var route = preferred(target);
-        if (route.equals(target)) return null;
+    static @Nullable SimpleContainer industrial(ServerLevel level, Item product, Identifier route) {
+        if (!BuiltInRegistries.ITEM.getKey(product).equals(PRODUCTS.get(route))) return null;
         var token = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, route)).orElse(null);
         var plan = token == null ? null : PickSheet.inspect(token, product, 1);
         if (plan == null) return null;
@@ -114,14 +143,23 @@ final class JigPattern {
 
     /// Only a named, whitelisted industrial drawing can replace the
     /// regular cutting list. Never infer a route from a JEI example.
-    static @Nullable JigPattern alternate(ServerLevel level, Item product) {
-        var sample = industrial(level, product);
-        if (sample == null) return null;
-        var imprint = new Item[PickSheet.AREA];
-        for (int i = 0; i < imprint.length; i++) imprint[i] = sample.getItem(i).getItem();
-        var route = find(level, product, imprint);
-        return route != null && !route.proof(level, sample).isEmpty() ? route : null;
+    static List<JigPattern> alternatives(ServerLevel level, Item product) {
+        var routes = ROUTES.get(BuiltInRegistries.ITEM.getKey(product));
+        if (routes == null) return List.of();
+        var result = new ArrayList<JigPattern>(routes.size());
+        for (var key : routes) {
+            var sample = industrial(level, product, key);
+            if (sample == null) continue;
+            var imprint = new Item[PickSheet.AREA];
+            for (int i = 0; i < imprint.length; i++) imprint[i] = sample.getItem(i).getItem();
+            var route = find(level, product, imprint);
+            if (route != null && route.key().equals(key) && !route.proof(level, sample).isEmpty())
+                result.add(route);
+        }
+        return result;
     }
+
+    Identifier key() { return authority.id().identifier(); }
 
     PickSheet.Ticket quote(ServerLevel server, PickSheet.Survey survey) {
         return sheet.quote(server, this, survey);
@@ -178,6 +216,11 @@ final class JigPattern {
             parts.add(stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
         }
         return CraftingInput.of(3, 3, parts);
+    }
+
+    static boolean matches(ServerLevel level, Container tray, Identifier drawing) {
+        var match = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, image(tray), level).orElse(null);
+        return match != null && drawing.equals(match.id().identifier());
     }
 
     /// Hand-laid off-centre or mirrored dies retain the player's orientation.

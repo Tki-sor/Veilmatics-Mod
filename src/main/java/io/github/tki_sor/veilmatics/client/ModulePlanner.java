@@ -41,7 +41,7 @@ public final class ModulePlanner {
     private double dragX, dragY;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
-    byte[] beltIntakes = new byte[0];
+    byte[] deckContacts = new byte[0];
     private ModuleForecast.@Nullable Bottleneck highlight;
     @Nullable ModuleIssue notice;
     @Nullable BlockPos problem;
@@ -181,7 +181,7 @@ public final class ModulePlanner {
         peg = -1;
         highlight = null;
         source = report;
-        beltIntakes = report.beltIntakes();
+        deckContacts = report.deckContacts();
         kits = false;
         turns = layout.turns();
         gap = layout.gap();
@@ -398,7 +398,7 @@ public final class ModulePlanner {
                 else if (pinned != null) pinned = pinned.offset(0,req.pin().getY()-origin.getY(),0);
                 origin = req.pin();
                 source = report;
-                beltIntakes = report.beltIntakes();
+                deckContacts = report.deckContacts();
                 kits = false;
                 built = 0;
                 copies = 1;
@@ -509,7 +509,7 @@ public final class ModulePlanner {
         turns = built = 0;
         copies = 1;
         source = null;
-        beltIntakes = new byte[0];
+        deckContacts = new byte[0];
         peg = -1;
         kits = false;
         highlight = null;

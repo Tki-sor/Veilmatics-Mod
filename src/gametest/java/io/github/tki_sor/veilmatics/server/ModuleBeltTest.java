@@ -117,6 +117,36 @@ public final class ModuleBeltTest {
             t.setBlock(deck.relative(in), Blocks.AIR);
         }
 
+        // A cell dock accepts level deliveries but can push across a corner
+        // or onto the low end of a ramp. Its rack socket is independent of
+        // this traffic and may be installed in the floor or ceiling.
+        var dock = CELL_DOCK.get().defaultBlockState();
+        var rack = CELL_RACK.get().defaultBlockState();
+        for (var side : Direction.values()) {
+            t.assertTrue(ModuleLinks.goods(dock, null, side, rack, null)
+                    && ModuleLinks.goods(rack, null, side.getOpposite(), dock, null)
+                    && !ModuleLinks.goods(dock, null, side, MOON_CAROUSEL.get().defaultBlockState(), null),
+                    "Only exposed rack sockets reach the dock: " + side);
+        }
+        t.setBlock(source.north(), dock);
+        var corner = ModuleDrawing.capture(worker, src, src);
+        t.setBlock(source.north(), Blocks.AIR);
+        for (var turn : Rotation.values()) {
+            var out = turn.rotate(SOUTH);
+            var in = out.getOpposite();
+            t.assertTrue(ModuleLinks.goods(dock, null, out, belt(in, FLAT), null)
+                    && !ModuleLinks.goods(dock, null, out, belt(in, DOWN), null)
+                    && ModuleLinks.goods(dock, null, out, belt(out, UP), null)
+                    && !ModuleLinks.goods(dock, null, out, belt(out.getClockWise(), UP), null),
+                    "The dock needs a flat return and a straight climb: " + out);
+            t.setBlock(deck.relative(in), dock);
+            var sewn = new ModulePlacement(worker, corner, dst, turn).marks.getFirst();
+            var blind = new ModulePlacement(worker, single, dst, turn).marks.getFirst();
+            t.assertTrue(sewn.joined() == bit(in) && sewn.conflict() == 0 && blind.conflict() == bit(in),
+                    "Do not turn an unsuspecting through belt into a lunar delivery line: " + out);
+            t.setBlock(deck.relative(in), Blocks.AIR);
+        }
+
         // The empty-looking block above a ramp belongs to the incline,
         // regardless of whether the drawing or the existing line owns it.
         t.setBlock(low, belt(EAST, UP));

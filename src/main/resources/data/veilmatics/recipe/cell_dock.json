@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "Q": "veilmatics:induction_specimen",
+    "B": "veilmatics:belt",
+    "A": "veilmatics:shaft",
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "CQC",
+    "BAB",
+    "SES"
+  ],
+  "result": {
+    "id": "veilmatics:cell_dock",
+    "count": 2
+  }
+}

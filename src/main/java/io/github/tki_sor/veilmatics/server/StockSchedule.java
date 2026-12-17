@@ -123,11 +123,17 @@ record StockSchedule(Direction side, Container bay) {
                     if (gap != null) {
                         // Only a standing stock order may select another die.
                         // A belt-fed or manually stocked bed has no survey.
-                        if (gap.phase() == Phase.DRY || gap.phase() == Phase.SHELF)
-                            change = table.fallback(server, item);
-                        Gap other = change == null ? gap : stocked.missing(change);
-                        if (other != null) {
-                            if (other.score() > gap.score()) gap = other;
+                        if (gap.phase() == Phase.DRY || gap.phase() == Phase.SHELF) {
+                            for (var candidate : table.alternatives(server, item)) {
+                                var other = stocked.missing(candidate);
+                                if (other == null) {
+                                    change = candidate;
+                                    break;
+                                }
+                                if (other.score() > gap.score()) gap = other;
+                            }
+                        }
+                        if (change == null) {
                             if (blocked == null) blocked = new Turn(i, 0, gap.phase(), mask, null, gap);
                             continue;
                         }

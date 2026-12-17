@@ -118,12 +118,16 @@ public final class LocatorTableEntity extends AssemblyBed {
     }
 
     Component loadProgram(ServerLevel server, ServerPlayer viewer, ItemStack sample) {
+        return loadProgram(server, viewer, sample, null);
+    }
+
+    Component loadProgram(ServerLevel server, ServerPlayer viewer, ItemStack sample, @Nullable Identifier drawing) {
         var jig = mate(server);
         if (jig == null) return Component.translatable("status.veilmatics.assembly_gantry.pair");
         if (!MachinePorts.permitted(viewer, server, jig.getBlockPos()))
             return Component.translatable("status.veilmatics.assembly_gantry.reach");
         if (busy || !isEmpty()) return Component.translatable("status.veilmatics.assembly_gantry.clear");
-        return jig.industrial(server, sample);
+        return jig.industrial(server, sample, drawing);
     }
 
     @Override @Nullable Feed intake(ServerLevel server) {

@@ -324,6 +324,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             var buffer = ProcessBuffer.get(level, site, false);
             if (state.getBlock() instanceof MoonInfuserBlock || state.getBlock() instanceof ElectricWorkshopBlock
                     || state.getBlock() instanceof SteamGeneratorBlock
+                    || state.getBlock() instanceof WireMillBlock
                     || state.getBlock() instanceof SwageBlock
                     || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
                 || state.getBlock() instanceof CoppiceMillBlock
@@ -400,6 +401,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
+            if (state.getBlock() instanceof WireMillBlock)
+                data.set(PROGRAM, buffer == null ? 0 : buffer.recipe());
             if (state.getBlock() instanceof CharcoalKilnBlock) {
                 var charge = buffer == null ? null : buffer.kiln;
                 data.set(PROGRAM, charge == null ? 0 : charge.stage());
@@ -475,7 +478,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public int requestAssembly(Item item) {
-        int code = AssemblyProgram.index(item);
+        return requestAssembly(item, BuiltInRegistries.ITEM.getKey(item).getPath());
+    }
+
+    public int requestAssembly(Item item, String page) {
+        int code = AssemblyProgram.index(item, page);
         if (!editable() || assemblyState() != AssemblyProgram.State.READY || code < 0) return -1;
         return data.get(SERIAL) << 16 | ASSEMBLY + code;
     }

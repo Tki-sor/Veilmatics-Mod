@@ -30,10 +30,11 @@ final class PreassemblyPlan {
         this.parent = parent;
     }
 
-    /// Cap the tool rack at these seven drawings. The strict order is also
+    /// Cap the tool rack at these eight components. The strict order is also
     /// a cycle barrier if a datapack reverses a recipe. Shaft blanks are
     /// shared by bearings and trays, so expand their demands first.
     private static int rank(Item part) {
+        if (part == ELECTRIC_MOTOR_ITEM.get()) return 8;
         if (part == PRECISION_BEARING.get()) return 7;
         if (part == TRANSFER_TRAY_ITEM.get()) return 6;
         if (part == MACHINE_CASING.get()) return 5;
@@ -103,7 +104,7 @@ final class PreassemblyPlan {
     private List<JigPattern> drawings(Item output) {
         if (Manufacturing.missing(level, output) != null) return List.of();
         var options = new ArrayList<JigPattern>(2);
-        add(options, JigPattern.alternate(level, output));
+        for (var alternate : JigPattern.alternatives(level, output)) add(options, alternate);
         add(options, JigPattern.find(level, output, null));
         return options;
     }

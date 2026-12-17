@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/cell_dock",
+  "textures": {
+    "plug": "veilmatics:block/moon_enamel"
+  }
+}

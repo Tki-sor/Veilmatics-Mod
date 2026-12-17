@@ -16,7 +16,6 @@ import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.common.Internal;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -42,8 +41,15 @@ final class KittingPlate extends ProcessPlate {
                         List.of(STOCK_GRIP_ITEM.get(), PREASSEMBLY_HEAD_ITEM.get()), 1));
         var clock = new ProcessStats(ProcessStats.Power.GRID_IN, BATCH_J, BASE, BASE + pickupTicks(DEFAULT));
         return AssemblyProgram.drawings(Internal.getClientSyncedRecipes()).stream().map(bill -> {
-            var key = BuiltInRegistries.ITEM.getKey(bill.product());
-            return new MachineRecipe(KITTING.recipeId(key.getPath()), bill.product().getDefaultInstance().getHoverName(),
+            var name = bill.product().getDefaultInstance().getHoverName();
+            int split = bill.page().indexOf('/');
+            if (split >= 0) name = label(switch (bill.page().substring(split + 1)) {
+                case "motor_from_windings" -> "windings";
+                case "motor_from_coil" -> "coils";
+                case "cable_from_wire" -> "wire";
+                default -> "standard";
+            }, name);
+            return new MachineRecipe(KITTING.recipeId(bill.page()), name,
                     bill.slots().stream().map(cell -> new Stack(LEFT, cell, cell.isEmpty() ? 0 : 1)).toList(),
                     stations, List.of(new Stack(FRONT, bill.product(), bill.units())),
                     List.of(label("program"), label("stock")), clock, List.of());

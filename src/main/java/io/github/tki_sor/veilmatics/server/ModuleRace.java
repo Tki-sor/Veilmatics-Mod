@@ -33,7 +33,7 @@ public final class ModuleRace {
                 || machine instanceof CrystalRetortBlock
                 || machine instanceof ElectricWorkshopBlock || machine instanceof AlloyFurnaceBlock
                 || machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
-                || machine instanceof MineralMillBlock || machine instanceof SwageBlock;
+                || machine instanceof WireMillBlock || machine instanceof MineralMillBlock || machine instanceof SwageBlock;
     }
 
     public record Ask(int run, long ticket, int copies, int previous,

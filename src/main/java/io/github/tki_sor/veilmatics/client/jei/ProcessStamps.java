@@ -37,6 +37,7 @@ final class ProcessStamps {
             case LUNAR -> new Mark("orb_mark");
             case POWER_GRID -> new Mark("grid_mark");
             case INTERLOCK -> new Mark("interlock_mark");
+            case WIREWORK -> new WirePlate.Mark();
             case ROLLING -> new Mark("rolling_mark");
         };
     }

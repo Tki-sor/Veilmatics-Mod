@@ -57,6 +57,7 @@ enum ProcessLayout {
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
@@ -76,6 +77,7 @@ enum ProcessLayout {
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
+    SAMPLE_ROUTE(SampleRoutePlate::paint, SampleRoutePlate::slots, SampleRoutePlate::new),
     SAMPLE_SORTER(SampleSorterPlate::paint, SampleSorterPlate::slots, SampleSorterPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
@@ -148,6 +150,7 @@ enum ProcessLayout {
             case ASSEMBLY -> ASSEMBLER;
             case PRESS -> STAMP;
             case ALLOYING -> HEARTH;
+            case WIREWORK -> WIREWORK;
             case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;
             case WASHING -> SLUICE;
@@ -194,6 +197,7 @@ enum ProcessLayout {
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
+            case "warehousing/sample_route" -> SAMPLE_ROUTE;
             case "mining/survey" -> SURVEY;
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;

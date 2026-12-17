@@ -94,7 +94,7 @@ public final class WorkshopMeter {
         boolean table = block instanceof CrystalRetortBlock
                 || block instanceof CharcoalKilnBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock || block instanceof CoppiceMillBlock
-                || block instanceof MineralMillBlock || block instanceof SwageBlock || block instanceof RollStandBlock;
+                || block instanceof WireMillBlock || block instanceof MineralMillBlock || block instanceof SwageBlock || block instanceof RollStandBlock;
         if (!furnace && !table && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
         int selected = block instanceof CharcoalKilnBlock ? Item.getId(net.minecraft.world.item.Items.CHARCOAL)
                 : table ? 0 : furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())

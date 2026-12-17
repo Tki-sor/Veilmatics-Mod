@@ -31,7 +31,7 @@ public final class BeltSeam {
 
     private static boolean supported(PortStencil type) {
         return type != null && switch (type) {
-            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, RIFFLE, CRUSHER, HOIST, COPPICE, BLAST, JIG, LOCATOR,
+            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, WIRE, RIFFLE, CRUSHER, HOIST, COPPICE, BLAST, JIG, LOCATOR,
                     RETORT, PLATING, PICKER, TWIN -> true;
             default -> false;
         };
@@ -100,9 +100,9 @@ public final class BeltSeam {
         return state.getBlock() instanceof IndustrialAnalyzerBlock || state.getBlock() instanceof SampleCarouselBlock;
     }
 
-    /// A sample may leave the disk only through a level, outward-facing belt.
-    /// In particular an adjacent through line must never accept surplus.
-    static boolean returnTrack(BlockState state, Direction flow) {
+    /// Single-height inlets and returns must not pick up a passing
+    /// line or a slope whose low lip happens to face this block.
+    static boolean levelTrack(BlockState state, Direction flow) {
         return state.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.slope(state) == Slope.FLAT
                 && TransportBlock.output(state) == flow;
     }
@@ -117,8 +117,16 @@ public final class BeltSeam {
         return nozzle(state) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == face;
     }
 
+    /// The belt direction selects the exchange at this rack, not a
+    /// permanently assigned face. Incoming cargo needs a level landing.
+    static boolean dispenses(BlockState dock, Direction side, BlockState track) {
+        return dock.getBlock() instanceof CellDockBlock && side.getAxis().isHorizontal()
+                && track.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.admits(track, side, false, false);
+    }
+
     private static int freight(BlockState state, Direction face) {
-        if (state.getBlock() instanceof SampleCarouselBlock && face.getAxis().isHorizontal()) return IN | OUT;
+        if (face.getAxis().isHorizontal() && (state.getBlock() instanceof SampleCarouselBlock
+                || state.getBlock() instanceof CellDockBlock)) return IN | OUT;
         if (sample(state) || state.getBlock() instanceof FreightHubBlock) return IN;
         if (nozzle(state)) return pointsAt(state, face) ? OUT : CLOSED;
         return UNKNOWN;

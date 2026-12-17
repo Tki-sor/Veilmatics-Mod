@@ -210,6 +210,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         var same = world.getBlockState(adjacent);
         if (same.is(ContentRegistry.JIG_TABLE.get()) || same.is(ContentRegistry.TWIN_OUTFEED.get()))
             return BeltFeed.pointsTo(world, adjacent, side.getOpposite());
+        if (same.is(ContentRegistry.CELL_DOCK.get())) return true;
         if (same.is(ContentRegistry.STOCK_GATE.get()))
             return rear && same.getValue(StockGateBlock.SOURCE) != side.getOpposite();
         if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get())

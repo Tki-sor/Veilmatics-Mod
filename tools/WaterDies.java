@@ -683,23 +683,25 @@ final class WaterDies {
             "24521341cddb3dd2",
             "24521341cddb2bb1",
             "13311231bbba2ecb");
+        // Left: two copper trays behind smoked enamel (10x7), removable filter hatch (10x9).
+        // Right: folded corner irons, press collars and the mating necks.
         plate("wash_gallery",
-            "5666665555666654",
-            "4555555555555554",
-            "3333444444433332",
-            "2333333333333332",
-            "2222222222222221",
-            "5666666666666665",
-            "4555555555555554",
-            "3444444444444443",
-            "2222222222222222",
-            "24621331cfeb3ee3",
-            "24521331cddb3dd3",
-            "24521331cddb3bb3",
-            "24521331cccb2332",
-            "24521331cddb2332",
-            "24521331cddb3bb3",
-            "13411221bbba2cb2");
+            "1222222221255213",
+            "1qrrqqqqp1254213",
+            "1srrppprp1254213",
+            "1eddccdcc1254213",
+            "1rrpqqppp1254213",
+            "1dcccbbbc1243213",
+            "1111111111132112",
+            "5566555554fedcc3",
+            "5446554443cddcb2",
+            "542cccc243abbba2",
+            "54e1111c43665554",
+            "55eqrrqc43443332",
+            "54epqqpb43cddcb1",
+            "542bbbb243dccc21",
+            "5433223343ccbb21",
+            "4333333332abbb11");
     }
 
     public static void main(String[] args) throws IOException {

@@ -35,6 +35,11 @@ final class ForgingBench {
             if (x >= 135) return Role.PRODUCT;
             return null;
         }
+        if (type == PortStencil.WIRE) {
+            if (y >= 89) return x < 95 ? Role.SHAFT : Role.POWER;
+            if (y < 20) return null;
+            return x < 52 ? Role.FEED : x >= 151 ? Role.PRODUCT : null;
+        }
         if (type == PortStencil.KILN) {
             if (y < 20 || y >= 97) return null;
             if (x < 57) return y < 57 ? Role.FEED : Role.FUEL;

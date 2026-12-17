@@ -1,0 +1,44 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/wire_bed",
+    "bed": "veilmatics:block/wire_bed",
+    "roll": "veilmatics:block/wire_die",
+    "coil": "veilmatics:block/wire_wrap",
+    "rim": "veilmatics:block/kiln_rim"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        -0.2,
+        0
+      ],
+      "scale": [
+        0.74,
+        0.74,
+        0.74
+      ]
+    }
+  },
+  "elements":[
+    {"name":"Keyed foot","from":[3,3,0],"to":[13,13,1.9],"faces":{"north":{"texture":"#bed","uv":[2,11,14,16]},"south":{"texture":"#bed","uv":[2,11,14,16]},"west":{"texture":"#bed","uv":[0,0,16,16]},"east":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[1,0,15,5]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Bearing bush","from":[4,4,1.9],"to":[12,12,3.2],"faces":{"south":{"texture":"#rim","uv":[0,1,16,6]},"west":{"texture":"#rim","uv":[0,1,16,6]},"east":{"texture":"#rim","uv":[0,1,16,6]},"up":{"texture":"#coil","uv":[0,0,16,2]},"down":{"texture":"#rim","uv":[0,1,16,6]}}},
+    {"name":"Spool","from":[3.8058,1.7400000000000002,3.2],"to":[12.1942,14.26,4.85],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[1.7400000000000002,3.8058,3.2],"to":[3.8058,12.1942,4.85],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"west":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[12.1942,3.8058,3.2],"to":[14.26,12.1942,4.85],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"east":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Spool","from":[4.8912,3.3600000000000003,4.85],"to":[11.1088,12.64,10.8],"faces":{"north":{"texture":"#coil","uv":[0,0,16,16]},"south":{"texture":"#coil","uv":[0,0,16,16]},"up":{"texture":"#coil","uv":[0,0,16,16]},"down":{"texture":"#coil","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[3.3600000000000003,4.8912,4.85],"to":[4.8912,11.1088,10.8],"faces":{"north":{"texture":"#coil","uv":[0,0,16,16]},"south":{"texture":"#coil","uv":[0,0,16,16]},"west":{"texture":"#coil","uv":[0,0,16,16]},"up":{"texture":"#coil","uv":[0,0,16,16]},"down":{"texture":"#coil","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[11.1088,4.8912,4.85],"to":[12.64,11.1088,10.8],"faces":{"north":{"texture":"#coil","uv":[0,0,16,16]},"south":{"texture":"#coil","uv":[0,0,16,16]},"east":{"texture":"#coil","uv":[0,0,16,16]},"up":{"texture":"#coil","uv":[0,0,16,16]},"down":{"texture":"#coil","uv":[0,0,16,16]}}},
+    {"name":"Spool","from":[3.8058,1.7400000000000002,10.8],"to":[12.1942,14.26,12.2],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[1.7400000000000002,3.8058,10.8],"to":[3.8058,12.1942,12.2],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"west":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Spool lip","from":[12.1942,3.8058,10.8],"to":[14.26,12.1942,12.2],"faces":{"north":{"texture":"#bed","uv":[0,0,16,16]},"south":{"texture":"#bed","uv":[0,0,16,16]},"east":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[0,0,16,16]},"down":{"texture":"#bed","uv":[0,0,16,16]}}},
+    {"name":"Flanged reel","from":[4.1,4.1,12.2],"to":[11.9,11.9,12.85],"faces":{"south":{"texture":"#roll","uv":[0,0,16,16]},"west":{"texture":"#rim","uv":[0,1,16,6]},"east":{"texture":"#rim","uv":[0,1,16,6]},"up":{"texture":"#coil","uv":[0,0,16,2]},"down":{"texture":"#rim","uv":[0,1,16,6]}}},
+    {"name":"Ceramic hub","from":[6.66,6.66,12.85],"to":[9.34,9.34,14.22],"faces":{"south":{"texture":"#bed","uv":[2,5,14,11]},"west":{"texture":"#bed","uv":[0,0,16,16]},"east":{"texture":"#bed","uv":[0,0,16,16]},"up":{"texture":"#bed","uv":[1,0,15,5]},"down":{"texture":"#bed","uv":[0,0,16,16]}}}
+  ]
+}

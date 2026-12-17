@@ -480,7 +480,8 @@
       "cycles": 3,
       "unlocks": [
         "phase_lens",
-        "cell_rack"
+        "cell_rack",
+        "cell_dock"
       ]
     },
     {
@@ -538,6 +539,27 @@
       "unlocks": [
         "charcoal_kiln",
         "kiln_chamber"
+      ]
+    },
+    {
+      "id": "wire_drawing",
+      "field": "mechanics",
+      "column": 1,
+      "lane": "power",
+      "needs": [
+        "steamworks"
+      ],
+      "cost": {
+        "iron_plate": 1,
+        "shaft": 1,
+        "minecraft:copper_ingot": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "wire_mill",
+        "winding_head",
+        "copper_wire",
+        "motor_coil"
       ]
     }
   ]

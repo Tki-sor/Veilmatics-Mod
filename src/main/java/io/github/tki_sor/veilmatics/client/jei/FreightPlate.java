@@ -147,7 +147,7 @@ final class FreightPlate extends ProcessPlate {
 
     /// A single roller bed turns through the centre drum. Teal side rails
     /// indicate the whole reserved path; only the engaged rollers advance.
-    private static void rollers(GuiGraphicsExtractor g, int x, int y, int length, int dy, boolean lit, int step) {
+    static void rollers(GuiGraphicsExtractor g, int x, int y, int length, int dy, boolean lit, int step) {
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
@@ -164,7 +164,7 @@ final class FreightPlate extends ProcessPlate {
         pose.popMatrix();
     }
 
-    private static void icon(GuiGraphicsExtractor g, ItemStack stack, float x, float y, int size) {
+    static void icon(GuiGraphicsExtractor g, ItemStack stack, float x, float y, int size) {
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x - size * .5f, y - size * .5f);

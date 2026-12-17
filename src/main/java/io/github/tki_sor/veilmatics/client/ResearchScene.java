@@ -84,6 +84,7 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
+            case "winding_head" -> "wire_mill";
             case "coppice_bed" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery" -> "reflux_still";
@@ -130,6 +131,7 @@ final class ResearchScene {
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
+            case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
             case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
@@ -151,6 +153,7 @@ final class ResearchScene {
             default -> new Layout(-34, 30, 1, 1, 1);
         };
         stand = switch (exhibit) {
+            case "wire_mill" -> new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "cistern" -> new BenchStand(2, 2, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
@@ -266,6 +269,14 @@ final class ResearchScene {
             case "electric_motor", "mechanical_press", "steam_engine" ->
                     DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
             case "river_pump" -> DrivePreview.pumping(canvas, tick);
+            case "wire_mill" -> {
+                var bench = ContentRegistry.WIRE_MILL.get().defaultBlockState()
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+                var spindle = ContentRegistry.WINDING_HEAD.get().defaultBlockState();
+                canvas.block(spindle, -.5, .58, 0, 1);
+                machine(canvas, bench, -.5f, -.42f, 0, tick);
+                machine(canvas, bench, .5f, -.42f, 0, tick, true);
+            }
             case "steam_duct", "steam_drum" -> pressure(canvas, tick);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
             case "roll_stand", "powered_mine", "moon_resonator", "moon_carousel", "moon_cell_generator" ->
@@ -369,13 +380,18 @@ final class ResearchScene {
     }
 
     private void machine(BenchRenderer.Canvas canvas, BlockState state, float x, float y, float z, float tick) {
+        machine(canvas, state, x, y, z, tick, false);
+    }
+
+    private void machine(BenchRenderer.Canvas canvas, BlockState state, float x, float y, float z, float tick,
+                         boolean winding) {
         canvas.block(state, -x, y, -z, 1);
         var poses = canvas.pose();
         poses.pushPose();
         poses.rotateDegrees(Axis.YP, 180);
         poses.translate(x - .5f, y - .5f, z - .5f);
         var camera = observer(canvas);
-        vessel(canvas, state, poses, camera, tick);
+        vessel(canvas, state, poses, camera, tick, winding);
         poses.popPose();
     }
 
@@ -387,7 +403,7 @@ final class ResearchScene {
         return camera;
     }
 
-    private void vessel(BenchRenderer.Canvas canvas, BlockState state, PoseStack poses, CameraRenderState camera, float tick) {
+    private void vessel(BenchRenderer.Canvas canvas, BlockState state, PoseStack poses, CameraRenderState camera, float tick, boolean winding) {
         var s = new VesselRenderer.State();
         s.blockPos = BlockPos.ZERO;
         s.lightCoords = LightCoordsUtil.FULL_BRIGHT;
@@ -405,6 +421,13 @@ final class ResearchScene {
         var out = canvas.out();
         String machine = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         switch (machine) {
+            case "wire_mill" -> {
+                s.band = winding ? 1 << Direction.UP.ordinal() : 0;
+                s.recipe = io.github.tki_sor.veilmatics.simulation.WireRun.program(s.band, 1, !winding);
+                s.phase = (tick % 18) / 18;
+                s.vent = true;
+                WireWorks.submit(s, poses, out, camera);
+            }
             case "hydro_hoist" -> {
                 s.towerLinks = LIFT.tiers();
                 s.crownLight = s.lightCoords;

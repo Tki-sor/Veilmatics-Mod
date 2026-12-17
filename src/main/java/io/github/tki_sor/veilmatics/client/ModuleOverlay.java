@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.CellDockBlock;
+import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
@@ -109,7 +111,7 @@ final class ModuleOverlay {
                         && (m.copies == 1 ? stamp.key() == ink.key()
                         : q.equals(bay.offset(stamp.offset(m.source.span(), turn))));
                 int outlets = match && stamp.layout() != 0 ? stamp.outlets(turn) : WorkshopOverlay.SHOW_CASING;
-                int in = match && slot < m.beltIntakes.length ? m.beltIntakes[slot] : 0;
+                int in = match && slot < m.deckContacts.length ? m.deckContacts[slot] : 0;
                 if (in != 0 && turn != Rotation.NONE) {
                     int rotated = 0;
                     for (var face : FACES) if ((in & (1 << face.ordinal())) != 0)
@@ -145,17 +147,24 @@ final class ModuleOverlay {
         var state = settled ? cell.shape() : cell.shape().rotate(rotation);
         boolean belt = state.getBlock() instanceof TransportBlock.Belt;
         if (belt) BeltGhost.module(pos, state, hue, conflict, intakes | (settled ? cell.joined() : 0));
-        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, inlet);
+        else {
+            if (CellRackBlock.hardware(state))
+                inlet = intakes | (settled ? ExchangeGhost.existing(pos, state, cell.joined()) : 0);
+            WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, inlet);
+        }
         int mask = cell.pending() | cell.joined() | cell.conflict();
-        if (mask != 0 || conflict) badges.add(new Badge(pos, cell, mask, conflict, settled ? Rotation.NONE : rotation));
+        if (mask != 0 || conflict || state.getBlock() instanceof CellDockBlock)
+            badges.add(new Badge(pos, cell, mask, conflict, settled ? Rotation.NONE : rotation));
     }
 
     /// Paint faces after all bodies, then faults last. An overhead catwalk
     /// should never tint or cover a lower machine's open socket or cross.
     private record Badge(BlockPos pos, Ink cell, int mask, boolean fault, Rotation turn) {
         void draw(Signs signs) {
-            if (mask == 0) return;
             var state = cell.shape();
+            if (state.getBlock() instanceof CellDockBlock && !fault)
+                signs.polarity(Vec3.atCenterOf(pos), CellDockBlock.isFull(state));
+            if (mask == 0) return;
             var raised = state.getBlock() instanceof TransportBlock.Belt ? ConveyorGeometry.raisedEnd(state) : null;
             var mid = Vec3.atCenterOf(pos);
             for (Direction d : FACES) {
@@ -187,6 +196,23 @@ final class ModuleOverlay {
 
         private double unit(Vec3 at) {
             return Math.max(1e-5, Math.abs(pixel.dot(at.subtract(eye))));
+        }
+
+        /// One small mark on the deck shows the outbound cell. It stays
+        /// legible even when the captured rack sits directly above the belt.
+        void polarity(Vec3 mid, boolean charged) {
+            double scale = Math.clamp(unit(mid), .011, .027);
+            var dx = right.scale(7 * scale);
+            var dy = up.scale(4 * scale);
+            var left = mid.subtract(dx);
+            var end = mid.add(dx);
+            int rim = charged ? 0xffcefff7 : 0xffead7ad;
+            var cap = end.add(right.scale(2 * scale));
+            Gizmos.line(end,cap,rim,3f).setAlwaysOnTop();
+            Gizmos.rect(left.subtract(dy),left.add(dy),end.add(dy),end.subtract(dy),
+                    GizmoStyle.strokeAndFill(0xff10232c, 3.6f, 0xff10232c)).setAlwaysOnTop();
+            Gizmos.rect(left.subtract(dy),left.add(dy),end.add(dy),end.subtract(dy),
+                    GizmoStyle.strokeAndFill(rim, 1.45f, charged ? 0xff38c5ac : 0)).setAlwaysOnTop();
         }
 
         void socket(Vec3 mid, Direction face, boolean live, boolean blocked) {

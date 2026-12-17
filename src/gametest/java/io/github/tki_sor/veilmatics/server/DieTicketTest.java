@@ -39,17 +39,20 @@ public final class DieTicketTest {
 
     private static final Identifier RACE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_competing_goods");
 
+    private static final Identifier DIE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_not_an_oak_sample");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ID, DieTicketTest::resume);
             registry.register(RACE, DieTicketTest::compete);
+            registry.register(DIE, DieTicketTest::retain);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE)) {
+        for (var id : List.of(ID, RACE, DIE)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -74,6 +77,33 @@ public final class DieTicketTest {
 
     /// One plate disappears after quotation but before the pick. Leave
     /// that kit unpaid, send the other row once, then refill the first.
+    private static void retain(GameTestHelper t) {
+        var level = t.getLevel();
+        var bed = new BlockPos(5, 2, 5);
+        var at = t.absolutePos(bed);
+        var belt = BELT_ITEM.get();
+        t.setBlock(bed, JIG_TABLE.get());
+        var jig = t.getBlockEntity(bed, JigTableEntity.class);
+        var key = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "belt");
+        jig.industrial(level, new ItemStack(belt), key);
+        var saved = jig.saveWithFullMetadata(level.registryAccess());
+        var restored = BlockEntity.loadStatic(at, jig.getBlockState(), saved, level.registryAccess());
+        t.assertTrue(restored instanceof JigTableEntity, "Die reload");
+        var note = jig.blueprint(new ModuleRule.Source(level, at, jig.getBlockState(), null, p -> false), false);
+        t.setBlock(bed.east(), JIG_TABLE.get());
+        var copy = t.getBlockEntity(bed.east(), JigTableEntity.class);
+        t.assertTrue(copy.installDie(level, note), "Paste the selected ordinary drawing");
+        for (var table : List.of(jig, (JigTableEntity) restored, copy)) {
+            var die = table.drawing(level, belt);
+            t.assertTrue(table.product() == belt && die != null && die.amount() == 6 && die.interchangeable(0)
+                    && die.fits(0, new ItemStack(Items.SPRUCE_PLANKS)), "Wood species are still interchangeable");
+            t.assertTrue(table.alternatives(level, belt).isEmpty(), "No automatic switch to the bearing drawing");
+        }
+        copy.setSample(level, new ItemStack(belt));
+        t.assertTrue(!copy.alternatives(level, belt).isEmpty(), "A new generic sample lets the drum choose again");
+        t.succeed();
+    }
+
     private static void compete(GameTestHelper t) {
         var level = t.getLevel();
         var bed = new BlockPos(5, 2, 5);

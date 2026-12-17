@@ -52,7 +52,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get),
         ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get),
         BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get),
-        CARBONIZATION("carbonization", ContentRegistry.CHARCOAL_KILN_ITEM::get);
+        CARBONIZATION("carbonization", ContentRegistry.CHARCOAL_KILN_ITEM::get),
+        WIREWORK("wirework", ContentRegistry.WIRE_MILL_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;
