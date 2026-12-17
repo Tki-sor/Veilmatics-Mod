@@ -14,8 +14,7 @@ import net.minecraft.resources.Identifier;
 
 import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.cut;
-import static io.github.tki_sor.veilmatics.simulation.MineCycle.MAIN_NUGGETS;
-import static io.github.tki_sor.veilmatics.simulation.MineCycle.SECONDARY_NUGGETS;
+import static io.github.tki_sor.veilmatics.server.RiffleBlock.yieldOf;
 
 /// Inclined wet deck on short links. A paid step drives the eccentric once.
 /// Only the final, metered wash releases a sheet of water and its two cuts.
@@ -129,10 +128,14 @@ final class RiffleWorks {
         if ((s.recipe & 3) == 0) return;
         boolean white = (s.recipe & RiffleBlock.WHITE) != 0;
         boolean iron = (s.recipe & 3) == RiffleBlock.IRON;
+        boolean crushed = (s.recipe & RiffleBlock.CRUSHED) != 0;
         if (!s.ejecting) {
             float z = 8.1f - 1.9f * s.phase;
             var ore = iron ? FE : CU;
-            box(pose, sink, light, eye, 7.125f, .28f, z, 8.875f, 1.25f, z + 1, ore, ore);
+            if (crushed) {
+                box(pose, sink, light, eye, 6.3f, .28f, z + .2f, 9.6f, .63f, z + 1.4f, ore, ore);
+                box(pose, sink, light, eye, 7.2f, .63f, z + .3f, 8.55f, .94f, z + 1, ore, ore);
+            } else box(pose, sink, light, eye, 7.125f, .28f, z, 8.875f, 1.25f, z + 1, ore, ore);
             return;
         }
         float wet = Math.clamp(s.time / 8, 0, 1);
@@ -143,19 +146,20 @@ final class RiffleWorks {
             box(pose, sink, light, eye, 3.5f, .15625f, front, 12.5f, .1875f,
                     Math.min(front + .375f, back), LIGHT, FLOW);
         }
-        grains(pose, sink, eye, light, -1, s.time, white, white == iron ? MAIN_NUGGETS : SECONDARY_NUGGETS, shake);
-        grains(pose, sink, eye, light,  1, s.time, !white, white == iron ? SECONDARY_NUGGETS : MAIN_NUGGETS, shake);
+        grains(pose, sink, eye, light, -1, s.time, white, yieldOf(white == iron, crushed), shake);
+        grains(pose, sink, eye, light,  1, s.time, !white, yieldOf(white != iron, crushed), shake);
     }
 
     private static void grains(PoseStack.Pose pose, VertexConsumer sink, SolidView eye, int light,
                                int lane, float time, boolean iron, int count, boolean shake) {
         var grain = iron ? FE : CU;
         for (int i = 0; i < count; ++i) {
-            float age = time - i * .31f;
+            float age = time - i * (count > 6 ? .15f : .31f);
             if (age < 0 || age >= 8.4f) continue;
             float z = 7.6f - 1.14f * age;
             float drop = Math.max(0, -z * .5f);
             float u = 8 + lane * (2.45f + 1.35f * drop) + ((i & 1) == 1 ? .75f : -.75f) - .3125f;
+            if (count > 6) u += (i / 2 % 3 - 1) * .69f;
             float h = .28f - 1.75f * drop * drop;
             if (shake && z > 0) {
                 float hop = age * .5f;

@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Stack;
 import io.github.tki_sor.veilmatics.client.jei.ProcessStats.Power;
 import io.github.tki_sor.veilmatics.simulation.BeltTrial;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.server.OreCrusherBlock.Feed;
 import io.github.tki_sor.veilmatics.simulation.MineCycle;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -153,7 +154,7 @@ final class UtilityMachineRecipes {
                         stack(FRONT, ContentRegistry.ALLOY_FURNACE_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
                         text("recover.guide"), text("recover.script")),
-                ImpulsePlate.card(), DrumPlate.card());
+                ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card());
     }
 
     static List<MachineRecipe> condensing() {
@@ -169,7 +170,10 @@ final class UtilityMachineRecipes {
 
     static List<MachineRecipe> mining() {
         return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true),
-                RifflePlate.recipe(true), RifflePlate.recipe(false),
+                CrusherPlate.recipe(Feed.IRON), CrusherPlate.recipe(Feed.COPPER),
+                CrusherPlate.recipe(Feed.STONE), CrusherPlate.recipe(Feed.GRAVEL),
+                RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
+                RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
                 SwagePlate.recipe(true), SwagePlate.recipe(false));
     }
 

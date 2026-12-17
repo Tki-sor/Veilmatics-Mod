@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
+import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
@@ -66,7 +68,7 @@ final class IntakeShell implements BlockStateModel {
             var side = SIDES[index];
             var neighbour = world.getBlockState(cursor.setWithOffset(pos, side));
             if (seats[index] != null && (FluidPipeBlock.coupled(neighbour, side.getOpposite())
-                    || bolted(neighbour, side.getOpposite())))
+                    || bolted(neighbour, side.getOpposite()) || coupledStage(state, neighbour, side)))
                 output.add(seats[index]);
             else if (leads[index] != null && neighbour.getBlock() instanceof PowerCableBlock
                     && neighbour.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())))
@@ -78,6 +80,12 @@ final class IntakeShell implements BlockStateModel {
                 output.add(leads[index] != null ? leads[index] : seats[index]);
             }
         }
+    }
+
+    private static boolean coupledStage(BlockState stage, BlockState neighbour, Direction side) {
+        return neighbour.getBlock() instanceof ExhaustTurbineBlock && stage.getBlock() instanceof ImpulseTurbineBlock
+                && side.getAxis().isHorizontal() && stage.getValue(ImpulseTurbineBlock.FACING).getAxis() != side.getAxis()
+                && stage.getValue(ImpulseTurbineBlock.FACING) == neighbour.getValue(ExhaustTurbineBlock.FACING);
     }
 
     /// Closing a steam valve stops the flow, not the physical connection.

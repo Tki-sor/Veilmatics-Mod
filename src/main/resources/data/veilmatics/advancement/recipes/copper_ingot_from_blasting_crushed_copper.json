@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_part": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "veilmatics:crushed_copper"
+          }
+        ]
+      }
+    },
+    "crafted": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "veilmatics:copper_ingot_from_blasting_crushed_copper"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_part",
+      "crafted"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "veilmatics:copper_ingot_from_blasting_crushed_copper"
+    ]
+  }
+}

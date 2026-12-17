@@ -25,7 +25,6 @@ import org.jspecify.annotations.Nullable;
 /// A partly spent charge keeps its original yield even after a height change.
 final class BlastGauge {
     private static final Identifier SHEET = texture("blast_console");
-    private static final ItemStack ORE_FE = new ItemStack(Items.RAW_IRON), ORE_CU = new ItemStack(Items.RAW_COPPER);
     private static final ItemStack INGOT_FE = new ItemStack(Items.IRON_INGOT), INGOT_CU = new ItemStack(Items.COPPER_INGOT);
     private BlastGauge() {}
 
@@ -50,7 +49,7 @@ final class BlastGauge {
         var inlet = upper ? line("blast_top") : face(m, FEED);
         text(g, inlet, 52, 46, 33, upper ? GOLD : SILVER);
         if (loaded) {
-            g.item(iron ? ORE_FE : ORE_CU, 44, 25);
+            g.item(RiffleGauge.sample(iron, (sample & CRUSHED) != 0), 44, 25);
             g.item(iron ? INGOT_FE : INGOT_CU, 149, 32);
             text(g, Component.literal("×1"), 181, 36, 24, blocked ? RED : PAPER);
         }

@@ -46,11 +46,14 @@ enum ProcessLayout {
     MIST("mist_bench", MistPlate::slots, MistPlate::new),
     EXPANDER(ImpulsePlate::sheet, ImpulsePlate::slots, ImpulsePlate::new),
     HEADER(DrumPlate::sheet, DrumPlate::slots, DrumPlate::new),
+    EXHAUST(ExhaustPlate::sheet, ExhaustPlate::slots, ExhaustPlate::new),
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
+    CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
@@ -135,6 +138,7 @@ enum ProcessLayout {
             case CELL_POWER -> DISCHARGE;
             case STEAM_POWER -> TURBINE;
             case LAVA_BUCKETING -> MAGMA;
+            case CRYSTALLIZING -> CRYSTAL;
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
@@ -154,7 +158,9 @@ enum ProcessLayout {
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
-            case "mining/riffle_iron", "mining/riffle_copper" -> WET_BED;
+            case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
+            case "mining/riffle_iron", "mining/riffle_copper",
+                    "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
             case "mining/swage_iron", "mining/swage_copper" -> TWIN_DIE;
             case "warehousing/drop_gauge" -> WINCH;
             case "warehousing/replenishment" -> HOIST;
@@ -176,6 +182,7 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "steam_power/expansion" -> EXPANDER;
             case "steam_power/header" -> HEADER;
+            case "steam_power/exhaust" -> EXHAUST;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/equalize" -> TANK_LINK;

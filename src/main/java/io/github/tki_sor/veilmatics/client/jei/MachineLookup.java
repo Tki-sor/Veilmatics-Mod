@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.OreCrusherBlock.Feed;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
@@ -84,7 +85,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     menu.jacketFinDiagram(), menu.jacketDucts()));
         if (mouseX < X || mouseY < Y || mouseX >= X + WIDTH || mouseY >= Y + HEIGHT) return List.of();
         ItemStack actual = screen.getMenu().displayItem();
-        if (actual.is(ContentRegistry.IMPULSE_TURBINE_ITEM.get()) || actual.is(ContentRegistry.STEAM_DRUM_ITEM.get()))
+        if (actual.is(ContentRegistry.IMPULSE_TURBINE_ITEM.get()) || actual.is(ContentRegistry.STEAM_DRUM_ITEM.get())
+                || actual.is(ContentRegistry.EXHAUST_TURBINE_ITEM.get()))
             return List.of(new Sheet(Machine.STEAM_POWER, menu));
         if (menu.machine() == PortStencil.TWIN)
             return List.of(new Splitter(menu.programCode() != 0));
@@ -94,6 +96,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
+        if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
+            return List.of(new CrusherSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
             return List.of(new SluiceSnapshot(menu.recipe(), menu.programCode(), menu.waterMb(), menu.faultPort()));
         if (actual.is(ContentRegistry.SPILL_WEIR_ITEM.get())) return List.of(new Weir(menu.weirMark()));
@@ -194,11 +198,21 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         }
     }
 
+    private record CrusherSnapshot(int sample, MachinePorts.Role fault) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            var feed = Feed.read(sample);
+            MachineBook.open(Machine.MINING.recipeId((feed == null ? Feed.IRON : feed).page()), page -> {
+                if (page instanceof CrusherPlate crusher) crusher.inspect(fault);
+            });
+        }
+    }
+
     /// The bench takes a read-only snapshot. A dry, uncommissioned machine
     /// goes to a sample page, without implying that it contains iron.
     private record SluiceSnapshot(int ore, int route, int water, MachinePorts.Role fault) implements Heading {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
-            var sheet = (ore & 3) == RiffleBlock.COPPER ? "riffle_copper" : "riffle_iron";
+            var sheet = (ore & RiffleBlock.CRUSHED) != 0 ? "riffle_crushed_" : "riffle_";
+            sheet += (ore & 3) == RiffleBlock.COPPER ? "copper" : "iron";
             MachineBook.open(Machine.MINING.recipeId(sheet), page -> {
                 if (page instanceof RifflePlate table) table.inspect(route, water, fault);
             });
@@ -296,6 +310,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                 };
                 if (billet != null && MachineBook.open(machine.recipeId(billet),
                         page -> page.selectUpgrade((program & 16) != 0))) return;
+            } else if (machine == Machine.CRYSTALLIZING) {
+                if (MachineBook.open(machine.recipeId(menu.programCode() == 0 ? "open" : "reflux"))) return;
             } else if (machine == Machine.CONDENSING) {
                 int inside = menu.programCode() & (RockCondenserBlock.WATER_INSIDE | RockCondenserBlock.LAVA_INSIDE);
                 if (MachineBook.open(machine.recipeId("cobblestone"), page -> page.selectSupplies(inside))) return;
@@ -316,6 +332,10 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                 })) return;
             } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.THROTTLE) {
                 if (MachineBook.open(machine.recipeId("expansion"))) return;
+            } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.EXHAUST) {
+                var stage = io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.Stage.read(menu.programCode());
+                if (MachineBook.open(machine.recipeId("exhaust"), page ->
+                        page.selectUpgrade(stage.vents() == 1))) return;
             } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.DRUM) {
                 int initial=menu.programCode();
                 boolean locked=menu.paused();

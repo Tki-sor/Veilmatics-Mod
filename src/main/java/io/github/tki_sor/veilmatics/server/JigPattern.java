@@ -3,12 +3,14 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.ArrayList;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,11 +27,19 @@ final class JigPattern {
     private final RecipeHolder<?> authority;
 
     // A part sample is still unambiguous: it means the default recipe.
-    // Only a full, hand-laid imprint can select one of these three routes.
-    private static final Map<Identifier, Identifier> ALTERNATES = Map.of(
-            id("cable_from_strip"), id("power_cable"),
-            id("shaft_from_plates"), id("shaft"),
-            id("chute_from_steel"), id("chute"));
+    /// Alternate routes always carry a full, server-verified imprint.
+    private static final Map<Identifier, Identifier> ALTERNATES = Map.ofEntries(
+            Map.entry(id("belt_from_bearing"), id("belt")),
+            Map.entry(id("pipe_from_silica"), id("fluid_pipe")),
+            Map.entry(id("press_from_casing"), id("mechanical_press")),
+            Map.entry(id("motor_from_casing"), id("electric_motor")),
+            Map.entry(id("picker_from_casing"), id("picker_arm")),
+            Map.entry(id("locator_from_casing"), id("locator_table")),
+            Map.entry(id("jig_from_casing"), id("jig_table")),
+            Map.entry(id("cable_from_strip"), id("power_cable")),
+            Map.entry(id("shaft_from_plates"), id("shaft")),
+            Map.entry(id("chute_from_steel"), id("chute")),
+            Map.entry(id("moon_lens_from_substrates"), id("moon_lens")));
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path); }
     private static Identifier productOf(Identifier key) { return ALTERNATES.getOrDefault(key, key); }
@@ -38,7 +48,6 @@ final class JigPattern {
     private final boolean exact;
 
     private JigPattern(PickSheet sheet, RecipeHolder<?> authority, Item @Nullable [] imprint) {
-        this.sheet = sheet;
         this.authority = authority;
         exact = imprint != null;
         for (int i = 0; i < models.length; i++) {
@@ -46,6 +55,11 @@ final class JigPattern {
             models[i] = exact ? imprint[i] : cell == null ? Items.AIR
                     : cell.items().findFirst().map(value -> value.value()).orElse(Items.AIR);
         }
+        if (exact) {
+            var plan = new Ingredient[models.length];
+            for (int i = 0; i < models.length; i++) if (models[i] != Items.AIR) plan[i] = Ingredient.of(models[i]);
+            this.sheet = new PickSheet(sheet.output(), sheet.result(), 1, plan);
+        } else this.sheet = sheet;
     }
 
     static @Nullable JigPattern find(ServerLevel level, Item product, Item @Nullable [] imprint) {
@@ -70,6 +84,31 @@ final class JigPattern {
         PickSheet plan = PickSheet.inspect(token, product, 1);
         if (plan == null || plan.result() > product.getDefaultInstance().getMaxStackSize()) return null;
         return new JigPattern(plan, token, imprint);
+    }
+
+    /// A sample at the overhead feeder selects the industrial bill. The die
+    /// itself still stores just nine icons and survives removal of the feeder.
+    static @Nullable SimpleContainer industrial(ServerLevel level, Item product) {
+        var target = BuiltInRegistries.ITEM.getKey(product);
+        for (var entry : ALTERNATES.entrySet()) if (entry.getValue().equals(target)) {
+            var token = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, entry.getKey())).orElse(null);
+            var plan = token == null ? null : PickSheet.inspect(token, product, 1);
+            if (plan == null) return null;
+            var grid = new SimpleContainer(PickSheet.AREA);
+            for (int i = 0; i < PickSheet.AREA; i++) {
+                var cell = plan.plan()[i];
+                if (cell == null) continue;
+                var sample = cell.items().findFirst().orElse(null);
+                if (sample == null) return null;
+                grid.setItem(i, new ItemStack(sample));
+            }
+            return grid;
+        }
+        return null;
+    }
+
+    PickSheet.Ticket collect(ServerLevel server, BlockPos pos, MachinePorts ports) {
+        return sheet.read(server, pos, null, ports, this);
     }
 
     boolean current(ServerLevel level) {
@@ -116,7 +155,10 @@ final class JigPattern {
     /// outputs. Never void a bucket, a tool, or any other crafting remainder.
     ItemStack proof(ServerLevel level, Container tray) {
         if (notReady(tray) >= 0) return ItemStack.EMPTY;
-        var input = image(tray);
+        return proof(level, image(tray));
+    }
+
+    ItemStack proof(ServerLevel level, CraftingInput input) {
         var match = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).orElse(null);
         if (match == null || !match.id().equals(authority.id()) || !current(level)) return ItemStack.EMPTY;
         var recipe = match.value();

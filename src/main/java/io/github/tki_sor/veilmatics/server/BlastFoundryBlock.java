@@ -116,11 +116,11 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         return new HotBlast(height, state.getValue(GENTLE));
     }
 
-    static boolean ore(ItemStack stack) { return stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER); }
+    static boolean ore(ItemStack stack) { return RiffleBlock.ferrous(stack.getItem()) || RiffleBlock.cuprous(stack.getItem()); }
     static boolean accepts(int sample, ItemStack stack) {
         return switch (sample) {
-            case 1 -> stack.is(Items.RAW_IRON);
-            case 2 -> stack.is(Items.RAW_COPPER);
+            case 1 -> RiffleBlock.ferrous(stack.getItem());
+            case 2 -> RiffleBlock.cuprous(stack.getItem());
             default -> ore(stack);
         };
     }
@@ -132,8 +132,11 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
     static boolean fuel(ItemStack stack) { return stack.is(Items.COAL) || stack.is(Items.CHARCOAL); }
 
     private record Supply(Container stock, Item material, boolean upper) {
-        int code() { return material == Items.RAW_COPPER ? HotBlast.COPPER : HotBlast.IRON; }
-        Item product() { return material == Items.RAW_COPPER ? Items.COPPER_INGOT : Items.IRON_INGOT; }
+        int code() {
+            int metal = RiffleBlock.cuprous(material) ? HotBlast.COPPER : HotBlast.IRON;
+            return material == Items.RAW_IRON || material == Items.RAW_COPPER ? metal : metal | HotBlast.CRUSHED;
+        }
+        Item product() { return RiffleBlock.cuprous(material) ? Items.COPPER_INGOT : Items.IRON_INGOT; }
     }
 
     private static @Nullable Supply find(@Nullable Container bin, boolean upper, int sample) {
@@ -223,6 +226,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
             GridWork.spend(level, pos, state, HotBlast.WORK_J);
             plan.release();
             water.commit();
+            PlantMilestone.CAST.earn(level);
         }
         if (!unit.isRemoved() && ports.holds(level, pos, state)) {
             WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), 1, true);
@@ -245,7 +249,7 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
                 return InteractionResult.SUCCESS;
             if (!MachinePorts.permitted(actor, server, pos) || level.getBlockState(pos) != state)
                 return InteractionResult.FAIL;
-            int choice = stack.is(Items.RAW_IRON) ? 1 : 2;
+            int choice = RiffleBlock.ferrous(stack.getItem()) ? 1 : 2;
             int sample = state.getValue(ORE) == choice ? 0 : choice;
             if (!level.setBlockAndUpdate(pos, state.setValue(ORE, sample))) return InteractionResult.FAIL;
             player.sendOverlayMessage(selection(sample));

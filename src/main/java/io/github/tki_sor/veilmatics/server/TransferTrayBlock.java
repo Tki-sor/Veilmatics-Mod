@@ -98,6 +98,8 @@ public class TransferTrayBlock extends BaseEntityBlock {
     @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
                                                     Player player, InteractionHand hand, BlockHitResult hit) {
         if (held.is(ContentRegistry.POWER_PROBE.get()) || player.isSecondaryUseActive()) return InteractionResult.PASS;
+        if (state.getBlock() instanceof LocatorTableBlock && hit.getDirection() == Direction.UP
+                && held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get())) return InteractionResult.PASS;
         if (hand == InteractionHand.MAIN_HAND && !held.isEmpty()) return touch(state, level, pos, player, hit);
         return super.useItemOn(held, state, level, pos, player, hand, hit);
     }

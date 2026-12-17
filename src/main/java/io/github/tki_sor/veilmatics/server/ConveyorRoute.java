@@ -111,7 +111,8 @@ public final class ConveyorRoute {
     }
 
     public static boolean overhead(BlockState state) {
-        return state.getBlock() instanceof SpurArmBlock || state.getBlock() instanceof RollStandBlock;
+        return state.getBlock() instanceof SpurArmBlock || state.getBlock() instanceof RollStandBlock
+                || state.getBlock() instanceof MergeGateBlock;
     }
 
     /// This is a survey of the physical dock, not of what the box contains.

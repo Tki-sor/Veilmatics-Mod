@@ -7,6 +7,8 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
+import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -59,7 +61,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22;
         int kind;
         int towerLinks;
         int blastCourses, crownLight;
@@ -166,6 +168,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BlastWorks.sample(state, world);
             return;
         }
+        if (block.is(ContentRegistry.ORE_CRUSHER.get())) {
+            if (state.blockPos.distToCenterSqr(camera) > 54 * 54) return;
+            state.kind = State.CRUSHER;
+            state.facing = block.getValue(OreCrusherBlock.FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            state.recipe = entity.recipe();
+            state.ejecting = state.active && (state.recipe & OreCrusherBlock.PAID) != 0;
+            if (!state.ejecting && (state.recipe & OreCrusherBlock.PAID) != 0) state.recipe = 0;
+            return;
+        }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
             state.kind = State.RIFFLE;
             state.facing = block.getValue(RiffleBlock.FACING);
@@ -175,6 +187,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.ejecting = state.active && (state.recipe & RiffleBlock.PAID) != 0;
             if (!state.ejecting && (state.recipe & RiffleBlock.PAID) != 0) state.recipe = 0;
             state.phase = Math.clamp((float) entity.joules() / RiffleBlock.WORK_J, 0f, 1f);
+            return;
+        }
+        if (block.is(ContentRegistry.CRYSTAL_RETORT.get())) {
+            state.kind = State.RETORT;
+            state.facing = block.getValue(CrystalRetortBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            state.recipe = entity.recipe();
+            state.ejecting = state.active && (state.recipe & CrystalRetortBlock.CUT) != 0;
+            state.phase = Math.clamp((float) entity.joules() / CrystalRetortBlock.WORK_J, 0f, 1f);
             return;
         }
         if (block.is(ContentRegistry.LAVA_LADLE.get()) || block.is(ContentRegistry.ROCK_CONDENSER.get())) {
@@ -212,14 +234,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.phase = state.active ? Math.clamp((world.getGameTime()-entity.sampleTick()+partial)/6f,0f,1f) : 1f;
             return;
         }
-        if (block.is(ContentRegistry.IMPULSE_TURBINE.get())) {
-            state.kind = State.THROTTLE;
+        if (block.is(ContentRegistry.IMPULSE_TURBINE.get()) || block.is(ContentRegistry.EXHAUST_TURBINE.get())) {
+            boolean exhaust = block.is(ContentRegistry.EXHAUST_TURBINE.get());
+            state.kind = exhaust ? State.EXHAUST : State.THROTTLE;
             state.facing = block.getValue(SteamGeneratorBlock.FACING);
             state.mode = entity.mode();
             state.active = state.mode == ProcessBuffer.RUNNING;
-            state.level = Math.clamp(entity.joules() / (float)io.github.tki_sor.veilmatics.simulation.Expansion.EXPANDED_J,0,1);
+            int capacity = exhaust ? io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.CAPACITY_J
+                    : io.github.tki_sor.veilmatics.simulation.Expansion.EXPANDED_J;
+            state.level = Math.clamp(entity.joules() / (float) capacity, 0, 1);
             float age = world.getGameTime() - entity.sampleTick() + partial;
-            state.shaftAngle = entity.turbineAngle(age);
+            state.shaftAngle = exhaust && WorkshopMotion.reduced() ? 0 : entity.turbineAngle(age);
             state.pilot = pilot(state, state.active && age >= 0 && age < PowerWindow.TICKS, state.level > 0);
             state.boosted = state.active && entity.accelerated();
             return;
@@ -351,6 +376,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BlastWorks.submit(state, poses, out, camera);
             return;
         }
+        if (state.kind == State.CRUSHER) {
+            CrusherWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.RETORT) {
+            RetortWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind == State.RIFFLE) {
             RiffleWorks.submit(state, poses, out, camera);
             return;
@@ -371,7 +404,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             DrumWorks.submit(state,poses,out,camera);
             return;
         }
-        if (state.kind == State.THROTTLE) {
+        if (state.kind == State.THROTTLE || state.kind == State.EXHAUST) {
             ImpulseWorks.submit(state, poses, out, camera);
             return;
         }

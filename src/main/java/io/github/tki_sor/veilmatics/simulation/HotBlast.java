@@ -7,7 +7,7 @@ public record HotBlast(int courses, boolean gentle) {
     public static final int WORK_J = 1_000, WATER_MB = 125;
     public static final int MAX_CREDIT = 11;
     public static final int IRON = 128, COPPER = 256, METAL = IRON | COPPER,
-            POURED = 512, DROP = 1024, GENTLE = 2048;
+            POURED = 512, DROP = 1024, GENTLE = 2048, CRUSHED = 16384;
     public static final HotBlast COLD = new HotBlast(0, false);
 
     public HotBlast {
@@ -26,7 +26,7 @@ public record HotBlast(int courses, boolean gentle) {
     }
 
     public int pack(int credit, int material, boolean paid, boolean upper) {
-        return courses | Math.clamp(credit, 0, MAX_CREDIT) << 3 | material & METAL
+        return courses | Math.clamp(credit, 0, MAX_CREDIT) << 3 | material & (METAL | CRUSHED)
                 | (paid ? POURED : 0) | (upper ? DROP : 0) | (gentle ? GENTLE : 0);
     }
 

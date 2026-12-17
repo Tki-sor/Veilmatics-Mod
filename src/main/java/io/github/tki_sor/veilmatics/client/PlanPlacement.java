@@ -93,6 +93,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.RELAY_PUMP.get()) || state.is(ContentRegistry.HEAD_RUNNER.get())
                 || state.is(ContentRegistry.SPILL_WEIR.get())
                 || state.is(ContentRegistry.LAVA_LADLE.get())
+                || state.is(ContentRegistry.CRYSTAL_RETORT.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
                 || state.is(ContentRegistry.FOLDWING_TURBINE.get()) || state.getBlock() instanceof PowerPlant
@@ -119,10 +120,13 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
-        } else if (state.is(ContentRegistry.SPUR_ARM.get())) {
+        } else if (state.is(ContentRegistry.ASSEMBLY_GANTRY.get())) {
+            return io.github.tki_sor.veilmatics.server.AssemblyGantryBlock.fit(player.level(), pos);
+        } else if (state.is(ContentRegistry.SPUR_ARM.get()) || state.is(ContentRegistry.MERGE_GATE.get())) {
             var bed = player.level().getBlockState(pos.below());
             if (!bed.is(ContentRegistry.BELT.get()) || bed.getValue(TransportBlock.SLOPE) != Slope.FLAT) return null;
-            state = state.setValue(TransportBlock.FACING, TransportBlock.output(bed).getClockWise());
+            var front = TransportBlock.output(bed);
+            state = state.setValue(TransportBlock.FACING, state.is(ContentRegistry.SPUR_ARM.get()) ? front.getClockWise() : front);
         } else if (state.is(ContentRegistry.ROPE_TURN.get())) {
             state = io.github.tki_sor.veilmatics.server.RopeTurnBlock.aim(player.level(), pos, state, direction(player));
         } else if (state.is(ContentRegistry.ROPE_LOADER.get())) {
@@ -312,6 +316,8 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
+                || held.is(ContentRegistry.MERGE_GATE_ITEM.get())
+                || held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get())
                 || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.CRANE_INDEXER_ITEM.get())
                 || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
@@ -362,6 +368,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
+        if (held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.LOCATOR_TABLE.get());
         if (held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.BELT.get())
                     && base.getValue(TransportBlock.SLOPE) == Slope.FLAT;

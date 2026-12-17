@@ -70,7 +70,7 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
         return state != null && state.isAir();
     }
 
-    private static int ducts(ServerLevel level, BlockPos pos, Direction inward) {
+    static int ducts(ServerLevel level, BlockPos pos, Direction inward) {
         int open = 0;
         for (var d : AXES) {
             if (d.getAxis() != inward.getAxis() && open(level, pos.relative(d))
@@ -106,6 +106,11 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
             }
         }
         return null;
+    }
+
+    static void warm(ServerLevel level, BlockPos pos) {
+        var part = PowerCableBlock.loaded(level, pos);
+        if (seated(part, Direction.DOWN) && part.getValue(DRAFT) == 0) queue(level, pos, part);
     }
 
     private static void queue(ServerLevel level, BlockPos at, BlockState state) {
@@ -153,6 +158,17 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
         Direction inward = state.getValue(FACING);
         var jacket = contact(level, pos, inward);
         int active = jacket != null && jacket.heatJ() > 0 ? ducts(level, pos, inward) : 0;
+        if (jacket == null && inward == Direction.DOWN) {
+            var below = pos.below();
+            var rotor = PowerCableBlock.loaded(level, below);
+            if (rotor != null && rotor.getBlock() instanceof ExhaustTurbineBlock) {
+                var drive = ProcessBuffer.get(level, below, false);
+                if (drive != null && drive.mode() == ProcessBuffer.RUNNING) {
+                    active = ExhaustTurbineBlock.inspect(level, below, rotor).vents();
+                    if (active != 0) level.scheduleTick(pos, this, 13);
+                }
+            }
+        }
         if (state.getValue(DRAFT) != active)
             level.setBlock(pos, state.setValue(DRAFT, active), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
@@ -168,6 +184,12 @@ public final class FinBankBlock extends Block implements PowerProbeItem.LocalRea
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var inward = state.getValue(FACING);
         var jacket = contact(level, pos, inward);
+        if (jacket == null && inward == Direction.DOWN) {
+            var below = pos.below();
+            var rotor = PowerCableBlock.loaded(level, below);
+            if (rotor != null && rotor.getBlock() instanceof ExhaustTurbineBlock turbine)
+                return turbine.readStatus(level, below, rotor);
+        }
         if (jacket == null) return Component.translatable(KEY + "detached", CondensingJacket.MAX_FINS);
         int n = ducts(level, pos, inward);
         if (n == 0) return Component.translatable(KEY + "closed");

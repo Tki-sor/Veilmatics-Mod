@@ -38,6 +38,9 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof CrystalRetortBlock)
+            return batch(CrystalRetortBlock.WORK_J * Electrical.TICKS_PER_SECOND / CrystalRetortBlock.CYCLE,
+                    ContentRegistry.SILICA_PLATE.get(), CrystalRetortBlock.PLATES, CrystalRetortBlock.CYCLE);
         if (block instanceof BlastFoundryBlock) return power(BlastModules.plan(shell, note).watts());
         if (block instanceof RollStandBlock) {
             return shell.getValue(RollStandBlock.FINISH)

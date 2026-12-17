@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "T": "veilmatics:transfer_tray",
+    "C": "veilmatics:control_circuit",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    "SBT",
+    " C ",
+    " M "
+  ],
+  "result": {
+    "id": "veilmatics:picker_arm",
+    "count": 1
+  }
+}

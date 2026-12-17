@@ -323,6 +323,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live.type() == PortStencil.DRUM) DrumGauge.draw(g,font,menu,x+8,y+50);
         if (live.type() == PortStencil.CRANK) CrankGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THROTTLE) ImpulseGauge.draw(g, font, menu, x + 8, y + 66);
+        if (live.type() == PortStencil.EXHAUST) ImpulseGauge.bank(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.PRESS && menu.editable())
             pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);
         if (live.type().roles().contains(Role.POWER) || live.type().roles().contains(Role.POWER_OUT)) {

@@ -229,6 +229,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             HeatBridgeBlock.recoverSteam(level, pos, state.getValue(FACING));
         ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, "recycling".equals(pulse.phase) ? 1 : 0, false);
         level.updateNeighbourForOutputSignal(pos, source);
+        if (!stage) PlantMilestone.STEAM.earn(level);
         return true;
     }
 

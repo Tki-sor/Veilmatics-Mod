@@ -16,7 +16,9 @@ public final class BeltCrown {
     }
 
     static boolean fits(BlockState head, @Nullable BlockState bed) {
-        return head.getBlock() instanceof SpurArmBlock && SpurArmBlock.fits(head, bed)
+        return head.getBlock() instanceof MergeGateBlock && bed != null && goodBed(bed)
+                && head.getValue(TransportBlock.FACING) == TransportBlock.output(bed)
+                || head.getBlock() instanceof SpurArmBlock && SpurArmBlock.fits(head, bed)
                 || head.getBlock() instanceof RollStandBlock && RollStandBlock.fits(head, bed);
     }
 
@@ -27,6 +29,7 @@ public final class BeltCrown {
     public static @Nullable BlockState head(BlockGetter world, BlockPos at, BlockState bed) {
         if (!goodBed(bed)) return null;
         var head = world.getBlockState(at.above());
-        return fits(head, bed) ? head : null;
+        /// An entry selector leaves the through lane and its curve unobstructed.
+        return !(head.getBlock() instanceof MergeGateBlock) && fits(head, bed) ? head : null;
     }
 }

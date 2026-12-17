@@ -674,6 +674,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private static void recordProduct(ServerLevel level, Recipe recipe) {
         if (recipe == Recipe.ASSEMBLY) FrontierOrders.assembledCells(level);
+        if (recipe == Recipe.CABLE) PlantMilestone.CABLE.earn(level);
+        if (recipe == Recipe.BELT) PlantMilestone.BELTS.earn(level);
         if (recipe == Recipe.ETCHING) FrontierOrders.etchedCrystal(level);
         if (recipe == Recipe.ARCANE_CHIP) FrontierOrders.arcaneChipDelivered(level);
         if (recipe.recoversIngot()) FrontierOrders.ingotRecovered(level);

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "F": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "E": "veilmatics:etched_crystal",
+    "C": "minecraft:copper_ingot",
+    "K": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "PFP",
+    "GEG",
+    "CKC"
+  ],
+  "result": {
+    "id": "veilmatics:crystal_retort",
+    "count": 1
+  }
+}

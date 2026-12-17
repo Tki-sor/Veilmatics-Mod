@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PCP",
+    " S "
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:precision_bearing",
+    "count": 2
+  }
+}

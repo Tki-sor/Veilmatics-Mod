@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:silica_plate"
+  },
+  "pattern": [
+    "CSC"
+  ],
+  "result": {
+    "id": "veilmatics:fluid_pipe",
+    "count": 16
+  }
+}

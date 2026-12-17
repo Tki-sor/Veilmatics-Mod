@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:control_circuit",
+    "B": "veilmatics:precision_bearing",
+    "T": "veilmatics:transfer_tray",
+    "W": "veilmatics:power_cable",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    " S ",
+    "BTB",
+    "WMW"
+  ],
+  "result": {
+    "id": "veilmatics:jig_table",
+    "count": 1
+  }
+}

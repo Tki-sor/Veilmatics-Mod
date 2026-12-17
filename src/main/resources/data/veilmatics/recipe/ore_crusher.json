@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "F": "minecraft:flint",
+    "S": "veilmatics:shaft",
+    "P": "minecraft:piston",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "IFI",
+    "SPS",
+    "CFC"
+  ],
+  "result": {
+    "id": "veilmatics:ore_crusher",
+    "count": 1
+  }
+}

@@ -1,0 +1,87 @@
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+
+/// Jaw steel, bearing bronze and dry concentrates at the same size as their model UVs.
+/// Run java tools/CrushingDies.java from the repository root.
+final class CrushingDies {
+    private static final Path ROOT = Path.of("src/main/resources/assets/veilmatics/textures");
+    private static final String INK = ".0123456789abcdefghijklmno";
+    private static final int[] RGB = {
+            0, 0x10212a, 0x192f39, 0x223e49, 0x31515c, 0x45636d, 0x557581, 0x739097, 0x94aaad,
+            0xbacbc7, 0xe3e9d6, 0x4f332b, 0x774433, 0x9a5331, 0xb86e40, 0xdb9056, 0xfaba7b,
+            0x533e3b, 0x775951, 0x9e7b6a, 0xc3997e, 0xe4bf9f, 0xffddba,
+            0x295956, 0x45887c, 0x89c1a2
+    };
+
+    private static void cut(String path, String... rows) throws IOException {
+        if (rows.length != 16) throw new IllegalArgumentException(path);
+        var image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 16; y++) {
+            if (rows[y].length() != 16) throw new IllegalArgumentException(path + ":" + rows[y]);
+            for (int x = 0; x < 16; x++) {
+                int at = INK.indexOf(rows[y].charAt(x));
+                image.setRGB(x, y, at == 0 ? 0 : 0xff000000 | RGB[at]);
+            }
+        }
+        Path file = ROOT.resolve(path + ".png");
+        Files.createDirectories(file.getParent());
+        ImageIO.write(image, "PNG", file.toFile());
+    }
+
+    public static void main(String[] args) throws IOException {
+        cut("block/crusher_casting",
+                "5666666555554443",
+                "3444444444443332",
+                "2333333333333222",
+                "1222222222222221",
+                "1221111111222221",
+                "0111111111111110",
+                "6777666544444443",
+                "4555555433333332",
+                "89988887deeffeed",
+                "67777766cddeeddc",
+                "45555554bccddccb",
+                "23333332abccccba",
+                "67766554efeeeddb",
+                "45554333deeddccb",
+                "33443322bccccbba",
+                "11222111aaabbbba");
+        cut("item/crushed_iron",
+                "................",
+                "................",
+                "................",
+                "......ggg.......",
+                ".....glkig..gg..",
+                "....gkjjhhggkjg.",
+                "...ggjiiggihhg..",
+                "..g87hggkkjiig..",
+                "..g6gkljiihihhg.",
+                ".gggjkiigggih5g.",
+                "gjihjhgglkihhgg.",
+                "ghggg8gkiiihgkjg",
+                ".gkig5hihhgggihg",
+                "..gggggggg..ggg.",
+                "................",
+                "................");
+        cut("item/crushed_copper",
+                "................",
+                "................",
+                "................",
+                "........aa......",
+                "....aa.affba....",
+                "...afdaedcba....",
+                "...addbccbaaa...",
+                "..aabamnoadeea..",
+                ".aefamnnmbdccba.",
+                ".addbabbaaeebaa.",
+                "ammbafeeedcbaoma",
+                "amaadcddcbbaamma",
+                ".afbaaabbafeaba.",
+                ".aaabnma.aaaba..",
+                "....aaa.........",
+                "................");
+    }
+}

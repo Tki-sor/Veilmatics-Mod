@@ -667,9 +667,10 @@ public final class TransportBlockEntity extends BlockEntity {
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
-                || state.getBlock() instanceof RiffleBlock
+                || state.getBlock() instanceof MineralMillBlock
                 || state.getBlock() instanceof BlastFoundryBlock
                 || state.getBlock() instanceof ElectricWorkshopBlock
+                || state.getBlock() instanceof CrystalRetortBlock
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
@@ -756,10 +757,11 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof SwageBlock
-                || tank.getBlockState().getBlock() instanceof RiffleBlock
+                || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
             return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
@@ -1361,11 +1363,19 @@ public final class TransportBlockEntity extends BlockEntity {
                 }
                 return acceptance;
             }
-            if (next.prefersOtherInlet(server, this, output)) return Handoff.REJECTED;
+            var turn = next.flatBelt() && output.getAxis().isHorizontal()
+                    && getBlockState().getBlock() instanceof TransportBlock.Belt
+                    ? MergeGateBlock.turn(server, next.worldPosition, TransportBlock.output(next.getBlockState()),
+                            output.getOpposite(), next.entrySide)
+                    : MergeGateBlock.Turn.NORMAL;
+            if (turn == MergeGateBlock.Turn.WAIT
+                    || turn == MergeGateBlock.Turn.NORMAL && next.prefersOtherInlet(server, this, output))
+                return Handoff.REJECTED;
             next.cargo = cargo;
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
+            if (turn == MergeGateBlock.Turn.FIRST) PlantMilestone.MERGE.earn(server);
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof RopeLoaderEntity loader) {
@@ -1384,7 +1394,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return Handoff.REJECTED;
         }
         if (endpoint instanceof BandingEntity press) {
-            if (descending || !press.receive(server, cargo)) return Handoff.REJECTED;
+            if (descending || !press.receive(server, cargo, flatBelt() ? output.getOpposite() : null))
+                return Handoff.REJECTED;
             cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
         }

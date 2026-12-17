@@ -13,6 +13,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,6 +37,9 @@ public final class LocatorTableEntity extends AssemblyBed {
     private Item product = Items.AIR;
     private int charge, lastDraw, issue = -1;
     private long paidAt = -100, handedAt = -100;
+    private long pickedAt = -100;
+    private long retryStock;
+    private int shortSlot = -1;
     private Direction direction = Direction.NORTH;
     private Phase phase = Phase.APART;
     private boolean busy;
@@ -55,6 +60,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     public Phase phase() { return phase; }
     public Item print(int slot) { return stencil[slot]; }
     public long handedAt() { return handedAt; }
+    public long pickedAt() { return pickedAt; }
     public Direction direction() { return direction; }
 
     public int receivedJ(long now) {
@@ -88,9 +94,21 @@ public final class LocatorTableEntity extends AssemblyBed {
                 && aheadOf(server, jig) == this ? jig : null;
     }
 
-    @Override boolean accepts(ServerLevel server, Direction face) {
-        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+    static boolean input(MachinePorts ports, Direction face) {
         return ports.side(Role.FEED) == face || ports.side(Role.REAGENT) == face || ports.side(Role.MEDIUM) == face;
+    }
+
+    @Override boolean accepts(ServerLevel server, Direction face) {
+        return input(MachinePorts.resolve(server, worldPosition, getBlockState()), face);
+    }
+
+    Component loadProgram(ServerLevel server, ServerPlayer viewer, ItemStack sample) {
+        var jig = mate(server);
+        if (jig == null) return Component.translatable("status.veilmatics.assembly_gantry.pair");
+        if (!MachinePorts.permitted(viewer, server, jig.getBlockPos()))
+            return Component.translatable("status.veilmatics.assembly_gantry.reach");
+        if (busy || !isEmpty()) return Component.translatable("status.veilmatics.assembly_gantry.clear");
+        return jig.industrial(server, sample);
     }
 
     @Override @Nullable Feed intake(ServerLevel server) {
@@ -155,6 +173,57 @@ public final class LocatorTableEntity extends AssemblyBed {
         return moved;
     }
 
+    private boolean supply(ServerLevel server, Direction face, int goal) {
+        int due = Math.min(goal - charge, JigTableEntity.STEP_J);
+        if (due <= 0) return true;
+        int paid = PowerCableBlock.transfer(server, worldPosition, face, due, JigTableEntity.STEP_J, true);
+        if (paid == 0) return false;
+        charge += paid;
+        lastDraw = paid;
+        paidAt = server.getGameTime();
+        return true;
+    }
+
+    /// One paid half-stroke picks a complete kit. The second clamps and
+    /// advances it. An incomplete kit stays in stock, not in a hidden buffer.
+    private Phase collect(ServerLevel server, JigTableEntity jig, JigPattern die) {
+        var head = worldPosition.above();
+        if (!server.getBlockState(head).is(ContentRegistry.ASSEMBLY_GANTRY.get())) return Phase.PARTS;
+        if (server.hasNeighborSignal(head)) return Phase.PAUSE;
+        long now = server.getGameTime();
+        if (shortSlot >= 0 && now < retryStock) {
+            issue = shortSlot;
+            return Phase.PARTS;
+        }
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        var ticket = die.collect(server, worldPosition, ports);
+        if (ticket.missing() != 0) {
+            issue = shortSlot = Integer.numberOfTrailingZeros(ticket.missing());
+            retryStock = now + 2L * JigTableEntity.STEP;
+            return Phase.PARTS;
+        }
+        shortSlot = -1;
+        issue = -1;
+        if (!ticket.valid()) return Phase.UNSAFE;
+        if (!supply(server, ports.side(Role.POWER), JigTableEntity.STEP_J)) return Phase.POWER;
+        if (charge < JigTableEntity.STEP_J) return Phase.CLAMP;
+        if (!active(server) || !isEmpty() || mate(server) != jig || !ports.holds(server, worldPosition, getBlockState())
+                || !server.getBlockState(head).is(ContentRegistry.ASSEMBLY_GANTRY.get())
+                || server.hasNeighborSignal(head) || server.hasNeighborSignal(worldPosition)
+                || server.hasNeighborSignal(jig.getBlockPos()) || !die.current(server) || jig.stalled(server))
+            return Phase.HOLD;
+        var kit = new ItemStack[SLOTS];
+        Arrays.fill(kit, ItemStack.EMPTY);
+        var stores = ticket.take(server, kit);
+        if (stores == null) return Phase.HOLD;
+        for (int i = 0; i < SLOTS; i++) getItems().set(i, kit[i]);
+        pickedAt = now;
+        setChanged();
+        stores.forEach(Container::setChanged);
+        if (active(server)) publish(server);
+        return Phase.CLAMP;
+    }
+
     private Phase align(ServerLevel server, JigTableEntity jig, Feed feed) {
         if (jig.phase() == JigTableEntity.Phase.STOP || server.hasNeighborSignal(worldPosition)) return Phase.PAUSE;
         if (jig.phase() == JigTableEntity.Phase.FILLED) return Phase.DONE;
@@ -162,16 +231,12 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (feed.cycles() == 0) return Phase.HOLD;
         var die = feed.die();
         issue = die.notReady(this);
+        if (issue >= 0 && isEmpty()) return collect(server, jig, die);
         if (issue >= 0) return getItem(issue).isEmpty() ? Phase.PARTS : Phase.EXTRA;
         if (die.proof(server, this).isEmpty()) return Phase.UNSAFE;
         if (charge < WORK_J) {
             var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.POWER);
-            int due = Math.min(WORK_J - charge, JigTableEntity.STEP_J);
-            int paid = PowerCableBlock.transfer(server, worldPosition, side, due, JigTableEntity.STEP_J, true);
-            if (paid == 0) return Phase.POWER;
-            charge += paid;
-            lastDraw = paid;
-            paidAt = server.getGameTime();
+            if (!supply(server, side, WORK_J)) return Phase.POWER;
             if (charge < WORK_J) return Phase.CLAMP;
         }
         if (!jig.dock(server, this, die)) return Phase.HOLD;
@@ -198,6 +263,7 @@ public final class LocatorTableEntity extends AssemblyBed {
                 stencil[i] = feed.die().icon(i);
             }
             issue = -1;
+            if (changed) shortSlot = -1;
             phase = align(server, jig, feed);
             if (!active(server)) return;
             if (phase == Phase.SLIDE) {
@@ -239,6 +305,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         handedAt = input.getLongOr("handoff", -100);
         lastDraw = Math.clamp(input.getIntOr("draw", 0), 0, JigTableEntity.STEP_J);
         if (input.getIntOr("display", -1) < 0) return;
+        pickedAt = input.getLongOr("pickup", -100);
         product = input.read("workpiece", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         for (int i = 0; i < SLOTS; i++) stencil[i] = input.read("icon" + i, Identifier.CODEC)
                 .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
@@ -255,6 +322,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         tag.putInt("missing", issue);
         tag.putLong("paid", paidAt);
         tag.putLong("handoff", handedAt);
+        if (pickedAt >= 0) tag.putLong("pickup", pickedAt);
         tag.putInt("draw", lastDraw);
         tag.putInt("ramp", direction.ordinal());
         if (product != Items.AIR) tag.putString("workpiece", BuiltInRegistries.ITEM.getKey(product).toString());

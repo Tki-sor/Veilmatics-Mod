@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "CSC"
+  ],
+  "key": {
+    "E": "veilmatics:etched_crystal",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:silica_plate"
+  },
+  "result": {
+    "id": "veilmatics:control_circuit",
+    "count": 2
+  }
+}

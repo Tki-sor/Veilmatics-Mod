@@ -50,10 +50,11 @@ final class ReserveWindowTest implements VertexConsumer {
                 seat.low = 1;
                 seat.high = 0;
                 seat.onlyMark = false;
-                ReserveWindow.draw(eye,pose,seat,0,level,0,(i&1)==0,false);
+                boolean detailed = (i & 1) == 0;
+                ReserveWindow.draw(eye,pose,seat,0,level,0,detailed,false);
                 if (i == 0) check(seat.count == 0);
                 else {
-                    check(seat.count <= 36 && seat.count >= 24);
+                    check(detailed ? seat.count >= 24 && seat.count <= 36 : seat.count == 12);
                     check(seat.high >= ReserveGlass.height(level) && seat.high < ReserveGlass.height(level)+.004f);
                     check(seat.low >= .126f);
                 }

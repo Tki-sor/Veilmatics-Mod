@@ -38,6 +38,9 @@ public final class MachineRoleLabels {
     private static final Component REAGENT = lamp("check_reagent");
 
     static Component status(PortStencil type, int mode, @Nullable Role checked) {
+        if (type == PortStencil.RETORT && mode == ProcessBuffer.NO_STOCK)
+            return Component.translatable(checked == Role.REAGENT
+                    ? "machine_ports.veilmatics.gauge.retort.seed" : "machine_ports.veilmatics.gauge.retort.sand");
         if (type == PortStencil.PUMP) {
             // A disconnected shaft and an unpowered cable can coincide. The
             // pump uses either source. It does not know which one was intended.
@@ -48,7 +51,7 @@ public final class MachineRoleLabels {
         // Neither machine assigns the generic BYPRODUCT role to waste.
         // The shaker can route either metal to its main chute; dies are fixed.
         if (mode == ProcessBuffer.JAMMED && (checked == Role.BYPRODUCT || checked == Role.PRODUCT)) {
-            if (type == PortStencil.RIFFLE) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
+            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
             if (type == PortStencil.SWAGE) return checked == Role.BYPRODUCT ? COPPER_CHUTE : IRON_CHUTE;
         }
         // A main product can have a completely free exit while a residual
@@ -137,6 +140,11 @@ public final class MachineRoleLabels {
     public static Component name(PortStencil machine, Role role) {
         if (machine == PortStencil.TWIN)
             return Component.translatable("machine_ports.veilmatics.role.twin_" + role.name().toLowerCase(Locale.ROOT));
+        if (machine == PortStencil.RETORT) {
+            if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
+            if (role == Role.REAGENT) return Component.translatable("item.minecraft.amethyst_shard");
+            if (role == Role.PRODUCT) return Component.translatable("item.veilmatics.silica_plate");
+        }
         if (machine == PortStencil.JIG && role == Role.FEED)
             return Component.translatable("machine_ports.veilmatics.role.jig_align");
         if (machine == PortStencil.LOCATOR && role != Role.POWER)

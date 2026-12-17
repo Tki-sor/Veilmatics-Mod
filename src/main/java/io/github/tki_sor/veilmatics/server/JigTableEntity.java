@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -122,7 +123,25 @@ public final class JigTableEntity extends AssemblyBed {
         if (blank() || pieces > Byte.MAX_VALUE) return;
         if (receipts == null) receipts = new MachineOutput();
         receipts.observe(server.getGameTime(), Item.getId(product), pieces, true);
-        if (pieces > 0) ModuleChronometer.receipt(server, worldPosition, product, pieces);
+        if (pieces > 0) {
+            ModuleChronometer.receipt(server, worldPosition, product, pieces);
+            if (product == ContentRegistry.BELT_ITEM.get()) PlantMilestone.BELTS.earn(server);
+            else if (product == ContentRegistry.POWER_CABLE_ITEM.get()) PlantMilestone.CABLE.earn(server);
+            else if (product == ContentRegistry.FLUID_PIPE_ITEM.get()) PlantMilestone.PIPE.earn(server);
+            else if (product == ContentRegistry.PRECISION_BEARING.get()) PlantMilestone.BEARING.earn(server);
+            else if (product == ContentRegistry.CONTROL_CIRCUIT.get()) PlantMilestone.CIRCUIT.earn(server);
+            else if (product == ContentRegistry.MACHINE_CASING.get()) PlantMilestone.CASING.earn(server);
+            else if (product == ContentRegistry.MECHANICAL_PRESS_ITEM.get()
+                    || product == ContentRegistry.ELECTRIC_MOTOR_ITEM.get()
+                    || product == ContentRegistry.PICKER_ARM_ITEM.get()
+                    || product == ContentRegistry.LOCATOR_TABLE_ITEM.get()
+                    || product == ContentRegistry.JIG_TABLE_ITEM.get()
+                    || product == ContentRegistry.ROLL_STAND_ITEM.get()
+                    || product == ContentRegistry.ASSEMBLY_GANTRY_ITEM.get()
+                    || product == ContentRegistry.ELECTROLYSIS_CELL_ITEM.get()
+                    || product == ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())
+                PlantMilestone.MACHINERY.earn(server);
+        }
     }
 
     private void continuous() { quota = stocked = shipped = 0; token = 0; }
@@ -221,9 +240,13 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     private Component program(ServerLevel server, Item target, Item @Nullable [] grid) {
+        return program(server, target, grid, this);
+    }
+
+    private Component program(ServerLevel server, Item target, Item @Nullable [] grid, Container candidate) {
         if (busy || !batch.isEmpty()) return read();
         var pattern = target == Items.AIR ? null : JigPattern.find(server, target, grid);
-        if (pattern == null || grid != null && pattern.proof(server, this).isEmpty())
+        if (pattern == null || grid != null && pattern.proof(server, candidate).isEmpty())
             return Component.translatable(KEY + "unsupported");
         continuous();
         resetOutlet();
@@ -326,10 +349,22 @@ public final class JigTableEntity extends AssemblyBed {
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);
     }
 
+    Component industrial(ServerLevel server, ItemStack sample) {
+        if (busy || booked() || !isEmpty() || !batch.isEmpty())
+            return Component.translatable("status.veilmatics.assembly_gantry.clear");
+        if (!sample.isComponentsPatchEmpty()) return Component.translatable(KEY + "unsupported");
+        var grid = JigPattern.industrial(server, sample.getItem());
+        return grid == null ? setSample(server, sample) : capture(server, grid, sample.getItem());
+    }
+
     Component capture(ServerLevel server) {
+        return capture(server, this, JigPattern.survey(server, this));
+    }
+
+    private Component capture(ServerLevel server, Container sample, Item target) {
         Item[] grid = new Item[SLOTS];
-        for (int i = 0; i < SLOTS; i++) grid[i] = getItem(i).isEmpty() ? Items.AIR : getItem(i).getItem();
-        return program(server, JigPattern.survey(server, this), grid);
+        for (int i = 0; i < SLOTS; i++) grid[i] = sample.getItem(i).getItem();
+        return program(server, target, grid, sample);
     }
 
     Component release(ServerLevel server, ServerPlayer player) {

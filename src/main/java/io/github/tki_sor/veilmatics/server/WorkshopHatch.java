@@ -245,9 +245,9 @@ final class WorkshopHatch {
             if (role == null) return Admission.WRONG_RECIPE;
             return ports.side(role) == face ? receive(target, role, 0, stack, commit) : Admission.WRONG_FACE;
         }
-        if (state.getBlock() instanceof RiffleBlock) {
+        if (state.getBlock() instanceof MineralMillBlock mill) {
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
-            return stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER)
+            return mill.accepts(stack.getItem())
                     ? receive(target, FEED, 0, stack, commit) : Admission.WRONG_RECIPE;
         }
         if (state.getBlock() instanceof SteamGeneratorBlock) {
@@ -269,6 +269,11 @@ final class WorkshopHatch {
             }
             return ports.side(COOLING) == face
                     ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
+        }
+        if (state.getBlock() instanceof CrystalRetortBlock) {
+            Role inlet = stack.is(Items.SAND) ? FEED : stack.is(Items.AMETHYST_SHARD) ? REAGENT : null;
+            if (inlet == null) return Admission.WRONG_RECIPE;
+            return ports.side(inlet) == face ? receive(target, inlet, 0, stack, commit) : Admission.WRONG_FACE;
         }
         if (state.getBlock() instanceof MoonInfuserBlock) {
             Role inlet = MoonInfuserBlock.inlet(state, stack);
@@ -306,6 +311,7 @@ final class WorkshopHatch {
         var block = state.getBlock();
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof SwageBlock || block instanceof BlastFoundryBlock
+                || block instanceof CrystalRetortBlock
                 || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
@@ -314,7 +320,7 @@ final class WorkshopHatch {
         boolean justFirebox = false;
         if (block instanceof BlastFoundryBlock) {
             if (ports.side(FEED) != face || ports.side(FUEL) != face) return first;
-        } else if (block instanceof SwageBlock) {
+        } else if (block instanceof SwageBlock || block instanceof CrystalRetortBlock) {
             if (ports.side(FEED) != face || ports.side(REAGENT) != face) return first;
         } else if (block instanceof MoonInfuserBlock) {
             if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
@@ -449,8 +455,9 @@ final class WorkshopHatch {
         if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
-                || tank.getBlockState().getBlock() instanceof RiffleBlock
+                || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
+                || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
         for (Role role : OUTPUTS) {
@@ -523,9 +530,10 @@ final class WorkshopHatch {
         if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
-                && !(owner.getBlockState().getBlock() instanceof RiffleBlock)
+                && !(owner.getBlockState().getBlock() instanceof MineralMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof BlastFoundryBlock)
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
+                && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;

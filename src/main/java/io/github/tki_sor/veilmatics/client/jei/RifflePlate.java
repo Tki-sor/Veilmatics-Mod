@@ -15,7 +15,6 @@ import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock.SortingRoute;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
-import io.github.tki_sor.veilmatics.simulation.MineCycle;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -31,20 +30,23 @@ final class RifflePlate extends ProcessPlate {
     private static final Component[] KNOBS = {text("riffle.default"), text("riffle.iron"), text("riffle.copper")};
     private static final Component PRIMARY = text("riffle.primary"), TAIL = text("riffle.tail");
     private static final int WATER_LOW = 0xff286075, WATER_HIGH = 0xff4ab3c6;
-    private final boolean iron;
+    private final boolean iron, crushed;
     private int lastVolume = -1;
     private Component level = Component.empty();
 
-    static MachineRecipe recipe(boolean iron) {
+    static MachineRecipe recipe(boolean iron, boolean crushed) {
         String metal = iron ? "iron" : "copper";
-        return card(Machine.MINING, "riffle_" + metal, "riffle." + metal + "_ore",
-                List.of(stack(Port.REAR, iron ? Items.RAW_IRON : Items.RAW_COPPER, 1)),
+        var feed = crushed ? (iron ? ContentRegistry.CRUSHED_IRON.get() : ContentRegistry.CRUSHED_COPPER.get())
+                : (iron ? Items.RAW_IRON : Items.RAW_COPPER);
+        String id = (crushed ? "crushed_" : "") + metal;
+        return card(Machine.MINING, "riffle_" + id, "riffle." + (crushed ? id : metal + "_ore"),
+                List.of(stack(Port.REAR, feed, 1)),
                 List.of(stack(Port.BOTTOM, ContentRegistry.RIFFLE_TABLE_ITEM.get(), 1)),
-                List.of(stack(Port.FRONT, iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET, MineCycle.MAIN_NUGGETS),
-                        stack(Port.RIGHT, iron ? Items.COPPER_NUGGET : Items.IRON_NUGGET, MineCycle.SECONDARY_NUGGETS)),
+                List.of(stack(Port.FRONT, iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET, RiffleBlock.yieldOf(true, crushed)),
+                        stack(Port.RIGHT, iron ? Items.COPPER_NUGGET : Items.IRON_NUGGET, RiffleBlock.yieldOf(false, crushed))),
                 new ProcessStats(ProcessStats.Power.GRID_IN, RiffleBlock.WORK_J, RiffleBlock.CYCLE, 0),
                 List.of(MachineRecipes.waterInput(RiffleBlock.WASH_MB)),
-                text("riffle.how"), text("riffle.units"));
+                text(crushed ? "riffle.enriched" : "riffle.how"), text("riffle.units"));
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
@@ -59,6 +61,7 @@ final class RifflePlate extends ProcessPlate {
     RifflePlate(MachineRecipe recipe) {
         super(recipe, null, new Track(125, 113, 73));
         iron = recipe.id().getPath().endsWith("_iron");
+        crushed = recipe.id().getPath().contains("crushed_");
     }
 
     void inspect(int mode, int mb, MachinePorts.Role fault) {
@@ -170,9 +173,9 @@ final class RifflePlate extends ProcessPlate {
 
     private void particles(GuiGraphicsExtractor g, float p, int lane, int y, int exit) {
         boolean heavy = carriesRichCut(lane);
-        int count = heavy ? MineCycle.MAIN_NUGGETS : MineCycle.SECONDARY_NUGGETS;
+        int count = RiffleBlock.yieldOf(heavy, crushed);
         for (int k = 0; k < count; k++) {
-            float shift = Math.clamp((p - .04f * k) * 1.35f, 0, 1);
+            float shift = Math.clamp((p - (count > 6 ? .02f : .04f) * k) * 1.35f, 0, 1);
             if (shift == 0 || p > .98f) continue;
             int x = 60 + Math.round(49 * shift);
             int h = y + ((k % 3) - 1) * 3 + Math.round((exit - y) * shift);

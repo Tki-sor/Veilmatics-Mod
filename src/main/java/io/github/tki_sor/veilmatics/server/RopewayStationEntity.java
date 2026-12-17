@@ -399,6 +399,7 @@ public final class RopewayStationEntity extends BlockEntity {
             basket = ItemStack.EMPTY;
             server.blockEntityChanged(worldPosition);
             receiver.land(server, cargo);
+            PlantMilestone.FREIGHT.earn(server);
             publish(server);
             return true;
         }
@@ -413,6 +414,7 @@ public final class RopewayStationEntity extends BlockEntity {
         publish(server);
         destination.setItem(slot, merged);
         destination.setChanged();
+        PlantMilestone.FREIGHT.earn(server);
         return true;
     }
 

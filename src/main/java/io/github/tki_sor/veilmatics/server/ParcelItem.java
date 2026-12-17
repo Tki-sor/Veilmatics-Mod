@@ -46,8 +46,12 @@ public final class ParcelItem extends Item {
                 || item == Items.RAW_IRON || item == Items.RAW_COPPER || item == Items.RAW_GOLD
                 || item == Items.COAL || item == Items.CHARCOAL || item == Items.REDSTONE
                 || item == Items.QUARTZ || item == Items.AMETHYST_SHARD || item == Items.LAPIS_LAZULI
+                || item == ContentRegistry.SILICA_PLATE.get()
                 || item == Items.COBBLESTONE || item == Items.SAND || item == Items.GRAVEL || item == Items.GLASS
                 || item == ContentRegistry.IRON_PLATE.get() || item == ContentRegistry.STEEL_PLATE.get()
+                || item == ContentRegistry.MACHINE_CASING.get()
+                || item == ContentRegistry.CONTROL_CIRCUIT.get()
+                || item == ContentRegistry.PRECISION_BEARING.get()
                 || item == ContentRegistry.MOON_STEEL.get() || item == ContentRegistry.ARCANE_CHIP.get()
                 || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.RESONANT_FLUX.get()
                 || item == ContentRegistry.MOON_CELL.get() || item == ContentRegistry.CHARGED_MOON_CELL.get();

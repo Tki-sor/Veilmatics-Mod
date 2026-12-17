@@ -16,17 +16,22 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "blast_foundry", "blast_section", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "ore_crusher", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "blast_foundry", "blast_section", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
+          "crystal_retort",
           "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "point_stand", "jig_table", "locator_table", "assembly_gantry", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
-ITEMS = ("iron_plate", "iron_blank", "copper_strip", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
+ITEMS = ("iron_plate", "iron_blank", "copper_strip", "crushed_iron", "crushed_copper", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
+         "machine_casing",
+         "control_circuit",
+         "precision_bearing",
+         "silica_plate",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
@@ -410,6 +415,8 @@ def check_blockstates():
     horizontal("demand_feeder", lambda: ["demand_feeder"])
     horizontal("jig_table", lambda: ["jig_table"])
     horizontal("locator_table", lambda: ["locator_table"])
+    horizontal("ore_crusher", lambda: ["ore_crusher"])
+    horizontal("assembly_gantry", lambda: ["assembly_gantry"])
     horizontal("riffle_table", lambda: ["riffle_table"])
     horizontal("swage_mill", lambda: ["swage_mill"])
     horizontal("picker_arm", lambda: ["picker_arm"])
@@ -418,6 +425,7 @@ def check_blockstates():
     horizontal("twin_outfeed", lambda: ["twin_outfeed"])
     horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
+    horizontal("crystal_retort", lambda: ["crystal_retort"])
     horizontal("sunwell", lambda: ["sunwell"])
     horizontal("dusk_glass", lambda: ["dusk_glass"])
     horizontal("demand_watch", lambda powered: ["demand_watch"], powered=boolean)
@@ -552,6 +560,7 @@ def check_blockstates():
     horizontal("lava_ladle", lambda: ["lava_ladle"])
     horizontal("thermopile", lambda: ["thermopile"])
     horizontal("impulse_turbine", lambda: ["impulse_turbine"])
+    horizontal("exhaust_turbine", lambda: ["exhaust_turbine"])
     horizontal("blast_foundry", lambda ore, gentle: [
         "blast_foundry", *(["blast_mark_iron"] if ore == 1 else ["blast_mark_copper"] if ore == 2 else []),
         *(["blast_bypass"] if gentle else [])
@@ -930,6 +939,13 @@ def check_blockstates():
     compare("roll_stand", lambda facing, finish: [
         rotation("roll_finish" if finish else "roll_stand", y=DIRECTIONS.index(facing) * 90)],
             facing=DIRECTIONS, finish=boolean)
+    def merger(facing, mode):
+        yaw = DIRECTIONS.index(facing) * 90
+        dial = "merge_share" if mode == "fair" else "merge_priority"
+        offset = {"fair": 0, "rear": 0, "left": 90, "right": 270}[mode]
+        return [rotation("merge_body", y=yaw), rotation(dial, y=(yaw + offset) % 360)]
+
+    compare("merge_gate", merger, facing=DIRECTIONS, mode=("fair", "rear", "left", "right"))
     compare("spur_arm", lambda facing, cam: [
         rotation(name, y=DIRECTIONS.index(facing) * 90) for name in ("spur_yoke", f"spur_cam_{cam}")],
             facing=DIRECTIONS, cam=range(5))
@@ -1023,10 +1039,14 @@ def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
         ("veilmatics:iron_plate", {"veilmatics:shaft", "veilmatics:water_wheel", "veilmatics:mechanical_press"}),
+        ("veilmatics:crushed_iron", {"veilmatics:ore_crusher", "minecraft:raw_iron"}),
+        ("veilmatics:crushed_copper", {"veilmatics:ore_crusher", "minecraft:raw_copper"}),
         ("veilmatics:iron_blank", {"veilmatics:roll_stand", "minecraft:iron_ingot"}),
         ("veilmatics:copper_strip", {"veilmatics:roll_stand", "minecraft:copper_ingot"}),
         ("veilmatics:moon_steel", {"veilmatics:moon_infuser", "veilmatics:iron_plate"}),
         ("veilmatics:steel_plate", {"veilmatics:alloy_furnace", "veilmatics:iron_plate"}),
+        ("veilmatics:silica_plate", {"veilmatics:crystal_retort", "veilmatics:power_cable",
+                                   "veilmatics:steam_generator", "minecraft:sand", "minecraft:amethyst_shard"}),
         ("veilmatics:charged_moon_cell", {"veilmatics:moon_infuser", "veilmatics:moon_cell"}),
         ("veilmatics:charged_moon_cell", {"veilmatics:moon_resonator", "veilmatics:moon_cell",
                                          "veilmatics:water_wheel", "veilmatics:shaft"}),
@@ -1041,9 +1061,30 @@ def check_recipes(client_files):
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
     shaped = {*CRAFTED_BLOCKS, "site_case", "rotary_gripper", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
-              "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
+              "jig_from_casing",
+              "locator_from_casing",
+              "picker_from_casing",
+              "motor_from_casing",
+              "press_from_casing",
+              "pipe_from_silica",
+              "belt_from_bearing",
+              "machine_casing",
+              "control_circuit",
+              "precision_bearing",
+              "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
+        "assembly_gantry": ("veilmatics:assembly_gantry", 1),
+        "jig_from_casing": ("veilmatics:jig_table", 1),
+        "locator_from_casing": ("veilmatics:locator_table", 1),
+        "picker_from_casing": ("veilmatics:picker_arm", 1),
+        "motor_from_casing": ("veilmatics:electric_motor", 1),
+        "press_from_casing": ("veilmatics:mechanical_press", 1),
+        "pipe_from_silica": ("veilmatics:fluid_pipe", 16),
+        "belt_from_bearing": ("veilmatics:belt", 16),
+        "machine_casing": ("veilmatics:machine_casing", 2),
+        "control_circuit": ("veilmatics:control_circuit", 2),
+        "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "rain_trough": ("veilmatics:rain_trough", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
@@ -1052,6 +1093,7 @@ def check_recipes(client_files):
         "indicator_rod": ("veilmatics:indicator_rod", 8),
         "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
+        "moon_lens_from_substrates": ("veilmatics:moon_lens", 4),
         "moon_lens": ("veilmatics:moon_lens", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
         "sun_riser": ("veilmatics:sun_riser", 2), "heliostat": ("veilmatics:heliostat", 4),
@@ -1071,6 +1113,7 @@ def check_recipes(client_files):
         "guard_rail": ("veilmatics:guard_rail", 12),
         "work_lamp": ("veilmatics:work_lamp", 4),
         "heron_lamp": ("veilmatics:heron_lamp", 1),
+        "merge_gate": ("veilmatics:merge_gate", 1),
         "spur_arm": ("veilmatics:spur_arm", 1),
         "cable_from_strip": ("veilmatics:power_cable", 8),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
@@ -1087,12 +1130,33 @@ def check_recipes(client_files):
         "scaffolding_from_shafts": ("minecraft:scaffolding", 12),
         "comparator_from_arcane_chip": ("minecraft:comparator", 1),
         "daylight_detector_from_crystals": ("minecraft:daylight_detector", 1),
+        **{f"{metal}_ingot_from_blasting_crushed_{metal}": (f"minecraft:{metal}_ingot", 1)
+           for metal in ("iron", "copper")},
         **{f"{metal}_ingot_from_blasting_raw_{metal}_block": (f"minecraft:{metal}_ingot", 9)
            for metal in ("iron", "copper")},
     }
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "assembly_gantry": Counter({"veilmatics:machine_casing": 1, "veilmatics:precision_bearing": 2,
+                                    "veilmatics:control_circuit": 1, "veilmatics:shaft": 2, "veilmatics:picker_arm": 1}),
+        "jig_from_casing": Counter({"veilmatics:control_circuit": 1, "veilmatics:precision_bearing": 2, "veilmatics:transfer_tray": 1,
+                                   "veilmatics:power_cable": 2, "veilmatics:machine_casing": 1}),
+        "locator_from_casing": Counter({"veilmatics:transfer_tray": 1, "veilmatics:precision_bearing": 2,
+                                       "veilmatics:control_circuit": 1, "veilmatics:machine_casing": 1}),
+        "picker_from_casing": Counter({"veilmatics:shaft": 1, "veilmatics:precision_bearing": 1, "veilmatics:transfer_tray": 1,
+                                      "veilmatics:control_circuit": 1, "veilmatics:machine_casing": 1}),
+        "motor_from_casing": Counter({"veilmatics:control_circuit": 1, "veilmatics:copper_strip": 2, "veilmatics:precision_bearing": 1,
+                                     "veilmatics:power_cable": 1, "veilmatics:machine_casing": 1, "veilmatics:shaft": 1}),
+        "press_from_casing": Counter({"veilmatics:shaft": 1, "veilmatics:iron_plate": 2,
+                                     "veilmatics:precision_bearing": 1, "veilmatics:machine_casing": 1}),
+        "pipe_from_silica": Counter({"veilmatics:copper_strip": 2, "veilmatics:silica_plate": 1}),
+        "belt_from_bearing": Counter({"veilmatics:iron_plate": 3, "veilmatics:shaft": 2,
+                                     "veilmatics:precision_bearing": 1}),
+        "machine_casing": Counter({"veilmatics:iron_plate": 2, "veilmatics:steel_plate": 2, "veilmatics:copper_strip": 1}),
+        "control_circuit": Counter({"veilmatics:etched_crystal": 1, "veilmatics:copper_strip": 2,
+                                   "veilmatics:silica_plate": 1}),
+        "precision_bearing": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 1, "veilmatics:shaft": 1}),
         "blast_foundry": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 1,
                                   "veilmatics:electric_motor": 2, "minecraft:blast_furnace": 1,
                                   "veilmatics:power_cable": 1}),
@@ -1138,6 +1202,11 @@ def check_recipes(client_files):
         "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
         "moon_carousel": Counter({"veilmatics:moon_steel": 1, "minecraft:copper_ingot": 2,
                                   "veilmatics:iron_plate": 2, "veilmatics:shaft": 1, "minecraft:glass": 2}),
+        "moon_lens_from_substrates": Counter({"veilmatics:moon_steel": 1, "veilmatics:copper_strip": 2,
+                                               "veilmatics:silica_plate": 2, "minecraft:amethyst_shard": 1}),
+        "crystal_retort": Counter({"veilmatics:steel_plate": 2, "veilmatics:fluid_pipe": 1,
+                                    "minecraft:glass": 2, "veilmatics:etched_crystal": 1,
+                                    "minecraft:copper_ingot": 2, "veilmatics:power_cable": 1}),
         "moon_lens": Counter({"veilmatics:moon_steel": 1, "minecraft:copper_ingot": 2,
                                 "minecraft:amethyst_shard": 1, "minecraft:glass": 2}),
         "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
@@ -1163,6 +1232,8 @@ def check_recipes(client_files):
         "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
         "twin_outfeed": Counter({"veilmatics:transfer_tray": 2, "veilmatics:shaft": 1,
                                  "minecraft:copper_ingot": 2, "veilmatics:iron_plate": 2}),
+        "merge_gate": Counter({"veilmatics:precision_bearing": 1, "veilmatics:iron_plate": 2,
+                               "veilmatics:copper_strip": 1}),
         "spur_arm": Counter({"veilmatics:transfer_tray": 1, "veilmatics:shaft": 1,
                              "minecraft:copper_ingot": 1, "veilmatics:iron_plate": 2}),
         "heron_lamp": Counter({"veilmatics:work_lamp": 1, "minecraft:comparator": 1, "veilmatics:shaft": 1,
@@ -1182,6 +1253,10 @@ def check_recipes(client_files):
         "resonant_flux": Counter(("veilmatics:arcane_chip", "veilmatics:steel_plate")),
         "pointed_dripstone_from_calcite": Counter(("veilmatics:resonant_flux", "minecraft:calcite", "minecraft:flint")),
         "scaffolding_from_shafts": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
+        "ore_crusher": Counter({"veilmatics:iron_plate": 2, "minecraft:flint": 2, "veilmatics:shaft": 2,
+                                "minecraft:piston": 1, "veilmatics:copper_strip": 2}),
+        **{f"{metal}_ingot_from_blasting_crushed_{metal}": Counter({f"veilmatics:crushed_{metal}": 1})
+           for metal in ("iron", "copper")},
         **{f"{metal}_ingot_from_blasting_raw_{metal}_block": Counter({f"minecraft:raw_{metal}_block": 1})
            for metal in ("iron", "copper")},
     }
@@ -1254,9 +1329,9 @@ def check_recipes(client_files):
         "#minecraft:planks", "#minecraft:wooden_slabs",
         *(f"minecraft:{name}" for name in (
             "iron_ingot", "copper_ingot", "barrel", "amethyst_shard", "cobblestone", "furnace",
-            "crafting_table", "paper",
+            "crafting_table", "paper", "sand",
             "calcite", "cauldron", "flint", "glass", "iron_pickaxe", "lever", "piston", "raw_copper_block",
-            "raw_iron_block", "hopper", "rail", "redstone", "redstone_torch", "shears", "stone",
+            "raw_iron_block", "raw_iron", "raw_copper", "hopper", "rail", "redstone", "redstone_torch", "shears", "stone",
         )),
     }
     while more := {item for item, needs in routes if needs <= available} - available:

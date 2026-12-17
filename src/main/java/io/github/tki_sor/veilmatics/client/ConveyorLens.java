@@ -2,12 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
-import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.ConveyorRoute;
-import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
-import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
-import io.github.tki_sor.veilmatics.server.RollStandBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -41,9 +37,8 @@ public final class ConveyorLens {
     private static final int SHELL = 0xEB211B32;
     private static final int[] delayed = new int[MachinePorts.Role.values().length];
     private static final boolean[] visible = new boolean[ConveyorRoute.LIMIT];
-    private static final boolean[] waiting = new boolean[ConveyorRoute.LIMIT];
+    private static final ConveyorQueue queue = new ConveyorQueue(visible);
     private static long contactTick;
-    private static List<ConveyorRoute.Step> route = List.of();
     private static WeakReference<ClientLevel> owner = new WeakReference<>(null);
     private static @Nullable BlockPos anchor;
     private static @Nullable MachinePorts wiring;
@@ -60,7 +55,7 @@ public final class ConveyorLens {
         owner.clear();
         anchor = null;
         wiring = null;
-        route = List.of();
+        queue.connect(List.of());
         eye = Vec3.ZERO;
     }
 
@@ -93,10 +88,12 @@ public final class ConveyorLens {
             scanned = now;
             anchor = chosen.immutable();
             wiring = ports;
-            route = ConveyorRoute.survey(level, chosen, ports);
+            queue.connect(ConveyorRoute.survey(level, chosen, ports));
         }
+        var route = queue.route();
         if (route.isEmpty()) return;
-        if (refresh || eye.distanceToSqr(view.eye()) > .09 || ceiling != WorkshopCutaway.ceiling()) {
+        boolean resight = refresh || eye.distanceToSqr(view.eye()) > .09 || ceiling != WorkshopCutaway.ceiling();
+        if (resight) {
             eye = view.eye();
             ceiling = WorkshopCutaway.ceiling();
             for (int i = 0; i < route.size(); ++i) {
@@ -104,9 +101,10 @@ public final class ConveyorLens {
                 visible[i] = pos.getY() <= ceiling && PowerLineOverlay.sight(level, eye, pos);
             }
         }
-        boolean sample = refresh || now != contactTick;
-        contactTick = now;
-        if (sample) Arrays.fill(waiting, false);
+        if (resight || now != contactTick) {
+            contactTick = now;
+            queue.reset();
+        }
         int queued = 0, carried = 0, farthest = Integer.MIN_VALUE;
         Arrays.fill(delayed, 0);
         MachinePorts.Role stoppedLane = null;
@@ -132,8 +130,7 @@ public final class ConveyorLens {
             if (loaded && level.getBlockEntity(pos) instanceof TransportBlockEntity node) {
                 entry = node.entrySide();
                 int travel = node.travelTicks();
-                if (sample) waiting[i] = retained(level, step, node, now);
-                wait = waiting[i] && node.waitingForOutput(now);
+                wait = node.waitingForOutput(now) && queue.stopped(level, i, node, now);
                 progress = Math.clamp((now - node.receivedAt() + partial) / travel, 0F, 1F);
             }
             if (step.distance() == 0) {
@@ -210,29 +207,6 @@ public final class ConveyorLens {
 
     private static void expose(PlantProjection view, BlockPos bed) {
         FactoryLabels.expose(view.footprint(bed, bed.getY() < ceiling ? bed.above() : bed));
-    }
-
-    /// A stopped carrier need not be a missed delivery. Let a pickup finish
-    /// its round trip and a billet clear the mill before marking an outlet.
-    static boolean retained(ClientLevel level, ConveyorRoute.Step step, TransportBlockEntity node, long now) {
-        int travel = node.travelTicks();
-        if (!node.waitingForOutput(now - Math.max(TransportBlock.INTERVAL, travel))) return false;
-        var pos = step.pos();
-        var block = node.getBlockState().getBlock();
-        if (block instanceof TransportBlock.Lift) return node.liftBlocked();
-        if (step.head() != null && step.head().getBlock() instanceof RollStandBlock)
-            return level.getBlockEntity(pos.above()) instanceof RollStandBlock.Spindle spindle
-                    && spindle.throat(now) == RollStandBlock.Spindle.Throat.HELD;
-        if (step.splitter()) return ChunkView.loaded(level, pos, 2);
-        var end = ConveyorGeometry.outlet(pos, step.exit(), step.rise());
-        if (!ChunkView.loaded(level, end)) return false;
-        if (block instanceof LotGateBlock) return node.ticket().open();
-        if (block instanceof PairingDrumBlock || step.exit() == Direction.DOWN)
-            return ChunkView.loaded(level, pos, step.exit() == Direction.DOWN ? 2 : 1) && !level.hasNeighborSignal(pos);
-        if (block instanceof TransportBlock.Belt)
-            return BeltContact.mouth(level, end, level.getBlockState(end), node,
-                    now - node.receivedAt() - travel) == RunLight.BLOCKED;
-        return true;
     }
 
     private static void stop(GuiGraphicsExtractor g, PlantProjection.Point p) {

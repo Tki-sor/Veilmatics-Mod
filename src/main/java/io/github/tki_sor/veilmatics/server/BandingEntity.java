@@ -42,6 +42,9 @@ public final class BandingEntity extends BlockEntity {
     private long lastStroke = Long.MIN_VALUE;
     private long handedAt = -1;
     private @Nullable Direction collector;
+    // Four horizontal mouths, one nibble per tick, newest at the low end.
+    private int inlets;
+    private long receivedAt;
 
     /// Public outline of the bed, independent of the actual inventory.
     public record Load(Item pallet, Item material, int quantity) {
@@ -75,6 +78,11 @@ public final class BandingEntity extends BlockEntity {
     public long lastStroke() { return lastStroke; }
     public long handedAt() { return handedAt; }
     public boolean pickedUp(Direction face, long tick) { return collector == face && handedAt == tick; }
+    public int incoming(long tick) {
+        long age = tick - receivedAt;
+        return age >= 0 && age < 4 ? (inlets << (4 * (int) age)) & 0xffff : 0;
+    }
+
     public boolean clamped() { return clamped; }
     public boolean result() { return result; }
     public @Nullable Direction waterSide() { return waterSide; }
@@ -124,10 +132,17 @@ public final class BandingEntity extends BlockEntity {
         return goods.getCount() == 1 && accepts(goods) ? "ready" : "rejected";
     }
 
-    boolean receive(ServerLevel server, ItemStack unit) {
+    boolean receive(ServerLevel server, ItemStack unit, @Nullable Direction belt) {
         if (!inlet(server, unit).equals("ready")) return false;
-        if (bed.isEmpty()) bed = unit.copy();
-        else bed.grow(1);
+        if (bed.isEmpty()) {
+            bed = unit.copy();
+            inlets = 0;
+        } else bed.grow(1);
+        if (belt != null) {
+            long now = server.getGameTime();
+            inlets = incoming(now) | (1 << belt.get2DDataValue());
+            receivedAt = now;
+        }
         publish(server, State.GATHERING, true);
         wake(server, TICKS);
         return true;
@@ -175,6 +190,7 @@ public final class BandingEntity extends BlockEntity {
         var withdrawn = bed;
         bed = ItemStack.EMPTY;
         result = clamped = false;
+        inlets = 0;
         lastStroke = Long.MIN_VALUE;
         player.setItemInHand(InteractionHand.MAIN_HAND, withdrawn);
         publish(server, State.IDLE, true);
@@ -395,6 +411,8 @@ public final class BandingEntity extends BlockEntity {
                 }
             }
             handedAt = sent;
+            inlets = input.getIntOr("inlets", 0);
+            receivedAt = input.getLongOr("received", 0);
             displayed = item == Items.AIR ? Load.EMPTY : new Load(item, readItem(input, "material"),
                     Math.clamp(input.getIntOr("quantity", 0), 0, 64));
             lastStroke = moved;
@@ -423,6 +441,10 @@ public final class BandingEntity extends BlockEntity {
         if (handedAt >= 0 && level != null && level.getGameTime() - handedAt < TICKS) {
             tag.putLong("handoff", handedAt);
             if (collector != null) tag.putByte("collector", (byte) collector.get3DDataValue());
+        }
+        if (!result && !bed.isEmpty() && level != null && incoming(level.getGameTime()) != 0) {
+            tag.putInt("inlets", inlets);
+            tag.putLong("received", receivedAt);
         }
         tag.putInt("phase", signal.ordinal());
         if (sample != Items.AIR) tag.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());

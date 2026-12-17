@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.client.MotorWorks;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,6 +27,9 @@ abstract class PressStrokeMixin {
         if (after.getBlock() instanceof MechanicalPressBlock && before.is(after.getBlock())
                 && !before.getValue(MechanicalPressBlock.PROGRESS).equals(after.getValue(MechanicalPressBlock.PROGRESS))) {
             PressWorks.step((ClientLevel) (Object) this, pos, before, after);
+            MotorWorks.crank((ClientLevel) (Object) this, pos, before, after);
+        } else if (after.getBlock() instanceof MoonResonatorBlock && before.is(after.getBlock()) && before != after) {
+            MotorWorks.crank((ClientLevel) (Object) this, pos, before, after);
         } else if (after.getBlock() instanceof ElectricMotorBlock && before.is(after.getBlock()) && before != after) {
             MotorWorks.step((ClientLevel) (Object) this, pos, before, after);
         } else if (before != after && (before.getBlock() instanceof SteamDuctBlock

@@ -27,21 +27,23 @@ final class FactoryModules implements ModuleRule {
         return b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
+                || b instanceof CrystalRetortBlock
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock
-                || b instanceof AmethystCollectorBlock || b instanceof RiffleBlock
+                || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
-                || b instanceof ImpulseTurbineBlock || b instanceof SteamDrumBlock
+                || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
                 || b instanceof SteamDuctBlock || b instanceof TransportBlock.Belt
                 || b instanceof TransportBlock.Splitter || b instanceof PairingDrumBlock
-                || b instanceof LotGateBlock || b instanceof SpurArmBlock || b instanceof RollStandBlock
+                || b instanceof LotGateBlock || b instanceof MergeGateBlock || b instanceof SpurArmBlock || b instanceof RollStandBlock
                 || live.is(ContentRegistry.CHUTE.get())
                 || live.is(Blocks.BARREL);
     }
 
     @Override public BlockState shell(BlockState live) {
         var b = live.getBlock();
+        if (b instanceof MergeGateBlock) return keep(live, HORIZONTAL_FACING, MergeGateBlock.MODE);
         if (b instanceof SpurArmBlock) return keep(live, HORIZONTAL_FACING, SpurArmBlock.CAM);
         if (b instanceof RollStandBlock) return keep(live, HORIZONTAL_FACING, RollStandBlock.FINISH);
         if (b instanceof TransportBlock)
@@ -145,11 +147,12 @@ final class FactoryModules implements ModuleRule {
                     && spindle.getBlockState() == state && spindle.joules() == 0
                     && TransportBlockEntity.present(source.level(), source.pos().below()) instanceof TransportBlockEntity tray
                     && !tray.loadedTray();
+        if (state.getBlock() instanceof MergeGateBlock) return true;
         if (state.getBlock() instanceof SpurArmBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof SpurArmEntity arm
                     && arm.getBlockState() == state;
         if (state.getBlock() instanceof TransportBlock.Belt && !source.inside(source.pos().above())
-                && BeltCrown.centered(source.level(), source.pos(), state)) return false;
+                && BeltCrown.fits(source.level().getBlockState(source.pos().above()), state)) return false;
         if (state.getBlock() instanceof MechanicalPressBlock)
             return state.getValue(MechanicalPressBlock.PROGRESS) == PressRule.EMPTY;
         if (state.getBlock() instanceof TransportBlock.Belt || state.getBlock() instanceof TransportBlock.Splitter
@@ -210,7 +213,7 @@ final class FactoryModules implements ModuleRule {
     @Override public int sockets(BlockState shell, Note note) {
         var b = shell.getBlock();
         if (b instanceof SteamDuctBlock) return note.number(0);
-        if (b instanceof SpurArmBlock) return bit(Direction.DOWN);
+        if (b instanceof SpurArmBlock || b instanceof MergeGateBlock) return bit(Direction.DOWN);
         if (b instanceof RollStandBlock) {
             var front = shell.getValue(HORIZONTAL_FACING);
             return bit(Direction.UP) | bit(Direction.DOWN) | bit(front.getClockWise()) | bit(front.getCounterClockWise());
@@ -254,7 +257,7 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
-        if (site.state().getBlock() instanceof SpurArmBlock || site.state().getBlock() instanceof RollStandBlock) {
+        if (ConveyorRoute.overhead(site.state())) {
             var bed = site.pos().below();
             var support = site.planned(bed);
             return !BeltLayout.inHoistWay(site.level(), site.pos()) && BeltCrown.fits(site.state(),

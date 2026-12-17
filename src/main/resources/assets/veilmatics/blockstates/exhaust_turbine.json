@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/exhaust_turbine"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/exhaust_turbine",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/exhaust_turbine",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/exhaust_turbine",
+      "y": 270
+    }
+  }
+}

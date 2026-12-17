@@ -78,11 +78,19 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     /// A request sees only unopened, unlocked machine crates and pallet
     /// pockets touching the block. No second layer, remote search or loading.
     Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator) {
+        return read(server, origin, operator, null, null);
+    }
+
+    Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator, @Nullable MachinePorts feeder,
+                @Nullable JigPattern die) {
         Map<Item, Stock> stores = new LinkedHashMap<>();
         for (Direction direction : NEIGHBORS) {
+            if (feeder != null && !LocatorTableEntity.input(feeder, direction)) continue;
             BlockPos pos = origin.relative(direction);
             var bay = FreightBay.find(server, pos);
             if (bay == null || operator != null && !server.mayInteract(operator, pos)) continue;
+            if (feeder != null && !(bay instanceof PalletRackEntity) && !WorksCrateBlock.accepts(server.getBlockState(pos)))
+                continue;
             for (int index = 0; index < bay.getContainerSize(); index++) {
                 ItemStack sample = bay.getItem(index);
                 if (sample.isEmpty() || !sample.getComponentsPatch().isEmpty()
@@ -122,8 +130,11 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         boolean valid = true;
         if (missing == 0) {
             var input = CraftingInput.of(3, 3, stacks);
-            var match = server.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, server).orElse(null);
-            valid = match != null && match.id().identifier().equals(BuiltInRegistries.ITEM.getKey(output));
+            if (die != null) valid = !die.proof(server, input).isEmpty();
+            else {
+                var match = server.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, server).orElse(null);
+                valid = match != null && match.id().identifier().equals(BuiltInRegistries.ITEM.getKey(output));
+            }
         }
         return new Ticket(icons, missing, valid, kinds, stacks);
     }

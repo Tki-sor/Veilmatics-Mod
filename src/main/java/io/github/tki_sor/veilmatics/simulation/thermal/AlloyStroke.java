@@ -19,6 +19,13 @@ public final class AlloyStroke {
         return 13.5F - 11 * phase * (1.5F - .5F * phase);
     }
 
+    /// The receipt starts at the last occupied roller, not at an empty phase zero.
+    public static float delivery(boolean quenched, float stroke) {
+        int steps = quenched ? AlloyFurnaceRule.STEPS / 2 : AlloyFurnaceRule.STEPS;
+        float origin = centre(steps - 1, 1);
+        return origin - (origin + 1.9375f) * Math.clamp(stroke, 0f, 1f);
+    }
+
     public static float die(int step, boolean running, float stroke) {
         if (!running || step != 2 && step != 3) return 0;
         return 4 * stroke * (1 - stroke);

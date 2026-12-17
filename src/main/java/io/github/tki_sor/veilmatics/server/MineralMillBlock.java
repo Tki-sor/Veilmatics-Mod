@@ -1,0 +1,179 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import org.jspecify.annotations.Nullable;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
+
+/// Dry crushing and wet separation share one feeder and two independently routed cuts.
+/// Charge can wait in the drive, but material never leaves until both cuts fit.
+abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
+        permits OreCrusherBlock, RiffleBlock {
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    private final int work, cycle, wash;
+
+    MineralMillBlock(BlockBehaviour.Properties properties, int work, int cycle, int wash) {
+        super(properties);
+        this.work = work;
+        this.cycle = cycle;
+        this.wash = wash;
+    }
+
+    public static final int PAID = 4;
+
+    record Cuts(int program, Item product, int count, @Nullable Item residue, int residueCount) {}
+
+    abstract boolean accepts(Item material);
+    abstract Cuts cuts(BlockState state, Item material);
+    abstract void delivered(ServerLevel level, int program);
+
+    @Override
+    public boolean acceptsPower(BlockState state, Direction face) {
+        return face == Direction.DOWN;
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        var tank = ProcessBuffer.get(level, pos, true);
+        if (tank != null && tank.getBlockState() == state && level.isAreaLoaded(pos, 1)) {
+            var ports = MachinePorts.resolve(level, pos, state);
+            if (tank.hatch != null) tank.hatch.flush(level);
+            if (ports.holds(level, pos, state)) {
+                tank.checkingOutputs = true;
+                tank.refused = null;
+                try {
+                    stroke(level, pos, state, tank, ports);
+                } finally {
+                    tank.checkingOutputs = false;
+                }
+            }
+        }
+        if (PowerCableBlock.loaded(level, pos) != null && level.getBlockState(pos).is(this))
+            level.scheduleTick(pos, this, PowerWindow.TICKS);
+    }
+
+    private void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
+        if (level.hasNeighborSignal(pos)) {
+            report(level, pos, ports, PAUSED, 0, 0, null);
+            return;
+        }
+        var input = pos.relative(ports.side(FEED));
+        var source = WorkshopHatch.input(level, pos, FEED, input);
+        var material = raw(source);
+        if (material == null || source == null) {
+            report(level, pos, ports, NO_STOCK, 0, 0, FEED);
+            return;
+        }
+        var cuts = cuts(state, material);
+        int recipe = cuts.program();
+        if (tank.waterMb() < wash) {
+            report(level, pos, ports, DRY, recipe, progress(tank), WATER);
+            return;
+        }
+        var main = pos.relative(ports.side(PRODUCT));
+        var tail = pos.relative(ports.side(BYPRODUCT));
+        if (!ComparatorOutput.canNotify(level, main) || !ComparatorOutput.canNotify(level, input)
+                || cuts.residue() != null && !ComparatorOutput.canNotify(level, tail)) return;
+        var plan = new Batch(level);
+        if (!plan.reserve(source, material, -1)) return;
+        if (!plan.publish(pos, PRODUCT, main, cuts.product(), cuts.count())) {
+            report(level, pos, ports, JAMMED, recipe, progress(tank), PRODUCT);
+            return;
+        }
+        if (cuts.residue() != null && !plan.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())) {
+            report(level, pos, ports, JAMMED, recipe, progress(tank), BYPRODUCT);
+            return;
+        }
+
+        int before = tank.joules();
+        var stage = GridWork.advance(level, pos, state, work, cycle);
+        if (!ports.holds(level, pos, state) || tank.isRemoved()) return;
+        if (stage != GridWork.READY) {
+            boolean working = tank.joules() > before;
+            if (working) WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), 0, true);
+            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, progress(tank), working ? null : POWER);
+            return;
+        }
+
+        // Power transfer can synchronously change the attached inventories.
+        if (level.hasNeighborSignal(pos)) return;
+        try (var water = wash == 0 ? null : ProcessBuffer.reserveWater(level, pos, wash)) {
+            if (wash != 0 && water == null) return;
+            var current = WorkshopHatch.input(level, pos, FEED, input);
+            var live = new Batch(level);
+            if (current == null || !live.reserve(current, material, -1)
+                    || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
+                    || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
+                    || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < work) return;
+            GridWork.spend(level, pos, state, work);
+            live.release();
+            if (water != null) water.commit();
+        }
+        delivered(level, recipe);
+        if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
+        WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);
+        report(level, pos, ports, RUNNING, recipe | PAID, 100, null);
+    }
+
+    final int progress(ProcessBuffer tank) {
+        return Math.min(work, tank.joules()) * 100 / work;
+    }
+
+    private @Nullable Item raw(@Nullable Container source) {
+        if (source != null) for (int slot = 0; slot < source.getContainerSize(); ++slot) {
+            var stack = source.getItem(slot);
+            if (accepts(stack.getItem()) && ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance()))
+                return stack.getItem();
+        }
+        return null;
+    }
+
+    private static void report(ServerLevel level, BlockPos pos, MachinePorts ports, int mode,
+                               int recipe, int progress, @Nullable Role fault) {
+        ProcessBuffer.signal(level, pos, mode, recipe, false, CellEnvelope.outlets(ports, fault == BYPRODUCT), progress, fault);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
+    }
+}

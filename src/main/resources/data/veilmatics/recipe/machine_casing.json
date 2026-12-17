@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCS",
+    "I I"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:machine_casing",
+    "count": 2
+  }
+}

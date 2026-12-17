@@ -33,6 +33,17 @@ final class ForgingBench {
             if (x < 35) return Role.WATER;
             if (x < 73) return y < 57 ? Role.FEED : Role.FUEL;
             if (x >= 133) return Role.PRODUCT;
+        } else if (type == PortStencil.CRUSHER) {
+            if (y >= 98) return Role.POWER;
+            if (y < 20) return null;
+            if (x < 56) return Role.FEED;
+            if (x >= 135) return y < 58 ? Role.PRODUCT : Role.BYPRODUCT;
+        } else if (type == PortStencil.RETORT) {
+            if (y >= 98) return Role.POWER;
+            if (y < 20) return null;
+            if (x < 35) return Role.WATER;
+            if (x < 74) return y < 61 ? Role.FEED : Role.REAGENT;
+            if (x >= 140) return y < 58 ? Role.COOLING : Role.PRODUCT;
         } else if (type == PortStencil.RIFFLE) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
@@ -56,6 +67,10 @@ final class ForgingBench {
 
     static void header(GuiGraphicsExtractor g, Identifier sheet, MachinePortsMenu menu, Component mode) {
         background(g, sheet);
+        header(g, menu, mode);
+    }
+
+    static void header(GuiGraphicsExtractor g, MachinePortsMenu menu, Component mode) {
         var status = MachineRoleLabels.status(menu.machine(), menu.mode(), menu.faultPort());
         int ink = switch (menu.mode()) {
             case ProcessBuffer.RUNNING -> MINT;

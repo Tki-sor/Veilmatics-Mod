@@ -91,7 +91,8 @@ public final class WorkshopMeter {
             return reading(iron, -1, now, history, empty);
         }
         boolean furnace = block instanceof AlloyFurnaceBlock;
-        boolean table = block instanceof BlastFoundryBlock || block instanceof RiffleBlock || block instanceof SwageBlock || block instanceof RollStandBlock;
+        boolean table = block instanceof CrystalRetortBlock
+                || block instanceof BlastFoundryBlock || block instanceof MineralMillBlock || block instanceof SwageBlock || block instanceof RollStandBlock;
         if (!furnace && !table && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
         int selected = table ? 0 : furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())
                 : ((ElectricWorkshopBlock) block).lockedProductId(state);

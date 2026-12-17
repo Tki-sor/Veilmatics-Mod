@@ -1,0 +1,24 @@
+{
+  "multipart": [
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/merge_body"}},
+    {"when":{"facing":"north","mode":"fair"},"apply":{"model":"veilmatics:block/merge_share"}},
+    {"when":{"facing":"north","mode":"rear"},"apply":{"model":"veilmatics:block/merge_priority"}},
+    {"when":{"facing":"north","mode":"left"},"apply":{"model":"veilmatics:block/merge_priority","y":90}},
+    {"when":{"facing":"north","mode":"right"},"apply":{"model":"veilmatics:block/merge_priority","y":270}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/merge_body","y":90}},
+    {"when":{"facing":"east","mode":"fair"},"apply":{"model":"veilmatics:block/merge_share","y":90}},
+    {"when":{"facing":"east","mode":"rear"},"apply":{"model":"veilmatics:block/merge_priority","y":90}},
+    {"when":{"facing":"east","mode":"left"},"apply":{"model":"veilmatics:block/merge_priority","y":180}},
+    {"when":{"facing":"east","mode":"right"},"apply":{"model":"veilmatics:block/merge_priority"}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/merge_body","y":180}},
+    {"when":{"facing":"south","mode":"fair"},"apply":{"model":"veilmatics:block/merge_share","y":180}},
+    {"when":{"facing":"south","mode":"rear"},"apply":{"model":"veilmatics:block/merge_priority","y":180}},
+    {"when":{"facing":"south","mode":"left"},"apply":{"model":"veilmatics:block/merge_priority","y":270}},
+    {"when":{"facing":"south","mode":"right"},"apply":{"model":"veilmatics:block/merge_priority","y":90}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/merge_body","y":270}},
+    {"when":{"facing":"west","mode":"fair"},"apply":{"model":"veilmatics:block/merge_share","y":270}},
+    {"when":{"facing":"west","mode":"rear"},"apply":{"model":"veilmatics:block/merge_priority","y":270}},
+    {"when":{"facing":"west","mode":"left"},"apply":{"model":"veilmatics:block/merge_priority"}},
+    {"when":{"facing":"west","mode":"right"},"apply":{"model":"veilmatics:block/merge_priority","y":180}}
+  ]
+}

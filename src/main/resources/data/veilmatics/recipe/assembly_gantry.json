@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing",
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:shaft",
+    "A": "veilmatics:picker_arm"
+  },
+  "pattern": [
+    "BMB",
+    "SCS",
+    " A "
+  ],
+  "result": {
+    "id": "veilmatics:assembly_gantry",
+    "count": 1
+  }
+}

@@ -339,8 +339,7 @@ public final class SightGlass {
             int ports = flags & 63;
             int axis = GlassBore.straightAxis(ports);
             if (axis < 0 || (flags & SaddleGlass.ARCH) != 0 || (flags >>> 19 & 63) != ports) return start;
-            // A single free surface can run through level sleeves, never through two half-full risers.
-            if (widths == 0 && axis == 1 && !WaterInk.full(ports, data[start + 4])) return start;
+            boolean riser = widths == 0 && axis == 1;
             int pair = widths >>> (5 * Integer.numberOfTrailingZeros(ports));
             if ((pair & 31) != (pair >>> 5 & 31)) return start;
 
@@ -349,10 +348,16 @@ public final class SightGlass {
             for (int j = start + WIDTH; j < count; j += WIDTH) {
                 if (data[j + a] != data[start + a] || data[j + b] != data[start + b]
                         || ((Float.floatToRawIntBits(data[j + 3]) ^ flags) & BODY) != 0
-                        || data[j + 4] != data[start + 4] || data[j + 5] != data[start + 5]
+                        || data[j + 5] != data[start + 5]
                         || data[j + 6] != data[start + 6]) break;
                 int step = Math.round(data[j + axis] - data[last + axis]);
                 if (Math.abs(step) != 1 || (direction != 0 && step != direction)) break;
+                // An upper meniscus can share its wall with a full sleeve
+                // below it; never carry water across a dry gap.
+                if (riser) {
+                    int lower = step > 0 ? last : j;
+                    if (data[lower + 4] < .5f) break;
+                } else if (data[j + 4] != data[start + 4]) break;
                 direction = step;
                 last = j;
             }
@@ -395,6 +400,7 @@ public final class SightGlass {
                 int end = bend == null ? runEnd(i, flags, widths) : i;
                 int rim = 0;
                 if (end != i) {
+                    if (still && data[end+1] > y) surface = data[end+4];
                     GlassBore.span(pose,output,light,r,surface,ink,x,y,z,data[end],data[end+1],data[end+2]);
                     int side = Integer.numberOfTrailingZeros(ports);
                     if (peak >= 8 && continuousRim(i,end,side)) {

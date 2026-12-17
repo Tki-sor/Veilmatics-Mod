@@ -17,7 +17,7 @@ final class ReserveWindow {
             LiquidMesh.solid(eye,pose,out,light,.134f,.127f,.134f,.866f,top,.866f,
                     0xFF4AA4BB,0xFF246E98,0xFF1B4768);
             if (joined) TowerWindow.throat(eye,pose,out,light,top);
-            else LiquidMesh.solid(eye,pose,out,light,.131f,Math.max(.127f,top-.021f),.131f,.869f,top+.001f,.869f,
+            else if (detailed) LiquidMesh.solid(eye,pose,out,light,.131f,Math.max(.127f,top-.021f),.131f,.869f,top+.001f,.869f,
                     0xFF79C2CE,0xFF54ABBD,0xFF247AA4);
             if (!joined && detailed && eye.y()>top) {
                 // A still surface has a brighter wet edge, not an idle flow animation.

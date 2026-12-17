@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "PBP",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:merge_gate",
+    "count": 1
+  }
+}

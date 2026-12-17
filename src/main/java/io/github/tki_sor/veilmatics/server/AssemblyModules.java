@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 final class AssemblyModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         return switch (live.getBlock()) {
+            case AssemblyGantryBlock head -> true;
             case TransferTrayBlock t -> true;
             case PickerArmBlock a -> true;
             case DemandFeederBlock f -> true;
@@ -173,6 +174,7 @@ final class AssemblyModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source s) {
+        if (s.live().getBlock() instanceof AssemblyGantryBlock) return s.inside(s.pos().below());
         // Never infer or accidentally reset another player's concealed controls.
         return switch (s.level().getBlockEntity(s.pos())) {
             case TransferTrayEntity tray -> !tray.isLocked();
@@ -187,6 +189,8 @@ final class AssemblyModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site s) {
+        if (s.state().getBlock() instanceof AssemblyGantryBlock)
+            return s.note().equals(Note.EMPTY) && AssemblyGantryBlock.fits(s.state(), s.planned(s.pos().below()));
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
         if (s.state().getBlock() instanceof TwinOutfeedBlock)
             return s.note().ids().isEmpty() && s.note().numbers().size() == 1

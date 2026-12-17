@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock.Phase;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -15,6 +16,34 @@ final class ImpulseGauge {
     private static final int DARK = 0xff0c161b, COOL = 0xff78deb8, COPPER=0xffebb86d, PAPER=0xffeee2bc;
     private static final String STATUS = "status.veilmatics.impulse_turbine.";
     private ImpulseGauge() {}
+
+    static void bank(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu, int x, int y) {
+        var stage = ExhaustTurbineBlock.Stage.read(menu.programCode());
+        int watts=menu.watts(), left=menu.storedJ(), capacity=ExhaustTurbineBlock.CAPACITY_J;
+        String key = "status.veilmatics.exhaust_turbine.";
+        int ink = stage.vents() == 2 ? COOL : COPPER;
+        var message = stage == ExhaustTurbineBlock.Stage.READY
+                ? Component.translatable(key + (watts > 0 ? "flow" : left == capacity ? "full" : "idle"))
+                : stage.label();
+        g.fill(x, y, x + 109, y + 59, DARK);
+        WorkshopHud.text(g, message, x+5, y+4, 99, ink);
+        for (int i=0; i<2; i++) {
+            int start = x+5+51*i;
+            g.fill(start, y+16, start+48, y+19, i < stage.vents() ? ink : 0xff3f3730);
+        }
+        WorkshopHud.text(g, Component.literal(EngineeringUnits.power(watts)), x+5, y+23, 44, PAPER);
+        WorkshopHud.text(g, Component.literal(EngineeringUnits.energy(left)), x+54, y+23, 50, PAPER);
+        g.fill(x+5,y+38,x+103,y+46,0xff2a4651);
+        int stock = Math.clamp(Math.ceilDiv(left*98,capacity),0,98);
+        if (stock>0) g.fill(x+5,y+38,x+5+stock,y+46,COOL);
+        g.fill(x+5,y+50,x+103,y+53,0xff4f382e);
+        int width = Math.clamp(Math.ceilDiv(watts*98,ExhaustTurbineBlock.RATED_W),0,98);
+        if (width>0) g.fill(x+5,y+50,x+5+width,y+53,COPPER);
+        if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)
+            g.setComponentTooltipForNextFrame(font, List.of(stage.label(),
+                    Component.translatable(key+"buffer",EngineeringUnits.energy(left),EngineeringUnits.energy(capacity)),
+                    Component.translatable(key+"load")), g.mouseX(),g.mouseY());
+    }
 
     static void draw(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu,int x,int y) {
         var station=Phase.read(menu.programCode());

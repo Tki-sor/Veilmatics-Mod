@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:control_circuit",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    " T ",
+    "BCB",
+    " M "
+  ],
+  "result": {
+    "id": "veilmatics:locator_table",
+    "count": 1
+  }
+}

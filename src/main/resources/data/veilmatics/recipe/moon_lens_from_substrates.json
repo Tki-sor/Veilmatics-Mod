@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "B": "veilmatics:silica_plate",
+    "S": "veilmatics:moon_steel",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    " A ",
+    "BSB",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:moon_lens",
+    "count": 4
+  }
+}

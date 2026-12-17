@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    " S ",
+    "IBI",
+    " M "
+  ],
+  "result": {
+    "id": "veilmatics:mechanical_press",
+    "count": 1
+  }
+}

@@ -16,6 +16,32 @@ final class ImpulseWorks {
 
     private ImpulseWorks() {}
 
+    /// The two copper drums share a transverse shaft. Only the raised
+    /// vanes move; the barrels and their brass bearings are baked.
+    private static void exhaust(VesselRenderer.State s, SolidView eye, PoseStack.Pose pose,
+                                com.mojang.blaze3d.vertex.VertexConsumer sink, double d2) {
+        if (eye.y() > 11) {
+            LiquidMesh.cap(pose, sink, s.pilot.light(s.lightCoords), 6.04f, 11.04f, 1.06f, 9.96f, 3.05f, s.pilot.top());
+            if (s.level > 0 && d2 < 32*32)
+                LiquidMesh.cap(pose, sink, s.lightCoords, 5.81f, 10.35f, 12.69f, 5.81f + 4.38f*s.level, 14.61f,
+                        s.level >= 1 ? LIGHT : INLAY);
+        }
+        if (d2 > 32*32) return;
+        var local = eye.relativeTo(0, 7.06, 2.45).pitched(Math.toDegrees(s.shaftAngle));
+        var rotor = pose.copy();
+        rotor.translate(0, 7.06f, 2.45f);
+        rotor.rotate(Axis.XP, s.shaftAngle);
+        for (float x : BARRELS) {
+            LiquidMesh.solid(local, rotor, sink, s.lightCoords, x, 1, -.43f, x+2.66f, 1.53f, .43f, RIM, STEEL, DARK);
+            LiquidMesh.solid(local, rotor, sink, s.lightCoords, x, -1.53f, -.43f, x+2.66f, -1, .43f, LIGHT, COPPER, OXIDE);
+            if (d2 > 21*21) continue;
+            LiquidMesh.solid(local, rotor, sink, s.lightCoords, x, -.43f, 1, x+2.66f, .43f, 1.53f, STEEL, DARK, OXIDE);
+            LiquidMesh.solid(local, rotor, sink, s.lightCoords, x, -.43f, -1.53f, x+2.66f, .43f, -1, LIGHT, OXIDE, COPPER);
+        }
+    }
+
+    private static final float[] BARRELS = {2.63f, 10.71f};
+
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         double d2 = s.blockPos.distToCenterSqr(camera.pos);
         if (d2 > 56*56) return;
@@ -32,6 +58,10 @@ final class ImpulseWorks {
         poses.scale(.0625f,.0625f,.0625f);
         poses.translate(-8,0,-8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose,sink) -> {
+            if (s.kind == VesselRenderer.State.EXHAUST) {
+                exhaust(s, eye, pose, sink, d2);
+                return;
+            }
             for (int i=0;i<3;i++) {
                 float z=5.73f+2.33f*i;
                 float r=4.63f-.69f*i;

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/ore_crusher"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/ore_crusher",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/ore_crusher",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/ore_crusher",
+      "y": 270
+    }
+  }
+}

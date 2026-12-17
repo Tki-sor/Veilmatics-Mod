@@ -6,6 +6,8 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
 import io.github.tki_sor.veilmatics.server.BandingEntity;
+import io.github.tki_sor.veilmatics.simulation.BandingCycle;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -17,8 +19,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
-import io.github.tki_sor.veilmatics.simulation.BandingCycle;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -43,7 +45,11 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
     private BandingRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        @Nullable ItemStackRenderState pile, label;
+        @Nullable ItemStackRenderState pile, departing, label;
+        int incoming;
+        boolean seated;
+        float partial, discharge;
+        boolean exitingSealed, exitingUpright;
         Direction facing;
         RunLight.Lens motor, outlet;
         SolidView eye = SolidView.RELATIVE;
@@ -89,14 +95,21 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         state.close = machine.clamped() ? ease((age - .12F) / (CONTACT - .12F)) : 1 - ease(age / .74F);
         state.squeeze = machine.clamped() ? state.close * (1 - ease((age - .74F) / .26F)) : 0;
         float outgoing = (now - machine.handedAt() + partial) / BandingCycle.TICKS;
-        boolean departing = outgoing >= 0 && outgoing < 1 && machine.departure().pallet() != Items.AIR;
-        var bed = departing ? machine.departure() : machine.displayed();
-        state.wrapped = bed.wrapped();
-        if (departing) {
+        var previous = machine.departure();
+        state.departing = outgoing >= 0 && outgoing < 1 && previous.pallet() != Items.AIR ? icons.bed(previous, level) : null;
+        if (state.departing != null) {
             float origin = seat(machine);
-            state.position = origin - (origin + 2.9F) * ease((outgoing - .10F) / .90F);
-        } else state.position = machine.result() ? stop(age) : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
-        state.fill = departing ? 0 : state.wrapped || machine.result() ? 1
+            state.discharge = origin - (origin + 2.9F) * ease((outgoing - .10F) / .90F);
+            state.exitingSealed = previous.wrapped();
+            state.exitingUpright = CarriedPart.upright(previous.pallet(), state.departing.getModelBoundingBox());
+        }
+        var bed = machine.displayed();
+        state.wrapped = bed.wrapped();
+        state.position = machine.result() ? stop(age) : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
+        state.incoming = state.detail && !WorkshopMotion.reduced() ? machine.incoming(now) : 0;
+        state.partial = partial;
+        state.seated = state.incoming == 0 || !state.wrapped && bed.quantity() > Integer.bitCount(state.incoming);
+        state.fill = state.wrapped || machine.result() ? 1
                 : Math.min(1, (float) machine.quantity() / machine.lot());
         float crimp = ticks - CONTACT * BandingCycle.TICKS;
         state.crimp = machine.clamped() && distance < 13 * 13 && crimp >= 0
@@ -112,11 +125,65 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
             case READY -> RunLight.FULL.still();
             default -> state.motor;
         };
-        Item material = bed.material();
+        Item material = state.departing != null && bed.pallet() == Items.AIR ? previous.material() : bed.material();
         state.pile = bed.pallet() == Items.AIR ? null : icons.bed(bed, level);
         state.upright = state.pile != null && CarriedPart.upright(bed.pallet(), state.pile.getModelBoundingBox());
         Item sample = material == Items.AIR ? machine.sample() : material;
         state.label = sample != Items.AIR && state.detail ? icons.icon(sample, level) : null;
+    }
+
+    private static float onRollers(PoseStack poses, SubmitNodeCollector out, int light,
+                                   ItemStackRenderState item, float z, boolean parcel, boolean upright) {
+        poses.pushPose();
+        poses.translate(8, DECK, z);
+        poses.rotateDegrees(Axis.YP, 180);
+        float rise = CarriedPart.bed(item, poses, out, light, span(parcel), height(parcel), upright);
+        poses.popPose();
+        return rise;
+    }
+
+    /// Leave the belt shoe at its actual stop. Side-fed pieces travel
+    /// around the rear of the two uprights, away from the discharge rail.
+    record Infeed(float x, float y, float z, float yaw, float width, float rise) {
+        static Infeed at(Direction front, Direction source, float t, float target, float length,
+                         float span, float height, boolean sealed, boolean stack) {
+            int side = source == front.getClockWise() ? 1 : source == front.getCounterClockWise() ? -1 : 0;
+            float edge = 8 + 16 * (1 - ConveyorMotion.terminal(length / 32));
+            float travel = ease(t);
+            float enter = ease(t / .28F);
+            float seat = side == 0 ? travel : ease((t - .64F) / .36F);
+            float x = 8 + side * edge * (1 - ease((t - .17F) / .65F));
+            float z = side != 0 ? Mth.lerp(seat, 8 + 6.1F * enter, target)
+                    : Mth.lerp(travel, source == front ? 8 - edge : 8 + edge, target);
+            float turn = side == 0 ? travel : ease((t - .3F) / .29F);
+            float yaw = 180 + (source == front ? -180 : side * 90) * (1 - turn);
+            float drop = side != 0 ? seat : ease((source == front ? z - 3.9F : 13.25F - z) / 1.95F);
+            float width = Mth.lerp(drop, Mth.lerp(enter, span, side != 0 ? 2.6F : 5.4F), span(sealed));
+            float y = Mth.lerp(drop, 16 * (ConveyorMotion.DECK + .008F), DECK + (stack ? 1.12F * (1 - seat) : 0));
+            float rise = Mth.lerp(enter, height, Math.min(height(sealed), DECK + height(true) - y));
+            return new Infeed(x, y, z, yaw, width, rise);
+        }
+    }
+
+    private static void feed(State state, ItemStackRenderState item, PoseStack poses, SubmitNodeCollector collector,
+                             int light) {
+        var box = item.getModelBoundingBox();
+        float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
+        boolean flat = state.upright || ConveyorMotion.laidFlat(w, h, d);
+        float length = flat ? d : h, span = Math.max(w, length);
+        float scale = 16 * TransportRenderer.cargoScale(span);
+        for (int mask = state.incoming; mask != 0; mask &= mask - 1) {
+            int bit = Integer.numberOfTrailingZeros(mask);
+            var side = Direction.from2DDataValue(bit & 3);
+            float t = ((bit >> 2) + state.partial) / 4;
+            var load = Infeed.at(state.facing, side, t, state.position, length * scale, span * scale,
+                    (flat ? h : d) * scale, state.wrapped, state.seated);
+            poses.pushPose();
+            poses.translate(load.x, load.y, load.z);
+            poses.rotateDegrees(Axis.YP, load.yaw);
+            CarriedPart.bed(item, poses, collector, light, load.width, load.rise, state.upright);
+            poses.popPose();
+        }
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -129,13 +196,12 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         poses.translate(-8, 0, -8);
         int light = state.lightCoords;
         float surface = SAFE - .43F;
+        if (state.departing != null)
+            onRollers(poses, collector, light, state.departing, state.discharge, state.exitingSealed, state.exitingUpright);
         if (state.pile != null) {
-            poses.pushPose();
-            poses.translate(8, DECK, state.position);
-            poses.rotateDegrees(Axis.YP, 180);
-            surface = DECK + CarriedPart.bed(state.pile, poses, collector, light, span(state.wrapped),
-                    height(state.wrapped), state.upright);
-            poses.popPose();
+            if (state.seated) surface = DECK + onRollers(poses, collector, light, state.pile, state.position, state.wrapped, state.upright);
+            else surface = DECK + height(state.wrapped);
+            if (state.incoming != 0) feed(state, state.pile, poses, collector, light);
         }
         float y = 11.6F - state.close * (11.6F - SAFE) - state.squeeze * (SAFE - .43F - surface);
         float contact = surface + .09F;

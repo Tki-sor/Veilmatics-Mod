@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing",
+    "W": "veilmatics:power_cable",
+    "T": "veilmatics:shaft"
+  },
+  "pattern": [
+    " C ",
+    "SBS",
+    "TMW"
+  ],
+  "result": {
+    "id": "veilmatics:electric_motor",
+    "count": 1
+  }
+}

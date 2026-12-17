@@ -66,11 +66,11 @@ public final class Fieldbook {
     private static final int LOWER_PLAN=LINE_KIT+1;
     private record Reading(Progress orders,FrontierOrders.FieldProjects projects) {
         int completed() {
-            return (projects.mineDelivered() ? 1 : 0)+(projects.chipDelivered() ? 1 : 0)+(projects.sensorUpgraded() ? 1 : 0);
+            return ((projects.mineDelivered() || projects.sortedDelivered()) ? 1 : 0)+(projects.chipDelivered() ? 1 : 0)+(projects.sensorUpgraded() ? 1 : 0);
         }
 
         FieldbookKit nextKit() {
-            if (!projects.mineDelivered()) return FieldbookKit.MINE;
+            if (!(projects.mineDelivered() || projects.sortedDelivered())) return FieldbookKit.MINE;
             if (!projects.chipDelivered()) return FieldbookKit.CHIP;
             if (!projects.sensorUpgraded()) return FieldbookKit.SENSOR;
             return null;
@@ -215,8 +215,13 @@ public final class Fieldbook {
             var p=snapshot;
             if (p!=null && active(mc) && mc.gui.screen()==null) {
                 WorkshopMode.interrupt(mc);
-                mc.gui.setScreen(new Journal(p,recentProbe));
+                var book=new Journal(p,recentProbe);
+                mc.gui.setScreen(book.guide==0 && book.page==COMPLETE && current(p.orders())==COMPLETE
+                        ? new PlantRoute(KEY,book,false) : book);
                 recentProbe=null;
+            } else if (mc.level!=null && mc.player!=null && mc.gui.screen()==null) {
+                WorkshopMode.interrupt(mc);
+                mc.gui.setScreen(new PlantRoute(KEY,null,false));
             }
         }
     }
@@ -370,10 +375,14 @@ public final class Fieldbook {
     }
 
     public static Symbol symbol() {
-        return Minecraft.getInstance().gui.screen() instanceof Journal book ? book.symbol : null;
+        var screen=Minecraft.getInstance().gui.screen();
+        if (screen instanceof PlantRoute board) return board.symbol();
+        return screen instanceof Journal book ? book.symbol : null;
     }
 
     private static Supplier<Component> keys;
+
+    static Component ingredientHint() { return keys==null ? null : keys.get(); }
 
     public static void ingredientKeys(Supplier<Component> hint) {
         keys=hint;
@@ -431,7 +440,7 @@ public final class Fieldbook {
         }
         private final ArrayDeque<Visit> trail=new ArrayDeque<>();
         private Visit inlineRecipe;
-        private Button entry, chapter, factoryButton;
+        private Button entry, chapter, factoryButton, plant;
         private final List<Button> cards=new ArrayList<>();
         private final Map<Integer,Button> routes=new HashMap<>();
         private final Map<Item,GuideButton> sources=new HashMap<>();
@@ -466,7 +475,7 @@ public final class Fieldbook {
             history=reading.projects();
             chip=new Project("advance.chip","advance.chip",FieldbookKit.CHIP,history.chipDelivered(),LOCK);
             projects=List.of(
-                    new Project("survey","advance.mine",FieldbookKit.MINE,history.mineDelivered(),MINE),
+                    new Project("survey","advance.mine",FieldbookKit.MINE,(history.mineDelivered() || history.sortedDelivered()),MINE),
                     chip,
                     new Project("advance.sensor","advance.sensor",FieldbookKit.SENSOR,history.sensorUpgraded(),STOCK));
             completed=reading.completed();
@@ -662,12 +671,13 @@ public final class Fieldbook {
             firstLeaf.reset();
             lastLeaf.reset();
             entry.setMessage(entryLabel());
+            plant.setVisible(guide==0);
             loopButton.setVisible(guide==0 && page==LIFT);
             loopButton.setMessage(msg(sharedLoop ? "lift.back" : "lift.loop"));
             liftButton.setVisible(loopButton.isVisible() && !sharedLoop);
             liftButton.setMessage(msg(motorLift ? "lift.water" : "lift.motor"));
             /// 不抢装匣所需的前两片；手册入口与直接查看取样器仍可提前走。
-            boolean early=page>=ETCHING && page<COMPLETE && done(p,ETCHING+1) && !history.mineDelivered();
+            boolean early=page>=ETCHING && page<COMPLETE && done(p,ETCHING+1) && !(history.mineDelivered() || history.sortedDelivered());
             surveyButton.setVisible(guide==0 && (early || page==COMPLETE && current(p)==COMPLETE));
             surveyButton.setMessage(msg(page==COMPLETE ? suggestion : "survey.early"));
             supplyButton.setVisible(guide==0 && (page==SMELT || page==END || page==STEAM || page==LINE_KIT));
@@ -1004,6 +1014,8 @@ public final class Fieldbook {
             // Reserve enough space for the full chapter labels at 320×240.
             int closeWidth=Math.clamp(w-257,51,72);
             int entryWidth=Math.min(92,w-225);
+            plant=addRenderableWidget(new GuideButton(x+6,y+4,97,17,Component.translatable("plant.veilmatics.title"),
+                    ()->minecraft.gui.setScreen(new PlantRoute(KEY,this,true))));
             entry=addRenderableWidget(Button.builder(entryLabel(),b->back()).bounds(x+108,y+4,entryWidth,17).build());
             addRenderableWidget(Button.builder(Component.literal("<"),b->turn(-1)).bounds(x+8,bottom,24,19).build());
             addRenderableWidget(Button.builder(Component.literal(">"),b->turn(1)).bounds(x+36,bottom,24,19).build());
@@ -1225,7 +1237,9 @@ public final class Fieldbook {
             var section=guide!=0 ? msg("survey.guide") : page>=INDUSTRY ? msg("industry") : title;
             var hint=keys!=null && symbol!=null && symbol.contains(g.mouseX(),g.mouseY()) ? keys.get() : null;
             symbol=null;
-            if (hint!=null && font.width(hint)<=95) g.text(font,hint,x+11,y+10,MINT,false);
+            if (plant.isVisible()) {
+                plant.setMessage(hint!=null && font.width(hint)<=89 ? hint : Component.translatable("plant.veilmatics.title"));
+            } else if (hint!=null && font.width(hint)<=95) g.text(font,hint,x+11,y+10,MINT,false);
             else g.text(font,font.plainSubstrByWidth(section.getString(),95),x+11,y+10,GOLD,false);
             if (!factoryButton.isVisible()) {
                 String progress=font.plainSubstrByWidth(pageLabel(),x+w-entry.getRight()-16);

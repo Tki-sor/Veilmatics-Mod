@@ -23,6 +23,9 @@ final class AssemblyRecovery {
         var pos = source.pos();
         var state = source.live();
         if (!level.hasChunkAt(pos) || level.getBlockState(pos) != state) return false;
+        if (state.getBlock() instanceof AssemblyGantryBlock) return source.inside(pos.below());
+        if (state.getBlock() instanceof LocatorTableBlock && !source.inside(pos.above())
+                && level.getBlockState(pos.above()).getBlock() instanceof AssemblyGantryBlock) return false;
         if (state.getBlock() instanceof StockSensorBlock)
             return !state.getValue(StockSensorBlock.SMART) && !state.getValue(StockSensorBlock.POWERED);
         if (state.getBlock() instanceof WorksCrateBlock) return FactoryModules.plainBarrel(source);

@@ -154,16 +154,37 @@ public final class FrontierOrders {
         if (state.is(Blocks.AMETHYST_CLUSTER)) recordHarvest(player,"harvest");
     }
 
+    static long plantHistory(ServerPlayer player) {
+        if (campaignOwner(player.level().getServer().overworld()) != player) return 0;
+        var data = ledger(player);
+        long past = 0;
+        if (data.getIntOr("plates", 0) > 0) past = PlantMilestone.PRESSED.include(past);
+        if (data.getIntOr("alloyPlates", 0) > 0) past = PlantMilestone.STEEL.include(past);
+        if (data.getIntOr("etchedCrystals", 0) > 0) past = PlantMilestone.ETCHED.include(past);
+        if (data.getBooleanOr(WATER_DELIVERY, false)) past = PlantMilestone.WATER.include(past);
+        if (data.getBooleanOr(INGOT_RECOVERED, false)) past = PlantMilestone.INGOT.include(past);
+        if (data.getBooleanOr(MINE_DELIVERY, false) || data.getBooleanOr(SORTED_DELIVERY, false))
+            past = PlantMilestone.MINE.include(past);
+        return past;
+    }
+
     public static void plate(ServerLevel level, boolean upgraded) {
+        PlantMilestone.PRESSED.earn(level);
         credit(level,data -> {
             increment(data,"plates");
             if (upgraded) increment(data,"fast");
         });
     }
     public static void upgrade(ServerLevel level) { recordAction(level,"upgrade"); }
-    public static void alloyPlate(ServerLevel level) { credit(level,data -> increment(data,"alloyPlates")); }
+    public static void alloyPlate(ServerLevel level) {
+        PlantMilestone.STEEL.earn(level);
+        credit(level,data -> increment(data,"alloyPlates"));
+    }
     public static void installDrive(ServerLevel level) { recordAction(level,"drives"); }
-    public static void etchedCrystal(ServerLevel level) { credit(level,data -> increment(data,"etchedCrystals")); }
+    public static void etchedCrystal(ServerLevel level) {
+        PlantMilestone.ETCHED.earn(level);
+        credit(level,data -> increment(data,"etchedCrystals"));
+    }
     public static void assembledCells(ServerLevel level) {
         credit(level,data -> data.putInt("assembledCells",data.getIntOr("assembledCells",0)+2));
     }
@@ -175,13 +196,25 @@ public final class FrontierOrders {
         if (!data.getBooleanOr(key,false)) data.putBoolean(key,true);
     }
 
-    public static void mineDelivered(ServerLevel level) { markProject(campaignOwner(level),MINE_DELIVERY); }
+    public static void mineDelivered(ServerLevel level) {
+        PlantMilestone.MINE.earn(level);
+        markProject(campaignOwner(level),MINE_DELIVERY);
+    }
     public static void arcaneChipDelivered(ServerLevel level) { markProject(campaignOwner(level),CHIP_DELIVERY); }
     static void shardsDelivered(ServerLevel level) { markProject(campaignOwner(level),SHARD_DELIVERY); }
-    static void waterDelivered(ServerLevel level) { markProject(campaignOwner(level),WATER_DELIVERY); }
-    static void ingotRecovered(ServerLevel level) { markProject(campaignOwner(level),INGOT_RECOVERED); }
+    static void waterDelivered(ServerLevel level) {
+        PlantMilestone.WATER.earn(level);
+        markProject(campaignOwner(level),WATER_DELIVERY);
+    }
+    static void ingotRecovered(ServerLevel level) {
+        PlantMilestone.INGOT.earn(level);
+        markProject(campaignOwner(level),INGOT_RECOVERED);
+    }
     static void oreReduced(ServerLevel level) { markProject(campaignOwner(level),ORE_REDUCED); }
-    static void sortedDelivered(ServerLevel level) { markProject(campaignOwner(level),SORTED_DELIVERY); }
+    static void sortedDelivered(ServerLevel level) {
+        PlantMilestone.MINE.earn(level);
+        markProject(campaignOwner(level),SORTED_DELIVERY);
+    }
 
     /// 只在首批交割前复制预留槽，避免容器回调连同用作凭据的物品堆一起改掉。
     record FactoryReceipt(ServerPlayer owner, String key, List<SlotChange> expected) {

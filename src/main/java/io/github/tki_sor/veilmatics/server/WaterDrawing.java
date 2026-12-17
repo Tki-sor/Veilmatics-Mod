@@ -115,6 +115,12 @@ final class WaterDrawing {
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;
+            case CrystalRetortBlock autoclave -> {
+                var tank = parts.get(pos.relative(ports.side(Role.COOLING)));
+                int water = tank != null && tank.shape().getBlock() instanceof SurgeTankBlock
+                        ? CrystalRetortBlock.MAKEUP_MB : CrystalRetortBlock.ONCE_MB;
+                yield water * WaterSketch.MINUTE / CrystalRetortBlock.CYCLE;
+            }
             case RockCondenserBlock vesselBlock ->
                     ProcessWater.QUENCH_MB * WaterSketch.MINUTE / RockCondenserBlock.INTERVAL;
             case ThermopileBlock thermo ->

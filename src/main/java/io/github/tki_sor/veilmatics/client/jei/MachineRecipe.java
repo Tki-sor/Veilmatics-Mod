@@ -36,6 +36,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CELL_POWER("cell_power", ContentRegistry.MOON_CELL_GENERATOR_ITEM::get),
         STEAM_POWER("steam_power", ContentRegistry.STEAM_GENERATOR_ITEM::get),
         LAVA_BUCKETING("lava_bucketing", ContentRegistry.METERED_FEEDER_ITEM::get),
+        CRYSTALLIZING("crystallizing", ContentRegistry.CRYSTAL_RETORT_ITEM::get),
         CONDENSING("condensing", ContentRegistry.ROCK_CONDENSER_ITEM::get),
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),
         CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),

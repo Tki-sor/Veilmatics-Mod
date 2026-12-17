@@ -45,9 +45,9 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
+        return machine == PortStencil.RETORT || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
-                || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
+                || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
                 || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
     }
 
@@ -89,6 +89,10 @@ final class HydraulicBench {
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
                 if (machine == PortStencil.BLAST) {
                     tip = BlastGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.CRUSHER) {
+                    tip = CrusherGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.RETORT) {
+                    tip = RetortGauge.draw(g,m,mouseX,mouseY);
                 } else if (machine == PortStencil.RIFFLE) {
                     tip = RiffleGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.SWAGE) {

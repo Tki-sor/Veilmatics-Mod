@@ -5,9 +5,8 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static io.github.tki_sor.veilmatics.server.RiffleBlock.*;
 import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.volume;
-import static io.github.tki_sor.veilmatics.simulation.MineCycle.MAIN_NUGGETS;
-import static io.github.tki_sor.veilmatics.simulation.MineCycle.SECONDARY_NUGGETS;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortStencil;
@@ -29,6 +28,13 @@ final class RiffleGauge {
     private static final Identifier SHEET = texture("riffle_console");
     private static final ItemStack WHITE_GRAIN = new ItemStack(Items.IRON_NUGGET), ROSE = new ItemStack(Items.COPPER_NUGGET);
     private static final ItemStack ORE_FE = new ItemStack(Items.RAW_IRON), ORE_CU = new ItemStack(Items.RAW_COPPER);
+    private static final ItemStack FINES_FE = new ItemStack(ContentRegistry.CRUSHED_IRON.get());
+    private static final ItemStack FINES_CU = new ItemStack(ContentRegistry.CRUSHED_COPPER.get());
+
+    static ItemStack sample(boolean iron, boolean crushed) {
+        return crushed ? (iron ? FINES_FE : FINES_CU) : (iron ? ORE_FE : ORE_CU);
+    }
+
     private static final SortingRoute[] SELECTORS = SortingRoute.values();
     private static final String TABLE = "status.veilmatics.riffle_table.";
     private RiffleGauge() {}
@@ -44,7 +50,8 @@ final class RiffleGauge {
         boolean delivered = run && (sample & PAID) != 0;
         int wet = m.waterMb();
         glass(g, wet, WASH_MB);
-        if (loaded) g.item(iron ? ORE_FE : ORE_CU, 44, 36);
+        var feed = sample(iron, (sample & CRUSHED) != 0);
+        if (loaded) g.item(feed, 44, 36);
         if (run) tumble(g, firstIron, time);
         outlet(g, m, PRODUCT, 37, loaded, firstIron, firstIron == iron, delivered, time);
         outlet(g, m, BYPRODUCT, 75, loaded, !firstIron, firstIron != iron, delivered, time);
@@ -57,7 +64,7 @@ final class RiffleGauge {
                     line("supply", volume(wet), volume(ProcessWater.CAPACITY_MB)),
                     line("rinses", volume(WASH_MB), wet / WASH_MB));
             case FEED -> explain(m, role, WORK_J, CYCLE, loaded
-                    ? (iron ? ORE_FE : ORE_CU).getHoverName() : Component.translatable(TABLE + "empty"));
+                    ? feed.getHoverName() : Component.translatable(TABLE + "empty"));
             default -> explain(m, role, WORK_J, CYCLE, setting, line("both_chutes"));
         };
     }
@@ -81,7 +88,7 @@ final class RiffleGauge {
         gate(g, 141, y, closed, delivered, time);
         if (loaded) {
             g.item(iron ? WHITE_GRAIN : ROSE, 154, y - 8);
-            int count = primary ? MAIN_NUGGETS : SECONDARY_NUGGETS;
+            int count = yieldOf(primary, (m.recipe() & CRUSHED) != 0);
             text(g, Component.literal("×" + count), 185, y - 4, 22, ink);
         }
         text(g, face(m, role), 174, y + 10, 46, closed ? RED : SILVER);

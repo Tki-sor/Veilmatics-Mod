@@ -7,10 +7,14 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.ResonatorSlide;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import java.lang.ref.WeakReference;
@@ -165,30 +169,77 @@ public final class MotorWorks {
         select(level);
         var previous = WATER.get(bed);
         if (previous != null && previous.start == paid && previous.owner == owner) return;
-        var path = new ArrayList<Coupling>(3);
+        engage(level, bed, owner, inlet, paid, duration, false);
+    }
+
+    /// Presses and resonators already send their stroke in the block state.
+    /// Resolve the same right-hand priority once, when the work arrives.
+    public static void crank(ClientLevel level, BlockPos bed, BlockState before, BlockState after) {
+        Direction front;
+        int duration;
+        if (after.getBlock() instanceof MoonResonatorBlock) {
+            front = after.getValue(MoonResonatorBlock.FACING);
+            int steps = after.getValue(MoonResonatorBlock.PROGRESS) - before.getValue(MoonResonatorBlock.PROGRESS);
+            if (before.getValue(MoonResonatorBlock.FACING) != front
+                    || Math.floorMod(steps, MoonCycle.RESONANCE_STEPS) != 1) return;
+            duration = MoonCycle.RESONANCE_TICKS;
+        } else {
+            front = after.getValue(MechanicalPressBlock.FACING);
+            int prior = before.getValue(MechanicalPressBlock.PROGRESS);
+            int next = after.getValue(MechanicalPressBlock.PROGRESS);
+            if (before.getValue(MechanicalPressBlock.FACING) != front
+                    || next != prior + 1 && !(prior == PressRule.EMPTY && next == PressRule.HOT_FIRST_STROKE)) return;
+            duration = PressRule.stepTicks(prior, after.getValue(MechanicalPressBlock.UPGRADED));
+        }
+        select(level);
+        long now = level.getGameTime();
+        var right = front.getClockWise();
+        if (engage(level, bed, after, right, now, duration, true) == Route.DRY)
+            engage(level, bed, after, right.getOpposite(), now, duration, true);
+    }
+
+    private enum Route { DRY, UNSEEN, DRIVEN }
+
+    private static Route engage(ClientLevel level, BlockPos bed, BlockState owner, Direction inlet,
+                                long paid, int duration, boolean checkWheel) {
+        ArrayList<Coupling> path = null;
         var axis = inlet;
         var p = bed;
         int bend = 0;
         for (int n = 1; n <= PressRule.MAX_SHAFTS + 1; n++) {
             p = p.relative(axis);
             var block = PowerCableBlock.loaded(level, p);
-            if (block == null) return;
+            if (block == null) return Route.UNSEEN;
             if (block.is(ContentRegistry.WATER_WHEEL.get())) {
-                if (n <= bend + 1 || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis()) return;
-                if (WATER.size() >= 256) WATER.pollFirstEntry();
+                if (path == null || n <= bend + 1 || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis())
+                    return Route.DRY;
+                if (checkWheel && HydroKinetics.torque(level, p, axis.getAxis()) == 0)
+                    return ChunkView.loaded(level, p, 1) ? Route.DRY : Route.UNSEEN;
+                if (WATER.size() >= 256 && !WATER.containsKey(bed)) WATER.pollFirstEntry();
                 WATER.put(bed.immutable(), new WaterTurn(paid, duration, owner, p, block, axis, bend > 0, path));
-                return;
+                return Route.DRIVEN;
             }
-            path.add(new Coupling(p, block, axis.getOpposite(), bend > 0));
+            var back = axis.getOpposite();
+            boolean bent = bend > 0;
             if (block.getBlock() instanceof ShaftElbowBlock) {
-                if (bend > 0 || n == 1 || n >= PressRule.MAX_SHAFTS) return;
-                var other = ShaftElbowBlock.otherPort(block.getValue(ShaftElbowBlock.FACING), axis.getOpposite());
-                if (other == null) return;
+                if (bent || n == 1 || n >= PressRule.MAX_SHAFTS) return Route.DRY;
+                var other = ShaftElbowBlock.otherPort(block.getValue(ShaftElbowBlock.FACING), back);
+                if (other == null) return Route.DRY;
                 axis = other;
                 bend = n;
-            } else if (!block.is(ContentRegistry.SHAFT.get()) && !(block.getBlock() instanceof ShaftClutchBlock)
-                    || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis()) return;
+            } else {
+                boolean clutch = block.getBlock() instanceof ShaftClutchBlock;
+                if (!clutch && !block.is(ContentRegistry.SHAFT.get())
+                        || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis()) return Route.DRY;
+                if (clutch) {
+                    if (!ChunkView.loaded(level, p, 2)) return Route.UNSEEN;
+                    if (level.hasNeighborSignal(p)) return Route.DRY;
+                }
+            }
+            if (path == null) path = new ArrayList<>(3);
+            path.add(new Coupling(p, block, back, bent));
         }
+        return Route.DRY;
     }
 
     private record WaterTurn(long start, int duration, BlockState owner, BlockPos source, BlockState wheel, Direction axis,
@@ -238,7 +289,8 @@ public final class MotorWorks {
                 continue;
             }
             if (bed.getY() > WorkshopCutaway.ceiling() || bed.distToCenterSqr(camera) > SHAFT_RANGE * SHAFT_RANGE) continue;
-            if (!turn.intact(level)) {
+            if (!turn.intact(level) || turn.owner.getBlock() instanceof MoonResonatorBlock
+                    && (!(level.getBlockEntity(bed) instanceof ResonatorSlide slide) || !slide.live(now))) {
                 it.remove();
                 continue;
             }

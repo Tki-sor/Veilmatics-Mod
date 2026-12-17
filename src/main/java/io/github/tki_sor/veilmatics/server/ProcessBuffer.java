@@ -309,6 +309,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
+                ContentRegistry.CRYSTAL_RETORT.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
@@ -882,7 +883,8 @@ public final class ProcessBuffer extends EnergyBuffer {
             tag.putLong("sample_tick", sampleTick);
             if (pressureAt==sampleTick && pressurePath!=0) tag.putLong("pressure_path",pressurePath);
             if (getBlockState().getBlock() instanceof SteamGeneratorBlock
-                    || getBlockState().getBlock() instanceof ImpulseTurbineBlock) tag.putInt("shaft_j", shaftJ());
+                    || getBlockState().getBlock() instanceof ImpulseTurbineBlock
+                    || getBlockState().getBlock() instanceof ExhaustTurbineBlock) tag.putInt("shaft_j", shaftJ());
         }
         return tag;
     }

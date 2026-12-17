@@ -140,6 +140,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
                 wheel.deliverSteam(level.getGameTime(),draw.deliveredJ());
                 int mark = (wheel.recipe() + draw.deliveredJ()) % ratedW();
                 ProcessBuffer.signal(level,pos,ProcessBuffer.RUNNING,mark,admission==Expansion.EXPANDED_J);
+                if (admission == Expansion.EXPANDED_J) ExhaustTurbineBlock.recover(level, pos, state.getValue(FACING));
                 if (Expansion.gauge(available)!=Expansion.gauge(draw.reserveJ())) ComparatorOutput.update(level,pos,this);
             } else if (available==0) {
                 ProcessBuffer.signal(level,pos,ProcessBuffer.NO_STOCK,wheel.recipe(),false,Role.HEAT_IN);

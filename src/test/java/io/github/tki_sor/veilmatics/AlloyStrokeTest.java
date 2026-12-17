@@ -24,6 +24,17 @@ public final class AlloyStrokeTest {
             }
         }
         check(last == 2.5f && AlloyStroke.mist(true, 1) == 0);
+        for (boolean wet : new boolean[] {false, true}) {
+            int strokes = wet ? AlloyFurnaceRule.STEPS / 2 : AlloyFurnaceRule.STEPS;
+            float z = AlloyStroke.centre(strokes - 1, 1);
+            check(AlloyStroke.delivery(wet, 0) == z);
+            for (int i = 1; i <= 128; i++) {
+                float next = AlloyStroke.delivery(wet, i / 128f);
+                check(next < z);
+                z = next;
+            }
+            check(z + 1.93f <= 0);
+        }
         check(AlloyStroke.mist(true, .5f) == 1 && AlloyStroke.die(2, true, .5f) == 1);
         System.out.println(samples + " alloy stroke samples passed");
     }

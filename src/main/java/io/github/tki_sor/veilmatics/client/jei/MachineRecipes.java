@@ -36,6 +36,7 @@ final class MachineRecipes {
             case RESONANCE -> UtilityMachineRecipes.resonance();
             case CELL_POWER -> UtilityMachineRecipes.cellPower();
             case STEAM_POWER -> UtilityMachineRecipes.steamPower();
+            case CRYSTALLIZING -> CrystallizationPlate.recipes();
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();
