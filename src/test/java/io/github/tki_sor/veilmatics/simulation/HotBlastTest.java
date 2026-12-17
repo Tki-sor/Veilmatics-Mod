@@ -41,6 +41,10 @@ public final class HotBlastTest {
         check(steel.output() == 4 && steel.waterMb() == 500 && steel.coal(11) == 1 && steel.workJ() == 7200);
         var full = new HotBlast.Load(new HotBlast(3, false), 12, HotBlast.STEEL);
         check(full.output() == 13 && full.coal(0) == 4 && full.watts() == 7800 && full.waterMb() == 1625);
+        check(steel.coolantPerMinute() == 6_666 && full.coolantPerMinute() == 32_500);
+        var ore = new HotBlast.Load(new HotBlast(3, false), 12, HotBlast.IRON | HotBlast.CRUSHED);
+        check(ore.coolantPerMinute() == 52_500 && ore.output() == 16);
+        check(new HotBlast.Load(HotBlast.COLD, 0, HotBlast.IRON).coolantPerMinute() == 0);
         System.out.printf("HotBlast: %d display states; all 18 live height changes preserve fuel credit%n", n);
     }
 

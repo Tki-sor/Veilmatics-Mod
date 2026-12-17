@@ -59,6 +59,7 @@ public final class WaterModuleGameTests {
     private static final Identifier SEAM = id("hydraulic_rain_seam");
     private static final Identifier ROOF = id("hydraulic_rain_trace");
     private static final Identifier LEDGER = id("hydraulic_water_ledger");
+    private static final Identifier JACKET = id("hydraulic_furnace_survey");
     private static final Identifier BRIDGE = id("hydraulic_bare_return");
     private static final Identifier STEPS = id("hydraulic_walkway");
     private static final Identifier STACK = id("hydraulic_tower_purchase");
@@ -71,6 +72,7 @@ public final class WaterModuleGameTests {
             registry.register(SEAM, WaterModuleGameTests::seam);
             registry.register(ROOF, RoofServiceCheck::verify);
             registry.register(LEDGER, WaterModuleGameTests::ledger);
+            registry.register(JACKET, WaterModuleGameTests::jacket);
             registry.register(BRIDGE, WaterModuleGameTests::returns);
             registry.register(STEPS, WaterModuleGameTests::steps);
             registry.register(STACK, WaterModuleGameTests::stack);
@@ -79,7 +81,7 @@ public final class WaterModuleGameTests {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE,ROOF,SEAM,LEDGER)) {
+        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE,ROOF,SEAM,LEDGER,JACKET)) {
             var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
@@ -175,6 +177,56 @@ public final class WaterModuleGameTests {
         t.assertValueEqual(ProcessBuffer.water(level, from.above()), 1_750, "Source undisturbed");
         t.assertValueEqual(ProcessBuffer.water(level, old.above()), 750, "Detached tank still separate");
         WorkshopReach.apply(player, null);
+        t.succeed();
+    }
+
+    /// A copy with a dry lower inlet and an upper feed in a rack. Neither an
+    /// unused parallel bore nor an inset on the wrong side is another furnace.
+    private static void jacket(GameTestHelper t) {
+        var level = t.getLevel();
+        var base = t.absolutePos(new BlockPos(6,1,5));
+        var body = BLAST_FOUNDRY.get().defaultBlockState();
+        level.setBlockAndUpdate(base,body);
+        t.assertTrue(MachinePorts.resolve(level,base,body).with(WATER,WEST).write(level,base,body),"set lower water inlet west");
+        for (int i = 1; i <= 2; ++i) {
+            var at = base.above(i);
+            level.setBlockAndUpdate(at,BLAST_SECTION.get().preview(level,at));
+        }
+        for (var d : List.of(WEST,NORTH,SOUTH)) {
+            var at = base.above().relative(d);
+            level.setBlockAndUpdate(at,BLAST_STOVE.get().preview(level,at,d));
+        }
+        for (var d : List.of(WEST,NORTH)) {
+            var at = base.above(2).relative(d);
+            level.setBlockAndUpdate(at,INDUCTION_COIL.get().preview(level,at,d));
+        }
+        var rack = base.above(2).west(2);
+        var center = new LoomPart(4,LoomPart.Kind.WATER,8,8,8,48,0,63,63,true);
+        var separate = new LoomPart(5,LoomPart.Kind.WATER,8,3,3,48,0,63,63,true);
+        var cable = new LoomPart(6,LoomPart.Kind.CABLE,8,13,13,48,0,63,63,true);
+        t.assertTrue(Conduits.set(level,rack,List.of(center,separate,cable),false),"install three live tracks");
+        var pump = rack.west();
+        var state = RIVER_PUMP.get().defaultBlockState();
+        level.setBlockAndUpdate(pump,state);
+        t.assertTrue(MachinePorts.resolve(level,pump,state).with(MachinePorts.Role.PRODUCT,EAST).write(level,pump,state),"aim pump at rack");
+        var player = new FakePlayer(level,new GameProfile(UUID.randomUUID(),"waterworks"));
+        player.setPos(Vec3.atBottomCenterOf(base.south(2).above()));
+        WorkshopReach.apply(player,NORTH);
+        var from = base.west(3).north();
+        var end = base.south().above(2);
+        var graph = WaterDrawing.compile(ModuleDrawing.capture(player,from,end));
+        var lines = graph.circuits(new java.util.BitSet());
+        t.assertValueEqual(lines.size(),1,"only the supported outer jacket feeds this furnace");
+        var line = lines.getFirst();
+        t.assertTrue(line.pumps() == 1 && line.bores() == 1 && line.loads() == 1 && !line.variable(),
+                "do not merge the two water bores or the power lead: "+line);
+        t.assertTrue(line.members().stream().map(graph.nodes()::get).anyMatch(n -> n.laneId()==4)
+                && line.members().stream().map(graph.nodes()::get).noneMatch(n -> n.laneId()==5),"show the actually mated lumen");
+        t.assertValueEqual(graph.budget(line,Weather.NOON,true,false).draw(),7500,"real modular batch demand");
+        t.assertValueEqual((int)graph.nodes().stream().filter(n -> n.kind()==Kind.JACKET).count(),1,"north jacket is not a water port");
+        t.assertTrue(Conduits.set(level,rack,List.of(center.withSides(bit(WEST)),separate.withSides(bit(WEST)),cable),false),"cap both east mouths");
+        var isolated = WaterDrawing.compile(ModuleDrawing.capture(player,from,end)).circuits(new java.util.BitSet());
+        t.assertValueEqual(isolated.size(),2,"supply and furnace separate when both mouths are capped");
         t.succeed();
     }
 

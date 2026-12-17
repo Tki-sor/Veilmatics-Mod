@@ -81,6 +81,7 @@ public record HotBlast(int courses, boolean gentle) {
             int stroke = column.gentle() ? 4 : 5 - column.courses();
             return 10 * stroke * (alloy() ? 3 : 1);
         }
+        public int coolantPerMinute() { return ticks() == 0 ? 0 : 1_200 * waterMb() / ticks(); }
         public int pulseJ() { return ticks() == 0 ? 0 : Math.ceilDiv(workJ(), ticks() / 10); }
         public int watts() { return 2 * pulseJ(); }
         public int perMinute() { return ticks() == 0 ? 0 : 1200 * output() / ticks(); }

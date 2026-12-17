@@ -9,30 +9,38 @@ import java.util.List;
 /// a three-way cock contributes one moving passage. No inventory or world time.
 /// A node's slot is the index in the existing survey, not a world coordinate.
 public record WaterSketch(List<Node> nodes, List<Edge> edges) {
-    public static final int MAX_NODES = ModuleSpan.CELLS * 2;
-    public static final int MAX_EDGES = ModuleSpan.CELLS * 3;
+    // Three tracks per transverse axis: at most nine physically distinct
+    // mouths on a cell face. Each reversible lumen also needs at most one node.
+    public static final int MAX_NODES = ModuleSpan.CELLS * (27 + 6 * 9);
+    public static final int MAX_EDGES = ModuleSpan.CELLS * 3 * 9;
     public static final int MINUTE = 60 * Electrical.TICKS_PER_SECOND;
     public static final int PUMP = ProcessWater.PUMP_MB * MINUTE / ProcessWater.PUMP_TICKS;
 
     public enum Kind {
-        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER, FILL_DOCK, POUR_DOCK, FILL_CANISTER, POUR_CANISTER;
+        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER, FILL_DOCK, POUR_DOCK, FILL_CANISTER, POUR_CANISTER, FURNACE, JACKET, CHECK_PIPE;
 
         public boolean canister() { return this == FILL_CANISTER || this == POUR_CANISTER; }
         public boolean dock() { return this == FILL_DOCK || this == POUR_DOCK || canister(); }
 
-        public boolean bore() { return this == PIPE || this == CROSSING || this == VALVE; }
+        public boolean bore() { return this == PIPE || this == CROSSING || this == VALVE || this == CHECK_PIPE; }
         public boolean store() { return this == TANK || this == SPRAY_TANK; }
         public boolean source() { return this == RIVER || this == TRANSFER; }
-        public boolean load() { return this == WORK || this == SUN || this == CONDITIONAL; }
+        public boolean load() { return this == WORK || this == SUN || this == CONDITIONAL || this == FURNACE || this == JACKET; }
     }
 
     /// rating stores the fluid quantity in mB/min (work), mirror count (sun)
-    /// or capacity in mB (tank). A locked reserve doesn't pay the running bill.
-    public record Node(int slot, Kind kind, int rest, int shift, int rating, int floor, int area) {
+    /// capacity in mB (tank) or its furnace survey slot (jacket). A locked reserve doesn't pay the running bill.
+    /// laneId is the optional surveyed rack part key; it never participates in the water budget.
+    public record Node(int slot, Kind kind, int rest, int shift, int rating, int floor, int area, int laneId) {
+        public Node(int slot, Kind kind, int rest, int shift, int rating, int floor, int area) {
+            this(slot, kind, rest, shift, rating, floor, area, 0);
+        }
+
         public Node {
-            if (slot < 0 || slot >= ModuleSpan.CELLS || (rest & ~63) != 0 || (shift & ~63) != 0
+            if (slot < 0 || slot >= ModuleSpan.CELLS || laneId < 0 || laneId == Integer.MAX_VALUE || (rest & ~63) != 0 || (shift & ~63) != 0
                     || (kind != Kind.VALVE && shift != rest) || rating < 0
                     || rating > (kind.store() ? CisternBalance.MAX_MB : 120_000)
+                    || kind == Kind.JACKET && rating >= ModuleSpan.CELLS
                     || floor < 0 || floor > rating || area < 0 || area > RainDeck.AREA
                     || (!kind.store() && (area != 0 || floor != 0)))
                 throw new IllegalArgumentException("Unsupported water fitting");
@@ -94,13 +102,13 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
 
     public record Circuit(List<Integer> members, int bores, int pumps, int loads,
                           int tanks, int area, int capacity, int locked, boolean variable,
-                          int filling, int pouring, int minimumDraw) {
+                          int filling, int pouring, int minimumDraw, int furnaceDraw, int sharedDraw) {
         public boolean shortReservoir() { return capacity - locked < minimumDraw; }
         public boolean tooLong() { return bores > ProcessWater.PIPE_LIMIT; }
     }
 
     public Budget budget(Circuit circuit, Weather weather, boolean powered, boolean full) {
-        int rain = 0, draw = circuit.filling;
+        int rain = 0, draw = circuit.filling + circuit.furnaceDraw;
         for (int index : circuit.members) {
             var part = nodes.get(index);
             if (part.kind.store() && part.rating > part.floor) rain += weather.rain(part.area);
@@ -115,22 +123,60 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
     public List<Circuit> circuits(BitSet thrown) {
         int[] parent = new int[nodes.size()];
         for (int i = 0; i < parent.length; i++) parent[i] = i;
-        for (var edge : edges)
-            if (edge.open(nodes, thrown))
-                parent[root(parent, edge.first)] = root(parent, edge.second);
+        var connected = new BitSet(nodes.size());
+        for (var edge : edges) if (edge.open(nodes, thrown)) {
+            connected.set(edge.first);
+            connected.set(edge.second);
+            parent[root(parent, edge.first)] = root(parent, edge.second);
+        }
         var lists = new LinkedHashMap<Integer, ArrayList<Integer>>();
         for (int i = 0; i < parent.length; i++)
             lists.computeIfAbsent(root(parent, i), k -> new ArrayList<>()).add(i);
 
+        // Each jacket is an intake to the same vessel, not a pipe connecting
+        // the supply circuits to one another. A single circuit pays the whole
+        // bill once; on separate circuits the split cannot be known on paper.
+        var feeds = new java.util.HashMap<Integer,java.util.Set<Integer>>();
+        for (int i = connected.nextSetBit(0); i >= 0; i = connected.nextSetBit(i+1)) {
+            var n = nodes.get(i);
+            if (n.kind == Kind.FURNACE || n.kind == Kind.JACKET)
+                feeds.computeIfAbsent(n.kind == Kind.FURNACE ? n.slot : n.rating, k -> new java.util.HashSet<>())
+                        .add(root(parent,i));
+        }
+        var canSupply = new BitSet(nodes.size());
+        for (int i = 0; i < nodes.size(); i++) {
+            var n = nodes.get(i);
+            if (n.kind.source() || n.kind.store() && n.rating > n.floor || n.kind.dock() && !n.filling(thrown))
+                canSupply.set(root(parent,i));
+        }
+        int[] rated = new int[nodes.size()], shared = new int[nodes.size()], users = new int[nodes.size()];
+        for (int i = 0; i < nodes.size(); ++i) {
+            var n = nodes.get(i);
+            if (n.kind != Kind.FURNACE) continue;
+            var lines = feeds.get(n.slot);
+            // A second capped pipe stub is not a competing water source.
+            if (lines != null && lines.size() > 1 && lines.stream().anyMatch(canSupply::get))
+                lines.removeIf(line -> !canSupply.get(line));
+            if (lines == null || lines.size() == 1) {
+                int r = lines == null ? root(parent,i) : lines.iterator().next();
+                rated[r] += n.rating;
+                users[r]++;
+            } else for (int r : lines) {
+                shared[r] += n.rating;
+                users[r]++;
+            }
+        }
         var output = new ArrayList<Circuit>();
-        for (var entries : lists.values()) {
-            int pipes = 0, pumps = 0, loads = 0, tanks = 0, capacity = 0, held = 0, area = 0;
-            boolean conditional = false;
+        for (var entry : lists.entrySet()) {
+            int r = entry.getKey();
+            var entries = entry.getValue();
+            int pipes = 0, pumps = 0, loads = users[r], tanks = 0, capacity = 0, held = 0, area = 0;
+            boolean conditional = shared[r] != 0;
             int filling = 0, pouring = 0, minimumDraw = 0;
             for (int i : entries) {
                 var n = nodes.get(i);
                 if (n.kind.bore()) pipes++;
-                if (n.kind.load()) loads++;
+                if (n.kind.load() && n.kind != Kind.FURNACE && n.kind != Kind.JACKET) loads++;
                 if (n.kind.dock()) {
                     if (n.filling(thrown)) {
                         filling += n.rating;
@@ -151,11 +197,11 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
                     held += n.floor;
                     area += n.area;
                 }
-                if (n.kind == Kind.TRANSFER || n.kind == Kind.CONDITIONAL || n.kind == Kind.SPRAY_TANK) conditional = true;
+                if (n.kind == Kind.CHECK_PIPE || n.kind == Kind.TRANSFER || n.kind == Kind.CONDITIONAL || n.kind == Kind.SPRAY_TANK) conditional = true;
             }
             if (pumps + loads + tanks > 0 || pouring > 0)
                 output.add(new Circuit(List.copyOf(entries), pipes, pumps, loads, tanks, area,
-                        capacity, held, conditional, filling, pouring, minimumDraw));
+                        capacity, held, conditional, filling, pouring, minimumDraw, rated[r], shared[r]));
         }
         return List.copyOf(output);
     }

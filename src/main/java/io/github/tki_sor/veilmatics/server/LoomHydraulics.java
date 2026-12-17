@@ -60,6 +60,16 @@ public final class LoomHydraulics {
         var block = machine.getBlock();
         var socket = face.getOpposite();
         var ports = MachinePorts.resolve(level, pipe.relative(face), machine);
+        if (block instanceof BlastStoveBlock.Jacket && level instanceof ServerLevel server
+                && BlastStoveBlock.Jacket.coolant(server,pipe.relative(face),socket) == null) return null;
+        return port(machine, ports, part, face, lanes);
+    }
+
+    /// A saved blueprint supplies the surveyed assignments instead of reading a live chunk.
+    static @Nullable Role port(BlockState machine, MachinePorts ports, LoomPart part, Direction face, List<LoomPart> lanes) {
+        if (part.kind() != Kind.WATER || !part.open(face)) return null;
+        var block = machine.getBlock();
+        var socket = face.getOpposite();
         if (face.getAxis().isHorizontal() && (block instanceof PenstockBlock
                 || (block instanceof HeadRunnerBlock || block instanceof WeirBlock) && ports.side(Role.WATER)==socket))
             return LoomLinks.entry(lanes,Kind.WATER,face)==part.id()
@@ -78,11 +88,7 @@ public final class LoomHydraulics {
             }
         } else if (block instanceof CisternValveBlock)
             first = machine.getValue(CisternValveBlock.OUTLET) ? Role.PRODUCT : Role.WATER;
-        else if (block instanceof BlastStoveBlock.Jacket) {
-            if (level instanceof ServerLevel server && BlastStoveBlock.Jacket.coolant(server,pipe.relative(face),socket) == null)
-                return null;
-            first = Role.WATER;
-        } else if (block instanceof BucketDockBlock) first = Role.WATER;
+        else if (block instanceof BlastStoveBlock.Jacket || block instanceof BucketDockBlock) first = Role.WATER;
         else if (block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
                  && !(block instanceof RefluxStillBlock || block instanceof RiverPumpBlock
                      || block instanceof HeadRunnerBlock || block instanceof LavaLadleBlock)) {

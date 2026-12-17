@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 /// A cable tray has a single datum across the *whole* stroke. The nine
 /// points are a picking guide, not nine abstract networks or storage slots.
 record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
-                  int snap, int choices, int need, int available, List<LoomPart> parts,
+                  int snap, int choices, int need, int adjustments, int available, List<LoomPart> parts,
                   List<Cell> cells, long sample, long survey, boolean clear, boolean inReach,
                   LoomHarness.@Nullable Plan bundle, List<Integer> demand, List<Integer> stock) {
     private static final Kind[] KINDS = Kind.values();
@@ -129,18 +129,20 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         var preview = new ArrayList<Cell>(path.size());
         var pieces = new ArrayList<LoomPart>(path.size());
         var state = ((BlockItem) kind.item()).getBlock().defaultBlockState();
-        int need = 0;
+        int need = 0, adjustments = 0;
         boolean marked = false, inReach = true;
         var reach = LoomOrder.previewReach(mc.player);
         for (int i = 0; i < path.size(); ++i) {
             var p = path.get(i);
             var part = legal ? parts.get(i) : guide(kind, along, snap < 0 ? 4 : snap, arms(path, i, along));
             boolean old = legal && part.id() > 0;
+            boolean changed = old && !Conduits.preview(level,p).contains(part);
             if (!old) ++need;
+            else if (changed) ++adjustments;
             boolean blocked = !connected || !legal && !Conduits.fits(level, p, part);
             marked |= blocked;
             var status = blocked ? Status.BLOCKED : !reach.test(p) ? Status.FAR
-                    : old ? Status.BUILT : need > count ? Status.MISSING : Status.READY;
+                    : old && !changed ? Status.BUILT : need > count ? Status.MISSING : Status.READY;
             if (status == Status.FAR) inReach = false;
             pieces.add(part);
             preview.add(new Cell(p, state, status));
@@ -148,7 +150,7 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         // A turn can fail continuity even if every single length would fit.
         if (!legal && !marked) for (int i = 0; i < path.size(); i++)
             preview.set(i, new Cell(path.get(i), state, Status.BLOCKED));
-        return new LoomSketch(level, path, kind, along, snap, choices, need, count,
+        return new LoomSketch(level, path, kind, along, snap, choices, need, adjustments, count,
                 List.copyOf(pieces), List.copyOf(preview), unchanged ? prior.sample : now,
                 legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal, inReach,null,List.of(),List.of());
     }
@@ -193,15 +195,21 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         }
         int bought = 0;
         for (int k=0; k<counts.length; ++k) bought += Math.min(stock.get(k),counts[k]);
-        return new LoomSketch(mc.level,path,kind,along,-1,0,need,bought,List.copyOf(lead),
+        return new LoomSketch(mc.level,path,kind,along,-1,0,need,0,bought,List.copyOf(lead),
                 List.copyOf(preview),now,plan.stamp(),plan.clash()<0,inReach,plan,
                 perService(k -> counts[k.ordinal()]),stock);
     }
 
-    boolean ready() { return clear && inReach && need > 0 && need <= available; }
+    /// Opening two existing end fittings is a real operation, not a new length.
+    /// An unchanged line remains a no-op even if the player has spare stock.
+    static boolean canApply(boolean clear, boolean inReach, int need, int adjustments, int available) {
+        return clear && inReach && (need > 0 || adjustments > 0) && need <= available;
+    }
+
+    boolean ready() { return canApply(clear,inReach,need,adjustments,available); }
 
     boolean same(@Nullable LoomSketch other) {
         return other != null && kind == other.kind && snap == other.snap && along == other.along
-                && (bundle == null) == (other.bundle == null) && survey == other.survey && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
+                && (bundle == null) == (other.bundle == null) && survey == other.survey && adjustments == other.adjustments && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
     }
 }

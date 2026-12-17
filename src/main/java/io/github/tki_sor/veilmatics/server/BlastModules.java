@@ -58,12 +58,23 @@ final class BlastModules implements ModuleRule {
     }
 
     static int power(BlockState state, Note note) {
+        return duty(state, note, HotBlast.Load::watts);
+    }
+
+    static int water(BlockState state, Note note) {
+        return duty(state, note, HotBlast.Load::coolantPerMinute);
+    }
+
+    /// A cold module has no reserved heat or selected input. Quote the larger
+    /// sustained demand of the actual ore and steel recipes it can run.
+    private static int duty(BlockState state, Note note, java.util.function.ToIntFunction<HotBlast.Load> measure) {
         var stack = plan(state, note);
         if (!stack.ready()) return 0;
         int stoves = Math.clamp(note.number(1), 0, stack.courses() * 4);
         int coils = Math.clamp(note.number(2), 0, stack.courses() * 4 - stoves);
         var ore = new HotBlast.Load(stack, stoves, HotBlast.IRON, coils, 0);
-        return ore.canAlloy() ? Math.max(ore.watts(), new HotBlast.Load(stack, stoves, HotBlast.STEEL).watts()) : ore.watts();
+        int draw = measure.applyAsInt(ore);
+        return ore.canAlloy() ? Math.max(draw, measure.applyAsInt(new HotBlast.Load(stack, stoves, HotBlast.STEEL))) : draw;
     }
 
     @Override public boolean valid(Site site) {

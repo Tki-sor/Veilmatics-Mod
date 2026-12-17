@@ -288,7 +288,8 @@ final class LoomGhost {
         boolean probe = !sketching && LoomDraft.probe(mc);
         var first = sketching ? !sketch.clear() ? word("clash") : !sketch.inReach() ? word("far")
                 : sketch.need() > sketch.available()
-                ? word("missing",sketch.available(),sketch.need()) : word("pay",sketch.need(),sketch.path().size()-sketch.need())
+                ? word("missing",sketch.available(),sketch.need()) : sketch.need()==0
+                ? (sketch.adjustments()>0 ? word("refit",sketch.adjustments()) : word("occupied")) : word("pay",sketch.need(),sketch.path().size()-sketch.need())
                 : word("part",part.kind().item().getDefaultInstance().getHoverName(),
                         focus.rack().indexOf(part)+1,focus.rack().size());
         var key = ClientEntry.PRECISION.getTranslatedKeyMessage();

@@ -8,7 +8,6 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.GlassRun;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
-import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.CisternBalance;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
@@ -31,6 +30,10 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
 /// Compile only the surveyed fittings. Reading a saved layout must give the same
 /// answer as reading it in its old factory, without loading the old chunk.
 final class WaterDrawing {
+    private record Bore(List<LoomPart> rack, LoomPart pipe) {}
+    private final Map<Integer,Role> transfers = new HashMap<>();
+    private final Map<Integer,Bore> bores = new HashMap<>();
+    private final Map<BlockPos,Integer> slots = new HashMap<>();
     private final Map<BlockPos,Part> parts = new HashMap<>();
     private final Map<BlockPos,List<Integer>> positions = new HashMap<>();
     private final List<Node> nodes = new ArrayList<>();
@@ -38,7 +41,11 @@ final class WaterDrawing {
 
     static WaterSketch compile(ModuleDrawing drawing) {
         var plan = new WaterDrawing();
-        for (var part : drawing.parts) plan.parts.put(part.offset(), part);
+        for (int i = 0; i < drawing.parts.size(); i++) {
+            var part = drawing.parts.get(i);
+            plan.parts.put(part.offset(), part);
+            plan.slots.put(part.offset(), i);
+        }
         for (int i = 0; i < drawing.parts.size(); i++) plan.read(i, drawing.parts.get(i));
         for (int i = 0; i < plan.nodes.size(); i++) {
             int slot = plan.nodes.get(i).slot();
@@ -57,6 +64,27 @@ final class WaterDrawing {
         var state = part.shape();
         var block = state.getBlock();
         int open = part.note().number(0) & 63;
+        if (part.rule() instanceof ConduitModules) {
+            var rack = LoomDrawing.read(part.note()).parts();
+            for (var pipe : rack) if (pipe.kind() == LoomPart.Kind.WATER) {
+                int mouths = pipe.sides() & ~pipe.blocked();
+                int reversible = mouths & pipe.input() & pipe.output();
+                int checks = mouths & (pipe.input() ^ pipe.output());
+                if (reversible != 0) {
+                    bores.put(nodes.size(),new Bore(rack,pipe));
+                    add(pos,new Node(slot,checks != 0 ? Kind.CHECK_PIPE : Kind.PIPE,reversible,reversible,0,0,0,pipe.id()));
+                }
+                // The paper meter cannot promise a bidirectional reserve across
+                // a check valve. Show its endpoints as transfers, not a free tee.
+                while (checks != 0) {
+                    int mouth = Integer.lowestOneBit(checks);
+                    bores.put(nodes.size(),new Bore(rack,pipe));
+                    add(pos,new Node(slot,Kind.TRANSFER,mouth,mouth,0,0,0,pipe.id()));
+                    checks ^= mouth;
+                }
+            }
+            return;
+        }
         if (block instanceof FluidPipeBlock) {
             add(pos, new Node(slot, Kind.PIPE, open, open, 0, 0, 0));
             return;
@@ -70,6 +98,18 @@ final class WaterDrawing {
             int rest = ShuttleValveBlock.passage(state.setValue(ShuttleValveBlock.POWERED, false));
             int shift = ShuttleValveBlock.passage(state.setValue(ShuttleValveBlock.POWERED, true));
             add(pos, new Node(slot, Kind.VALVE, rest, shift, 0, 0, 0));
+            return;
+        }
+        if (block instanceof BlastStoveBlock.Jacket) {
+            var side = state.getValue(BlastStoveBlock.FACING);
+            var wall = parts.get(pos.relative(side.getOpposite()));
+            if (wall == null || !(wall.shape().getBlock() instanceof BlastSectionBlock)) return;
+            var core = parts.get(wall.offset().below(wall.shape().getValue(BlastSectionBlock.COURSE)));
+            if (core != null && core.shape().getBlock() instanceof BlastFoundryBlock && core.ports() != null
+                    && core.ports().side(Role.WATER) == side) {
+                int face = bit(side);
+                add(pos,new Node(slot,Kind.JACKET,face,face,slots.get(core.offset()),0,0));
+            }
             return;
         }
         var ports = part.ports();
@@ -95,9 +135,19 @@ final class WaterDrawing {
             // A relay moves existing water; its wattage is not a new water source.
             // End each circuit here rather than cross-crediting the two sides.
             for (var side : FluidPipeBlock.SIDES) {
-                if (!FluidPipeBlock.terminal(state, side, ports)) continue;
                 int port = bit(side);
-                add(pos, new Node(slot, Kind.TRANSFER, port, port, 0, 0, 0));
+                var adjacent = parts.get(pos.relative(side));
+                if (adjacent != null && adjacent.rule() instanceof ConduitModules) {
+                    var rack = LoomDrawing.read(adjacent.note()).parts();
+                    var seen = java.util.EnumSet.noneOf(Role.class);
+                    for (var lane : rack) {
+                        var role = LoomHydraulics.port(state,ports,lane,side.getOpposite(),rack);
+                        if (role == null || !seen.add(role)) continue;
+                        transfers.put(nodes.size(),role);
+                        add(pos,new Node(slot,Kind.TRANSFER,port,port,0,0,0));
+                    }
+                } else if (FluidPipeBlock.terminal(state, side, ports))
+                    add(pos, new Node(slot, Kind.TRANSFER, port, port, 0, 0, 0));
             }
             return;
         }
@@ -131,8 +181,7 @@ final class WaterDrawing {
                     ProcessWater.ELECTROLYSIS_MB * WaterSketch.MINUTE / Electrical.workshopTicks(false);
             case HydroHoistBlock lift -> HoistModules.plan(part.note()).waterMb() * WaterSketch.MINUTE
                     / io.github.tki_sor.veilmatics.simulation.HydraulicLift.PERIOD;
-            case BlastFoundryBlock hearth ->
-                    HotBlast.WATER_MB * BlastModules.plan(state, part.note()).perMinute();
+            case BlastFoundryBlock hearth -> BlastModules.water(state, part.note());
             case MagneticSeparatorBlock separator -> MagneticSeparatorBlock.WASH_MB * WaterSketch.MINUTE / MagneticSeparatorBlock.CYCLE;
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
@@ -160,7 +209,8 @@ final class WaterDrawing {
             default -> 0;
         };
         if (block instanceof TimberMillBlock && rate == 0) return;
-        add(pos, new Node(slot, rate > 0 ? Kind.WORK : Kind.CONDITIONAL, throat, throat, rate, 0, 0));
+        var kind = rate <= 0 ? Kind.CONDITIONAL : block instanceof BlastFoundryBlock ? Kind.FURNACE : Kind.WORK;
+        add(pos, new Node(slot, kind, throat, throat, rate, 0, 0));
     }
 
     private void lane(int slot, BlockPos pos, int mask) {
@@ -204,6 +254,29 @@ final class WaterDrawing {
         return a.source() && b.load() || b.source() && a.load();
     }
 
+    private boolean mates(int from, int to, Direction face, BlockPos position) {
+        var a = bores.get(from);
+        var b = bores.get(to);
+        if (a == null) return b == null || mates(to,from,face.getOpposite(),position.relative(face));
+        if (b != null) {
+            var back = face.getOpposite();
+            return LoomLinks.mate(a.rack,b.rack,a.pipe,face) == b.pipe.id()
+                    && (a.pipe.sends(face) && b.pipe.accepts(back) || a.pipe.accepts(face) && b.pipe.sends(back));
+        }
+        var peer = nodes.get(to);
+        var station = parts.get(position.relative(face));
+        if (peer.kind() == Kind.JACKET) return a.pipe.sends(face)
+                && LoomLinks.entry(a.rack,LoomPart.Kind.WATER,face) == a.pipe.id();
+        if (peer.kind().bore()) return LoomLinks.entry(a.rack,LoomPart.Kind.WATER,face) == a.pipe.id();
+        var role = LoomHydraulics.port(station.shape(),station.ports(),a.pipe,face,a.rack);
+        if (role == null || LoomHydraulics.hotInlet(station.shape(),role)
+                || transfers.containsKey(to) && transfers.get(to) != role) return false;
+        if (station.shape().getBlock() instanceof ProcessBuffer.Host host
+                && peer.kind() != Kind.TRANSFER && !peer.kind().dock() && role != host.tankPort()) return false;
+        if (peer.kind() == Kind.RIVER) return a.pipe.accepts(face);
+        return !peer.kind().load() || a.pipe.sends(face);
+    }
+
     private void join(int i, BlockPos pos) {
         var a = nodes.get(i);
         for (var side : FluidPipeBlock.SIDES) {
@@ -213,7 +286,7 @@ final class WaterDrawing {
             for (int j : others) {
                 if (j <= i) continue;
                 var b = nodes.get(j);
-                if (((b.rest() | b.shift()) & bit(side.getOpposite())) != 0 && direct(a.kind(), b.kind()))
+                if (((b.rest() | b.shift()) & bit(side.getOpposite())) != 0 && (direct(a.kind(), b.kind()) || bores.containsKey(i) || bores.containsKey(j)) && mates(i,j,side,pos))
                     edges.add(new Edge(i, j, side.ordinal()));
             }
         }

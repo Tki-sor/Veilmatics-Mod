@@ -19,6 +19,10 @@ public final class BuildRouteTest {
         risers();
         crossings();
         pipeBudget();
+        check(LoomSketch.canApply(true,true,0,2,0), "Joining installed fittings does not require new material");
+        check(!LoomSketch.canApply(true,true,0,0,99), "Do not submit unchanged runs");
+        check(!LoomSketch.canApply(true,true,2,2,1), "Refits do not waive materials for new lengths");
+        check(!LoomSketch.canApply(true,false,0,2,0), "Refits still require reach");
         var wire = io.github.tki_sor.veilmatics.server.LoomPart.Kind.SIGNAL;
         var stock = LoomSketch.perService(kind -> kind == wire ? 2 : 30);
         var costs = LoomSketch.perService(kind -> kind == wire ? 3 : 0);

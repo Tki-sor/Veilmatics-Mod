@@ -244,7 +244,8 @@ public final class ModuleWaterScreen extends Screen implements WorkshopSurface {
             ink = RUST;
         } else if (cut.pouring() > 0) {
             hint = text("water.bucket_limit",EngineeringUnits.flowPerMinute(cut.pouring()));
-        } else if (cut.variable()) hint = text("water.conditional");
+        } else if (cut.sharedDraw() > 0) hint = text("water.shared", EngineeringUnits.flowPerMinute(cut.sharedDraw()));
+        else if (cut.variable()) hint = text("water.conditional");
         else if (a.balance() < 0) {
             hint = text("water.need",a.seconds(),a.extraPumps());
             ink = RUST;

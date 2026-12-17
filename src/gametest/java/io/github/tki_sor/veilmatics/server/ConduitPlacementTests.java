@@ -107,6 +107,20 @@ public final class ConduitPlacementTests {
                 && realFace.project(EAST).getFirst().z()==8,"copy the visible centre socket, not its high rail");
         t.assertTrue(realFace.project(EAST).get(1).y()==3 && realFace.project(EAST).get(1).z()==13,
                 "second independent service must not move with the bent cable");
+        var join=p.south(2);
+        worker.setPos(Vec3.atBottomCenterOf(join.south()));
+        inv.setItem(0,new ItemStack(FLUID_PIPE_ITEM.get(),3));
+        for (var spot:List.of(join,join.east())) {
+            t.assertTrue(Conduits.lay(worker,List.of(spot),Kind.WATER,NORTH,-1),"install north-south section");
+        }
+        var span=List.of(join,join.east());
+        var splice=Conduits.route(l,span,Kind.WATER,EAST,4);
+        t.assertTrue(splice.size()==2 && splice.stream().allMatch(v->v.id()>0)
+                && !Conduits.at(l,join).contains(splice.getFirst()),"two existing fittings gain a lateral outlet");
+        t.assertTrue(Conduits.lay(worker,span,Kind.WATER,EAST,4),"join the installed pipes at no material cost");
+        t.assertTrue(inv.countItem(FLUID_PIPE_ITEM.get())==1 && Conduits.at(l,join).getFirst().open(EAST)
+                && Conduits.at(l,join.east()).getFirst().open(WEST),"reused pipe and actual reciprocal connections");
+        t.assertFalse(Conduits.lay(worker,span,Kind.WATER,EAST,4),"repeating the same refit does nothing");
         harness(t,worker);
         t.succeed();
     }

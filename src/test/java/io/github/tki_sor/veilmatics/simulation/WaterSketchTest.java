@@ -151,7 +151,27 @@ public final class WaterSketchTest {
         check(drawing.budget(fresh, Weather.NOON, false, true).balance() == 0);
     }
 
+    private static void jacketFeeds() {
+        var nodes = List.of(part(0,Kind.FURNACE,E,10_000), part(1,Kind.JACKET,W,0),
+                part(2,Kind.JACKET,W,0),part(3,Kind.RIVER,E,0),part(4,Kind.RIVER,W,0),
+                part(5,Kind.PIPE,W|E,0));
+        var upper = List.of(new Edge(3,5,5),new Edge(5,1,5));
+        var graph = new WaterSketch(nodes,upper);
+        var groups = graph.circuits(new BitSet());
+        var fed = groups.stream().filter(g -> g.bores()==1).findFirst().orElseThrow();
+        check(fed.loads()==1 && fed.furnaceDraw()==10_000 && fed.sharedDraw()==0);
+        var both = new ArrayList<>(upper);
+        both.add(new Edge(5,2,5));
+        var same = new WaterSketch(nodes,both).circuits(new BitSet());
+        check(same.stream().mapToInt(WaterSketch.Circuit::loads).sum()==1);
+        both.add(new Edge(0,4,5));
+        var split = new WaterSketch(nodes,both).circuits(new BitSet());
+        check(split.size()==2 && split.stream().allMatch(g -> g.pumps()==1 && g.loads()==1 && g.variable()
+                && g.furnaceDraw()==0 && g.sharedDraw()==10_000));
+    }
+
     public static void main(String[] args) {
+        jacketFeeds();
         bucketLoop();
         canisterLoop();
         reclaimedWater();

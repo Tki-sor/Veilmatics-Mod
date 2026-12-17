@@ -66,7 +66,7 @@ public final class ModuleWaterNet {
             b.writeVarInt(n.slot()).writeEnum(n.kind());
             b.writeByte(n.rest());
             b.writeByte(n.shift());
-            b.writeVarInt(n.rating()).writeVarInt(n.floor()).writeVarInt(n.area());
+            b.writeVarInt(n.rating()).writeVarInt(n.floor()).writeVarInt(n.area()).writeVarInt(n.laneId());
         }
         b.writeVarInt(chart.edges().size());
         for (var edge : chart.edges())
@@ -88,7 +88,8 @@ public final class ModuleWaterNet {
         var nodes = new ArrayList<WaterSketch.Node>(count);
         for (int i = 0; i < count; i++)
             nodes.add(new WaterSketch.Node(b.readVarInt(), b.readEnum(WaterSketch.Kind.class),
-                    b.readUnsignedByte(), b.readUnsignedByte(), b.readVarInt(), b.readVarInt(), b.readVarInt()));
+                    b.readUnsignedByte(), b.readUnsignedByte(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                    b.readVarInt()));
         int links = size(b, WaterSketch.MAX_EDGES);
         var edges = new ArrayList<WaterSketch.Edge>(links);
         for (int i = 0; i < links; i++)

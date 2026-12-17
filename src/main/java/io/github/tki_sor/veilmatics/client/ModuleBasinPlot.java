@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
+import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.WaterSketch;
@@ -14,6 +15,7 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 
 /// A traced plan, not an x/z flood fill. Switches and overpasses belong to
@@ -22,10 +24,12 @@ final class ModuleBasinPlot {
     static final int SIZE = 136;
     private static final int DIM = 0xff34515d, WATER = 0xff51cfe8, COPPER = 0xffffb362;
     private static final int WHITE = 0xffedf6ee, GREEN = 0xff6ce6ba, PLATE = 0xff11212b;
+    private static final int EAST_WEST = LoomPart.bit(Direction.EAST) | LoomPart.bit(Direction.WEST);
     private final ModulePlanner planner;
     private final Report survey;
     private final WaterSketch graph;
-    private final int[] u, v;
+    private final int[] cellU, cellV, u, v, arms;
+    private final LoomPart[] lanes;
     private final List<BlockPos> points;
     private final int step;
     private int picked = -1;
@@ -44,28 +48,91 @@ final class ModuleBasinPlot {
             south = Math.max(south, p.getZ());
         }
         step = Math.min(24, (SIZE-6) / (1 + Math.max(east-west,south-north)));
-        u = new int[points.size()];
-        v = new int[points.size()];
-        for (int i = 0; i < points.size(); i++) {
-            u[i] = (SIZE - step*(east+west))/2 + points.get(i).getX()*step;
-            v[i] = (SIZE - step*(south+north))/2 + points.get(i).getZ()*step;
+        int count = points.size();
+        cellU = new int[count];
+        cellV = new int[count];
+        u = new int[count];
+        v = new int[count];
+        arms = new int[count];
+        lanes = new LoomPart[count];
+        for (int i = 0; i < count; i++) {
+            var point = points.get(i);
+            var node = graph.nodes().get(i);
+            var ink = survey.cells().get(node.slot());
+            u[i] = cellU[i] = (SIZE - step*(east+west))/2 + point.getX()*step;
+            v[i] = cellV[i] = (SIZE - step*(south+north))/2 + point.getZ()*step;
+            for (var face : Direction.values()) {
+                if (((node.rest() | node.shift()) & LoomPart.bit(face)) != 0)
+                    arms[i] |= LoomPart.bit(turn.rotate(face));
+            }
+            if (node.laneId() == 0) continue;
+            for (var run : ink.runs()) {
+                if (run.id() != node.laneId() || run.kind() != LoomPart.Kind.WATER) continue;
+                var lane = run.rotate(turn);
+                lanes[i] = lane;
+                int dx = Math.round((lane.x()-8)*step/16.0f), dz = Math.round((lane.z()-8)*step/16.0f);
+                // When only the height differs, offset across the route by at most a few
+                // pixels. Without this separation the shafts sit on top of one another.
+                boolean stacked = ink.runs().stream().anyMatch(other -> other.kind() == LoomPart.Kind.WATER
+                        && other.x() == run.x() && other.z() == run.z() && other.y() != run.y());
+                if (stacked) {
+                    int gap = (lane.y()-8)/5 * Math.max(1,step/10);
+                    // One pipe can have several budget nodes if fitted with check ports.
+                    // Keep all its segments on the same physical anchor.
+                    if ((lane.sides() & EAST_WEST) != 0)
+                        dz += gap;
+                    else dx += gap;
+                }
+                int reach = Math.max(1,(step-1)/2);
+                u[i] += Math.clamp(dx,-reach,reach);
+                v[i] += Math.clamp(dz,-reach,reach);
+                break;
+            }
         }
     }
 
     private boolean inside(int i, double x, double y) {
-        double dx = x-u[i]+step/2, dy = y-v[i]+step/2;
-        return dx >= 0 && dy >= 0 && dx < step && dy < step;
+        return Math.abs(x-cellU[i]) <= step*.5 && Math.abs(y-cellV[i]) <= step*.5;
+    }
+
+    private boolean line(int i) {
+        var kind = graph.nodes().get(i).kind();
+        return lanes[i] != null || kind.bore() && kind != Kind.VALVE;
+    }
+
+    private static double distance(double x, double y, int ax, int ay, int bx, int by) {
+        double dx = x - Math.clamp(x,Math.min(ax,bx),Math.max(ax,bx));
+        double dy = y - Math.clamp(y,Math.min(ay,by),Math.max(ay,by));
+        return dx*dx + dy*dy;
+    }
+
+    private double aim(int i, double x, double y) {
+        int px = u[i], py = v[i];
+        double best = distance(x,y,px,py,px,py);
+        if (!line(i)) return best;
+        for (var face : Direction.Plane.HORIZONTAL) {
+            if ((arms[i] & LoomPart.bit(face)) == 0) continue;
+            int bx = face.getStepX() == 0 ? px : cellU[i]+face.getStepX()*step/2;
+            int by = face.getStepZ() == 0 ? py : cellV[i]+face.getStepZ()*step/2;
+            best = Math.min(best,distance(x,y,px,py,bx,by));
+        }
+        return best;
     }
 
     int hit(double x, double y) {
         if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return -1;
         int best = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        // Start after the pinned fitting, so a true projection tie is still
+        // selectable on a zoomed-out drawing or at a crossing.
         for (int k = 1; k <= u.length; k++) {
             int i = (picked + k) % u.length;
             if (!inside(i,x,y)) continue;
-            if (picked >= 0 && inside(picked,x,y)) return i;
-            if (graph.nodes().get(i).kind() == Kind.VALVE) return i;
-            if (best < 0 || graph.nodes().get(best).kind().bore()) best = i;
+            double distance = aim(i,x,y);
+            if (distance < nearest) {
+                nearest = distance;
+                best = i;
+            }
         }
         return best;
     }
@@ -77,15 +144,15 @@ final class ModuleBasinPlot {
         g.fill(x,y,x+SIZE,y+SIZE,0xff0d1820);
         for (int i = 4; i < SIZE; i+=8) for (int j = 4; j < SIZE; j+=8)
             g.fill(x+i,y+j,x+i+1,y+j+1,0xff1c313b);
-        int r = Math.min(3,Math.max(1,step/5));
+        int r = Math.min(3,Math.max(1,step/7));
+        g.enableScissor(x,y,x+SIZE,y+SIZE);
         // Draw suppressed passages first so the lit bore of a crossing stays continuous.
         for (int layer = 0; layer < 2; layer++) {
             for (var edge : graph.edges()) {
                 int a = edge.first(), b = edge.second();
                 boolean on = group[a] == row && group[b] == row && edge.open(graph.nodes(),thrown);
                 if (on != (layer == 1)) continue;
-                g.fill(x+Math.min(u[a],u[b])-r,y+Math.min(v[a],v[b])-r,
-                        x+Math.max(u[a],u[b])+r,y+Math.max(v[a],v[b])+r,on ? WATER : DIM);
+                route(g,x,y,a,b,edge.face(),r,on ? WATER : DIM);
             }
             for (int i = 0; i < u.length; i++) {
                 var node = graph.nodes().get(i);
@@ -93,9 +160,9 @@ final class ModuleBasinPlot {
                 int cx = x + u[i], cy = y + v[i];
                 if (node.kind() == Kind.VALVE) {
                     valve(g,cx,cy,node,thrown.get(node.slot()),layer == 1);
-                } else if (node.kind().bore()) {
+                } else if (line(i)) {
                     if (node.kind() != Kind.CROSSING)
-                        g.fill(cx-r,cy-r,cx+r,cy+r,layer == 1 ? WATER : DIM);
+                        stroke(g,cx,cy,cx,cy,r,layer == 1 ? WATER : DIM);
                 } else {
                     int size = Math.min(10, (step-1)/2);
                     int tint = node.kind().store() ? WATER
@@ -108,11 +175,53 @@ final class ModuleBasinPlot {
                 }
             }
         }
-        if (hover >= 0 && hover < u.length) {
-            int l = x+u[hover]-step/2, t = y+v[hover]-step/2;
-            g.fill(l,t+step-1,l+step,t+step,WHITE);
-            tooltip(g,font,hover,thrown,sky,pump);
+        if (picked >= 0 && group[picked] == row) cursor(g,x,y,picked,COPPER);
+        if (hover >= 0 && hover < u.length) cursor(g,x,y,hover,WHITE);
+        g.disableScissor();
+        if (hover >= 0 && hover < u.length) tooltip(g,font,hover,thrown,sky,pump);
+    }
+
+    private static void stroke(GuiGraphicsExtractor g, int ax, int ay, int bx, int by, int width, int color) {
+        int before = (width-1)/2, after = width-before;
+        g.fill(Math.min(ax,bx)-before,Math.min(ay,by)-before,
+                Math.max(ax,bx)+after,Math.max(ay,by)+after,color);
+    }
+
+    private void route(GuiGraphicsExtractor g, int x, int y, int a, int b, int face, int width, int color) {
+        int ax = x+u[a], bx = x+u[b], ay = y+v[a], by = y+v[b];
+        if (cellU[a] != cellU[b]) {
+            if (ay == by) {
+                stroke(g,ax,ay,bx,by,width,color);
+                return;
+            }
+            int seam = x+(cellU[a]+cellU[b])/2;
+            stroke(g,ax,ay,seam,ay,width,color);
+            stroke(g,seam,ay,seam,by,width,color);
+            stroke(g,seam,by,bx,by,width,color);
+        } else if (cellV[a] != cellV[b]) {
+            if (ax == bx) {
+                stroke(g,ax,ay,bx,by,width,color);
+                return;
+            }
+            int seam = y+(cellV[a]+cellV[b])/2;
+            stroke(g,ax,ay,ax,seam,width,color);
+            stroke(g,ax,seam,bx,seam,width,color);
+            stroke(g,bx,seam,bx,by,width,color);
+        } else if (face <= 1) {
+            // A vertical run has no world-space length in this top view.
+            // Show a hollow collar rather than drawing a false horizontal arm.
+            int cx = (ax+bx)/2, cy = (ay+by)/2;
+            int radius = Math.min(2,(step-1)/2);
+            g.fill(cx-radius,cy-radius,cx+radius+1,cy+radius+1,color);
+            g.fill(cx-radius+1,cy-radius+1,cx+radius,cy+radius,PLATE);
         }
+    }
+
+    private void cursor(GuiGraphicsExtractor g, int x, int y, int i, int color) {
+        int cx = x+u[i], cy = y+v[i];
+        int r = line(i) ? Math.min(4,Math.max(1,step/5)) : Math.min(10,step/2);
+        g.fill(cx-r,cy-r,cx-r+1,cy+r+1,color);
+        g.fill(cx+r,cy-r,cx+r+1,cy+r+1,color);
     }
 
     private void valve(GuiGraphicsExtractor g, int x, int y, Node node, boolean thrown, boolean in) {
@@ -135,9 +244,12 @@ final class ModuleBasinPlot {
         var delta = points.get(i);
         var at = planner.anchor();
         var lines = new ArrayList<Component>();
-        lines.add(survey.cells().get(node.slot()).shape().getBlock().getName());
+        var lane = lanes[i];
+        lines.add(lane == null ? survey.cells().get(node.slot()).shape().getBlock().getName()
+                : lane.kind().item().getDefaultInstance().getHoverName());
         lines.add(at == null ? text("feed.offset",delta.toShortString())
                 : text("feed.location",at.offset(delta).toShortString()));
+        if (lane != null) lines.add(text("water.bore",lane.x(),lane.y(),lane.z()));
         if (node.kind() == Kind.VALVE) {
             lines.add(text(thrown.get(node.slot()) ? "water.throw_b" : "water.throw_a"));
         } else if (node.kind().store()) {
@@ -150,6 +262,10 @@ final class ModuleBasinPlot {
             lines.add(text("water.in", EngineeringUnits.flowPerMinute(pump ? WaterSketch.PUMP : 0)));
         } else if (node.kind() == Kind.CONDITIONAL || node.kind() == Kind.TRANSFER) {
             lines.add(text("water.unpriced"));
+        } else if (node.kind() == Kind.JACKET) {
+            lines.add(text("water.jacket"));
+        } else if (node.kind() == Kind.FURNACE) {
+            lines.add(text("water.out",EngineeringUnits.flowPerMinute(node.rating())));
         } else if (node.kind().load()) {
             lines.add(text("water.out",EngineeringUnits.flowPerMinute(node.draw(sky))));
         } else lines.add(text("water.pick"));
