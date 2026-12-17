@@ -53,7 +53,7 @@ final class WarehousePlate extends ProcessPlate {
                 PickerPlate.recipe(), JigPlate.recipe(), PairedDiePlate.recipe(), OutfeedPlate.recipe(), FollowerPlate.recipe(), OrderRackPlate.recipe(),
                 BandingPlate.recipe(), PrismPlate.recipe(),
                 RopePlate.recipe(), LoaderPlate.recipe(), RailPlate.recipe(), SidingPlate.recipe(), TwinArmPlate.recipe(), DeparturePlate.recipe(), WeighPlate.recipe(), SpurPlate.recipe(),
-                FreightPlate.recipe(), SampleRoutePlate.recipe(), SampleBankPlate.recipe(), SampleSorterPlate.recipe(),
+                FreightPlate.recipe(), SampleRoutePlate.recipe(), SampleBankPlate.recipe(), SampleRailPlate.recipe(), SampleSorterPlate.recipe(),
                 RestockPlate.recipe(), CasingPlate.recipe(),
                 DistrictPlate.recipe());
     }

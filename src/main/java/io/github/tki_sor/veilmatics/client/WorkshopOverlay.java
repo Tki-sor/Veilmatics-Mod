@@ -468,7 +468,8 @@ public final class WorkshopOverlay {
             facingArrow(center, nose.getCounterClockWise(), style.stroke());
         } else if (CellRackBlock.hardware(state)) {
             ExchangeGhost.draw(pos, center, state, style, inlet);
-        } else if (state.is(ContentRegistry.PHASE_LENS.get()) || state.is(ContentRegistry.SAMPLE_CAROUSEL.get())) {
+        } else if (state.is(ContentRegistry.PHASE_LENS.get()) || state.is(ContentRegistry.SAMPLE_CAROUSEL.get())
+                || state.is(ContentRegistry.SAMPLE_TRACK.get())) {
             profile(pos, state, style, false);
         } else if (state.is(ContentRegistry.DUSK_GLASS.get()) || state.is(ContentRegistry.DEMAND_WATCH.get())
                 || state.is(ContentRegistry.MOON_LENS.get())) {

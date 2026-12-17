@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:silica_plate",
+    "C": "veilmatics:motor_coil",
+    "P": "veilmatics:power_cable",
+    "W": "veilmatics:copper_wire"
+  },
+  "pattern": [
+    " W ",
+    "SCS",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:capacitor_tap",
+    "count": 1
+  }
+}

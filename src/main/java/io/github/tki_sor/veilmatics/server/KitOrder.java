@@ -119,7 +119,7 @@ public record KitOrder(Item item, int target, int tool) {
             CONTINUOUS_CASTER_ITEM, CHILL_ROLL_ITEM, CARBON_HEAD_ITEM,
             () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM, SURPLUS_COIL_ITEM, CASTING_DIVERTER_ITEM, LOADING_YOKE_ITEM, SALVAGE_BENCH_ITEM,
             () -> Items.BARREL, FUEL_BALANCER_ITEM, CASING_PRESS_ITEM, ORDER_RACK_ITEM, HOIST_BALANCE_ITEM,
-            DISPATCH_MAST_ITEM);
+            DISPATCH_MAST_ITEM, SAMPLE_TRACK_ITEM, CAPACITOR_TAP_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to

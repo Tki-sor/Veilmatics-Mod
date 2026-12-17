@@ -107,7 +107,8 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.COPPICE_MILL.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
-                || state.is(ContentRegistry.FOLDWING_TURBINE.get()) || state.getBlock() instanceof PowerPlant
+                || state.is(ContentRegistry.FOLDWING_TURBINE.get())
+                || state.getBlock() instanceof PowerPlant && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
                 || state.is(ContentRegistry.YARD_LIGHT.get()) || state.is(ContentRegistry.YARD_LENS.get());
     }
 
@@ -120,6 +121,8 @@ public final class PlanPlacement {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
+        if (state.is(ContentRegistry.SAMPLE_TRACK.get()))
+            return io.github.tki_sor.veilmatics.server.SampleTrackBlock.connect(player.level(), pos, state);
         if (state.is(ContentRegistry.CRYSTAL_BED.get()))
             return io.github.tki_sor.veilmatics.server.CrystalBedBlock.connect(player.level(), pos, state);
         if (state.getBlock() instanceof PalletFrameBlock) {
@@ -136,6 +139,11 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
+        } else if (state.is(ContentRegistry.CAPACITOR_TAP.get())) {
+            Direction face = output == null ? direction(player).getOpposite() : output;
+            if (Minecraft.getInstance().hitResult instanceof BlockHitResult hit && !hit.isInside()
+                    && pos.equals(hit.getBlockPos().relative(hit.getDirection()))) face = hit.getDirection();
+            return ContentRegistry.CAPACITOR_TAP.get().layout(player.level(), pos, face);
         } else if (state.is(ContentRegistry.SURPLUS_COIL.get())) {
             Direction back = Direction.DOWN;
             if (Minecraft.getInstance().hitResult instanceof BlockHitResult hit && !hit.isInside()
@@ -335,9 +343,11 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.LOADING_YOKE_ITEM.get())
                 || held.is(ContentRegistry.DISPATCH_MAST_ITEM.get())
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
+                || held.is(ContentRegistry.SAMPLE_TRACK_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
                 || held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()) || held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())
+                || held.is(ContentRegistry.CAPACITOR_TAP_ITEM.get())
                 || held.is(ContentRegistry.CELL_DOCK_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
@@ -391,6 +401,7 @@ public final class PlanPlacement {
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
         if (held.is(ContentRegistry.FUEL_BALANCER_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPLITTER.get());
         if (held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())) return SurplusCoilBlock.host(base);
+        if (held.is(ContentRegistry.CAPACITOR_TAP_ITEM.get())) return base.is(ContentRegistry.CAPACITOR_BANK.get());
         if (held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()))
             return base.is(ContentRegistry.CAPACITOR_BANK.get()) || base.is(ContentRegistry.POWER_ACCUMULATOR.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
@@ -628,7 +639,7 @@ public final class PlanPlacement {
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
         if (planned.is(ContentRegistry.SADDLE_PIPE.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
-        if (planned.is(ContentRegistry.SURPLUS_COIL.get()))
+        if (planned.is(ContentRegistry.SURPLUS_COIL.get()) || planned.is(ContentRegistry.CAPACITOR_TAP.get()))
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         if (planned.getBlock() instanceof ShuttleValveBlock) {
             return actual.setValue(ShuttleValveBlock.POWERED, planned.getValue(ShuttleValveBlock.POWERED)) == planned;

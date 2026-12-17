@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -28,6 +29,39 @@ public final class BuildRoute {
     /** axes 按段记录已固定的绕角方向，未指定的段沿用当前方向。 */
     public static Result trace(List<BlockPos> anchors, List<Boolean> axes, boolean xFirst, int spacing) {
         return trace(anchors, axes, xFirst, spacing, null);
+    }
+
+    /// Unlike a graded belt, a rigid tube should never climb a staircase.
+    /// Preserve each pinned span. At a diagonal, put the vertical riser at
+    /// the elbow. Along a wall, use the high run unless the player flips it.
+    static Result conduit(List<BlockPos> anchors, List<Boolean> axes, boolean xFirst) {
+        if (anchors.size() < 2) return trace(anchors,xFirst,1);
+        var points = new ArrayList<BlockPos>(anchors.size());
+        var horizontal = new ArrayList<Boolean>(anchors.size());
+        points.add(anchors.getFirst());
+        for (int i = 1; i < anchors.size(); i++) {
+            var a = anchors.get(i-1);
+            var b = anchors.get(i);
+            boolean x = i <= axes.size() ? axes.get(i-1) : xFirst;
+            if (a.getY() != b.getY()) {
+                boolean dx = a.getX() != b.getX(), dz = a.getZ() != b.getZ();
+                if (dx && dz) {
+                    int u = x ? b.getX() : a.getX(), v = x ? a.getZ() : b.getZ();
+                    points.add(new BlockPos(u,a.getY(),v));
+                    points.add(new BlockPos(u,b.getY(),v));
+                    horizontal.add(x);
+                    horizontal.add(x);
+                } else if (dx || dz) {
+                    boolean riseFirst = x == (b.getY() > a.getY());
+                    points.add(riseFirst ? new BlockPos(a.getX(),b.getY(),a.getZ())
+                            : new BlockPos(b.getX(),a.getY(),b.getZ()));
+                    horizontal.add(x);
+                }
+            }
+            points.add(b);
+            horizontal.add(x);
+        }
+        return trace(points,horizontal,xFirst,1);
     }
 
     // Notify before deduplication. A pipe can cross its own path twice in separate bores.

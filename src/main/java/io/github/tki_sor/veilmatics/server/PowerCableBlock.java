@@ -143,8 +143,8 @@ public final class PowerCableBlock extends PipeBlock {
         if (neighbor.getBlock() instanceof MoonCellGeneratorBlock) {
             return neighbor.getValue(MoonCellGeneratorBlock.FACING) == side.getOpposite();
         }
-        if (neighbor.getBlock() instanceof PowerPlant)
-            return neighbor.getValue(SteamGeneratorBlock.FACING) == side.getOpposite();
+        if (neighbor.getBlock() instanceof PowerPlant plant)
+            return plant.defaultOutlet(neighbor) == side.getOpposite();
         if (neighbor.getBlock() instanceof GravityWinchBlock)
             return neighbor.getValue(GravityWinchBlock.FACING) == side.getOpposite();
         if (neighbor.getBlock() instanceof RidgeTurbineBlock) {
@@ -209,8 +209,9 @@ public final class PowerCableBlock extends PipeBlock {
         }
         if (isConductor(state) || state.getBlock() instanceof SpanMastBlock) return supplyPort(state, side);
         if (isSource(state)) {
-            return MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(SteamGeneratorBlock.FACING))
-                    == side.getOpposite();
+            var outlet = state.getBlock() instanceof PowerPlant plant ? plant.defaultOutlet(state)
+                    : state.getValue(SteamGeneratorBlock.FACING);
+            return MachinePorts.resolved(level, pos, Role.POWER_OUT, outlet) == side.getOpposite();
         }
         return false;
     }

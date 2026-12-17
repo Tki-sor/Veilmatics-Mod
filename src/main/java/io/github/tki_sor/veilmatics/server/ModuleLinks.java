@@ -279,6 +279,8 @@ final class ModuleLinks {
         if (b.getBlock() instanceof DemandFeederBlock) return draws(b, back, a);
         if (a.getBlock() instanceof StockCarouselBlock) return bay(a, side, b);
         if (b.getBlock() instanceof StockCarouselBlock) return bay(b, back, a);
+        if (a.getBlock() instanceof SampleTrackBlock) return SampleTrackBlock.joint(side, b);
+        if (b.getBlock() instanceof SampleTrackBlock) return SampleTrackBlock.joint(back, a);
         if (BeltSeam.sample(a)) {
             if (BeltSeam.sample(b)) return side.getAxis().isHorizontal()
                     && (a.getBlock() instanceof SampleCarouselBlock) != (b.getBlock() instanceof SampleCarouselBlock);

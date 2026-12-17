@@ -16,6 +16,7 @@ public final class BuildRouteTest {
 
     public static void main(String[] args) {
         GaugeLineTest.run();
+        risers();
         crossings();
         pipeBudget();
         flyovers();
@@ -125,6 +126,26 @@ public final class BuildRouteTest {
                 "固定段保留方向，末段采用当前方向");
         limits();
         properties();
+    }
+
+    private static void risers() {
+        var a = new BlockPos(7,-41,2);
+        var b = a.east(4).above(3);
+        var high = BuildRoute.conduit(List.of(a,b),List.of(),true).cells();
+        check(high.equals(List.of(a,a.above(),a.above(2),a.above(3),b.west(3),b.west(2),b.west(),b)),
+                "管线竖直上升，不能像传送带一样爬阶梯");
+        check(BuildRoute.conduit(List.of(b,a),List.of(),true).cells().equals(high.reversed()),
+                "反向绘制仍在高层平走");
+        check(BuildRoute.conduit(List.of(a,b),List.of(false),true).cells().get(4).equals(a.east(4)),
+                "锁定的低位走管不受下一段影响");
+        var d = b.north(2);
+        check(BuildRoute.conduit(List.of(a,d),List.of(),true).cells().subList(4,8)
+                .equals(List.of(b.below(3),b.below(2),b.below(),b)), "斜跨先沿 X，在转角升层");
+        check(BuildRoute.conduit(List.of(a,d),List.of(),false).cells().subList(2,6)
+                .equals(List.of(a.north(2),a.north(2).above(),a.north(2).above(2),a.north(2).above(3))),
+                "换边改走 Z，在另一角升层");
+        var cap = BuildRoute.conduit(List.of(a,a.below(65).east(70)),List.of(),true);
+        check(cap.overflow() && cap.cells().size() == BuildRoute.MAX_CELLS, "竖直段与平行段共享铺设上限");
     }
 
     private static void flyovers() {

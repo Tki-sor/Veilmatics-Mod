@@ -151,6 +151,10 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
             } else if (SpanMastBlock.supplies(source)) {
                 supplied = SpanMastBlock.deliver(level, pos, source, output, available,
                         commit, inventoryOwner, reserved);
+            } else if (!commit && source.getBlock() instanceof CapacitorTapBlock tap
+                    && (preview != null || available + received < demand)) {
+                if (preview == null) preview = new Long2IntOpenHashMap();
+                supplied = tap.quote(level, pos, source, output, available, preview);
             } else if (source.getBlock() instanceof PowerPlant plant) {
                 supplied = plant.serve(level, pos, source, output, available, false, commit);
             } else if (source.getBlock() instanceof GravityWinchBlock) {

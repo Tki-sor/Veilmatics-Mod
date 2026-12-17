@@ -56,6 +56,7 @@ final class LoomEditor extends Screen {
     private boolean fresh() {
         var mc = Minecraft.getInstance();
         return mc.player != null && mc.level != null && LoomDraft.probe(mc) && ChunkView.loaded(mc.level, base.pos())
+                && mc.player.isWithinBlockInteractionRange(base.pos(), 0)
                 && Conduits.at(mc.level, base.pos()).equals(base.rack());
     }
 

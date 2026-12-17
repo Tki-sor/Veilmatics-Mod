@@ -86,6 +86,12 @@ public final class LoomDraft {
         return focus != null && focus.pos().equals(pos) ? focus.part().id() : -1;
     }
 
+    private static boolean tooFar(Minecraft mc, Focus part) {
+        if (mc.player.isWithinBlockInteractionRange(part.pos(), 0)) return false;
+        mc.player.sendOverlayMessage(word("closer"));
+        return true;
+    }
+
     static boolean read(Focus part) {
         return send(LoomOrder.read(++next, part.pos(), part.part().id(), part.rack()), false, 0);
     }
@@ -162,6 +168,10 @@ public final class LoomDraft {
 
     static boolean confirm(Minecraft mc) {
         if (draft == null) return false;
+        if (!draft.inReach()) {
+            mc.player.sendOverlayMessage(word("far"));
+            return true;
+        }
         if (draft.same(shown) && !WorkshopPlan.overflow() && !mc.gui.hud.isHidden()
                 && draft.path().equals(WorkshopPlan.preview().stream().map(WorkshopPlan.Cell::pos).toList()))
             lay(mc, draft, true);
@@ -319,7 +329,8 @@ public final class LoomDraft {
             if (!precise && current.clear() && current.need() == 0) return false;
             used = true;
             if (!lay(mc, current, false) && pending == 0)
-                mc.player.sendOverlayMessage(word(!current.clear() ? "clash" : current.need() == 0 ? "occupied" : "short"));
+                mc.player.sendOverlayMessage(word(!current.clear() ? "clash" : !current.inReach() ? "far"
+                        : current.need() == 0 ? "occupied" : "short"));
             return true;
         }
         if (LoomOrder.bucketAction(tool) != 0) {
@@ -328,7 +339,7 @@ public final class LoomDraft {
             // A surrounding lava bucket must not spill onto a cable when the
             // indicated bore is closed, covered, or replaced before the reply.
             used = true;
-            if (target.part().kind() == Kind.WATER)
+            if (!tooFar(mc, target) && target.part().kind() == Kind.WATER)
                 send(LoomOrder.bucket(++next, target.pos(), target.part().id(), tool, target.rack()), false, 0);
             return true;
         }
@@ -336,6 +347,7 @@ public final class LoomDraft {
         var selected = pick(mc);
         if (selected == null) return false;
         used = true;
+        if (tooFar(mc, selected)) return true;
         if (mc.player.isShiftKeyDown()) read(selected);
         else mc.gui.setScreen(new LoomEditor(selected));
         return true;
@@ -348,7 +360,7 @@ public final class LoomDraft {
         if (CameraController.controlsActive()) WorkshopPicking.update(mc);
         var selected = pick(mc);
         if (selected == null) return false;
-        edit(selected, selected.part().id(), null);
+        if (!tooFar(mc, selected)) edit(selected, selected.part().id(), null);
         return true;
     }
 }

@@ -7,6 +7,7 @@ import java.lang.ref.WeakReference;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -86,12 +87,39 @@ final class WorkshopJadeOverlay {
         return at;
     }
 
+    private static final Direction[] FACES = Direction.values();
+
+    private static Component face(int bit) {
+        return Component.translatable("machine_ports.veilmatics.world." + FACES[Integer.numberOfTrailingZeros(bit)].getName());
+    }
+
+    /// Use the fitting the player can actually service. The receipt sent
+    /// to clients has direction and an intensity tier, not a numeric rate.
+    private boolean fitting(BoxElement box, BlockAccessor block, ITooltip tip) {
+        var mc = Minecraft.getInstance();
+        var focus = LoomDraft.focus();
+        if (focus == null || LoomDraft.sketch() != null || !LoomDraft.enabled(mc)
+                || !block.getPosition().equals(focus.pos())) return false;
+        var name = focus.part().kind().item().getDefaultInstance().getHoverName();
+        tip.replace(JadeIds.CORE_OBJECT_NAME, name);
+        var pulse = LoomGhost.transfer(mc,focus);
+        // Do not infer a path between branches after multiple coalesced flows.
+        if (pulse != null && pulse.in() != pulse.out()
+                && Integer.bitCount(pulse.in()) == 1 && Integer.bitCount(pulse.out()) == 1) {
+            var way = face(pulse.in()).copy().append(" → ").append(face(pulse.out()));
+            line(tip, Math.min(1,tip.size()), way, IThemeHelper.get().theme().text.colors().success(), SIGNAL);
+        }
+        reported = new WeakReference<>(box);
+        return true;
+    }
+
     private void label(BoxElement box, BlockAccessor block) {
         ITooltip tip = box.getTooltip();
         // Don't rebuild a tooltip from text. In particular Jade's real tool
         // requirement, breaking progress and other providers survive this.
         tip.remove(JadeIds.CORE_MOD_NAME);
         if (!(block.getLevel() instanceof ClientLevel level)) return;
+        if (fitting(box,block,tip)) return;
         boolean details = block.showDetails();
         boolean waterShown = details && !tip.get(JadeIds.UNIVERSAL_FLUID_STORAGE).isEmpty();
         var row = inspection.read(level, block.getPosition(), block.getBlockState(), details, waterShown);

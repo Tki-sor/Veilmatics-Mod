@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
@@ -99,6 +100,23 @@ final class CapacitorBus {
             if (counted.add(cell.asLong())) extra += level.getBlockState(cell).getValue(CHARGE) * STEP;
         }
         return extra;
+    }
+
+    /// Prefer the nearest charged cell. On a dry run two distinct terminals
+    /// on one stack cannot each budget the very same indivisible card.
+    boolean pickCard(ServerLevel level, @Nullable Long2IntOpenHashMap reserved) {
+        if (stored == 0) return false;
+        for (var cell : cells) {
+            long key = cell.asLong();
+            int used = reserved == null ? 0 : reserved.get(key);
+            var state = PowerCableBlock.loaded(level, cell);
+            if (state == null || !(state.getBlock() instanceof CapacitorBankBlock)
+                    || state.getValue(CHARGE) * STEP <= used) continue;
+            if (reserved != null) reserved.addTo(key, STEP);
+            take = cell;
+            return true;
+        }
+        return false;
     }
 
     static void wake(ServerLevel level, BlockPos change) {

@@ -65,7 +65,9 @@ public final class WorkshopDock {
             return switch (this) {
                 case PIN -> editable && !BeltTurnDraft.active() && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
-                case BEND -> editable && !BeltTurnDraft.active() && !RunwayDraft.active() && (!WorkshopPlan.belt() || BeltDrawing.single()
+                case BEND -> editable && !BeltTurnDraft.active() && !RunwayDraft.active()
+                        && (!WorkshopPlan.loom() || WorkshopPlan.singleLine() || WorkshopPlan.canBend())
+                        && (!WorkshopPlan.belt() || BeltDrawing.single()
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
                 case FLIP -> editable && WorkshopPlan.belt() && (WorkshopPlan.preview().size() > 1
                         || WorkshopPlan.turnCandidate() || BeltTurnDraft.active());
@@ -128,6 +130,8 @@ public final class WorkshopDock {
                 case MORE -> CanopyDraft.active() ? Component.literal("5×5") : WorkshopPlan.loom() ? LoomDraft.word("next") : label("more");
                 case BEND -> RollDraft.active() ? label("roll_switch")
                         : CanopyDraft.active() ? label("apron_axis")
+                        : WorkshopPlan.singleLine() ? LoomDraft.word("turn")
+                        : WorkshopPlan.riser() ? LoomDraft.word("riser")
                         : WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
                         : WorkshopPlan.bridgeKey() ? label(WorkshopPlan.raised() ? "flatten" : "span")
                         : label("axis", WorkshopPlan.xFirst() ? "Z" : "X");

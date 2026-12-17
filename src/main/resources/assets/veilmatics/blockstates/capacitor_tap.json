@@ -1,0 +1,118 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capacitor_tap_live",
+        "x": 90
+      }
+    }
+  ]
+}

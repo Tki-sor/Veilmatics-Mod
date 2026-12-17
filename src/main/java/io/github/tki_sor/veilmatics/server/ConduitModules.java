@@ -40,7 +40,8 @@ final class ConduitModules implements ModuleRule {
         if (belt(s.live()) && !(BeltLoom.supports(s.live()) && BELTS.complete(s)
                 && BeltLoom.clearBelow(s.level(), s.pos()))) return false;
         var parts = Conduits.at(s.level(), s.pos());
-        return !parts.isEmpty() && Conduits.fits(parts, s.live(), null);
+        return !parts.isEmpty() && Conduits.fits(parts, s.live(),
+                face -> Conduits.preview(s.level(),s.pos().relative(face)));
     }
 
     @Override public boolean removable(Source s) {
@@ -138,8 +139,7 @@ final class ConduitModules implements ModuleRule {
         return LoomDrawing.read(note).turn(turn, Mirror.NONE).parts();
     }
 
-    private static List<LoomPart> adjacent(Site s, Direction side) {
-        var at = s.pos().relative(side);
+    private static List<LoomPart> adjacent(Site s, BlockPos at) {
         var next = s.planned(at);
         if (next == null) return Conduits.preview(s.level(), at);
         return Conduits.is(next)
@@ -153,9 +153,20 @@ final class ConduitModules implements ModuleRule {
                     || !BeltLoom.clearBelow(s.level(), s.pos())) return ModuleIssue.SUPPORT;
         }
         var parts = preview(s.note(), s.rotation());
-        if (!Conduits.fits(parts,s.state(),face -> adjacent(s,face)))
+        if (!Conduits.fits(parts,s.state(),face -> adjacent(s,s.pos().relative(face))))
             return ModuleIssue.OBSTRUCTED;
-        for (var p : parts) if (!s.level().isUnobstructed(null, Conduits.form(parts, p, d -> adjacent(s, d)).outline().move(s.pos())))
+        // An offset elbow can be owned by the existing neighbour. A clear
+        // drawing is not enough if the new elbow clips its other live lanes.
+        for (var side : SIDES) {
+            var at = s.pos().relative(side);
+            if (s.inside(at)) continue;
+            var shell = PowerCableBlock.loaded(s.level(),at);
+            if (shell == null || !Conduits.is(shell)) continue;
+            var old = Conduits.at(s.level(),at);
+            if (!Conduits.fits(old,shell,d -> adjacent(s,at.relative(d)))) return ModuleIssue.OBSTRUCTED;
+        }
+        for (var p : parts) if (!s.level().isUnobstructed(null,
+                Conduits.form(parts, p, d -> adjacent(s, s.pos().relative(d))).outline().move(s.pos())))
             return ModuleIssue.OBSTRUCTED;
         return ModuleIssue.CLEAR;
     }

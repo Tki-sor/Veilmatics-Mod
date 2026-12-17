@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,6 +41,8 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         final Item[] kinds = new Item[4];
         final float[] entering = new float[4];
         final int[] fromX = new int[4], fromZ = new int[4];
+        final boolean[] routed = new boolean[4];
+        final float[] slideX = new float[4], slideY = new float[4], slideZ = new float[4];
         float quarters, extension;
         boolean returning;
         int active;
@@ -47,6 +50,11 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
     }
 
     @Override public State createRenderState() { return new State(); }
+
+    @Override public AABB getRenderBoundingBox(SampleCarouselEntity head) {
+        var body = new AABB(head.getBlockPos());
+        return head.moving() == 0 ? body : body.inflate(9);
+    }
 
     @Override public boolean shouldRender(SampleCarouselEntity entity, Vec3 camera) {
         return !entity.isEmpty() && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
@@ -72,7 +80,7 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         state.extension = working ? ease((elapsed - total + 3) / 3) : 0;
         state.returning = table.mode() == SampleCarouselEntity.Mode.RETURNING;
         state.lamp = switch (table.mode()) {
-            case TURNING -> working ? RunLight.WORK.still() : RunLight.IDLE.still();
+            case TURNING -> working || table.moving() > 0 ? RunLight.WORK.still() : RunLight.IDLE.still();
             case BLOCKED, RETURN_BLOCKED -> RunLight.BLOCKED.at(tick, partial, state.blockPos);
             case NO_BENCH, SURPLUS, RETURNING -> RunLight.FULL.still();
             case PAUSED, UNLOADED -> RunLight.OFF.still();
@@ -83,6 +91,15 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
             var stack = table.getItem(i);
             state.kinds[i] = stack.isEmpty() ? null : stack.getItem();
             state.loads[i] = near ? icons.parcel(stack, level) : null;
+            var ride = table.ride(i);
+            state.routed[i] = ride != null;
+            if (ride != null) {
+                float age = table.heldAt() >= 0 ? table.heldAt() - ride.started() : tick - ride.started() + partial;
+                slide(state, i, ride, age);
+                if (state.blockPos.getY() + (int) Math.floor((state.slideY[i] + 7) / 16) > WorkshopCutaway.ceiling())
+                    state.kinds[i] = null;
+                continue;
+            }
             var from = table.receivedFrom(i);
             state.fromX[i] = from.getStepX();
             state.fromZ[i] = from.getStepZ();
@@ -91,9 +108,32 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         }
     }
 
+    /// Follow the actual socket-by-socket path. A raised bench is reached
+    /// through its vertical guide, not via a diagonal through the floor.
+    static void slide(State s, int slot, SampleCarouselEntity.Carriage ride, float age) {
+        int edges = ride.edges();
+        float x = 0, y = 0, z = 0;
+        float distance = Math.clamp(age / SampleCarouselEntity.Carriage.TICKS, 0, edges - 1F);
+        float along = .5F + distance;
+        for (int i = 0; i < edges && along > 0; i++, along--) {
+            var side = ride.step(i);
+            float length = Math.min(1, along) * 16;
+            x += side.getStepX() * length;
+            y += side.getStepY() * length;
+            z += side.getStepZ() * length;
+        }
+        s.slideX[slot] = x;
+        s.slideY[slot] = y;
+        s.slideZ[slot] = z;
+    }
+
     /// Idle housings and the recessed transfer bridges live in the chunk mesh.
     /// Only occupied pockets, the index light and sliding pushers need a pose.
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        draw(s, poses, out, camera);
+    }
+
+    static void draw(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         double x = 16 * (camera.pos.x - s.blockPos.getX() - .5);
         double y = 16 * (camera.pos.y - s.blockPos.getY());
         double z = 16 * (camera.pos.z - s.blockPos.getZ() - .5);
@@ -108,6 +148,10 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         if (x * x + y * y + z * z < 26 * 26 * 256) {
             for (int i = 0; i < 4; i++) {
                 if (s.kinds[i] == null) continue;
+                if (s.routed[i]) {
+                    carriage(s, i, poses, out, x, y, z);
+                    continue;
+                }
                 float quarter = s.quarters + i;
                 double angle = quarter * Math.PI / 2;
                 float sn = (float) Math.sin(angle), cs = (float) Math.cos(angle);
@@ -129,6 +173,28 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
                 if (s.loads[i] != null) place(s, i, poses, out, r, sn, cs);
                 poses.popPose();
             }
+        }
+        poses.popPose();
+    }
+
+    private static void carriage(State s, int i, PoseStack poses, SubmitNodeCollector out,
+                                 double x, double y, double z) {
+        float dx = s.slideX[i], dy = s.slideY[i], dz = s.slideZ[i];
+        var eye = new SolidView(x - dx, y - dy, z - dz);
+        int light = s.lightCoords;
+        poses.pushPose();
+        poses.translate(dx, dy, dz);
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
+            LiquidMesh.solid(eye, pose, sink, light, -2.38F, 6.21F, -2.38F, 2.38F, 6.7F, 2.38F,
+                    0xffe7ae70, 0xffa65e39, 0xff452f27);
+            LiquidMesh.solid(eye, pose, sink, light, -1.98F, 6.7F, -1.98F, 1.98F, 7F, 1.98F,
+                    0xff19303a, 0xff223c43, 0xff0e191f);
+        });
+        var icon = s.loads[i];
+        if (icon != null) {
+            poses.translate(0, 7.02F, 0);
+            CarriedPart.bed(icon, poses, out, light, 4.12F, 2.04F,
+                    CarriedPart.upright(s.kinds[i], icon.getModelBoundingBox()));
         }
         poses.popPose();
     }

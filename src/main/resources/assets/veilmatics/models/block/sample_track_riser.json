@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "metal": "veilmatics:block/works_enamel",
+    "case": "veilmatics:block/apron_fold",
+    "particle": "veilmatics:block/apron_fold"
+  },
+  "elements": [
+    {"from":[4,6.08,4],"to":[5.3,16,5.3],"faces":{"north":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"south":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"west":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"east":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"}}},
+    {"from":[4.36,6.08,3.88],"to":[4.9399999999999995,16,4],"faces":{"north":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"},"west":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"},"east":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"}}},
+    {"from":[10.7,6.08,10.7],"to":[12.0,16,12.0],"faces":{"north":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"south":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"west":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"},"east":{"uv":[0.45,4.45,3.55,7.55],"texture":"#metal"}}},
+    {"from":[11.059999999999999,6.08,10.58],"to":[11.639999999999999,16,10.7],"faces":{"north":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"},"west":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"},"east":{"uv":[4.45,8.45,7.55,11.55],"texture":"#metal"}}}
+  ]
+}

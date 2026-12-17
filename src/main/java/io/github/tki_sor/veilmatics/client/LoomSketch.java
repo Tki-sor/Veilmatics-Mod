@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 /// points are a picking guide, not nine abstract networks or storage slots.
 record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
                   int snap, int choices, int need, int available, List<LoomPart> parts,
-                  List<Cell> cells, long sample, long survey, boolean clear) {
+                  List<Cell> cells, long sample, long survey, boolean clear, boolean inReach) {
     private static final Kind[] KINDS = Kind.values();
 
     static @Nullable Kind kind(ItemStack stack) {
@@ -117,7 +117,8 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         var pieces = new ArrayList<LoomPart>(path.size());
         var state = ((BlockItem) kind.item()).getBlock().defaultBlockState();
         int need = 0;
-        boolean marked = false;
+        boolean marked = false, inReach = true;
+        var reach = LoomOrder.previewReach(mc.player);
         for (int i = 0; i < path.size(); ++i) {
             var p = path.get(i);
             var part = legal ? parts.get(i) : guide(kind, along, snap < 0 ? 4 : snap, arms(path, i, along));
@@ -125,7 +126,9 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
             if (!old) ++need;
             boolean blocked = !connected || !legal && !Conduits.fits(level, p, part);
             marked |= blocked;
-            var status = blocked ? Status.BLOCKED : old ? Status.BUILT : need > count ? Status.MISSING : Status.READY;
+            var status = blocked ? Status.BLOCKED : !reach.test(p) ? Status.FAR
+                    : old ? Status.BUILT : need > count ? Status.MISSING : Status.READY;
+            if (status == Status.FAR) inReach = false;
             pieces.add(part);
             preview.add(new Cell(p, state, status));
         }
@@ -134,10 +137,10 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
             preview.set(i, new Cell(path.get(i), state, Status.BLOCKED));
         return new LoomSketch(level, path, kind, along, snap, choices, need, count,
                 List.copyOf(pieces), List.copyOf(preview), unchanged ? prior.sample : now,
-                legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal);
+                legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal, inReach);
     }
 
-    boolean ready() { return clear && need > 0 && need <= available; }
+    boolean ready() { return clear && inReach && need > 0 && need <= available; }
 
     boolean same(@Nullable LoomSketch other) {
         return other != null && kind == other.kind && snap == other.snap && along == other.along

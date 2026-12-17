@@ -55,6 +55,16 @@ public final class IndustrialAnalyzerBlock extends BaseEntityBlock implements Po
         return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(state, level, pos, old, moved);
+        if (!old.is(this)) SampleTrackBlock.BANK.changed(level, pos);
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        SampleTrackBlock.BANK.changed(level, pos);
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+    }
+
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE.get(state.getValue(FACING));
     }

@@ -25,6 +25,16 @@ public final class SampleCarouselBlock extends BaseEntityBlock implements PowerP
 
     public SampleCarouselBlock(Properties properties) { super(properties); }
 
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(state, level, pos, old, moved);
+        if (!old.is(this)) SampleTrackBlock.BANK.changed(level, pos);
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        SampleTrackBlock.BANK.changed(level, pos);
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+    }
+
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }

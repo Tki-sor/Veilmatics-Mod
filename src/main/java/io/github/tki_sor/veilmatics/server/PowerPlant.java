@@ -13,6 +13,17 @@ import net.minecraft.world.level.block.state.BlockState;
 public interface PowerPlant {
     int ratedW();
 
+    default Direction defaultOutlet(BlockState state) {
+        return state.getValue(SteamGeneratorBlock.FACING);
+    }
+
+    default boolean canServe(ServerLevel level, BlockPos pos, BlockState state, Direction output) {
+        return state.getBlock() == this && PowerCableBlock.activePosition(level, pos)
+                && PowerCableBlock.loaded(level, pos) == state
+                && PowerCableBlock.supplyPort(level, pos, state, output.getOpposite())
+                && PowerDispatch.terminalOpen(level, pos);
+    }
+
     /// Steam-only accumulator inlet, opt-in. A second accumulator, water
     /// pressure, thermal stacks, wind and lunar power must remain isolated.
     default boolean steamDriven() { return false; }
@@ -32,10 +43,7 @@ public interface PowerPlant {
     default int serve(ServerLevel level, BlockPos pos, BlockState state, Direction output,
                       int joules, boolean exact, boolean commit) {
         int amount = Math.min(joules, ceilingJ());
-        if (amount <= 0 || exact && amount != joules || state.getBlock() != this
-                || !PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
-                || !PowerCableBlock.supplyPort(level, pos, state, output.getOpposite())
-                || !PowerDispatch.terminalOpen(level, pos)) return 0;
+        if (amount <= 0 || exact && amount != joules || !canServe(level, pos, state, output)) return 0;
         int delivered = generate(level, pos, state, output, amount, exact, commit);
         if (delivered < 0 || delivered > amount || exact && delivered > 0 && delivered != amount)
             throw new IllegalStateException("Invalid generator delivery: " + delivered + "/" + amount);

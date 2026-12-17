@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -16,14 +17,25 @@ final class ModuleDatum {
     static final int STEPS = 24, HEIGHT = 6;
     private static final int WIDTH = STEPS * 2 + 1, CENTER = STEPS * WIDTH + STEPS;
     private static final int[] EDGES = {-1, 1, -WIDTH, WIDTH};
-    private final ServerPlayer worker;
+    private final Player worker;
     private final BlockPos base;
     private boolean tried;
     private @Nullable Walk walk;
 
-    ModuleDatum(ServerPlayer worker) {
+    ModuleDatum(ServerPlayer worker) { this((Player) worker); }
+
+    ModuleDatum(Player worker) {
         this.worker = worker;
         base = worker.blockPosition().below();
+    }
+
+    private boolean accessible(BlockPos p) {
+        if (worker instanceof ServerPlayer server) return ModuleDrawing.accessible(server, p);
+        // A client survey is visual only. Never fetch a missing chunk to
+        // complete the preview, or treat that survey as placement permission.
+        var level = worker.level();
+        return level.isClientSide() && level.isInWorldBounds(p) && level.getWorldBorder().isWithinBounds(p)
+                && PowerCableBlock.loaded(level, p) != null;
     }
 
     boolean reaches(BlockPos pos) {
@@ -32,7 +44,7 @@ final class ModuleDatum {
             tried = true;
             if (WorkshopReach.active(worker) && !worker.isPassenger() && !worker.getAbilities().flying
                     && Math.abs(worker.getY() - (base.getY() + 1d)) < .02
-                    && ModuleDrawing.accessible(worker, base) && deck(worker.level().getBlockState(base))) walk = new Walk();
+                    && accessible(base) && deck(worker.level().getBlockState(base))) walk = new Walk();
         }
         int height = pos.getY() - base.getY();
         if (walk == null || height < 1 || height > HEIGHT) return false;
@@ -43,7 +55,7 @@ final class ModuleDatum {
         // A machine may straddle an exposed cable well next to a real tile.
         // Neither a trench nor a line of cables can bridge two disconnected floors.
         var foot = new BlockPos(pos.getX(), base.getY(), pos.getZ());
-        if (!ModuleDrawing.accessible(worker, foot) || !worker.level().getBlockState(foot).is(POWER_CABLE.get())) return false;
+        if (!accessible(foot) || !worker.level().getBlockState(foot).is(POWER_CABLE.get())) return false;
         for (var side : Direction.Plane.HORIZONTAL) {
             int x = dx + side.getStepX(), z = dz + side.getStepZ();
             if (Math.abs(x) + Math.abs(z) < STEPS && walk.has(CENTER + z * WIDTH + x, STEPS - 1)) return true;
@@ -52,12 +64,12 @@ final class ModuleDatum {
     }
 
     boolean permitted(BlockPos pos) {
-        return ModuleDrawing.accessible(worker, pos) && reaches(pos);
+        return accessible(pos) && reaches(pos);
     }
 
     private static boolean deck(BlockState tile) {
-        return tile.is(MILL_FLOOR.get()) || tile.is(BAY_PANEL.get()) || tile.is(AZIMUTH_TILE.get())
-                || tile.is(SERVICE_DECK.get()) || tile.is(INSET_LAMP.get());
+        return Conduits.deck(tile) || tile.is(BAY_PANEL.get()) || tile.is(AZIMUTH_TILE.get())
+                || tile.is(INSET_LAMP.get());
     }
 
     /// Lazy breadth-first wave shared by all cells in one check. The 24-step
@@ -82,7 +94,7 @@ final class ModuleDatum {
                     int next = current + edge;
                     if (steps[next] != 0) continue;
                     cursor.set(base.getX() + next % WIDTH - STEPS, base.getY(), base.getZ() + next / WIDTH - STEPS);
-                    if (ModuleDrawing.accessible(worker, cursor) && deck(worker.level().getBlockState(cursor))) {
+                    if (accessible(cursor) && deck(worker.level().getBlockState(cursor))) {
                         steps[next] = (byte)(distance + 1);
                         if (distance < STEPS) queue[write++] = (short)next;
                     } else steps[next] = -1;

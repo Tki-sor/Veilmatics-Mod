@@ -134,6 +134,13 @@ public final class WorkshopPlan {
     private static int bendSpan() {
         if (anchors.isEmpty() || cells.size() < 2) return -1;
         var end = BeltDrawing.backwards() ? cells.getFirst().pos() : cells.getLast().pos();
+        if (loom()) {
+            int span = anchors.size()-1;
+            if (span > 0 && anchors.getLast().equals(end)) span--;
+            var start = anchors.get(span);
+            if (start.getY() != end.getY() && (start.getX() != end.getX() || start.getZ() != end.getZ()))
+                return span;
+        }
         return BeltTip.bend(anchors, end);
     }
 
@@ -185,6 +192,17 @@ public final class WorkshopPlan {
         lastTarget = anchors.getLast();
         latched = true;
         shown = false;
+    }
+
+    static boolean riser() {
+        if (!loom()) return false;
+        int span = bendSpan();
+        return span >= 0 && anchors.get(span).getY() != cells.getLast().pos().getY();
+    }
+
+    static boolean singleLine() {
+        var sketch = LoomDraft.sketch();
+        return loom() && sketch != null && sketch.path().size() == 1;
     }
 
     static boolean canBend() { return bendSpan() >= 0; }
@@ -717,6 +735,13 @@ public final class WorkshopPlan {
             overflow = route.overflow();
             beltShape = route.issue(BeltDrawing.backwards());
             return BeltDrawing.backwards() ? route.cells().reversed() : route.cells();
+        }
+        if (loom() && !anchors.isEmpty()) {
+            pipeTrail = null;
+            var route = BuildRoute.conduit(points, axes, xFirst);
+            overflow = route.overflow();
+            beltShape = Issue.CLEAR;
+            return route.cells();
         }
         pipeTrail = material.is(ContentRegistry.FLUID_PIPE_ITEM.get()) ? PipeTrail.trace(points, axes, xFirst) : null;
         var route = pipeTrail != null ? pipeTrail.route() : BuildRoute.trace(points, axes, xFirst, spacing());

@@ -38,6 +38,8 @@ final class ModulePlacement implements ModuleRule.Draft {
     final BlockPos pin;
     ModuleIssue issue = CLEAR;
     BlockPos problem;
+    private final List<Site> servicePlan;
+    private final Map<BlockPos,Integer> shorts;
     private boolean closed;
 
     ModulePlacement(ServerPlayer worker, ModuleDrawing drawing, BlockPos pin, Rotation turn) {
@@ -74,6 +76,9 @@ final class ModulePlacement implements ModuleRule.Draft {
         }
         for (var member : fitted) members.put(member.site.pos(), member);
 
+        servicePlan = members.values().stream().anyMatch(m -> m.part.rule() instanceof ConduitModules)
+                ? members.values().stream().map(Member::site).toList() : List.of();
+        shorts = LoomBridge.conflicts(level,servicePlan);
         stock = new ModuleStock(worker, drawing.bill, cases);
         var checked = new ArrayList<Mark>(members.size());
         if (stock.missing > 0) issue = STOCK;
@@ -125,7 +130,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         if (!free(p, state)) return new Mark(p, state, OBSTRUCTED, external, 0, 0);
         var fault = rule.readiness(site);
         if (fault != CLEAR) return new Mark(p, state, fault, external, 0, 0);
-        int blocked = rule.conflict(site);
+        int blocked = rule.conflict(site) | shorts.getOrDefault(p,0);
         if (!(rule instanceof WaterModules)) blocked |= WaterModules.terminalConflict(site);
         if (!(rule instanceof PowerModules)) blocked |= PowerModules.terminalConflict(site);
         blocked |= ModuleLinks.conflict(site, ModuleRule.turn(member.part.links(), site.rotation()));
@@ -175,6 +180,8 @@ final class ModulePlacement implements ModuleRule.Draft {
             boolean denied = before.size() == 1 ? EventHooks.onBlockPlace(worker, before.getFirst(), Direction.UP)
                     : EventHooks.onMultiBlockPlace(worker, List.copyOf(before), Direction.UP);
             if (denied || !authorised()) throw new Refused(REFUSED, pin);
+            var disputed = LoomBridge.conflicts(level,servicePlan);
+            if (!disputed.isEmpty()) throw new Refused(CROSSED,disputed.keySet().iterator().next());
             datum = new ModuleDatum(worker);
             for (var m : members.values()) {
                 var site = m.site;

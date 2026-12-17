@@ -91,6 +91,7 @@ enum ProcessLayout {
     CELL_DOCK(CellDockPlate::paint, CellDockPlate::slots, CellDockPlate::new),
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
+    SAMPLE_RAIL(SampleRailPlate::paint, SampleRailPlate::slots, SampleRailPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
     RESTOCK(RestockPlate::paint, RestockPlate::slots, RestockPlate::new),
     REFIT(CasingPlate::paint, CasingPlate::slots, CasingPlate::new),
@@ -242,6 +243,7 @@ enum ProcessLayout {
             case "moon_room/cell_rack" -> CELL_BANK;
             case "moon_room/cell_dock" -> CELL_DOCK;
             case "warehousing/sample_bank" -> SAMPLE_BANK;
+            case "warehousing/sample_rail" -> SAMPLE_RAIL;
             case "warehousing/sample_sorter" -> SAMPLE_SORTER;
             case "warehousing/belt_spur" -> BELT_SPUR;
             case "warehousing/courier" -> PRISM;

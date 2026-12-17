@@ -48,7 +48,8 @@ final class ModuleLogbook {
             Block machine = part.shape().getBlock();
             // Don't double count electricity as it crosses a mast or storage.
             if (machine instanceof SpanMastBlock || machine instanceof GravityWinchBlock
-                    || machine instanceof FlywheelStarterBlock || machine instanceof PowerAccumulatorBlock) continue;
+                    || machine instanceof FlywheelStarterBlock || machine instanceof PowerAccumulatorBlock
+                    || machine instanceof CapacitorTapBlock) continue;
             boolean supply = machine instanceof PowerPlant || machine instanceof SteamGeneratorBlock
                     || machine instanceof MoonCellGeneratorBlock || machine instanceof RidgeTurbineBlock;
             if (!supply && !(machine instanceof MechanicalPressBlock || machine instanceof PowerInlet

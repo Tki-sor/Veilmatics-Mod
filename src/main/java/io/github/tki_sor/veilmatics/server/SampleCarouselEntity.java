@@ -83,6 +83,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
 
     public SampleCarouselEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.CAROUSEL.get(), pos, state);
+        bank = new SampleBank(pos);
     }
 
     public static int turns(int from, int to) { return ((to - from + 1) & 3) - 1; }
@@ -99,11 +100,93 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     }
     public boolean clearForRemoval() { return isEmpty(); }
 
-    private @Nullable AnalyzerEntity neighbor(ServerLevel server, int side) {
-        var pos = worldPosition.relative(OUTLETS[side]);
-        if (!(TransportBlockEntity.present(server, pos) instanceof AnalyzerEntity lab)
-                || !PowerCableBlock.activePosition(server, pos)) return null;
-        return lab;
+    private final SampleBank bank;
+    private final Carriage[] rides = new Carriage[4];
+    private long heldAt = -1;
+
+    /// Up to 16 cells plus the last socket. Only the path and departure
+    /// time cross the network; intermediate poses use the client clock.
+    public record Carriage(long path, long started) {
+        public static final int TICKS = 4;
+        public int edges() { return (66 - Long.numberOfLeadingZeros(path)) / 3; }
+        public Direction step(int i) { return Direction.from3DDataValue(((int) (path >>> (3 * i)) & 7) - 1); }
+        long due() { return started + (long) (edges() - 1) * TICKS; }
+
+        static @Nullable Carriage read(ValueInput data, int i) {
+            long code = data.getLongOr("route" + i, 0);
+            if (code < 8 || code >>> (3 * (SampleTrackBlock.LIMIT + 1)) != 0) return null;
+            for (long left = code; left != 0; left >>>= 3)
+                if ((left & 7) == 0 || (left & 7) == 7) return null;
+            return new Carriage(code, data.getLongOr("depart" + i, 0));
+        }
+    }
+
+    public @Nullable Carriage ride(int slot) { return rides[slot]; }
+    public long heldAt() { return heldAt; }
+    public int moving() {
+        int n = 0;
+        for (var ride : rides) if (ride != null) n++;
+        return n;
+    }
+
+    int stationCount(ServerLevel level) {
+        int count = 0;
+        for (var route : bank.routes(level, worldPosition)) if (route.bench(level) != null) count++;
+        return count;
+    }
+
+    private int coming(long path) {
+        int n = 0;
+        if (path != 0) for (var ride : rides) if (ride != null && ride.path == path) n++;
+        return n;
+    }
+
+    private int sent(Item part) {
+        int n = 0;
+        for (int i : SLOTS) if (rides[i] != null && tray[i].is(part)) n++;
+        return n;
+    }
+
+    /// Every uncommitted carriage still occupies its one physical recess.
+    /// A disconnected path or a newly full tray retracts the sample instead
+    /// of counting it as received, spilling it, or writing to the old lab.
+    private void settle(ServerLevel level, ResearchLedger ledger, long now) {
+        boolean dirty = false;
+        for (int i : SLOTS) {
+            var ride = rides[i];
+            if (ride == null) continue;
+            if (heldAt >= 0) {
+                rides[i] = ride = new Carriage(ride.path, ride.started + Math.max(0, now - heldAt));
+                dirty = true;
+            }
+            var cargo = tray[i];
+            if (!cargo.isEmpty() && ledger.requested(cargo.getItem()) > 0) {
+                SampleBank.Route destination = null;
+                for (var route : bank.routes(level, worldPosition)) {
+                    if (route.path() == ride.path) {
+                        destination = route;
+                        break;
+                    }
+                }
+                if (destination != null) {
+                    ledger.dispatch.park(level, this, cargo);
+                    if (ride.due() > now) continue;
+                    var lab = destination.bench(level);
+                    if (lab != null && serving(lab) && unfilled(level, ledger, cargo.getItem()) > 0
+                            && lab.receiveFromBelt(level, cargo, true)) {
+                        tray[i] = ItemStack.EMPTY;
+                        entered[i] = -100;
+                    }
+                }
+            }
+            rides[i] = null;
+            dirty = true;
+        }
+        heldAt = -1;
+        if (dirty) {
+            if (isEmpty()) mode = Mode.IDLE;
+            changed(level);
+        }
     }
 
     private static boolean serving(AnalyzerEntity lab) {
@@ -131,8 +214,8 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     /// An isolated or redstone-disabled disk stops renewing after 30t.
     private boolean connected(ServerLevel server) {
         if (!server.isAreaLoaded(worldPosition, 2) || server.hasNeighborSignal(worldPosition)) return false;
-        for (int port : SLOTS) {
-            var lab = neighbor(server, port);
+        for (var route : bank.routes(server, worldPosition)) {
+            var lab = route.bench(server);
             if (lab != null && !server.hasNeighborSignal(lab.getBlockPos())) return true;
         }
         return false;
@@ -153,8 +236,8 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         if (unclaimed == 0) return 0;
         int demand = unclaimed;
         boolean open = false;
-        for (int i : SLOTS) {
-            var lab = neighbor(server, i);
+        for (var route : bank.routes(server, worldPosition)) {
+            var lab = route.bench(server);
             if (lab == null) continue;
             int paid = ledger.unclaimed(server, lab.getBlockPos(), part) - unclaimed;
             demand -= Math.max(0, lab.available(ledger, part) - paid);
@@ -224,6 +307,9 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     }
 
     private void schedule(ServerLevel server, int delay) {
+        if (heldAt < 0) for (var ride : rides) {
+            if (ride != null) delay = Math.clamp(ride.due() - server.getGameTime(), 1, delay);
+        }
         server.scheduleTick(worldPosition, getBlockState().getBlock(), delay);
     }
 
@@ -238,15 +324,18 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
 
     /// Prefer a shorter queue. A tie visits the next bench clockwise,
     /// including after a reload, so a sparse feed keeps every station in play.
-    private int target(ServerLevel server, ItemStack piece) {
+    private int target(ServerLevel server, ItemStack piece, int outlet) {
         int chosen = -1, mostRoom = 0;
-        for (int offset : SLOTS) {
-            int port = (nextBench + offset) & 3;
-            var lab = neighbor(server, port);
+        var routes = bank.routes(server, worldPosition);
+        for (int offset = 0; offset < routes.size(); offset++) {
+            int index = (nextBench + offset) % routes.size();
+            var route = routes.get(index);
+            if (outlet >= 0 && route.port() != outlet) continue;
+            var lab = route.bench(server);
             if (lab == null || !serving(lab)) continue;
-            int room = lab.room(server);
+            int room = lab.room(server) - coming(route.path());
             if (room > mostRoom && lab.receiveFromBelt(server, piece, false)) {
-                chosen = port;
+                chosen = index;
                 mostRoom = room;
             }
         }
@@ -272,21 +361,34 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             ledger.dispatch.landed(cargo);
             return true;
         }
-        var lab = neighbor(server, port);
-        return lab != null && serving(lab) && unfilled(server, ledger, cargo.getItem()) > 0
-                && lab.receiveFromBelt(server, cargo, true);
+        if (unfilled(server, ledger, cargo.getItem()) <= sent(cargo.getItem())) return false;
+        int index = target(server, cargo, port);
+        if (index < 0) return false;
+        var routes = bank.routes(server, worldPosition);
+        var route = routes.get(index);
+        nextBench = (index + 1) % routes.size();
+        if (route.path() != 0) {
+            rides[active] = new Carriage(route.path(), server.getGameTime());
+            return false;
+        }
+        var lab = route.bench(server);
+        return lab != null && lab.receiveFromBelt(server, cargo, true);
     }
 
     void step(ServerLevel server) {
         if (isRemoved() || isEmpty()) return;
         var ledger = ResearchLedger.get(server);
         if (stopped(server)) {
+            if (heldAt < 0 && moving() > 0) heldAt = server.getGameTime();
             if (ledger.paused()) hold(server, ledger);
             waitAt(server, !server.isAreaLoaded(worldPosition, 2) ? Mode.UNLOADED : Mode.PAUSED);
             return;
         }
         long now = server.getGameTime();
-        if (active >= 0) {
+        settle(server, ledger, now);
+        if (isEmpty()) return;
+        boolean turned = active >= 0;
+        if (turned) {
             long remaining = started + travelTicks(turn) - now;
             if (remaining > 0) {
                 schedule(server, (int) remaining);
@@ -298,7 +400,6 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
                 tray[active] = ItemStack.EMPTY;
                 entered[active] = -100;
             }
-            if (mode != Mode.RETURNING) nextBench = (port + 1) & 3;
             nextSlot = (active + 1) & 3;
             active = -1;
             turn = 0;
@@ -314,7 +415,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         for (int offset : SLOTS) {
             int slot = (nextSlot + offset) & 3;
             var piece = tray[slot];
-            if (piece.isEmpty()) continue;
+            if (piece.isEmpty() || rides[slot] != null) continue;
             if (ledger.requested(piece.getItem()) == 0) {
                 if (ledger.reserved(piece.getItem())) {
                     if (connected(server)) ledger.dispatch.park(server, this, piece);
@@ -325,11 +426,14 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
                 continue;
             }
             requested = true;
-            if (unfilled(server, ledger, piece.getItem()) == 0) continue;
+            if (unfilled(server, ledger, piece.getItem()) <= sent(piece.getItem())) continue;
             ledger.dispatch.park(server, this, piece);
             if (destination < 0) {
-                destination = target(server, piece);
-                if (destination >= 0) active = slot;
+                int selected = target(server, piece, -1);
+                if (selected >= 0) {
+                    destination = bank.routes(server, worldPosition).get(selected).port();
+                    active = slot;
+                }
             }
         }
         // Give the benches priority, but make room on a full tray even
@@ -349,12 +453,18 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             }
         }
         if (destination < 0) {
+            if (moving() > 0) {
+                // Finishing a stroke and leaving a carrier on its rail is
+                // still TURNING. Publish the changed recesses just once.
+                if (turned && mode == Mode.TURNING) changed(server);
+                waitAt(server, Mode.TURNING);
+                return;
+            }
             if (!requested) {
                 waitAt(server, blockedReturn ? Mode.RETURN_BLOCKED : surplus >= 0 ? Mode.SURPLUS : Mode.QUEUED);
                 return;
             }
-            boolean attached = false;
-            for (int i : SLOTS) if (neighbor(server, i) != null) { attached = true; break; }
+            boolean attached = stationCount(server) > 0;
             waitAt(server, attached ? Mode.BLOCKED : Mode.NO_BENCH);
             return;
         }
@@ -400,6 +510,8 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         if (part.isEmpty()) return part;
         if (level instanceof ServerLevel server) ResearchLedger.get(server).dispatch.landed(part);
         tray[slot] = ItemStack.EMPTY;
+        rides[slot] = null;
+        if (moving() == 0) heldAt = -1;
         entered[slot] = -100;
         if (active == slot || isEmpty()) {
             active = -1;
@@ -427,7 +539,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     private int returnSlot(ResearchLedger ledger) {
         int fallback = -1;
         for (int i : SLOTS) {
-            if (tray[i].isEmpty()) continue;
+            if (tray[i].isEmpty() || rides[i] != null) continue;
             if (!ledger.reserved(tray[i].getItem())) return i;
             if (fallback < 0 || i != active) fallback = i;
         }
@@ -472,12 +584,21 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         output.putInt("phase", phase);
         output.putInt("cursor", nextBench);
         output.putInt("slot", nextSlot);
-        for (int i : SLOTS) if (!tray[i].isEmpty()) output.store("piece" + i, ItemStack.CODEC, tray[i]);
+        if (heldAt >= 0) output.putLong("heldAt", heldAt);
+        for (int i : SLOTS) if (!tray[i].isEmpty()) {
+            output.store("piece" + i, ItemStack.CODEC, tray[i]);
+            if (rides[i] != null) {
+                output.putLong("route" + i, rides[i].path);
+                output.putLong("depart" + i, rides[i].started);
+            }
+        }
     }
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         phase = input.getIntOr("phase", 0) & 3;
+        heldAt = input.getLongOr("heldAt", -1);
+        for (int i : SLOTS) rides[i] = Carriage.read(input, i);
         if (input.getBooleanOr("display", false)) {
             mode = Mode.values()[Math.clamp(input.getIntOr("mode", 0), 0, Mode.values().length - 1)];
             active = Math.clamp(input.getIntOr("active", -1), -1, 3);
@@ -497,9 +618,13 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         active = -1;
         turn = 0;
         mode = Mode.IDLE;
-        nextBench = input.getIntOr("cursor", 0) & 3;
+        nextBench = Math.clamp(input.getIntOr("cursor", 0), 0, SampleTrackBlock.LIMIT * 4 + 3);
         nextSlot = input.getIntOr("slot", 0) & 3;
-        for (int i : SLOTS) tray[i] = input.read("piece" + i, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        for (int i : SLOTS) {
+            tray[i] = input.read("piece" + i, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+            if (tray[i].isEmpty()) rides[i] = null;
+        }
+        if (moving() == 0) heldAt = -1;
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -509,6 +634,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var data = new CompoundTag();
         data.putBoolean("display", true);
+        if (heldAt >= 0) data.putLong("heldAt", heldAt);
         data.putInt("phase", phase);
         data.putInt("mode", mode.ordinal());
         if (active >= 0) {
@@ -518,6 +644,10 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         }
         for (int i : SLOTS) if (!tray[i].isEmpty()) {
             data.putString("piece" + i, BuiltInRegistries.ITEM.getKey(tray[i].getItem()).toString());
+            if (rides[i] != null) {
+                data.putLong("route" + i, rides[i].path);
+                data.putLong("depart" + i, rides[i].started);
+            }
             if (level != null && level.getGameTime() - entered[i] <= 3) {
                 if (receiving == i) data.putInt("receiving", i);
                 data.putInt("edge" + i, incoming[i].get3DDataValue());

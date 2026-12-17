@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -15,6 +16,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -112,6 +114,12 @@ public final class LoomOrder {
             stamp = Long.rotateLeft(stamp, 7) ^ stamp(parts.get(i));
         }
         return stamp;
+    }
+
+    /// One lazy floor survey shared by all the cells of a preview. A server
+    /// commit always creates its own independent permission-checked survey.
+    public static Predicate<BlockPos> previewReach(Player viewer) {
+        return new ModuleDatum(viewer)::reaches;
     }
 
     public static boolean continuous(List<BlockPos> path) {

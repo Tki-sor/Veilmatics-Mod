@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "CAC",
+    "SBS"
+  ],
+  "result": {
+    "id": "veilmatics:sample_track",
+    "count": 6
+  }
+}

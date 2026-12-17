@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
 import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
+import io.github.tki_sor.veilmatics.server.CapacitorTapBlock;
 import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
 import io.github.tki_sor.veilmatics.server.FuelBalancerBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
@@ -263,6 +264,7 @@ import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.server.PhaseLensBlock;
 import io.github.tki_sor.veilmatics.server.SampleCarouselBlock;
 import io.github.tki_sor.veilmatics.server.SampleCarouselEntity;
+import io.github.tki_sor.veilmatics.server.SampleTrackBlock;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
 import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
@@ -635,6 +637,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CapacitorBankBlock> CAPACITOR_BANK = BLOCKS.registerBlock(
             "capacitor_bank", CapacitorBankBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CAPACITOR_BANK_ITEM = ITEMS.registerSimpleBlockItem(CAPACITOR_BANK);
+    public static final DeferredBlock<CapacitorTapBlock> CAPACITOR_TAP = BLOCKS.registerBlock(
+            "capacitor_tap", CapacitorTapBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CAPACITOR_TAP_ITEM = ITEMS.registerSimpleBlockItem(CAPACITOR_TAP);
     public static final DeferredBlock<PowerAccumulatorBlock> POWER_ACCUMULATOR = BLOCKS.registerBlock(
             "power_accumulator", PowerAccumulatorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> POWER_ACCUMULATOR_ITEM = ITEMS.registerSimpleBlockItem(POWER_ACCUMULATOR);
@@ -782,7 +787,7 @@ public final class ContentRegistry {
                     FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), REFLUX_STILL.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
                     FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
-                    MOON_RESONATOR.get()));
+                    MOON_RESONATOR.get(), CAPACITOR_TAP.get()));
 
     public static final DeferredBlock<FinBankBlock> FIN_BANK = BLOCKS.registerBlock(
             "fin_bank", FinBankBlock::new, p -> machine(p).noOcclusion());
@@ -1079,6 +1084,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> INDUSTRIAL_ANALYZER_ITEM = ITEMS.registerSimpleBlockItem(INDUSTRIAL_ANALYZER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnalyzerEntity>> ANALYZER =
             ENTITIES.register("industrial_analyzer", () -> new BlockEntityType<>(AnalyzerEntity::new, INDUSTRIAL_ANALYZER.get()));
+    public static final DeferredBlock<SampleTrackBlock> SAMPLE_TRACK = BLOCKS.registerBlock(
+            "sample_track", SampleTrackBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> SAMPLE_TRACK_ITEM = ITEMS.registerSimpleBlockItem(SAMPLE_TRACK);
     public static final DeferredBlock<SampleCarouselBlock> SAMPLE_CAROUSEL = BLOCKS.registerBlock(
             "sample_carousel", SampleCarouselBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> SAMPLE_CAROUSEL_ITEM = ITEMS.registerSimpleBlockItem(SAMPLE_CAROUSEL);

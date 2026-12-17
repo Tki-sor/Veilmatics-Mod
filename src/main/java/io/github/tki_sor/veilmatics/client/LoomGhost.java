@@ -81,7 +81,7 @@ final class LoomGhost {
 
     private static GizmoStyle style(WorkshopPlan.Cell cell) {
         return switch (cell.status()) {
-            case BLOCKED -> CLASH;
+            case BLOCKED, FAR -> CLASH;
             case MISSING -> NEED;
             case BUILT -> HOLD;
             default -> OK;
@@ -227,7 +227,8 @@ final class LoomGhost {
         int height = live == null ? 31 : 43;
         boolean pegs = sketching && sketch.snap() >= 0;
         boolean probe = !sketching && LoomDraft.probe(mc);
-        var first = sketching ? !sketch.clear() ? word("clash") : sketch.need() > sketch.available()
+        var first = sketching ? !sketch.clear() ? word("clash") : !sketch.inReach() ? word("far")
+                : sketch.need() > sketch.available()
                 ? word("missing",sketch.available(),sketch.need()) : word("pay",sketch.need(),sketch.path().size()-sketch.need())
                 : word("part",part.kind().item().getDefaultInstance().getHoverName(),
                         focus.rack().indexOf(part)+1,focus.rack().size());
@@ -239,7 +240,7 @@ final class LoomGhost {
         int width = Math.min(gx-8,gutter+9+Math.max(live == null ? 0 : mc.font.width(live),Math.max(mc.font.width(first),mc.font.width(second))));
         int x = px+width+17 < gx ? px+14 : Math.max(4,px-width-14);
         int y = py+height+39 < gy ? py+10 : Math.max(4,py-height-9);
-        int ink = sketching && !sketch.clear() ? WARN : MINT;
+        int ink = sketching && (!sketch.clear() || !sketch.inReach()) ? WARN : MINT;
         g.nextStratum();
         g.fill(x,y,x+width,y+height,0xea10222b);
         g.fill(x,y,x+2,y+height,color(part));

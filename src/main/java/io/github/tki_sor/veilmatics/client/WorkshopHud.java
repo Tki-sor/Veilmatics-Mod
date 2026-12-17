@@ -931,6 +931,10 @@ public final class WorkshopHud {
                     : t == Tool.BUILD ? "apron_place" : "apron_size");
         } else if (t == Tool.BUILD && WorkshopPlan.belt() && !WorkshopPlan.confirmed() && BeltDrawing.single()) {
             help = label("tip.single");
+        } else if (t == Tool.BEND && WorkshopPlan.singleLine()) {
+            help = LoomDraft.word("turn_hint");
+        } else if (t == Tool.BEND && WorkshopPlan.riser()) {
+            help = LoomDraft.word("riser_hint");
         } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
             help = label("tip.rotate");
         } else if (t == Tool.BEND && WorkshopPlan.bridgeKey()) {

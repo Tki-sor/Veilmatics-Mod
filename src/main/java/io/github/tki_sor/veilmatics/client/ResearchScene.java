@@ -180,6 +180,7 @@ final class ResearchScene {
             case "wash_gallery" -> new Layout(11, 17, 3, 2.8f, 2, .07f);
             case "makeup_valve" -> new Layout(-12, 48, 3, 1.55f, 2, .04f);
             case "phase_lens" -> new Layout(-22, 24, 2, 2.03f, 1, -.45f);
+            case "sample_track" -> new Layout(-12, 26, 7, 2, 1);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
@@ -197,6 +198,7 @@ final class ResearchScene {
             case "phase_lens" -> new BenchStand(2, 1, -.5);
             case "reflux_still" -> new BenchStand(3, 2, name.equals("wash_gallery") ? -1.4
                     : name.equals("makeup_valve") ? -.775 : -.5);
+            case "sample_track" -> new BenchStand(7, 1, -1);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
             case "water_train" -> new BenchStand(7, 2, -.5);
@@ -259,6 +261,7 @@ final class ResearchScene {
             case "glass_kiln" -> 0;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
             case "reflux_still" -> 14;
+            case "sample_track" -> 33;
             case "industrial_analyzer" -> 5;
             case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
             case "electric_motor", "mechanical_press", "steam_engine" -> 46;
@@ -315,6 +318,10 @@ final class ResearchScene {
             }
             case "picker_arm", "rotary_gripper" -> {
                 new FreightPreview(canvas, icons).picker(tick, name.equals("rotary_gripper"));
+                return;
+            }
+            case "sample_track" -> {
+                SampleRailPreview.draw(canvas, tick, icons);
                 return;
             }
             case "precision_bearing", "control_circuit", "assembly_gantry" -> {

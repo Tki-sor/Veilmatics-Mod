@@ -26,6 +26,7 @@ final class FactoryModules implements ModuleRule {
         var b = live.getBlock();
         return b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
                 || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
+                || b instanceof SampleTrackBlock
                 || b instanceof CanopyOpticBlock
                 || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
@@ -77,7 +78,8 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof CanopyOpticBlock) return keep(live, CanopyOpticBlock.HUB);
         if (b instanceof CellDockBlock || b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
-        if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock || b instanceof PulpScreenBlock)
+        if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock || b instanceof PulpScreenBlock
+                || b instanceof SampleTrackBlock)
             return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
         if (live.is(Blocks.BARREL) || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
@@ -100,8 +102,9 @@ final class FactoryModules implements ModuleRule {
         var element = source.live().getBlock();
         boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
         boolean orchard = element instanceof CoppiceMillBlock || element instanceof CoppiceBedBlock;
-        if (paper || orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
-            var shape = paper ? TimberMillBlock.CROWN
+        boolean bank = element instanceof SampleCarouselBlock || element instanceof SampleTrackBlock;
+        if (bank || paper || orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
+            var shape = bank ? SampleTrackBlock.BANK : paper ? TimberMillBlock.CROWN
                     : orchard ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
             var garden = shape.read(source.level(), source.pos());
             if (garden.status() == PlantShape.Status.EMPTY) return true;
@@ -384,6 +387,19 @@ final class FactoryModules implements ModuleRule {
         var block = site.state().getBlock();
         if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock)
             return WetBlueprint.crossings(site.level(), site.pos(), site.state(), site.ports(), site::inside);
+        if (block instanceof SampleTrackBlock || block instanceof SampleCarouselBlock) {
+            int blocked = 0;
+            for (var side : Direction.values()) {
+                if (block instanceof SampleCarouselBlock && !side.getAxis().isHorizontal()) continue;
+                var adjacent = site.pos().relative(side);
+                if (site.inside(adjacent) || !site.level().isInWorldBounds(adjacent)) continue;
+                var old = PowerCableBlock.loaded(site.level(), adjacent);
+                if (old == null || old.getBlock() instanceof SampleTrackBlock
+                        || block instanceof SampleTrackBlock && side.getAxis().isHorizontal()
+                            && old.getBlock() instanceof SampleCarouselBlock) blocked |= bit(side);
+            }
+            return blocked;
+        }
         if (block instanceof PulpScreenBlock || block instanceof TimberMillBlock) {
             int blocked = 0;
             for (var side : Direction.values()) {
@@ -455,6 +471,13 @@ final class FactoryModules implements ModuleRule {
         var server = site.level();
         var p = site.pos();
         var state = server.getBlockState(p);
+        if (state.getBlock() instanceof SampleTrackBlock || BeltSeam.sample(state)) {
+            SampleTrackBlock.BANK.changed(server, p);
+            if (state.getBlock() instanceof SampleTrackBlock) {
+                var connected = SampleTrackBlock.connect(server, p, state);
+                if (connected != state) server.setBlock(p, connected, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
+        }
         if (state.getBlock() instanceof CrystalBedBlock || state.getBlock() instanceof CrystalRetortBlock)
             CrystalBedBlock.GARDEN.changed(server, p);
         if (state.getBlock() instanceof CoppiceBedBlock || state.getBlock() instanceof CoppiceMillBlock)
