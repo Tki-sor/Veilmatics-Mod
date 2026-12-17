@@ -119,13 +119,14 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         var ports = MachinePorts.resolve(level,pos,state);
         var inlet = ports.side(Role.WATER);
         var outlet = ports.side(Role.PRODUCT);
-        if (inlet == outlet) return Phase.RETURN;
-        var supply = FluidLine.intake(level,pos.relative(inlet),inlet.getOpposite());
+        var pair = inlet == outlet ? LoomHydraulics.pair(level, pos.relative(inlet), inlet.getOpposite(), true) : null;
+        if (inlet == outlet && pair == null) return Phase.RETURN;
+        var supply = FluidLine.intake(level,pos.relative(inlet),inlet.getOpposite(),pair == null ? 0 : pair.first());
         if (supply.exhausted()) return Phase.RANGE_IN;
         if (gauge != null) gauge.drawBudget = supply.available();
         if (!supply.hasReserve()) return Phase.INLET;
         if (supply.available() == 0) return supply.hasReserveWater() ? Phase.RESERVE : Phase.FILL;
-        var delivery = FluidLine.makeup(level,pos.relative(outlet),outlet.getOpposite());
+        var delivery = FluidLine.makeup(level,pos.relative(outlet),outlet.getOpposite(),pair == null ? 0 : pair.second());
         if (delivery.exhausted()) return Phase.RANGE;
         if (supply.sharesCircuit(delivery)) return Phase.RETURN;
         if (delivery.capacity() == 0 || delivery.hot()) return Phase.OUTLET;

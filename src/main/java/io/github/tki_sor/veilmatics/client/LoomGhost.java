@@ -4,6 +4,8 @@ import static io.github.tki_sor.veilmatics.client.LoomDraft.word;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.Conduits;
+import io.github.tki_sor.veilmatics.server.ConduitHost;
+import io.github.tki_sor.veilmatics.server.LoomContents;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -35,6 +37,11 @@ final class LoomGhost {
     private static LoomSketch cached;
     private static List<List<AABB>> hulls = List.of();
 
+    static void reset() {
+        cached = null;
+        hulls = List.of();
+    }
+
     static int color(LoomPart part) {
         return switch (part.kind()) {
             case CABLE -> 0xffc97943;
@@ -58,13 +65,12 @@ final class LoomGhost {
     static boolean draw(Minecraft mc) {
         var sketch = LoomDraft.sketch();
         if (sketch == null || sketch.world() != mc.level) {
-            cached = null;
-            hulls = List.of();
+            reset();
             var focus = LoomDraft.focus();
             if (focus == null) return false;
             var pos = focus.pos();
             var part = focus.part();
-            for (var box : Conduits.shape(part).toAabbs())
+            for (var box : Conduits.shape(mc.level,pos,part).toAabbs())
                 Gizmos.cuboid(box.inflate(.003).move(pos),SELECT).setAlwaysOnTop();
             if (LoomDraft.probe(mc)) {
                 var center = LoomSketch.center(pos, part);
@@ -83,8 +89,9 @@ final class LoomGhost {
         }
         var frustum = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum;
         if (cached != sketch) {
-            if (cached == null || !cached.parts().equals(sketch.parts()))
-                hulls = sketch.parts().stream().map(p -> Conduits.shape(p).toAabbs()).toList();
+            var shapes = sketch.clear() ? Conduits.shapes(mc.level,sketch.path(),sketch.parts())
+                    : sketch.parts().stream().map(Conduits::shape).toList();
+            hulls = shapes.stream().map(s -> s.toAabbs()).toList();
             cached = sketch;
         }
         boolean seen = false;
@@ -112,7 +119,7 @@ final class LoomGhost {
             }
         }
         if (seen && sketch.snap() >= 0) {
-            var p = sketch.path().getFirst();
+            var p = sketch.path().getLast();
             for (int i = 0; i < 9; ++i) {
                 var point = LoomSketch.guide(sketch.kind(), sketch.along(), i, LoomSketch.axisMask(sketch.along()));
                 int color = (sketch.choices() & 1 << i) != 0 ? MINT : WARN;
@@ -120,6 +127,26 @@ final class LoomGhost {
             }
         }
         return seen;
+    }
+
+    /// Pulse receipts are deliberately coalesced by the renderer. They tell us
+    /// the material and direction of recent transfer, never a fabricated rate.
+    static LoomContents.Receipt transfer(Minecraft mc, LoomDraft.Focus focus) {
+        if (mc.level == null || !(mc.level.getBlockEntity(focus.pos()) instanceof ConduitHost host)) return null;
+        var lines = host.conduits();
+        int index = lines.parts().indexOf(focus.part());
+        if (index < 0) return null;
+        var r = lines.receipt(index);
+        long age = mc.level.getGameTime() - r.time();
+        return age >= 0 && age <= 12 ? r : null;
+    }
+
+    private static Component flow(LoomDraft.Focus focus, LoomContents.Receipt r) {
+        return switch (focus.part().kind()) {
+            case CABLE -> word("flow.power");
+            case WATER -> word(r.value() < 0 ? "flow.lava" : "flow.water");
+            case STEAM -> word("flow.steam");
+        };
     }
 
     private static void line(GuiGraphicsExtractor g, Component text, int x, int y, int room, int color) {
@@ -139,7 +166,9 @@ final class LoomGhost {
         int gx = g.guiWidth(), gy = g.guiHeight();
         int px = CameraController.active() ? (int)CameraController.cursorX() : gx / 2;
         int py = CameraController.active() ? (int)CameraController.cursorY() : gy / 2;
-        int height = 31;
+        var receipt = sketching ? null : transfer(mc, focus);
+        var live = receipt == null ? null : flow(focus, receipt);
+        int height = live == null ? 31 : 43;
         boolean pegs = sketching && sketch.snap() >= 0;
         boolean probe = !sketching && LoomDraft.probe(mc);
         var first = sketching ? !sketch.clear() ? word("clash") : sketch.need() > sketch.available()
@@ -151,7 +180,7 @@ final class LoomGhost {
                 : pegs ? word(LoomDraft.locked()?"unlock":"lock", sketch.along().getAxis().getName().toUpperCase(java.util.Locale.ROOT),
                         ClientEntry.REVERSE.getTranslatedKeyMessage()) : word("precise",key);
         int gutter = pegs ? 34 : 7;
-        int width = Math.min(gx-8,gutter+9+Math.max(mc.font.width(first),mc.font.width(second)));
+        int width = Math.min(gx-8,gutter+9+Math.max(live == null ? 0 : mc.font.width(live),Math.max(mc.font.width(first),mc.font.width(second))));
         int x = px+width+17 < gx ? px+14 : Math.max(4,px-width-14);
         int y = py+height+39 < gy ? py+10 : Math.max(4,py-height-9);
         int ink = sketching && !sketch.clear() ? WARN : MINT;
@@ -168,6 +197,8 @@ final class LoomGhost {
             g.fill(u+2,v+2,u+4,v+4,tint);
         }
         line(g,first,x+gutter,y+5,width-gutter-3,ink);
-        line(g,second,x+gutter,y+17,width-gutter-3,SOFT);
+        if (live != null) line(g,live,x+gutter,y+17,width-gutter-3,
+                receipt.value() < 0 ? WARN : GOLD);
+        line(g,second,x+gutter,y+height-14,width-gutter-3,SOFT);
     }
 }

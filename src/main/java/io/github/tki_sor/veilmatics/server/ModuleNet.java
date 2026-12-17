@@ -26,7 +26,10 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleNet {
     private ModuleNet() {}
-    public enum Action { CAPTURE, REVIEW, BUILD, RELEASE }
+    public enum Action {
+        CAPTURE, REVIEW, BUILD, RELEASE, REFLECT;
+        public boolean survey() { return this == CAPTURE || this == REFLECT; }
+    }
 
     public record Request(int sequence, int action, long ticket, int quote, int turns,
                           BlockPos pin, BlockPos corner, boolean cases, ModuleRow row) implements CustomPacketPayload {
@@ -53,7 +56,12 @@ public final class ModuleNet {
     /// Packed relative cell (14 bits), three 6-bit face sets, visual shell.
     /// Even the largest survey never includes a live block entity or tag.
     public record Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict,
-                      int layout) {
+                      int layout, List<LoomPart> runs) {
+        public Ink { runs = List.copyOf(runs); }
+
+        public Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict, int layout) {
+            this(key,shape,issue,pending,joined,conflict,layout,List.of());
+        }
         private static final Direction[] FACES = Direction.values();
 
         public Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict) {
@@ -176,7 +184,7 @@ public final class ModuleNet {
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(ModuleRace.Ask.TYPE, ModuleRace.Ask.CODEC, ModuleSession::watch)
                 .playToClient(ModuleRace.Sheet.TYPE, ModuleRace.Sheet.CODEC);
-        event.registrar("9").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("10").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
@@ -196,13 +204,22 @@ public final class ModuleNet {
         for (var cell : r.cells) {
             b.writeInt(cell.sigil());
             b.writeVarInt(Block.getId(cell.shape)).writeEnum(cell.issue);
-            if (r.action == Action.CAPTURE && PortStencil.of(cell.shape) != null) b.writeVarInt(cell.layout);
+            if (r.action.survey() && PortStencil.of(cell.shape) != null) b.writeVarInt(cell.layout);
+            if (r.action.survey() && Conduits.is(cell.shape)) {
+                b.writeVarInt(cell.runs.size());
+                for (var part : cell.runs) {
+                    b.writeVarInt(part.id());
+                    b.writeShort(part.kind().ordinal() | part.x() << 2 | part.y() << 6 | part.z() << 10
+                            | (part.fixed() ? 16384 : 0));
+                    b.writeMedium(part.sides() | part.blocked() << 6 | part.input() << 12 | part.output() << 18);
+                }
+            }
         }
         b.writeVarInt(r.parts.size());
         for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held).writeVarInt(row.boxed);
         b.writeVarInt(r.products.size());
         for (var product : r.products) b.writeVarInt(product.item).writeVarInt(product.milliPerMinute);
-        if (r.action == Action.CAPTURE) {
+        if (r.action.survey()) {
             b.writeVarInt(r.limits.size());
             for (var cap : r.limits) {
                 b.writeVarInt(cap.terminal()).writeVarInt(cap.limiting());
@@ -217,6 +234,24 @@ public final class ModuleNet {
         int n = b.readVarInt();
         if (n < 0 || n > cap) throw new IllegalArgumentException("Invalid drawing length");
         return n;
+    }
+
+    /// Compact, display-only geometry on the initial survey. Repeated site
+    /// checks and player requests never carry geometry or local identities.
+    private static List<LoomPart> readRuns(FriendlyByteBuf b) {
+        int count = size(b, LoomContents.LIMIT);
+        var runs = new ArrayList<LoomPart>(count);
+        var kinds = LoomPart.Kind.values();
+        for (int i = 0; i < count; i++) {
+            int id = b.readVarInt(), g = b.readUnsignedShort(), f = b.readUnsignedMedium();
+            if ((g & 3) >= kinds.length || g >= 32768 || id <= 0)
+                throw new IllegalArgumentException("Invalid conduit diagram");
+            var p = new LoomPart(id, kinds[g & 3], g >> 2 & 15, g >> 6 & 15, g >> 10 & 15,
+                    f & 63, f >> 6 & 63, f >> 12 & 63, f >>> 18, (g & 16384) != 0);
+            if (!p.valid()) throw new IllegalArgumentException("Invalid conduit pin");
+            runs.add(p);
+        }
+        return runs;
     }
 
     private static Report read(ByteBuf source) {
@@ -238,9 +273,10 @@ public final class ModuleNet {
             if (!span.valid(key)) throw new IllegalArgumentException("Invalid survey offset");
             var state = Block.stateById(b.readVarInt());
             var issue = b.readEnum(ModuleIssue.class);
-            var type = action == Action.CAPTURE ? PortStencil.of(state) : null;
+            var type = action.survey() ? PortStencil.of(state) : null;
             cells.add(new Ink(key, state, issue, value >>> 14 & 63, value >>> 20 & 63, value >>> 26,
-                    type == null ? 0 : Ink.readLayout(b,type)));
+                    type == null ? 0 : Ink.readLayout(b,type),
+                    action.survey() && Conduits.is(state) ? readRuns(b) : List.of()));
         }
         count = size(b, 2 * ModuleSpan.CELLS);
         var parts = new ArrayList<Material>(count);
@@ -249,7 +285,7 @@ public final class ModuleNet {
         count = size(b, ModuleSpan.CELLS);
         var products = new ArrayList<Capacity>(count);
         for (int i = 0; i < count; i++) products.add(new Capacity(b.readVarInt(), b.readVarInt()));
-        count = action == Action.CAPTURE ? size(b, cells.size()) : 0;
+        count = action.survey() ? size(b, cells.size()) : 0;
         var limits = new ArrayList<ModuleForecast.Line>(count);
         for (int i = 0; i < count; i++) {
             int terminal = b.readVarInt(), limiting = b.readVarInt(), material = b.readVarInt();

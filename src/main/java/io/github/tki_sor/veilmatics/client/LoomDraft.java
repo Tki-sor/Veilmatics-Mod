@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.Conduits;
 import io.github.tki_sor.veilmatics.server.LoomOrder;
 import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.LoomPart.Kind;
+import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -67,6 +68,7 @@ public final class LoomDraft {
         pending = cycle = 0;
         cycling = null;
         focus = null;
+        LoomGhost.reset();
     }
 
     static void cancel() {
@@ -123,6 +125,14 @@ public final class LoomDraft {
         var eye = mc.gameRenderer.mainCamera().position();
         var end = eye.add(ray(mc).scale(eye.distanceTo(Vec3.atCenterOf(p)) + 2));
         int id = Conduits.select(mc.level, p, eye, end, cycle);
+        // Bare hands target the lid or belt deck they actually hit. A probe
+        // is the explicit way to reach a buried line through that cover.
+        if (id > 0 && mc.player.getMainHandItem().isEmpty() && !probe(mc)) {
+            int front = cycle == 0 ? id : Conduits.select(mc.level, p, eye, end, 0);
+            var part = Conduits.find(mc.level,p,front);
+            var ray = part == null ? null : Conduits.shape(mc.level,p,part).clip(eye,end,p);
+            if (ray == null || eye.distanceToSqr(hit.getLocation()) + .0001 < eye.distanceToSqr(ray.getLocation())) return null;
+        }
         for (var part : rack) if (part.id() == id) return new Focus(p, part, rack);
         return null;
     }
@@ -144,8 +154,8 @@ public final class LoomDraft {
 
     private static boolean lay(Minecraft mc, LoomSketch plan, boolean run) {
         if (!plan.ready() || plan.world() != mc.level || LoomSketch.kind(mc.player.getMainHandItem()) != plan.kind()) return false;
-        return send(LoomOrder.lay(++next, mc.level, plan.path(), plan.kind(), plan.along(),
-                plan.snap(), plan.parts()), run, plan.need());
+        return send(LoomOrder.lay(++next, plan.path(), plan.kind(), plan.along(),
+                plan.snap(), plan.survey()), run, plan.need());
     }
 
     static void markShown() { shown = draft; }
@@ -234,7 +244,15 @@ public final class LoomDraft {
 
     static boolean bundle(Minecraft mc, BlockPos pos) {
         return ChunkView.loaded(mc.level, pos) && (!Conduits.preview(mc.level, pos).isEmpty()
-                || mc.level.getBlockState(pos).getBlock() instanceof TransportBlock.Belt);
+                || mc.level.getBlockState(pos).getBlock() instanceof TransportBlock.Belt
+                || (precise || mc.player.isShiftKeyDown()) && mc.level.getBlockState(pos).getBlock() instanceof ServiceDeckBlock);
+    }
+
+    static @Nullable BlockPos planTarget(Minecraft mc) {
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().getY() == CameraController.layer() && bundle(mc, hit.getBlockPos()))
+            return hit.getBlockPos();
+        return WorkshopPicking.target();
     }
 
     private static @Nullable BlockPos target(Minecraft mc) {
@@ -269,7 +287,7 @@ public final class LoomDraft {
         var tool = mc.player.getMainHandItem();
         if (held(tool)) {
             if (CameraController.planning() && WorkshopPlan.anchorCount() > 0) return true;
-            var p = CameraController.planning() ? WorkshopPicking.target() : target(mc);
+            var p = CameraController.planning() ? planTarget(mc) : target(mc);
             if (p == null || !precise && !bundle(mc, p)) return false;
             var current = trace(mc, List.of(p), tool);
             if (current == null) return false;

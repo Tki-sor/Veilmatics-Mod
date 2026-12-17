@@ -76,6 +76,12 @@ final class AssemblyModules implements ModuleRule {
     /// are local; a hand-trained pocket requires the same relative heading.
     private static final int FREE = 0, BELT = 1, BULK = 2, TRAY = 3, JIG = 8, ALIGN = 13, MACHINE = 18;
 
+    static int reflectHand(int contact) {
+        if (contact <= TRAY || contact >= MACHINE) return contact;
+        int offset = (contact - TRAY) % 5;
+        return offset == 2 ? contact + 2 : offset == 4 ? contact - 2 : contact;
+    }
+
     private static int hand(BlockState state, Direction side, boolean take, int cell) {
         if (state.getBlock() instanceof TransferTrayBlock) {
             int code = TRAY;

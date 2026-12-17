@@ -2,6 +2,9 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -28,14 +31,37 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /// target the actual ray intersection instead of the invisible carrier.
 public final class ConduitBlock extends BaseEntityBlock {
     public static final BooleanProperty DECK = BooleanProperty.create("deck");
+    public static final IntegerProperty TREAD = IntegerProperty.create("tread", 0, 2);
+
+    public static int tread(BlockState state) {
+        if (state.getBlock() instanceof ServiceDeckBlock)
+            return state.getValue(ServiceDeckBlock.AXIS) == Direction.Axis.X ? 1 : 2;
+        return state.getValueOrElse(TREAD, 0);
+    }
+
+    public static BlockState standalone(BlockState state) {
+        return covering(tread(state));
+    }
+
+    static BlockState covering(int tread) {
+        return tread == 0 ? ContentRegistry.MILL_FLOOR.get().defaultBlockState()
+                : ContentRegistry.SERVICE_DECK.get().defaultBlockState().setValue(ServiceDeckBlock.AXIS,
+                        tread == 1 ? Direction.Axis.X : Direction.Axis.Z);
+    }
+
+    @Override protected BlockState rotate(BlockState state, Rotation rotation) {
+        int tread = state.getValue(TREAD);
+        return tread == 0 || rotation == Rotation.NONE || rotation == Rotation.CLOCKWISE_180
+                ? state : state.setValue(TREAD, 3 - tread);
+    }
     static final VoxelShape COVER = box(0,13,0,16,16,16);
 
     public ConduitBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(DECK, false));
+        registerDefaultState(defaultBlockState().setValue(DECK, false).setValue(TREAD, 0));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(DECK);
+        builder.add(DECK, TREAD);
     }
     @Override public ConduitEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ConduitEntity(pos, state);
@@ -69,7 +95,7 @@ public final class ConduitBlock extends BaseEntityBlock {
                                                   boolean data, Player actor) {
         if (level instanceof Level world) {
             int key = Conduits.pick(world, pos, actor);
-            if (key == 0 && state.getValue(DECK)) return ContentRegistry.MILL_FLOOR_ITEM.get().getDefaultInstance();
+            if (key == 0 && state.getValue(DECK)) return standalone(state).getBlock().asItem().getDefaultInstance();
             var part = Conduits.find(world, pos, key);
             if (part != null) return part.kind().item().getDefaultInstance();
         }

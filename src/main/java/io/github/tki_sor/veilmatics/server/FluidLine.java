@@ -88,6 +88,14 @@ final class FluidLine {
         return build(level, root, side, true, true, 0);
     }
 
+    static FluidLine intake(ServerLevel level, BlockPos root, Direction side, int id) {
+        return build(level, root, side, true, true, id);
+    }
+
+    static FluidLine fromPump(ServerLevel level, BlockPos outlet, Direction side, int id) {
+        return build(level, outlet, side, true, false, id);
+    }
+
     static FluidLine fromPump(ServerLevel level, BlockPos outlet, Direction supplySide) {
         return build(level, outlet, supplySide, true, false, 0);
     }
@@ -95,7 +103,11 @@ final class FluidLine {
     /// Only fresh supplies have a set point. The return line, buckets, level
     /// probes and gravity draws must continue to see the actual free volume.
     static FluidLine makeup(ServerLevel level, BlockPos outlet, Direction side) {
-        var line = fromPump(level, outlet, side);
+        return makeup(level, outlet, side, 0);
+    }
+
+    static FluidLine makeup(ServerLevel level, BlockPos outlet, Direction side, int id) {
+        var line = fromPump(level, outlet, side, id);
         if (line.mark == 4 || line.hot || line.exhausted) return line;
         line.room = 0;
         for (int i = 0; i < line.sinks.size(); i++) {
@@ -127,7 +139,7 @@ final class FluidLine {
         line.waterRoot = waterSource;
         line.intake = draw;
         if (Conduits.is(first)) {
-            if (from != null) id = LoomLinks.entry(Conduits.at(level, root), Kind.WATER, from);
+            if (from != null && id == 0) id = LoomLinks.entry(Conduits.at(level, root), Kind.WATER, from);
             var part = line.channel(root, id, from);
             if (part == null) return line;
             line.shared = true;
@@ -196,8 +208,8 @@ final class FluidLine {
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
-                int mate = tube.lane == null ? 0 : LoomLinks.mate(level, tube.pos, tube.lane, side);
                 if (conduit) {
+                    int mate = tube.lane == null ? 0 : LoomLinks.mate(level, tube.pos, tube.lane, side);
                     LoomPart lane = null;
                     if (sharedCell) {
                         int id = tube.lane == null ? LoomLinks.entry(Conduits.at(level, cursor), Kind.WATER, back) : mate;
@@ -223,10 +235,13 @@ final class FluidLine {
                     if (seen != null && !saddle && lane == null) seen.add(cursor.asLong());
                     shared |= lane != null;
                     tubes.add(new Tube(cursor.immutable(), next.getBlock(), passage, index, back, tube.depth + 1, lane));
-                } else if (mate == 0) {
+                } else if (tube.lane == null) {
                     offer(cursor.immutable(), next, back, index);
-                } else if (tube.lane != null && secondChamber(tube, cursor, next, back)) {
-                    offer(cursor.immutable(), next, back, index, true);
+                } else {
+                    var target = LoomHydraulics.port(level, tube.pos, tube.lane, side, next);
+                    if (target != null) offer(cursor.immutable(), next, back, index,
+                            target == Role.MEDIUM && next.getBlock() instanceof ProcessBuffer.Host host
+                                    && host.hasCore());
                 }
             }
         }
@@ -243,19 +258,6 @@ final class FluidLine {
                     || prior.mask == SaddlePipeBlock.passage(entry))) return true;
         }
         return false;
-    }
-
-    /// When both a quench inlet and a hot core are assigned to the same
-    /// machine face, reserve the primary lane for water and the second for
-    /// lava. Never infer this from which fluid happened to arrive first.
-    private boolean secondChamber(Tube tube, BlockPos machine, BlockState state, Direction socket) {
-        if (!(state.getBlock() instanceof ProcessBuffer.Host host) || !host.hasCore()) return false;
-        var ports = MachinePorts.resolve(level, machine, state);
-        if (ports.side(Role.MEDIUM) != socket || ports.side(host.tankPort()) != socket) return false;
-        var lanes = Conduits.at(level, tube.pos);
-        Direction end = socket.getOpposite();
-        int main = LoomLinks.entry(lanes, Kind.WATER, end);
-        return main > 0 && LoomLinks.entry(lanes, Kind.WATER, end, main) == tube.id();
     }
 
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {

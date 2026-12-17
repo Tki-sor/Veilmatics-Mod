@@ -4,6 +4,8 @@ import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
+import io.github.tki_sor.veilmatics.server.ConduitBlock;
+import io.github.tki_sor.veilmatics.server.LoomPart;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Action;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
@@ -78,6 +80,8 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
             addresses[cell.key()] = index+1;
             quantities[plan.floor(cell.key())]++;
             icons[index] = cell.shape().getBlock().asItem().getDefaultInstance();
+            if (icons[index].isEmpty() && !cell.runs().isEmpty())
+                icons[index] = cell.runs().getFirst().kind().item().getDefaultInstance();
         }
         leaf(comparison && !planner.sourcePeg());
         int old = planner.peg() >= 0 ? planner.peg() : counts[0] == 0 ? planner.pivot() : -1;
@@ -462,6 +466,9 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
     }
 
     private Component name(int index) {
+        var stamp = survey.cells().get(index);
+        if (stamp.shape().getBlock() instanceof ConduitBlock && !stamp.runs().isEmpty())
+            return word("loom",stamp.runs().size());
         return icons[index].isEmpty() ? sheet.cells().get(index).shape().getBlock().getName()
                 : icons[index].getHoverName();
     }
@@ -502,7 +509,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
                 var side = SIDES[k];
                 var letter = Component.translatable("factory.veilmatics.side." + side.getSerializedName());
                 int kind = cropped() ? 0 : seal(ink,side);
-                boolean configured = roles(i,side) != 0;
+                boolean configured = roles(i,side) != 0 || hasLine(i,side);
                 int color = kind!=0 ? shade(kind) : configured ? BLUE : DIM;
                 g.fill(start,y+67,end,y+85,hover == FACE+k ? FOCUS : INK);
                 g.fill(start,y+83,end,y+85,kind == 0 && !configured ? RIM : color);
@@ -552,6 +559,31 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
         button(g,APPLY,hover,word(pending ? "waiting" : "apply"),x+183,y+200,117,20);
     }
 
+    private boolean hasLine(int index, Direction face) {
+        for (var p : survey.cells().get(index).runs())
+            if ((p.rotate(TURNS[plot.turns()]).sides() & LoomPart.bit(face)) != 0) return true;
+        return false;
+    }
+
+    private void lines(List<Component> tips, int index, Direction side) {
+        int[] counts = new int[4];
+        for (var kind : LoomPart.Kind.values()) {
+            java.util.Arrays.fill(counts,0);
+            for (var part : survey.cells().get(index).runs()) {
+                if (part.kind() != kind) continue;
+                if (side == null) counts[0]++;
+                else {
+                    var p = part.rotate(TURNS[plot.turns()]);
+                    if (((p.sides() | p.blocked()) & LoomPart.bit(side)) != 0)
+                        counts[(p.accepts(side) ? 1 : 0) + (p.sends(side) ? 2 : 0)]++;
+                }
+            }
+            for (int m=0; m<4; m++) if (counts[m] != 0)
+                tips.add(word("line"+(side == null ? "" : "."+m),
+                        kind.item().getDefaultInstance().getHoverName(),counts[m]));
+        }
+    }
+
     private void hints(GuiGraphicsExtractor g, int hover) {
         List<Component> tips;
         if (hover >= ROW) {
@@ -565,8 +597,13 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
             int i = hover-CELL;
             var cell = sheet.cells().get(i);
             var water = cropped() ? null : HydroTile.tip(cell.shape());
-            tips = water == null ? List.of(name(i),coordinates(i),status(cell))
-                    : List.of(name(i),coordinates(i),water,status(cell));
+            var lines = new ArrayList<Component>();
+            lines.add(name(i));
+            lines.add(coordinates(i));
+            if (water != null) lines.add(water);
+            if (!survey.cells().get(i).runs().isEmpty()) lines(lines,i,null);
+            lines.add(status(cell));
+            tips = lines;
         } else if (hover == PIVOT) {
             if (cropped()) tips = List.of(word("pivot.recut"));
             else if (selected < 0) tips = List.of(word("pivot.choose"));
@@ -584,6 +621,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
                 for (var role : type.roles()) if ((bits & 1 << role.ordinal()) != 0)
                     lines.add(word("roles",direction,MachineRoleLabels.name(type,role)));
             }
+            if (!survey.cells().get(selected).runs().isEmpty()) lines(lines,selected,side);
             lines.add(word(cropped() ? "stale" : "face."+label(kind)));
             tips = lines;
         } else if (hover >= ISSUE && hover <= JOIN)

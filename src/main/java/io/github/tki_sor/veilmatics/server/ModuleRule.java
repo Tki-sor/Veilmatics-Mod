@@ -95,7 +95,7 @@ public interface ModuleRule {
 
     record Cost(Item item, int count) {
         public Cost {
-            if (item == null || item == Items.AIR || count <= 0 || count > 4096)
+            if (item == null || item == Items.AIR || count <= 0 || count > LoomContents.LIMIT * io.github.tki_sor.veilmatics.simulation.ModuleSpan.CELLS)
                 throw new IllegalArgumentException("Invalid part cost");
         }
         public Cost(ItemLike part, int count) { this(part.asItem(), count); }
@@ -141,13 +141,17 @@ public interface ModuleRule {
 
     static BlockState turn(BlockState shell, Rotation rotation) {
         if (rotation == Rotation.NONE) return shell;
+        return orient(shell,rotation::rotate);
+    }
+
+    static BlockState orient(BlockState shell, java.util.function.UnaryOperator<Direction> turn) {
         BlockState result = shell;
         for (var key : shell.getProperties()) {
             var value = shell.getValue(key);
             if (value instanceof Direction side) {
-                result = set(result, key, rotation.rotate(side));
+                result = set(result, key, turn.apply(side));
             } else if (value instanceof Direction.Axis axis && axis.isHorizontal()) {
-                result = set(result, key, rotation.rotate(axis == Direction.Axis.X
+                result = set(result, key, turn.apply(axis == Direction.Axis.X
                         ? Direction.EAST : Direction.NORTH).getAxis());
             } else {
                 var side = switch (key.getName()) {
@@ -158,7 +162,7 @@ public interface ModuleRule {
                     default -> null;
                 };
                 if (side == null) continue;
-                var target = shell.getBlock().getStateDefinition().getProperty(rotation.rotate(side).getSerializedName());
+                var target = shell.getBlock().getStateDefinition().getProperty(turn.apply(side).getSerializedName());
                 if (target == null) throw new IllegalArgumentException("Incomplete compass: " + shell);
                 result = set(result, target, value);
             }

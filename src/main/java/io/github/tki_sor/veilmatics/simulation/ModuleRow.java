@@ -7,7 +7,13 @@ public record ModuleRow(int count, int gap, boolean alongX) {
     public static final ModuleRow SINGLE = new ModuleRow(1, 0, false);
 
     public static int limit(ModuleSpan unit, int cells, int gap, boolean alongX) {
-        if (gap < 1 || gap > ModuleSpan.SIDE || cells < 1) return 1;
+        return limit(unit,cells,gap,alongX,false);
+    }
+
+    /// Only a bundle of compatible through-lines may share an end face.
+    /// The server checks the actual transverse fittings before quoting.
+    public static int limit(ModuleSpan unit, int cells, int gap, boolean alongX, boolean spool) {
+        if (gap < (spool ? 0 : 1) || gap > ModuleSpan.SIDE || cells < 1) return 1;
         int face = (alongX ? unit.depth() : unit.width()) * unit.height();
         int reach = Math.min(ModuleSpan.SIDE, ModuleSpan.VOLUME / face);
         int stride = (alongX ? unit.width() : unit.depth()) + gap;

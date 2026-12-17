@@ -71,8 +71,8 @@ public final class PowerLead {
             if (state == null) return End.UNKNOWN;
             LoomPart cable = null;
             if (Conduits.is(state)) {
-                int id = expected > 0 ? expected : LoomLinks.entry(Conduits.at(level, at),
-                        LoomPart.Kind.CABLE, heading.getOpposite());
+                int id = expected > 0 ? expected : LoomLinks.terminal(Conduits.at(level, at), heading.getOpposite(),
+                        count == 1 && PowerCableBlock.paired(level, load, terminal, heading), true);
                 if (id < 1) return count == 1 ? End.SOCKET : End.CABLE;
                 cable = Conduits.find(level, at, id);
                 if (cable == null) return End.UNKNOWN;
@@ -126,15 +126,19 @@ public final class PowerLead {
                 if (cursor.getY() > ceiling) return End.UNKNOWN;
                 var neighbour = PowerCableBlock.loaded(level, cursor);
                 if (neighbour == null) return End.UNKNOWN;
-                int id = cable == null ? 0 : LoomLinks.mate(level, at, cable, side);
-                if (id < 0) continue;
+                int id = 0;
                 if (Conduits.is(neighbour)) {
-                    if (cable == null) id = LoomLinks.entry(Conduits.at(level, cursor),
-                            LoomPart.Kind.CABLE, side.getOpposite());
+                    var peers = Conduits.at(level, cursor);
+                    id = cable == null ? LoomLinks.entry(peers, LoomPart.Kind.CABLE, side.getOpposite())
+                            : LoomLinks.mate(Conduits.at(level, at), peers, cable, side);
                     if (id < 1) continue;
-                    var candidate = Conduits.find(level, cursor, id);
+                    var candidate = Conduits.find(peers, id);
                     if (candidate == null || !LoomLinks.sends(candidate, side.getOpposite())) continue;
-                } else if (!PowerCableBlock.isSource(neighbour) && !PowerCableBlock.isConductor(neighbour)) continue;
+                } else {
+                    if (!PowerCableBlock.isSource(neighbour) && !PowerCableBlock.isConductor(neighbour)) continue;
+                    if (cable != null && LoomLinks.terminal(Conduits.at(level, at), side,
+                            PowerCableBlock.paired(level, cursor, neighbour, side.getOpposite()), false) != cable.id()) continue;
+                }
                 if (next != null) return End.FORK;
                 expected = id;
                 next = side;

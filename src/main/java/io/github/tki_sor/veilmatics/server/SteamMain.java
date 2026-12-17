@@ -141,8 +141,19 @@ public final class SteamMain {
 
     static Count inspect(ServerLevel level, BlockPos pipe, int id) {
         var main = new SteamMain();
+        main.inspected = new HashSet<>();
         main.scan(level, pipe, 0, true, null, id);
-        return new Count(main.sources, main.ready, main.uses, main.explored, main.reason == Phase.LIMIT);
+        if (!main.directed) return new Count(main.sources, main.ready, main.uses, main.explored, main.reason == Phase.LIMIT);
+
+        // Against the steam answers "which sources can feed this fitting?".
+        // Follow it once as well to find the consumers beyond a check valve.
+        // Only the explicit probe takes both walks; production needs one.
+        var sinks = new SteamMain();
+        sinks.downstream = true;
+        sinks.inspected = main.inspected;
+        sinks.scan(level, pipe, 0, true, null, id);
+        return new Count(main.sources, main.ready, sinks.uses, main.inspected.size(),
+                main.reason == Phase.LIMIT || sinks.reason == Phase.LIMIT);
     }
 
     private void candidate(ServerLevel level, BlockPos pos, BlockState state, Hop hop, Direction side) {
@@ -182,7 +193,13 @@ public final class SteamMain {
         }
     }
 
-    private boolean routed;
+    private boolean routed, downstream, directed;
+    private @Nullable HashSet<Channel> inspected;
+
+    private boolean passes(LoomPart lane, Direction side, boolean toward) {
+        if ((lane.input() & lane.sides()) != (lane.output() & lane.sides())) directed = true;
+        return downstream == toward ? LoomLinks.receives(lane, side) : LoomLinks.sends(lane, side);
+    }
 
     private void scan(ServerLevel level, BlockPos first, long path, boolean countAll,
                       @Nullable Direction towards, int id) {
@@ -216,6 +233,7 @@ public final class SteamMain {
         explored = 1;
         while (!queue.isEmpty()) {
             var hop = queue.removeFirst();
+            if (inspected != null) inspected.add(new Channel(hop.pipe(), hop.lane() == null ? 0 : hop.lane().id()));
             var state = PowerCableBlock.loaded(level, hop.pipe());
             if (state == null) continue;
             for (var side : SteamDuctBlock.SIDES) {
@@ -223,7 +241,7 @@ public final class SteamMain {
                 // generator must accept, and its upstream neighbour must send.
                 if (side == hop.downstream()) continue;
                 var lane = hop.lane();
-                if (lane == null ? !SteamDuctBlock.fits(state, side) : !LoomLinks.receives(lane, side)) continue;
+                if (lane == null ? !SteamDuctBlock.fits(state, side) : !passes(lane, side, false)) continue;
                 var pos = hop.pipe().relative(side);
                 if (bare.contains(pos.asLong()) || !PowerCableBlock.activePosition(level, pos)) continue;
                 var next = PowerCableBlock.loaded(level, pos);
@@ -236,7 +254,7 @@ public final class SteamMain {
                     if (slot <= 0) continue;
                     inlet = Conduits.find(level, pos, slot);
                     if (inlet == null || inlet.kind() != Kind.STEAM) continue;
-                    if (!LoomLinks.sends(inlet, back)) {
+                    if (!passes(inlet, back, true)) {
                         if (reason != Phase.LIMIT) reason = Phase.SHUT;
                         continue;
                     }
@@ -258,10 +276,10 @@ public final class SteamMain {
                         queue.addLast(new Hop(pos, SteamCourse.extend(hop.path(), side.ordinal()), hop.depth()+1,
                                 inlet, back, routed ? hop : null));
                     }
-                } else if (next.getBlock() instanceof SteamGeneratorBlock) {
+                } else if (!downstream && next.getBlock() instanceof SteamGeneratorBlock) {
                     candidate(level, pos, next, hop, side);
                     if (!countAll && finish) return;
-                } else if (!charging && next.getBlock() instanceof SteamDrumBlock) {
+                } else if (!downstream && !charging && next.getBlock() instanceof SteamDrumBlock) {
                     reserve(level, pos, hop, side);
                 } else if (next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
                     uses++;

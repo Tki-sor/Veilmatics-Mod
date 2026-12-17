@@ -46,6 +46,9 @@ public final class ResearchClient {
     public static boolean plan(String id) { return send(Action.PLAN, id); }
     public static boolean earlier(String id) { return send(Action.EARLIER, id); }
     public static boolean later(String id) { return send(Action.LATER, id); }
+    public static boolean prioritize(String id, int direction, long revision) {
+        return current.revision() == revision && send(direction < 0 ? Action.PROMOTE : Action.DEFER, id);
+    }
     public static boolean clearQueue() { return send(Action.CLEAR, ""); }
 
     private static boolean send(Action action, String id) {

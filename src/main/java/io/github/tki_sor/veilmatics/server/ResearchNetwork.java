@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class ResearchNetwork {
     private ResearchNetwork() {}
     private static final Map<ServerPlayer, Integer> LAST = new WeakHashMap<>();
-    public enum Action { START, PAUSE, RESUME, ENQUEUE, REMOVE, PLAN, CLEAR, EARLIER, LATER }
+    public enum Action { START, PAUSE, RESUME, ENQUEUE, REMOVE, PLAN, CLEAR, EARLIER, LATER, PROMOTE, DEFER }
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 

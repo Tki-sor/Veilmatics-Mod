@@ -216,6 +216,12 @@ public final class ResearchLedger extends SavedData {
                 int at = queue.indexOf(id);
                 java.util.Collections.swap(queue, at, at + delta);
             }
+            case PROMOTE, DEFER -> {
+                int destination = ResearchRoute.limit(queue, id, action == Action.PROMOTE ? -1 : 1);
+                int at = queue.indexOf(id);
+                if (destination < 0 || at == destination) return false;
+                queue.add(destination, queue.remove(at));
+            }
             case REMOVE -> {
                 if (!queue.remove(id)) return false;
                 prune();

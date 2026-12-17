@@ -58,8 +58,10 @@ public final class ServiceDeckBlock extends Block implements SimpleWaterloggedBl
     // stringer extends below the tread: hiding that entire seam leaves a slit.
     @Override
     protected boolean skipRendering(BlockState state, BlockState adjacent, Direction face) {
-        return face.getAxis().isHorizontal() && adjacent.is(this)
-                && state.getValue(AXIS) == adjacent.getValue(AXIS);
+        if (!face.getAxis().isHorizontal()) return false;
+        if (adjacent.is(this)) return state.getValue(AXIS) == adjacent.getValue(AXIS);
+        return adjacent.getValueOrElse(ConduitBlock.DECK, false)
+                && ConduitBlock.tread(adjacent) == ConduitBlock.tread(state);
     }
 
     @Override

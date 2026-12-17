@@ -1137,7 +1137,12 @@ def check_blockstates():
     ], facing=branches)
     compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
             facing=branches, open=boolean)
-    compare("conduit", lambda deck: [rotation("conduit"), *([rotation("rail_sleeper")] if deck else [])], deck=boolean)
+    def conduit(deck, tread):
+        parts = [rotation("conduit")]
+        if deck:
+            parts.append(rotation("rail_sleeper") if not tread else rotation("service_deck", y=90 if tread == 1 else 0))
+        return parts
+    compare("conduit", conduit, deck=boolean, tread=range(3))
     check_cable()
     checked.add("power_cable")
     count += 64

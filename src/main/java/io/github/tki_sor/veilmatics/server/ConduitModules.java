@@ -26,7 +26,7 @@ final class ConduitModules implements ModuleRule {
     }
 
     @Override public BlockState shell(BlockState live) {
-        return live.getBlock() instanceof ConduitBlock ? ModuleRule.keep(live, ConduitBlock.DECK)
+        return live.getBlock() instanceof ConduitBlock ? ModuleRule.keep(live, ConduitBlock.DECK, ConduitBlock.TREAD)
                 : BELTS.shell(live).setValue(TransportBlock.UNDER, true);
     }
 
@@ -63,8 +63,19 @@ final class ConduitModules implements ModuleRule {
             // The other layer may itself be a track, never a legacy wire.
             return 0;
         }
-        if (LoomLinks.entry(here, p.kind(), side) != p.id()) return 0;
         var back = side.getOpposite();
+        if (p.kind() == LoomPart.Kind.WATER && FluidPipeBlock.hasTerminal(live)) {
+            var port = LoomHydraulics.port(level, at.relative(back), p, side, live, here);
+            if (port == null) return 0;
+            if (live.getBlock() instanceof LavaLadleBlock || port == MachinePorts.Role.MEDIUM
+                    && live.getBlock() instanceof ProcessBuffer.Host host && host.hasCore()) return HOT;
+            // A pump with both hoses on one side must not let a drawing
+            // exchange the return and delivery ends at an existing station.
+            if (live.getBlock() instanceof RelayPumpBlock) return port == MachinePorts.Role.WATER ? DRAW : SUPPLY;
+            if (live.getBlock() instanceof WeirBlock) return port == MachinePorts.Role.PRODUCT ? SUPPLY : WATER;
+            return WATER;
+        }
+        if (LoomLinks.entry(here, p.kind(), side) != p.id()) return 0;
         return switch (p.kind()) {
             case CABLE -> !PowerCableBlock.connects(level, at, side, live) ? 0
                     : PowerCableBlock.isConductor(live) ? LINE : PowerCableBlock.isSource(live) ? SUPPLY : DRAW;
@@ -91,7 +102,7 @@ final class ConduitModules implements ModuleRule {
 
     @Override public @Nullable Item material(BlockState shell, Note note) {
         if (belt(shell)) return ContentRegistry.BELT_ITEM.get();
-        return deck(shell) ? ContentRegistry.MILL_FLOOR_ITEM.get() : null;
+        return deck(shell) ? ConduitBlock.standalone(shell).getBlock().asItem() : null;
     }
 
     @Override public List<Cost> extras(BlockState shell, Note note) {

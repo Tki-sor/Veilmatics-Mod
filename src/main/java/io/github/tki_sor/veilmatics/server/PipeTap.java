@@ -82,6 +82,7 @@ record PipeTap(ServerLevel level, BlockPos pos, @Nullable Direction face, int la
     }
     @Override public long getCapacityAsLong(int slot, FluidResource resource) {
         var line = route(slot, false);
+        if (line == null) line = route(slot, true);
         return line == null || !resource.isEmpty() && !line.medium().equals(resource) ? 0 : line.room() + line.available();
     }
     @Override public boolean isValid(int slot, FluidResource fluid) {

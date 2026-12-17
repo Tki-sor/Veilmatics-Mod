@@ -56,7 +56,7 @@ public final class Conduits {
     }
     static boolean deck(BlockState state) {
         return state.getValueOrElse(ConduitBlock.DECK,false) || state.getValueOrElse(RailSleeper.PLATED,false)
-                || state.is(ContentRegistry.MILL_FLOOR.get());
+                || state.is(ContentRegistry.MILL_FLOOR.get()) || state.getBlock() instanceof ServiceDeckBlock;
     }
     static @Nullable Kind raw(BlockState state) {
         return state.is(ContentRegistry.POWER_CABLE.get()) ? Kind.CABLE :
@@ -66,7 +66,8 @@ public final class Conduits {
     static boolean site(Level level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof ConduitBlock) return get(level,pos) != null;
         if (BeltLoom.supports(state)) return BeltLoom.clearBelow(level,pos) && get(level,pos) != null;
-        return state.isAir() || state.is(ContentRegistry.MILL_FLOOR.get()) || raw(state) != null;
+        return state.isAir() || state.is(ContentRegistry.MILL_FLOOR.get()) || raw(state) != null
+                || state.getBlock() instanceof ServiceDeckBlock && state.getFluidState().isEmpty();
     }
 
     /// Existing single pipes need not be rewritten just for a survey.
@@ -86,10 +87,47 @@ public final class Conduits {
 
     public static VoxelShape shape(LoomPart part) { return LoomGeometry.form(part).outline(); }
 
+    /// Exact pick geometry, including the transition to an ordinary conduit
+    /// outside the shared cell. Never use a nominal straight for a real elbow.
+    public static VoxelShape shape(Level level, BlockPos pos, LoomPart part) {
+        var record = get(level,pos);
+        if (record != null) {
+            int i = record.parts().indexOf(part);
+            if (i >= 0) return record.geometry().forms().get(i).outline();
+        }
+        var local = preview(level,pos);
+        if (part.id() > 0) local = substitute(local,part.id(),part);
+        return form(local,part,side -> preview(level,pos.relative(side))).outline();
+    }
+
+    /// Build just the preview members, using the same virtual neighbourhood as
+    /// a paid run. A fresh member must get its future identity before pairing.
+    public static List<VoxelShape> shapes(Level level, List<BlockPos> path, List<LoomPart> run) {
+        var future = new java.util.HashMap<BlockPos,List<LoomPart>>(path.size());
+        for (int i=0; i<path.size(); ++i) {
+            var pos = path.get(i);
+            var part = run.get(i);
+            future.put(pos,keyed(substitute(preview(level,pos),part.id(),part)));
+        }
+        var result = new ArrayList<VoxelShape>(path.size());
+        for (int i=0; i<path.size(); ++i) {
+            var pos = path.get(i);
+            var part = run.get(i);
+            var local = future.get(pos);
+            var selected = part.id()==0 ? local.getLast() : part;
+            result.add(form(local,selected,side -> {
+                var neighbor = pos.relative(side);
+                var planned = future.get(neighbor);
+                return planned == null ? preview(level,neighbor) : planned;
+            }).outline());
+        }
+        return result;
+    }
+
     /// Pick the side with more room for an offset fitting. Both neighbours
     /// make the same decision; positive owns an exact tie. No joint exists
     /// between pipes simply passing each other inside this cell.
-    static LoomGeometry.Form form(List<LoomPart> parts, LoomPart part,
+    public static LoomGeometry.Form form(List<LoomPart> parts, LoomPart part,
                                   Function<Direction,List<LoomPart>> neighbor) {
         Vec3[] bends = null;
         for (var face : FACES) {
@@ -169,7 +207,13 @@ public final class Conduits {
     /// create a blank frame. A bare grate and a live belt stay in place.
     public static boolean set(ServerLevel level, BlockPos pos, List<LoomPart> parts, boolean deck) {
         var state = PowerCableBlock.loaded(level,pos);
-        if (state == null || !site(level,pos,state) || !fits(parts,deck,BeltLoom.supports(state))) return false;
+        return state != null && set(level, pos, parts, deck, deck ? ConduitBlock.tread(state) : 0);
+    }
+
+    static boolean set(ServerLevel level, BlockPos pos, List<LoomPart> parts, boolean deck, int tread) {
+        var state = PowerCableBlock.loaded(level, pos);
+        if (tread < 0 || tread > 2 || !deck && tread != 0 || state == null || !site(level,pos,state)
+                || !fits(parts,deck,BeltLoom.supports(state))) return false;
         var storage = get(level,pos);
         if (BeltLoom.supports(state)) {
             if (storage == null) return false;
@@ -177,8 +221,9 @@ public final class Conduits {
             return true;
         }
         var next = parts.isEmpty()
-                ? (deck ? ContentRegistry.MILL_FLOOR.get() : Blocks.AIR).defaultBlockState()
-                : ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK,deck);
+                ? (deck ? ConduitBlock.covering(tread) : Blocks.AIR.defaultBlockState())
+                : ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK,deck)
+                        .setValue(ConduitBlock.TREAD, tread);
         if (next != state && !level.setBlock(pos,next,Block.UPDATE_ALL_IMMEDIATE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS))
             return false;
         if (parts.isEmpty()) return true;
@@ -192,8 +237,11 @@ public final class Conduits {
     public static int select(Level level, BlockPos pos, Vec3 from, Vec3 end, int cycle) {
         var hits = new ArrayList<Hit>();
         var parts = preview(level,pos);
-        for (var p : parts) {
-            var outline = form(parts,p,side -> preview(level,pos.relative(side))).outline();
+        var live = get(level,pos);
+        var forms = live == null ? null : live.geometry().forms();
+        for (int i=0; i<parts.size(); i++) {
+            var p = parts.get(i);
+            var outline = forms == null ? shape(level,pos,p) : forms.get(i).outline();
             var ray = outline.clip(from,end,pos);
             if (ray != null) hits.add(new Hit(p.id(),from.distanceToSqr(ray.getLocation())));
         }
@@ -215,7 +263,7 @@ public final class Conduits {
             var cover = ConduitBlock.COVER.clip(start,end,pos);
             var p = find(level,pos,id);
             if (cover != null) {
-                var pipe = p == null ? null : shape(p).clip(start,end,pos);
+                var pipe = p == null ? null : shape(level,pos,p).clip(start,end,pos);
                 if (pipe == null || start.distanceToSqr(cover.getLocation()) < start.distanceToSqr(pipe.getLocation()))
                     return 0;
             }
@@ -255,7 +303,7 @@ public final class Conduits {
         var next = id == -1 ? List.<LoomPart>of() : substitute(parts,id,replacement);
         if (!set(level,pos,next,deck && id != 0)) return false;
         if (replacement == null && !player.hasInfiniteMaterials()) {
-            if (id == 0) player.getInventory().placeItemBackInInventory(ContentRegistry.MILL_FLOOR_ITEM.get().getDefaultInstance(),Prediction.SERVER_ONLY);
+            if (id == 0) player.getInventory().placeItemBackInInventory(ConduitBlock.standalone(state).getBlock().asItem().getDefaultInstance(),Prediction.SERVER_ONLY);
             for (var p : parts) if (id == -1 || p.id() == id)
                 player.getInventory().placeItemBackInInventory(p.kind().item().getDefaultInstance(),Prediction.SERVER_ONLY);
         }

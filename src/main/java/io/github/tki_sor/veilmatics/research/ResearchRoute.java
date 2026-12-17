@@ -27,6 +27,34 @@ public final class ResearchRoute {
         path.add(target.id());
     }
 
+    /// Both ends of the legal drag range are defined by the nearest
+    /// direct edge. The queue is topological, so transitive requirements
+    /// must lie even farther away. Never interrupt a running analyzer.
+    public static int limit(List<String> queue, String id, int direction) {
+        int at = queue.indexOf(id);
+        var node = TechTree.find(id);
+        if (at < 0 || node == null || Math.abs(direction) != 1) return -1;
+        for (int next = at + direction; next >= 0 && next < queue.size(); next += direction) {
+            var other = TechTree.find(queue.get(next));
+            if (other == null || (direction < 0 ? node.prerequisites().contains(other.id())
+                    : other.prerequisites().contains(id))) break;
+            at = next;
+        }
+        return at;
+    }
+
+    /// Preview the same transitive removal as the server's queue pruning.
+    /// A join with other, valid inputs still loses the removed prerequisite.
+    public static List<String> affected(List<String> queue, String id) {
+        var lost = new LinkedHashSet<String>();
+        for (var step : queue) {
+            var node = TechTree.find(step);
+            if (step.equals(id) || node != null && node.prerequisites().stream().anyMatch(lost::contains))
+                lost.add(step);
+        }
+        return List.copyOf(lost);
+    }
+
     /// The ledger keeps a topological queue. An adjacent swap changes
     /// exactly one precedence relationship, so only that edge can break.
     public static boolean movable(List<String> queue, String id, int delta) {

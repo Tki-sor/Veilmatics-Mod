@@ -1,6 +1,8 @@
 {
   "multipart": [
     {"apply": {"model": "veilmatics:block/conduit"}},
-    {"when": {"deck": "true"}, "apply": {"model": "veilmatics:block/rail_sleeper"}}
+    {"when": {"deck": "true", "tread": "0"}, "apply": {"model": "veilmatics:block/rail_sleeper"}},
+    {"when": {"deck": "true", "tread": "1"}, "apply": {"model": "veilmatics:block/service_deck", "y": 90}},
+    {"when": {"deck": "true", "tread": "2"}, "apply": {"model": "veilmatics:block/service_deck"}}
   ]
 }

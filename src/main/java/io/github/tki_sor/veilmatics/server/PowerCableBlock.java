@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -182,13 +183,25 @@ public final class PowerCableBlock extends PipeBlock {
                 || SpanMastBlock.supplies(state);
     }
 
+    /// Two terminals may share the same face of a storage head, but must
+    /// never make that block a passive bypass between its input and its load.
+    public static boolean paired(Level level, BlockPos pos, BlockState state, Direction side) {
+        if (!(state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof GravityWinchBlock))
+            return false;
+        var ports = MachinePorts.resolve(level, pos, state);
+        return ports.side(Role.POWER) == side && ports.side(Role.POWER_OUT) == side;
+    }
+
     static boolean supplyPort(Level level, BlockPos pos, BlockState state, Direction side) {
         if (Conduits.is(state)) {
             var port = side.getOpposite();
             var parts = Conduits.at(level, pos);
-            int id = LoomLinks.entry(parts, LoomPart.Kind.CABLE, port);
+            var target = pos.relative(port);
+            var machine = loaded(level, target);
+            boolean pair = machine != null && paired(level, target, machine, side);
+            int id = LoomLinks.terminal(parts, port, pair, true);
             if (id < 1) return false;
-            var cable = Conduits.find(level, pos, id);
+            var cable = Conduits.find(parts, id);
             return cable != null && LoomLinks.sends(cable, port);
         }
         if (isConductor(state) || state.getBlock() instanceof SpanMastBlock) return supplyPort(state, side);
@@ -586,12 +599,12 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     /// 同一段铜缆上先用风。未试过的其它接头仍按原顺序处理，不提前加入搜索队列。
-    private static Reading localWind(ServerLevel level, Link cable, int from, BlockPos start, LongOpenHashSet seen,
+    private static Reading localWind(ServerLevel level, Link cable, List<LoomPart> here, int from, BlockPos start, LongOpenHashSet seen,
                                      Request request, BlockState[] remaining, @Nullable SourceVisitor flow) {
         Reading fallback = NO_SOURCE;
         for (int i = from; i < SIDES.length; i++) {
             Direction side = SIDES[i];
-            if (!side.getAxis().isHorizontal()) continue;
+            if (!side.getAxis().isHorizontal() || cable.part != null && !LoomLinks.receives(cable.part, side)) continue;
             BlockPos pos = cable.pos.relative(side);
             if (pos.equals(start) || seen.contains(pos.asLong()) || !activePosition(level, pos)) continue;
             BlockState state = level.getBlockState(pos);
@@ -599,6 +612,7 @@ public final class PowerCableBlock extends PipeBlock {
                 remaining[i] = state;
                 continue;
             }
+            if (cable.part != null && LoomLinks.entry(here, LoomPart.Kind.CABLE, side) != cable.part.id()) continue;
             if (!supplyPort(level, pos, state, side)) continue;
             if (flow != null) {
                 if (flow.visit(cable, pos, state, side.getOpposite())) return cable.supplied(level, pos, state, false);
@@ -673,6 +687,9 @@ public final class PowerCableBlock extends PipeBlock {
         Reading fallback = NO_SOURCE;
         Link tail = start;
         while (tail != null) {
+            // The container list is immutable for this visit. Resolve it once
+            // instead of loading the same entity for each of six neighbours.
+            List<LoomPart> here = tail.part == null ? List.of() : Conduits.at(level, tail.pos);
             BlockState[] remaining = null;
             Direction selected = null;
             if (tail.state.getBlock() instanceof SupplyYokeBlock) {
@@ -703,23 +720,24 @@ public final class PowerCableBlock extends PipeBlock {
                 if (!compound && !isConductor(state) && !isSource(state)) continue;
                 LoomPart wire = null;
                 if (tail.part != null || compound) {
-                    int id = tail.part == null
-                            ? LoomLinks.entry(Conduits.at(level, probe), LoomPart.Kind.CABLE, side.getOpposite())
-                            : LoomLinks.mate(level, tail.pos, tail.part, side);
-                    if (id < 0) continue;
                     if (compound) {
-                        if (id == 0 || walk.visitedPart(probe.asLong(), id)
+                        var peers = Conduits.at(level, probe);
+                        int id = tail.part == null
+                                ? LoomLinks.terminal(peers, side.getOpposite(), paired(level, tail.pos, tail.state, side), true)
+                                : LoomLinks.mate(here, peers, tail.part, side);
+                        if (id <= 0 || walk.visitedPart(probe.asLong(), id)
                                 || start.part != null && start.part.id() == id && probe.equals(start.pos)) continue;
-                        wire = Conduits.find(level, probe, id);
+                        wire = Conduits.find(peers, id);
                         if (wire == null || !LoomLinks.sends(wire, side.getOpposite())) continue;
-                    } else if (id != 0) continue;
+                    } else if (LoomLinks.terminal(here, side, paired(level, probe, state, side.getOpposite()), false)
+                            != tail.part.id()) continue;
                 }
                 if (state.getBlock() instanceof SpanMastBlock
                         && start.state.getBlock() instanceof SpanMastBlock) continue;
                 // Freeze only possible electrical contacts. Air and ordinary blocks never escape.
                 var pos = probe.immutable();
                 if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable) && wire == null) continue;
-                if (noContact && supplyPort(level, pos, state, side)) noContact = false;
+                if (noContact && (wire != null || supplyPort(level, pos, state, side))) noContact = false;
                 boolean disconnect = PowerDisconnectBlock.gate(state);
                 boolean governor = state.getBlock() instanceof FeederGovernorBlock;
                 boolean yoke = state.getBlock() instanceof SupplyYokeBlock;
@@ -772,11 +790,11 @@ public final class PowerCableBlock extends PipeBlock {
 
                 /// 蓄能器背口只充电，不必为一次误向取电访问放电时钟。
                 if ((commit || flow != null) && !supplyPort(level, pos, state, side)) continue;
-                if (remaining == null && steamInlet == null && tail.state.is(cable) && i + 1 < SIDES.length
+                if (remaining == null && steamInlet == null && (tail.part != null || tail.state.is(cable)) && i + 1 < SIDES.length
                         && !(state.getBlock() instanceof RidgeTurbineBlock) && supplyPort(level, pos, state, side)
                         && level.dimension() == Level.OVERWORLD && RidgeTurbineBlock.highEnough(level, tail.pos)) {
                     remaining = new BlockState[SIDES.length];
-                    var wind = localWind(level, tail, i + 1, start.pos, walk.seen, request, remaining, flow);
+                    var wind = localWind(level, tail, here, i + 1, start.pos, walk.seen, request, remaining, flow);
                     if (wind.source() != null) return wind;
                     if (wind == SOURCE_COOLING) fallback = wind;
                 }

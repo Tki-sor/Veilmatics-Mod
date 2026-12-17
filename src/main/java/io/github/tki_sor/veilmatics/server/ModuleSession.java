@@ -276,7 +276,7 @@ final class ModuleSession {
         if (ask.action() < 0 || ask.action() >= ACTIONS.length || ask.sequence() <= 0
                 || ask.turns() < 0 || ask.turns() > 3) return null;
         var action = ACTIONS[ask.action()];
-        if ((action == Action.CAPTURE || action == Action.RELEASE) && !ask.row().equals(ModuleRow.SINGLE))
+        if ((action.survey() || action == Action.RELEASE) && !ask.row().equals(ModuleRow.SINGLE))
             return null;
         permit = null;
         if (action == Action.RELEASE) {
@@ -312,6 +312,20 @@ final class ModuleSession {
             var plan = live;
             if (plan == null || ask.ticket() != plan.ticket || plan.dimension != actor.level().dimension()
                     || now - touched < 0 || now - touched > SESSION) throw new Refused(EXPIRED, ask.pin());
+            if (action == Action.REFLECT) {
+                if (ask.quote() != 0 || ask.cases() || now - lastCut >= 0 && now - lastCut < 3)
+                    throw new Refused(CHANGED,ask.pin());
+                lastCut = now;
+                price = null;
+                var drawing = ModuleReflect.of(plan.sheet,ask.pin());
+                var book = new ModuleLogbook(actor,++ticket,null,drawing);
+                var fresh = Plan.survey(actor,ticket,drawing,book);
+                var result = report(ask,action,fresh,null,new ModuleStock(actor,drawing.bill));
+                dial.close();
+                live = fresh;
+                touched = now;
+                return result;
+            }
             if (action == Action.REVIEW) {
                 if (now - lastQuery >= 0 && now - lastQuery < 3) return null;
                 lastQuery = now;
@@ -368,7 +382,8 @@ final class ModuleSession {
                     shape = wire ? PowerModules.diagram(part, diagram)
                             : hoist ? LiftModules.diagram(part, diagram) : StructureModules.diagram(part, diagram);
                 }
-                cells.add(new Ink(key, shape, CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
+                cells.add(new Ink(key, shape, CLEAR, part.open(), 0, 0, Ink.layout(part.ports()),
+                        part.rule() instanceof ConduitModules ? LoomDrawing.read(part.note()).parts() : List.of()));
             } else {
                 var mark = site.marks.get(i);
                 cells.add(new Ink(key, site.outline(mark), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
@@ -378,7 +393,7 @@ final class ModuleSession {
         var rates = sheet.rated.entrySet().stream().map(e -> new Capacity(e.getKey(), e.getValue())).toList();
         return new Report(ask.sequence(), action, plan.ticket, ask.turns(), ask.pin(),
                 site == null ? ask.pin() : site.problem, site == null ? CLEAR : site.issue,
-                sheet.span, List.copyOf(cells), need, rates, action == Action.CAPTURE ? plan.limits : List.of(),
+                sheet.span, List.copyOf(cells), need, rates, action.survey() ? plan.limits : List.of(),
                 sheet.drawWatts, sheet.supplyWatts, stock.infinite);
     }
 }

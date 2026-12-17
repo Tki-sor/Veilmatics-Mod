@@ -36,6 +36,8 @@ final class LoomEditor extends Screen {
     private boolean fits;
     private int hiddenAxis;
     private final int[] live = new int[6];
+    private int inlet, outlet;
+    private java.util.List<java.util.List<AABB>> sections = java.util.List.of();
 
     LoomEditor(LoomDraft.Focus focus) {
         super(word("edit"));
@@ -60,8 +62,17 @@ final class LoomEditor extends Screen {
     private void review() {
         var level = Minecraft.getInstance().level;
         fits = piece.sides() != 0 && (piece.equals(base.part()) || Conduits.valid(level, base.pos(), piece.id(), piece));
-        for (int k = 0; k < DIR.length; k++)
-            live[k] = LoomLinks.mate(level, base.pos(), base.part(), DIR[k]);
+        var receipt = LoomGhost.transfer(Minecraft.getInstance(),base);
+        inlet = receipt == null ? 0 : receipt.in();
+        outlet = receipt == null ? 0 : receipt.out();
+        var members = new java.util.ArrayList<>(base.rack());
+        members.set(members.indexOf(base.part()),piece);
+        sections = members.stream().map(p -> Conduits.shape(level,base.pos(),p).toAabbs()).toList();
+        for (int k = 0; k < DIR.length; k++) {
+            var neighbor = Conduits.preview(level,base.pos().relative(DIR[k]));
+            live[k] = neighbor.isEmpty() ? -1
+                    : LoomLinks.mate(members,neighbor,piece,DIR[k]);
+        }
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -221,7 +232,7 @@ final class LoomEditor extends Screen {
             if (!active && member.id() == piece.id()) continue;
             int color = active ? fits ? MINT : RED : EDGE;
             int fill = !active ? BASE : !fits ? 0xff693727 : LoomGhost.color(piece);
-            for (var box : Conduits.shape(member).toAabbs()) {
+            for (var box : sections.get(active ? base.rack().indexOf(base.part()) : i)) {
                 int l = x + pixel(box,across(),false), t = y + 82 - pixel(box,upright(),true);
                 int r = x + pixel(box,across(),true), b = y + 82 - pixel(box,upright(),false);
                 g.fill(l,t,r,b,color);
@@ -255,6 +266,10 @@ final class LoomEditor extends Screen {
             label(g,Component.translatable("machine_ports.veilmatics.world."+direction.getName()),l+26,t+3,47,PAPER);
             label(g,word("gate."+gate),l+26,t+15,48,ink);
             if (live[i] >= 0 && piece.open(direction)) g.fill(l+2,t+2,l+5,t+5,MINT);
+            if (piece.equals(base.part())) {
+                if ((inlet & bit(direction)) != 0) g.fill(l,t+26,l+26,t+27,BLUE);
+                if ((outlet & bit(direction)) != 0) g.fill(l+26,t+26,l+52,t+27,GOLD);
+            }
         }
         button(g,ROTATE,over,x+99,y+90,79,16,word("rotate"),GOLD);
         button(g,LOCK,over,x+182,y+90,79,16,word(piece.fixed()?"pinned":"unpinned"),MINT);

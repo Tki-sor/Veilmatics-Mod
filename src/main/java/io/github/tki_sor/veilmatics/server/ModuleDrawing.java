@@ -80,13 +80,30 @@ final class ModuleDrawing {
     /// Each copy retains the order of the source cells. Stock, clearance,
     /// port checks and placement then run once for the entire row.
     ModuleDrawing repeat(ModuleRow row, BlockPos pin) {
-        if (!row.fits(span, parts.size())) throw new Refused(ModuleIssue.SIZE, pin);
+        boolean splice = row.count() > 1 && row.gap() == 0;
+        if (splice) {
+            if (row.count() > ModuleRow.limit(span,parts.size(),0,row.alongX(),true))
+                throw new Refused(ModuleIssue.SIZE,pin);
+            ModuleSplice.check(this,row,pin);
+        } else if (!row.fits(span, parts.size())) throw new Refused(ModuleIssue.SIZE, pin);
         if (row.count() == 1) return this;
         int dx = row.stepX(span), dz = row.stepZ(span);
         var copies = new ArrayList<Part>(row.count() * parts.size());
         for (int i = 0; i < row.count(); i++) {
             for (var p : parts)
                 copies.add(new Part(p.offset.offset(i * dx, 0, i * dz), p.rule, p.shape, p.note, p.ports, p.open, p.links));
+        }
+        if (splice) {
+            var occupied = new java.util.HashSet<BlockPos>(copies.size());
+            for (var cell : copies) occupied.add(cell.offset);
+            for (int i=0; i<copies.size(); ++i) {
+                var p = copies.get(i);
+                int open = p.open;
+                for (var side : Direction.Plane.HORIZONTAL)
+                    if (occupied.contains(p.offset.relative(side))) open &= ~ModuleRule.bit(side);
+                if (open != p.open) copies.set(i,new Part(p.offset,p.rule,p.shape,p.note,p.ports,open,
+                        p.links & ~(p.open ^ open)));
+            }
         }
         return new ModuleDrawing(row.span(span), copies);
     }

@@ -378,7 +378,7 @@ public final class WorkshopPlan {
         int selected = mc.player.getInventory().getSelectedSlot();
         // A committed batch can empty this slot before the signed reply.
         // Keep only that pending draft alive; its timeout is still ticked.
-        boolean signing = selected == slot && held.isEmpty() && WorkshopDock.submitted();
+        boolean signing = selected == slot && held.isEmpty() && (WorkshopDock.submitted() || LoomDraft.submitted());
         if (selected != slot || !(signing || held.isEmpty() && confirmed())
                 && !ItemStack.isSameItemSameComponents(held, material)) {
             clear();
@@ -396,10 +396,7 @@ public final class WorkshopPlan {
     private static BlockPos cursor() {
         if (!CameraController.projectionReady()) return null;
         if (CameraController.worldPointer()) {
-            var target = WorkshopPicking.target();
-            if (loom() && Minecraft.getInstance().hitResult instanceof BlockHitResult hit
-                    && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().getY() == CameraController.layer()
-                    && LoomDraft.bundle(Minecraft.getInstance(), hit.getBlockPos())) target = hit.getBlockPos();
+            var target = loom() ? LoomDraft.planTarget(Minecraft.getInstance()) : WorkshopPicking.target();
             cursorState = null;
             cursorSeat = null;
             var mc = Minecraft.getInstance();
@@ -1024,7 +1021,7 @@ public final class WorkshopPlan {
                 || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
                 || CameraController.planning() && hit.getBlockPos().getY() != CameraController.layer()) return null;
         var held = mc.player.getMainHandItem();
-        var fit = RailSleeper.preview(mc.level, hit.getBlockPos(), held);
+        var fit = RailSleeper.preview(mc.level, hit.getBlockPos(), held, mc.player);
         if (fit == null) return null;
         if (fit.installed()) return List.of();
         var valid = !fit.blocked(mc.level) && held.isComponentsPatchEmpty() && mc.level.getWorldBorder().isWithinBounds(fit.pos())

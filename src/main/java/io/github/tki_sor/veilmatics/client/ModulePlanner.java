@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ModuleForecast;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
@@ -41,6 +42,7 @@ public final class ModulePlanner {
     private double dragX, dragY;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
+    final ConduitGhost services = new ConduitGhost();
     byte[] deckContacts = new byte[0];
     private ModuleForecast.@Nullable Bottleneck highlight;
     @Nullable ModuleIssue notice;
@@ -117,7 +119,8 @@ public final class ModulePlanner {
             return;
         }
         m.age++;
-        if (m.waiting != null && m.waiting.action() == Action.CAPTURE.ordinal() && m.age-m.sent > 160) {
+        if (m.waiting != null && (m.waiting.action() == Action.CAPTURE.ordinal()
+                || m.waiting.action() == Action.REFLECT.ordinal()) && m.age-m.sent > 160) {
             // A lost replacement receipt makes both tickets ambiguous.
             m.restart();
             m.notice = ModuleIssue.EXPIRED;
@@ -337,8 +340,16 @@ public final class ModulePlanner {
         return copies == 1 ? ModuleRow.SINGLE : new ModuleRow(copies, gap, alongX());
     }
 
+    boolean spool() {
+        if (source == null || source.cells().isEmpty()) return false;
+        for (var cell : source.cells()) if (cell.runs().isEmpty()) return false;
+        return true;
+    }
+
     int limit() {
-        return source == null ? 1 : ModuleRow.limit(source.span(), source.cells().size(), Math.max(1, gap), alongX());
+        if (source == null) return 1;
+        boolean lines = gap == 0 && spool();
+        return ModuleRow.limit(source.span(),source.cells().size(),lines ? 0 : Math.max(1,gap),alongX(),lines);
     }
 
     boolean validRow() { return copies == 1 || copies <= limit(); }
@@ -389,6 +400,23 @@ public final class ModulePlanner {
         if (req == null || report.sequence() != req.sequence() || req.action() != report.action().ordinal()
                 || !req.pin().equals(report.pin()) || req.turns() != report.turns()) return;
         waiting = null;
+        if (report.action() == Action.REFLECT) {
+            if (source == null || req.ticket() != source.ticket()) return;
+            if (report.issue() != ModuleIssue.CLEAR || report.cells().size() != source.cells().size()) {
+                if (report.issue() == ModuleIssue.EXPIRED) restart();
+                notice = report.issue();
+                return;
+            }
+            var center = pinned != null ? pinned.offset(pivotOffset()) : null;
+            highlight = null;
+            peg = -1;
+            origin = last = null;
+            source = report;
+            deckContacts = report.deckContacts();
+            if (center != null) pinned = center.subtract(pivotOffset());
+            invalidate();
+            return;
+        }
         if (report.action() == Action.CAPTURE) {
             if (report.issue() == ModuleIssue.CLEAR && !report.cells().isEmpty()) {
                 highlight = null;
@@ -481,7 +509,7 @@ public final class ModulePlanner {
 
     void pitch(int adjust) {
         if (busy() || source == null) return;
-        gap = Math.clamp(gap + adjust, copies > 1 ? 1 : 0, 32);
+        gap = Math.clamp(gap + adjust, copies > 1 && !spool() ? 1 : 0, 32);
         if (last != null) pinned = nextPin();
         invalidate();
     }
@@ -492,8 +520,18 @@ public final class ModulePlanner {
         pitch(0);
     }
 
+    boolean hasServices() {
+        return source != null && source.cells().stream().anyMatch(ink -> !ink.runs().isEmpty());
+    }
+
     void rotate() {
         if (busy() || source == null) return;
+        if ((InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))
+                && hasServices()) {
+            invalidate();
+            request(Action.REFLECT,BlockPos.ZERO,BlockPos.ZERO);
+            return;
+        }
         var center = pinned != null && pivot >= 0 ? pinned.offset(pivotOffset()) : null;
         turns = (turns + 1) & 3;
         if (last != null) pinned = nextPin();
@@ -509,6 +547,7 @@ public final class ModulePlanner {
         turns = built = 0;
         copies = 1;
         source = null;
+        services.clear();
         deckContacts = new byte[0];
         peg = -1;
         kits = false;

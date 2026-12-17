@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 /// points are a picking guide, not nine abstract networks or storage slots.
 record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
                   int snap, int choices, int need, int available, List<LoomPart> parts,
-                  List<Cell> cells, long sample, boolean clear) {
+                  List<Cell> cells, long sample, long survey, boolean clear) {
     private static final Kind[] KINDS = Kind.values();
 
     static @Nullable Kind kind(ItemStack stack) {
@@ -83,7 +83,8 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
             var stack = inv.getItem(i);
             if (kind(stack) == kind) stock += stack.getCount();
         }
-        return stock;
+        var off = mc.player.getOffhandItem();
+        return kind(off) == kind ? stock + off.getCount() : stock;
     }
 
     static LoomSketch survey(Minecraft mc, @Nullable LoomSketch prior, List<BlockPos> run, Kind kind,
@@ -131,13 +132,14 @@ record LoomSketch(Level world, List<BlockPos> path, Kind kind, Direction along,
         if (!legal && !marked) for (int i = 0; i < path.size(); i++)
             preview.set(i, new Cell(path.get(i), state, Status.BLOCKED));
         return new LoomSketch(level, path, kind, along, snap, choices, need, count,
-                List.copyOf(pieces), List.copyOf(preview), unchanged ? prior.sample : now, legal);
+                List.copyOf(pieces), List.copyOf(preview), unchanged ? prior.sample : now,
+                legal ? LoomOrder.runStamp(level, path, parts) : 0L, legal);
     }
 
     boolean ready() { return clear && need > 0 && need <= available; }
 
     boolean same(@Nullable LoomSketch other) {
         return other != null && kind == other.kind && snap == other.snap && along == other.along
-                && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
+                && survey == other.survey && clear == other.clear && path.equals(other.path) && parts.equals(other.parts) && cells.equals(other.cells);
     }
 }

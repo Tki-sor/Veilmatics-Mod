@@ -1,6 +1,5 @@
 package io.github.tki_sor.veilmatics.server;
 
-import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Direction;
@@ -200,7 +199,7 @@ public final class LoomContents {
         if (released) return;
         for (var part : release()) Block.popResource(server, owner.getBlockPos(), part.kind().item().getDefaultInstance());
         if (owner.getBlockState().getValueOrElse(ConduitBlock.DECK, false))
-            Block.popResource(server, owner.getBlockPos(), ContentRegistry.MILL_FLOOR_ITEM.get().getDefaultInstance());
+            Block.popResource(server, owner.getBlockPos(), ConduitBlock.standalone(owner.getBlockState()).getBlock().asItem().getDefaultInstance());
     }
 
     public void save(ValueOutput out) {

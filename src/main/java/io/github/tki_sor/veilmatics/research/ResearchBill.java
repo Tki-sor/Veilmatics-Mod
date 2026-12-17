@@ -24,7 +24,8 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
 
     /// A view changes on a delivery, a control change or a new instrument
     /// reading. It contains no level, player, inventory or rendering objects.
-    private record Quote(ResearchView view, ResearchBill bill) {}
+    public record Step(String id, @Nullable BigInteger seconds, @Nullable BigInteger cumulative) {}
+    private record Quote(ResearchView view, ResearchBill bill, List<Step> steps) {}
     private static volatile @Nullable Quote latest;
     private record Detail(ResearchView view, String id, ResearchBill bill) {}
     private static volatile @Nullable Detail detail;
@@ -40,15 +41,21 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
     }
 
 
-    public static ResearchBill of(ResearchView view) {
+    public static ResearchBill of(ResearchView view) { return schedule(view).bill; }
+
+    public static List<Step> timeline(ResearchView view) { return schedule(view).steps; }
+
+    private static Quote schedule(ResearchView view) {
         var quote = latest;
-        if (quote != null && quote.view == view) return quote.bill;
+        if (quote != null && quote.view == view) return quote;
         var order = new LinkedHashSet<String>();
         if (!view.project().isEmpty()) order.add(view.project());
         order.addAll(view.queue());
-        var bill = sum(view, order);
-        latest = new Quote(view, bill);
-        return bill;
+        var steps = new ArrayList<Step>(order.size());
+        var bill = sum(view, order, steps);
+        var result = new Quote(view, bill, List.copyOf(steps));
+        latest = result;
+        return result;
     }
 
     private record Plan(ResearchView view, String target, ResearchBill full, ResearchBill extra) {}
@@ -81,6 +88,10 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
     }
 
     private static ResearchBill sum(ResearchView view, Iterable<String> order) {
+        return sum(view, order, null);
+    }
+
+    private static ResearchBill sum(ResearchView view, Iterable<String> order, @Nullable List<Step> steps) {
         var pending = new ArrayList<String>();
         var totals = new LinkedHashMap<Item, BigInteger>();
         var currentDue = new LinkedHashMap<Item, BigInteger>();
@@ -108,8 +119,16 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
             var partial = current ? BigInteger.valueOf(Math.max(0, view.inFlightJ())).min(work) : BigInteger.ZERO;
             energy = energy.add(work.subtract(partial));
             if (measured) {
-                // No station may start the next project before this one settles.
-                span = span.add(waveBudget(view, samples, lanes).subtract(partial));
+                // The next project starts only after the last occupied wave.
+                // Round once at each cumulative mark, never add rounded times.
+                var duration = waveBudget(view, samples, lanes).subtract(partial);
+                span = span.add(duration);
+                if (steps != null) {
+                    var watts = BigInteger.valueOf(view.watts());
+                    steps.add(new Step(id, ceil(duration, watts), ceil(span, watts)));
+                }
+            } else if (steps != null) {
+                steps.add(new Step(id, null, null));
             }
         }
 

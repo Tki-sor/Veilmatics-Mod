@@ -98,7 +98,9 @@ public final class WeirBlock extends Block implements EnergyBuffer.Host, PowerPr
         if (level.hasNeighborSignal(pos)) return Stage.OFF;
         var ports = MachinePorts.resolve(level, pos, state);
         Direction inlet = ports.side(Role.WATER), blue = ports.side(Role.PRODUCT), amber = ports.side(Role.BYPRODUCT);
-        if (inlet == blue || inlet == amber || blue == amber) return Stage.CROSS;
+        if (inlet == blue || inlet == amber) return Stage.CROSS;
+        var pair = blue == amber ? LoomHydraulics.pair(level, pos.relative(blue), blue.getOpposite(), false) : null;
+        if (blue == amber && pair == null) return Stage.CROSS;
         var lift = FluidLine.gravity(level,pos.relative(inlet),inlet.getOpposite());
         if (lift == null) return Stage.TANK;
         if (lift.closed()) return Stage.OFF;
@@ -106,8 +108,8 @@ public final class WeirBlock extends Block implements EnergyBuffer.Host, PowerPr
         var source = lift.line();
         var tank = ProcessBuffer.get(level,seat,false);
         if (tank == null || source.available() == 0) return Stage.EMPTY;
-        var main = FluidLine.fromPump(level,pos.relative(blue),blue.getOpposite());
-        var spill = FluidLine.fromPump(level,pos.relative(amber),amber.getOpposite());
+        var main = FluidLine.fromPump(level,pos.relative(blue),blue.getOpposite(),pair == null ? 0 : pair.first());
+        var spill = FluidLine.fromPump(level,pos.relative(amber),amber.getOpposite(),pair == null ? 0 : pair.second());
         if (main.exhausted() || spill.exhausted()) return Stage.RANGE;
         if (main.hasReserve() || spill.hasReserve()) return Stage.RETURN;
         if (main.sharesCircuit(spill)) return Stage.CROSS;

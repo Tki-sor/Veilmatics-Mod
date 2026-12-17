@@ -39,7 +39,7 @@ final class ModuleHud {
             if (this == SHELF || this == BILL) return true;
             if (m.source == null) return false;
             return switch (this) {
-                case LESS -> m.gap > (m.copies > 1 ? 1 : 0);
+                case LESS -> m.gap > (m.copies > 1 && !m.spool() ? 1 : 0);
                 case FEWER -> m.copies > 1;
                 case EXTRA -> m.copies < m.limit();
                 case MORE -> m.gap < 32;
@@ -93,6 +93,9 @@ final class ModuleHud {
             if (this == TURN && m.pivot() >= 0)
                 title = text(m.repeating() ? "atlas.pivot.row" : "atlas.pivot.turn",
                         m.source.cells().get(m.pivot()).shape().getBlock().getName());
+            if (this == TURN && m.hasServices()) title = title.copy().append("   ").append(text("tool.mirror"));
+            if (this == LESS && m.gap == 1 && m.spool() || this == EXTRA && m.gap == 0 && m.spool())
+                title = text("tool.splice");
             if (this == SIDE) title = title.copy().append(" · ").append(direction(m));
             if (this == BUILD && m.copies > 1) title = text("row.build", m.copies);
             return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;

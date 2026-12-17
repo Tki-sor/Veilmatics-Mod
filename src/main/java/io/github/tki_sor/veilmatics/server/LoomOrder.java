@@ -59,8 +59,12 @@ public final class LoomOrder {
 
     public static Ask lay(int serial, Level level, List<BlockPos> path, Kind kind, Direction along,
                           int snap, List<LoomPart> parts) {
+        return lay(serial, path, kind, along, snap, runStamp(level,path,parts));
+    }
+
+    public static Ask lay(int serial, List<BlockPos> path, Kind kind, Direction along, int snap, long survey) {
         long order = kind.ordinal() | along.ordinal() << 4 | (snap + 1) << 8;
-        return new Ask(serial, List.copyOf(path), LAY, order, runStamp(level, path, parts));
+        return new Ask(serial, List.copyOf(path), LAY, order, survey);
     }
 
     public static Ask edit(int serial, BlockPos pos, int id, @Nullable LoomPart next, List<LoomPart> before) {
@@ -100,7 +104,7 @@ public final class LoomOrder {
         return stamp;
     }
 
-    private static long runStamp(Level level, List<BlockPos> path, List<LoomPart> parts) {
+    public static long runStamp(Level level, List<BlockPos> path, List<LoomPart> parts) {
         long stamp = 0;
         for (int i = 0; i < path.size(); i++) {
             var p = path.get(i);
@@ -133,6 +137,8 @@ public final class LoomOrder {
             if (value < 0 || value > 0x9ff) return false;
             int k = (int) value & 15, face = (int) (value >>> 4) & 15, snap = (int) (value >>> 8) - 1;
             if (k >= KINDS.length || face >= FACES.length || !player.getMainHandItem().is(KINDS[k].item())) return false;
+            var datum = new ModuleDatum(player);
+            for (var p : ask.path) if (!datum.permitted(p)) return false;
             var route = Conduits.route(level, ask.path, KINDS[k], FACES[face], snap);
             return route.size() == ask.path.size() && runStamp(level, ask.path, route) == ask.stamp
                     && Conduits.lay(player, ask.path, KINDS[k], FACES[face], snap);

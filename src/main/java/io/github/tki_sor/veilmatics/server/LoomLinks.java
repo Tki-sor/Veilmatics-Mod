@@ -44,6 +44,40 @@ public final class LoomLinks {
         return state != null && Conduits.is(state) ? entry(Conduits.at(level, compound), kind, face) : -1;
     }
 
+
+    /// Face points *from the wires toward the machine*. A shared storage
+    /// face has two independent terminals, not a tee. An explicit check
+    /// direction beats height; otherwise low is charge and high is output.
+    /// On a horizontal plane north and west stand in for the lower contact.
+    public static int terminal(List<LoomPart> parts, Direction face, boolean twin, boolean intoMachine) {
+        int first = entry(parts, Kind.CABLE, face);
+        if (!twin || first < 1) return first;
+        int second = entry(parts, Kind.CABLE, face, first);
+        int a = preference(parts, first, face);
+        if (second < 1) return (a > 0) == intoMachine && a != 0 ? first : -1;
+        int b = preference(parts, second, face);
+        if (a == 0 || b == 0 || a == b && Math.abs(a) == 2) {
+            if (a != 0 && (a > 0) == intoMachine) return first;
+            return b != 0 && (b > 0) == intoMachine ? second : -1;
+        }
+        boolean firstIn = Math.abs(b) > Math.abs(a) ? b < 0 : a > 0;
+        return firstIn == intoMachine ? first : second;
+    }
+
+    private static int preference(List<LoomPart> parts, int id, Direction face) {
+        for (int i = 0; i < parts.size(); ++i) {
+            var p = parts.get(i);
+            if (p.id() != id) continue;
+            if (!p.sends(face)) return p.accepts(face) ? -2 : 0;
+            if (!p.accepts(face)) return 2;
+            var plane = face.getAxis();
+            int high = plane == Direction.Axis.Y ? p.z() : p.y();
+            if (high == 8) high = plane == Direction.Axis.X ? p.z() : p.x();
+            return high > 8 ? -1 : 1;
+        }
+        return 0;
+    }
+
     /// One traditional socket cannot bridge two same-kind lanes. Prefer
     /// an explicitly locked run, then centre, then the shortest elbow,
     /// then stable part id. Never select a lane based on insertion order.

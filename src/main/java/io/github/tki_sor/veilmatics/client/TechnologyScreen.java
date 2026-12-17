@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.research.ResearchBill;
+import io.github.tki_sor.veilmatics.research.ResearchRoute;
 import io.github.tki_sor.veilmatics.research.ResearchSupply;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
@@ -57,7 +58,9 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     private int nav, side, split, header, footer, detailScroll, maxScroll, topicOffset;
     private boolean compact, railIcons, primer, billOpen;
     private int queueOffset, queueLimit, detailsSaved;
-    private boolean singleBill;
+    private boolean singleBill, queueOpen, jump;
+    private long reviewRevision;
+    private List<String> removing=List.of();
     private @Nullable ResearchBill shownBill;
     private List<ResearchSupply.Line> shopping=List.of();
     private Box queueBounds=NONE;
@@ -163,6 +166,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         if (chart.find(id)==null) return;
         if (primer) togglePrimer();
         if (billOpen) toggleBill();
+        if (queueOpen) toggleQueue();
         if (!id.equals(selected)) {
             detailScroll = 0;
             showCosts = false;
@@ -237,7 +241,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             return true;
         }
         clearFocus();
-        if (!primer && !billOpen && shelf.click(e)) return true;
+        if (!primer && !billOpen && !queueOpen && shelf.click(e)) return true;
+        jump=e.hasShiftDown();
         if (e.isLeftMouse()) for (var action:actions) {
             if (action.area.hit(x,y)) { action.run.run(); return true; }
         }
@@ -309,6 +314,10 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             }
             return super.keyPressed(e);
         }
+        if (queueOpen && key==KEY_ESCAPE) {
+            if (!removing.isEmpty()) cancelRemoval(); else toggleQueue();
+            return true;
+        }
         if (billOpen && key==KEY_ESCAPE) { toggleBill(); return true; }
         if (primer && key==KEY_ESCAPE) { togglePrimer(); return true; }
         if (Fieldbook.technologyKey(e)) { onClose(); return true; }
@@ -329,6 +338,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
         state=ResearchClient.view();
+        if (queueOpen && state.project().isEmpty()) toggleQueue();
+        if (!removing.isEmpty() && state.revision()!=reviewRevision) cancelRemoval();
         if (!watching.equals(state.project())) {
             watching=state.project();
             if (billOpen && watching.isEmpty() && planning.isEmpty()) toggleBill();
@@ -506,7 +517,24 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         int tally=Math.min(90,font.width(tr("bill_button"))+25);
         if(end-start<tally+296) tally=22;
         billButton(g,end-tally,mid,tally);
-        end=drawQueue(g,start,end-tally-4,mid);
+        end-=tally+4;
+        if (!state.queue().isEmpty() || queueOpen) {
+            String size=Integer.toString(state.queue().size());
+            int span=20+font.width(size);
+            end-=span;
+            Box tab=new Box(end,mid-11,span,22);
+            int color=queueOpen?MINT:tab.hover(g)?TEXT:SOFT;
+            g.fill(end,tab.y,end+span,mid+11,tab.hover(g)?EDGE:queueOpen?0xff395651:PANEL);
+            for(int i=-4;i<=4;i+=4) {
+                g.fill(end+4,mid+i-1,end+6,mid+i+1,i<0?COPPER:color);
+                g.fill(end+8,mid+i-1,end+13,mid+i+1,color);
+            }
+            g.text(font,size,end+16,mid-4,color,false);
+            action(tab,this::toggleQueue);
+            hint(g,tab,tr("queue_expand"));
+            end-=3;
+        }
+        end=drawQueue(g,start,end,mid);
         int ix=start+12;
         icon(g,active.icon(),ix,mid,compact?19:22);
         int tx=ix+16;
@@ -694,6 +722,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         g.fill(split,top,width,height,0xff142f39);
         g.fill(split,top,split+1,height,EDGE);
         if (billOpen) { drawBill(g,n); return; }
+        if (queueOpen) { drawSchedule(g,n); return; }
         var tech=n.tech();
         boolean known=state.known(n.id()), active=n.id().equals(state.project()), ready=available(n,state);
         int tone=known?MINT:active?(state.paused()?AMBER:COPPER):ready?TEXT:SOFT;
@@ -761,7 +790,156 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         }
     }
 
+    private void toggleQueue() {
+        if (primer) togglePrimer();
+        if (billOpen) toggleBill();
+        removing=List.of();
+        queueOpen=!queueOpen;
+        if (queueOpen) detailsSaved=detailScroll;
+        detailScroll=queueOpen?0:detailsSaved;
+    }
+
+    private void reviewRemoval(String id) {
+        if (state.revision()!=ResearchClient.view().revision() || !state.queue().contains(id)) return;
+        if (!queueOpen) toggleQueue();
+        removing=ResearchRoute.affected(state.queue(),id);
+        reviewRevision=state.revision();
+        detailScroll=0;
+    }
+
+    private void cancelRemoval() {
+        removing=List.of();
+        detailScroll=0;
+    }
+
+    private void confirmRemoval() {
+        // A teammate may have appended another dependant while the
+        // confirmation was visible. Do not send a newly priced deletion.
+        if (!removing.isEmpty() && ResearchClient.view().revision()==reviewRevision)
+            ResearchClient.remove(removing.getFirst());
+        cancelRemoval();
+    }
+
+    private void drawSchedule(GuiGraphicsExtractor g,Node previous) {
+        viewport=NONE;
+        int x=split+8, w=side-16, y=header+7, h=compact?17:20, floor=height-h-5;
+        boolean warning=!removing.isEmpty();
+        var title=warning?tr("queue_check",removing.size()):tr("queue_title",state.queue().size());
+        label(g,title.getString(),x,y,w-17,warning?AMBER:TEXT);
+        hint(g,new Box(x,y,w-17,11),title);
+        button(g,new Box(width-22,header+2,18,17),"×",SOFT,this::toggleQueue,tr("primer_return",previous.tech().title()));
+        y+=15;
+        var itinerary=ResearchBill.timeline(state);
+        if (!warning) {
+            var bill=ResearchBill.of(state);
+            var duration=time(bill.estimatedSeconds());
+            String forecast=bill.estimatedSeconds()==null
+                    ?tr("state."+state.status().name().toLowerCase(Locale.ROOT)).getString():duration;
+            int space=Math.min(w/2,font.width(forecast));
+            dial(g,x,y,DIM);
+            label(g,tr("queue_eta").getString(),x+12,y,w-space-16,SOFT);
+            label(g,forecast,x+w-space,y,space,bill.estimatedSeconds()==null?AMBER:MINT);
+            hint(g,new Box(x,y-1,w,12),tr("eta_read"));
+            y+=14;
+        }
+        g.fill(split+1,y-1,width,y,EDGE);
+        scrollBox=new Box(split+1,y,side-1,floor-y);
+        g.enableScissor(split+1,y,width,floor);
+        y+=3-detailScroll;
+        if (warning) {
+            var initial=chart.find(removing.getFirst());
+            y=paragraph(g,tr(removing.size()==1?"queue_solo":"queue_drop",initial.tech().title()),x,y+3,w,TEXT)+5;
+            if (removing.size()>1) {
+                for (int i=1;i<removing.size();i++) {
+                    String id=removing.get(i);
+                    var n=chart.find(id);
+                    if (n!=null && visible(new Box(x,y,w,18))) {
+                        icon(g,n.icon(),x+8,y+9,15);
+                        var b=clipNotes(new Box(x,y,w,18));
+                        label(g,n.tech().title().getString(),x+20,y+5,w-21,b.hover(g)?TEXT:AMBER);
+                        hint(g,b,tr("locate",n.tech().title()));
+                        action(b,()->locate(id));
+                    }
+                    y+=19;
+                }
+            }
+            y=paragraph(g,tr("queue_keep"),x,y+3,w,SOFT)+3;
+        } else {
+            for (var step:itinerary) y=scheduleRow(g,step,x,y,w);
+            if (state.queue().isEmpty())
+                y=paragraph(g,tr("queue_empty"),x,y+5,w,SOFT)+4;
+        }
+        finishNotes(g,y,floor);
+        g.fill(split+1,floor,width,height,BACK);
+        g.fill(split+1,floor,width,floor+1,EDGE);
+        if (warning) {
+            int half=(w-2)/2;
+            button(g,new Box(x,floor+3,half,h),Component.translatable("gui.cancel").getString(),
+                    SOFT,this::cancelRemoval,tr("queue_cancel"));
+            button(g,new Box(x+half+2,floor+3,w-half-2,h),tr("queue_remove",removing.size()).getString(),
+                    AMBER,this::confirmRemoval,tr("queue_check",removing.size()));
+        } else {
+            button(g,new Box(x,floor+3,w,h),tr("bill_title").getString(),MINT,this::toggleBill,tr("bill_all_hint"));
+        }
+    }
+
+    private int scheduleRow(GuiGraphicsExtractor g, ResearchBill.Step step,int x,int y,int w) {
+        String id=step.id();
+        var node=chart.find(id);
+        if (node==null) return y;
+        boolean active=id.equals(state.project());
+        boolean tight=w<134;
+        int rowHeight=tight?33:29;
+        if (!visible(new Box(x,y,w,rowHeight))) return y+rowHeight;
+        int buttons=active?0:tight?15:42;
+        int edge=x+w-buttons;
+        var name=clipNotes(new Box(x-3,y,w+3-buttons,tight?15:rowHeight-1));
+        var price=clipNotes(new Box(x-3,y+15,w+3-(active?0:42),rowHeight-16));
+        boolean hot=name.hover(g) || price.hover(g);
+        int ink=active?COPPER:hot?TEXT:SOFT;
+        if (hot || active) g.fill(x-3,y,edge,y+rowHeight-1,hot?0xff254551:PANEL);
+        if (active) {
+            bolt(g,x+1,y+5,ink);
+            int bar=clock.filled(w);
+            g.fill(x,y+rowHeight-2,x+w,y+rowHeight-1,EDGE);
+            if (bar!=0) g.fill(x,y+rowHeight-2,x+bar,y+rowHeight-1,ink);
+        } else label(g,Integer.toString(clock.order(id)),x,y+4,19,ink);
+        icon(g,node.icon(),x+26,y+8,14);
+        label(g,node.tech().title().getString(),x+36,y+4,edge-x-38,ink);
+        String each=time(step.seconds()), running=time(step.cumulative());
+        int span=w-(active?0:43);
+        int offset=span>=96?18:0;
+        int half=(span-offset-2)/2;
+        int baseline=y+(tight?19:16);
+        label(g,each,x+offset,baseline,half,step.seconds()==null?DIM:SOFT);
+        label(g,running,x+offset+half+2,baseline,half,step.cumulative()==null?DIM:MINT);
+        if (hot) {
+            var tips=new ArrayList<Component>();
+            tips.add(tr("locate",node.tech().title()));
+            if (step.seconds()!=null) tips.add(tr("queue_time",each,running));
+            else tips.add(tr("eta_read"));
+            for (var parent:node.tech().prerequisites()) if (!state.known(parent))
+                tips.add(tr("queue_after",chart.find(parent).tech().title()).copy().withColor(COPPER&0xffffff));
+            g.setComponentTooltipForNextFrame(font,tips,g.mouseX(),g.mouseY());
+        }
+        action(name,()->locate(id));
+        if (tight) action(price,()->locate(id));
+        if (!active) {
+            int ay=tight?y+15:y+6;
+            reorder(g,x+w-42,ay,id,-1);
+            reorder(g,x+w-28,ay,id,1);
+            int rx=x+w-13,ry=tight?y:y+6;
+            var remove=clipNotes(new Box(rx,ry,13,15));
+            if (remove.hover(g)) g.fill(rx,ry,rx+13,ry+15,EDGE);
+            g.text(font,"×",rx+4,ry+4,remove.hover(g)?AMBER:DIM,false);
+            action(remove,()->reviewRemoval(id));
+            hint(g,remove,tr("queue_review",node.tech().title()));
+        }
+        return y+rowHeight;
+    }
+
     private void toggleBill() {
+        if (queueOpen) toggleQueue();
         if (primer) togglePrimer();
         planning="";
         billOpen=!billOpen;
@@ -973,11 +1151,27 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             int v=y+8+(1-Math.abs(i))*step;
             g.fill(x+6+i,v,x+7+i,v+2,hot?TEXT:allowed?MINT:0xff415c65);
         }
-        if(allowed) action(touch,step<0?()->ResearchClient.earlier(id):()->ResearchClient.later(id));
-        hint(g,touch,tr(!allowed?"move_blocked":step<0?"move_earlier":"move_later"));
+        if (allowed) {
+            long revision=state.revision();
+            action(touch,()->{
+                if (ResearchClient.view().revision()!=revision) return;
+                if (jump) ResearchClient.prioritize(id,step,revision);
+                else if (step<0) ResearchClient.earlier(id);
+                else ResearchClient.later(id);
+            });
+            hint(g,touch,tr(step<0?"queue_up":"queue_down"));
+        } else if (touch.hover(g)) {
+            int next=state.queue().indexOf(id)+step;
+            if (next<0 || next>=state.queue().size()) hint(g,touch,tr("move_blocked"));
+            else {
+                var other=chart.find(state.queue().get(next));
+                hint(g,touch,tr(step<0?"queue_after":"queue_before",other.tech().title()));
+            }
+        }
     }
 
     private void togglePrimer() {
+        if (queueOpen) toggleQueue();
         if (billOpen) toggleBill();
         primer=!primer;
         if (primer) detailsSaved=detailScroll;
@@ -1273,7 +1467,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             case "pause" -> ResearchClient::pause;
             case "resume" -> ResearchClient::resume;
             case "plan" -> ()->plan(id);
-            case "remove" -> ()->ResearchClient.remove(id);
+            case "remove" -> ()->reviewRemoval(id);
             case "start","switch" -> ()->ResearchClient.start(id);
             default -> null;
         };
@@ -1289,7 +1483,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         if (showQueue) {
             var qb=new Box(x+w-qw+2,floor+3,qw-2,h);
             button(g,qb,queued?"−":"+ 1",queued?AMBER:MINT,
-                    queued?()->ResearchClient.remove(id):()->ResearchClient.enqueue(id),tr(queued?"hint.remove":"hint.queue"));
+                    queued?()->reviewRemoval(id):()->ResearchClient.enqueue(id),tr(queued?"hint.remove":"hint.queue"));
         }
         var handbook=new Box(x,height-h-2,w,h);
         button(g,handbook,tr("guide").getString(),MINT,guide?()->TechnologyGuide.open(id):null,tr(guide?"guide_hint":"guide_missing"));

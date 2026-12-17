@@ -120,8 +120,8 @@ public final class WorkshopDock {
             return switch (this) {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
-                case LESS -> CanopyDraft.active() ? Component.literal("3×3") : label("less");
-                case MORE -> CanopyDraft.active() ? Component.literal("5×5") : label("more");
+                case LESS -> CanopyDraft.active() ? Component.literal("3×3") : WorkshopPlan.loom() ? LoomDraft.word("prev") : label("less");
+                case MORE -> CanopyDraft.active() ? Component.literal("5×5") : WorkshopPlan.loom() ? LoomDraft.word("next") : label("more");
                 case BEND -> RollDraft.active() ? label("roll_switch")
                         : CanopyDraft.active() ? label("apron_axis")
                         : WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")

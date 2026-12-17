@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.CellDockBlock;
 import io.github.tki_sor.veilmatics.server.CellRackBlock;
+import io.github.tki_sor.veilmatics.server.ConduitBlock;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
@@ -120,6 +121,7 @@ final class ModuleOverlay {
                 }
                 int inlet = match ? inlet(stamp, turn) : 0;
                 ghost(q, ink, turn, settled, m.pinned != null, outlets, in, inlet, badges);
+                if (match && !stamp.runs().isEmpty()) m.services.draw(m.source,turn,stamp,ink,q,settled);
             }
             var tip = m.highlight();
             if (tip != null && settled && sheet.issue() == ModuleIssue.CLEAR) {
@@ -146,13 +148,15 @@ final class ModuleOverlay {
                 : !settled ? BLUE : pinned ? MINT : 0x6cd2d0;
         var state = settled ? cell.shape() : cell.shape().rotate(rotation);
         boolean belt = state.getBlock() instanceof TransportBlock.Belt;
-        if (belt) BeltGhost.module(pos, state, hue, conflict, intakes | (settled ? cell.joined() : 0));
-        else {
+        boolean service = state.getBlock() instanceof ConduitBlock;
+        boolean under = belt && state.getValue(TransportBlock.UNDER);
+        if (belt) BeltGhost.module(pos, state, hue, conflict, intakes | (settled && !under ? cell.joined() : 0));
+        else if (!service) {
             if (CellRackBlock.hardware(state))
                 inlet = intakes | (settled ? ExchangeGhost.existing(pos, state, cell.joined()) : 0);
             WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, inlet);
         }
-        int mask = cell.pending() | cell.joined() | cell.conflict();
+        int mask = service || under ? 0 : cell.pending() | cell.joined() | cell.conflict();
         if (mask != 0 || conflict || state.getBlock() instanceof CellDockBlock)
             badges.add(new Badge(pos, cell, mask, conflict, settled ? Rotation.NONE : rotation));
     }

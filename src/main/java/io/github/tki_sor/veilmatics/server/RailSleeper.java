@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -46,7 +47,12 @@ public final class RailSleeper {
     /// A null result delegates to ordinary placement. Only the two explicit
     /// combinations count: lid on exposed pipe/cable, or conduit through a track bed.
     public static @Nullable Preview preview(Level level, BlockPos hit, ItemStack held) {
-        boolean floor = held.is(ContentRegistry.MILL_FLOOR_ITEM.get());
+        return preview(level, hit, held, null);
+    }
+
+    public static @Nullable Preview preview(Level level, BlockPos hit, ItemStack held, @Nullable Player actor) {
+        boolean grating = held.is(ContentRegistry.SERVICE_DECK_ITEM.get());
+        boolean floor = grating || held.is(ContentRegistry.MILL_FLOOR_ITEM.get());
         boolean wire = held.is(ContentRegistry.POWER_CABLE_ITEM.get());
         if (!floor && !wire && !held.is(ContentRegistry.FLUID_PIPE_ITEM.get())) return null;
         BlockState target = PowerCableBlock.loaded(level, hit);
@@ -54,9 +60,15 @@ public final class RailSleeper {
         BlockPos pos = hit;
         BlockState next;
         if (floor) {
-            if (target.getBlock() instanceof ConduitBlock) {
-                boolean installed = target.getValue(ConduitBlock.DECK);
-                return new Preview(pos.immutable(), target.setValue(ConduitBlock.DECK, true), installed);
+            if (target.getBlock() instanceof ConduitBlock
+                    || grating && Conduits.raw(target) != null || target.getBlock() instanceof SteamDuctBlock) {
+                if (Conduits.deck(target)) return new Preview(pos.immutable(), target, true);
+                var aim = WorkshopReach.bearing(actor);
+                if (aim == null && actor != null) aim = actor.getDirection();
+                int style = !grating ? 0 : aim != null && aim.getAxis() == Direction.Axis.X ? 1 : 2;
+                var frame = ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK, true)
+                        .setValue(ConduitBlock.TREAD, style);
+                return new Preview(pos.immutable(), frame, false);
             }
             if (!target.hasProperty(PLATED)) return null;
             if (target.getValue(PLATED)) return new Preview(pos, target, true);
@@ -83,9 +95,9 @@ public final class RailSleeper {
         /// Check actual neighbour offsets, not just the nominal centres.
         public boolean blocked(Level level) {
             if (!(state.getBlock() instanceof ConduitBlock)) return false;
-            var parts = Conduits.at(level, pos);
+            var parts = Conduits.preview(level, pos);
             return parts.isEmpty() || !Conduits.fits(parts, true, false,
-                    side -> Conduits.at(level, pos.relative(side)));
+                    side -> Conduits.preview(level, pos.relative(side)));
         }
     }
 
@@ -95,7 +107,7 @@ public final class RailSleeper {
         var level = context.getLevel();
         var held = context.getItemInHand();
         var hit = context.getClickedPos();
-        var preview = preview(level, hit, held);
+        var preview = preview(level, hit, held, actor);
         if (preview == null) return null;
         var pos = preview.pos();
         var next = preview.state();
@@ -106,7 +118,7 @@ public final class RailSleeper {
                     || !MachinePorts.permitted(viewer, server, hit))
                 return InteractionResult.FAIL;
             if (next.getBlock() instanceof ConduitBlock
-                    ? !Conduits.set(server, pos, Conduits.at(server, pos), true)
+                    ? !Conduits.set(server, pos, Conduits.preview(server, pos), true, ConduitBlock.tread(next))
                     : !server.setBlockAndUpdate(pos, next))
                 return InteractionResult.FAIL;
             held.consume(1, actor);
