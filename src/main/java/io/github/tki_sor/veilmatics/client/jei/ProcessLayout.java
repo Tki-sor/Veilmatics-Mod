@@ -63,6 +63,7 @@ enum ProcessLayout {
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     CASTING(CastingPlate::paint, CastingPlate::slots, CastingPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
+    SALVAGE(SalvagePlate::paint, SalvagePlate::slots, SalvagePlate::new),
     WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
     RESAW(TimberPlate::paint, TimberPlate::slots, TimberPlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
@@ -78,6 +79,7 @@ enum ProcessLayout {
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
+    YOKE("rail_yard", TwinArmPlate::slots, TwinArmPlate::new),
     WAYSIDE("rail_yard", SidingPlate::slots, SidingPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
@@ -167,6 +169,7 @@ enum ProcessLayout {
             case CASTING -> CASTING;
             case GEARWORK -> GEARWORK;
             case WIREWORK -> WIREWORK;
+            case SALVAGE -> SALVAGE;
             case RESAW -> RESAW;
             case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;
@@ -217,6 +220,7 @@ enum ProcessLayout {
             case "warehousing/drop_gauge" -> WINCH;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
+            case "warehousing/loading_yoke" -> YOKE;
             case "warehousing/wayside_loader" -> WAYSIDE;
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;

@@ -326,6 +326,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
                 || held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get())
                 || held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
+                || held.is(ContentRegistry.LOADING_YOKE_ITEM.get())
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
@@ -370,6 +371,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.COPPICE_MILL.get())
                     || base.is(ContentRegistry.COPPICE_BED.get()));
+        if (held.is(ContentRegistry.LOADING_YOKE_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.WAYSIDE_LOADER.get());
         if (held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.SHUTTLE_DOCK.get());
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
@@ -703,7 +706,7 @@ public final class PlanPlacement {
                 && WorkshopPlan.aimedSingle(pos, state.getBlock());
         if ((item.getClass() != BlockItem.class && !(item instanceof WorkshopBlockItem)
                 && item.getClass() != TransportBlock.BeltItem.class
-                && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
+                && !(cauldron && receiver)) || (!passive(item.getBlock()) && !RailSketch.accepts(item.getBlock()) && !anchorPart(stack)
                 && !state.is(ContentRegistry.FLUID_PIPE.get())
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.HELIOSTAT.get())

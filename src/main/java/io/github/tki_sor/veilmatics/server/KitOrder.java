@@ -117,7 +117,8 @@ public record KitOrder(Item item, int target, int tool) {
             RESTOCK_GAUGE_ITEM, WAYSIDE_LOADER_ITEM,
             () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL,
             CONTINUOUS_CASTER_ITEM, CHILL_ROLL_ITEM, CARBON_HEAD_ITEM,
-            () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM, SURPLUS_COIL_ITEM, CASTING_DIVERTER_ITEM);
+            () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM, SURPLUS_COIL_ITEM, CASTING_DIVERTER_ITEM, LOADING_YOKE_ITEM, SALVAGE_BENCH_ITEM,
+            () -> Items.BARREL);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to
@@ -127,7 +128,8 @@ public record KitOrder(Item item, int target, int tool) {
             Identifier.withDefaultNamespace("powered_rail"), drawing("powered_rails_from_induction"),
             Identifier.withDefaultNamespace("detector_rail"), drawing("detector_rails_from_circuit"),
             Identifier.withDefaultNamespace("hopper"), drawing("hoppers_from_casing"),
-            Identifier.withDefaultNamespace("chest_minecart"), drawing("chest_minecart_from_bearings"));
+            Identifier.withDefaultNamespace("chest_minecart"), drawing("chest_minecart_from_bearings"),
+            Identifier.withDefaultNamespace("barrel"), drawing("barrel_from_rivets"));
 
     private static Identifier drawing(String name) {
         return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "W": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "IGI",
+    "WSW"
+  ],
+  "result": {
+    "id": "veilmatics:loading_yoke",
+    "count": 2
+  }
+}

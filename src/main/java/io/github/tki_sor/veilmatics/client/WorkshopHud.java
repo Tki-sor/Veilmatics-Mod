@@ -194,6 +194,7 @@ public final class WorkshopHud {
                     else if (RunwayDraft.active()) summary = RunwayDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RunwayPermit.rail(stack))
                         summary = label("beam_start", Tool.PIN.cue());
+                    else if (WorkshopPlan.track() != null) summary = WorkshopPlan.track().title();
                     else if (pinning()) summary = label("pinning", pins);
                     else if (WorkshopPlan.belt()) {
                         if (WorkshopPlan.draggingBelt()) summary = label("belt_pull");
@@ -803,6 +804,7 @@ public final class WorkshopHud {
         } else if (RunwayDraft.active()) detail = RunwayDraft.hint();
         else if (WorkshopPlan.invalidBelt()) detail = BeltDrawing.problem();
         else if (WorkshopPlan.overflow()) detail = hud("limit", BuildRoute.MAX_CELLS);
+        else if (WorkshopPlan.invalidTrack()) detail = WorkshopPlan.track().hint();
         else if (WorkshopPlan.invalidPipe())
             detail = hud("pipe_" + WorkshopPlan.pipeFault().name().toLowerCase(java.util.Locale.ROOT))
                     .copy().withColor(AMBER & 0xffffff);
@@ -811,6 +813,8 @@ public final class WorkshopHud {
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
         else if (warnings.getSiblings().isEmpty() && reserve.split() != null)
             detail = hud("pipe_divide");
+        else if (warnings.getSiblings().isEmpty() && WorkshopPlan.track() != null)
+            detail = WorkshopPlan.track().hint();
         else if (warnings.getSiblings().isEmpty() && WorkshopPlan.pipeCrossings() > 0)
             detail = hud("pipe_crossed", WorkshopPlan.pipeCrossings());
         else if (warnings.getSiblings().isEmpty() && EqualizerGuide.hint() != null) detail = EqualizerGuide.hint();

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "minecraft:flint",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:mechanical_press",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "FSF",
+    " PC"
+  ],
+  "result": {
+    "id": "veilmatics:ore_crusher",
+    "count": 1
+  }
+}

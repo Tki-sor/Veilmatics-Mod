@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock, TimberMillBlock, OpticalPolisherBlock, BucketDockBlock, ContinuousCasterBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock, TimberMillBlock, OpticalPolisherBlock, BucketDockBlock, ContinuousCasterBlock, SalvageBenchBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -67,6 +67,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     abstract boolean accepts(Item material);
     abstract Cuts cuts(BlockState state, Item material);
     int program(Cuts cut, MachinePorts ports) { return cut.program(); }
+    int runningProgram(int recipe, int beforeJ) { return recipe; }
     int strokeMark(int beforeJ, int endPercent) { return endPercent; }
     /// A larger fixture may need several normal passes at the same input
     /// wattage. Credit is still denominated in joules, even after a stock swap.
@@ -186,7 +187,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         if (stage != GridWork.READY) {
             boolean working = tank.joules() > before;
             if (working) WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), 0, true);
-            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, strokeMark(before / passes, progress(tank, required)), working ? null : POWER);
+            report(level, pos, ports, working ? RUNNING : UNPOWERED, runningProgram(recipe, before), strokeMark(before / passes, progress(tank, required)), working ? null : POWER);
             return;
         }
 
@@ -208,7 +209,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         delivered(level, recipe);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);
-        report(level, pos, ports, RUNNING, recipe | PAID, strokeMark(before / passes, 100), null);
+        report(level, pos, ports, RUNNING, runningProgram(recipe | PAID, before), strokeMark(before / passes, 100), null);
     }
 
     final int progress(ProcessBuffer tank) {

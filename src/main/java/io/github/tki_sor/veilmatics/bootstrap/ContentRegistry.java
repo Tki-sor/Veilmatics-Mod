@@ -100,6 +100,7 @@ import io.github.tki_sor.veilmatics.server.CastingTroughBlock;
 import io.github.tki_sor.veilmatics.server.CastingDiverterBlock;
 import io.github.tki_sor.veilmatics.server.CarbonHeadBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
+import io.github.tki_sor.veilmatics.server.SalvageBenchBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
 import io.github.tki_sor.veilmatics.server.TimberMillBlock;
@@ -156,6 +157,7 @@ import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
+import io.github.tki_sor.veilmatics.server.LoadingYokeBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
@@ -565,8 +567,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<CarbonHeadBlock> CARBON_HEAD = BLOCKS.registerBlock(
             "carbon_head", CarbonHeadBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CARBON_HEAD_ITEM = ITEMS.registerSimpleBlockItem(CARBON_HEAD);
+    public static final DeferredBlock<SalvageBenchBlock> SALVAGE_BENCH = BLOCKS.registerBlock(
+            "salvage_bench", SalvageBenchBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredBlock<GearLatheBlock> GEAR_LATHE = BLOCKS.registerBlock(
             "gear_lathe", GearLatheBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SALVAGE_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SALVAGE_BENCH);
     public static final DeferredItem<BlockItem> GEAR_LATHE_ITEM = ITEMS.registerSimpleBlockItem(GEAR_LATHE);
     public static final DeferredBlock<IndexingHeadBlock> INDEXING_HEAD = BLOCKS.registerBlock(
             "indexing_head", IndexingHeadBlock::new, p -> machine(p).noOcclusion());
@@ -791,6 +796,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PointStandEntity>> POINT_STAND_ENTITY =
             ENTITIES.register("point_stand", () -> new BlockEntityType<>(PointStandEntity::new, POINT_STAND.get()));
 
+    public static final DeferredBlock<LoadingYokeBlock> LOADING_YOKE = BLOCKS.registerBlock(
+            "loading_yoke", LoadingYokeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> LOADING_YOKE_ITEM = ITEMS.registerSimpleBlockItem(LOADING_YOKE);
     public static final DeferredBlock<WaysideLoaderBlock> WAYSIDE_LOADER = BLOCKS.registerBlock(
             "wayside_loader", WaysideLoaderBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WAYSIDE_LOADER_ITEM = ITEMS.registerSimpleBlockItem(WAYSIDE_LOADER);
@@ -1177,7 +1185,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

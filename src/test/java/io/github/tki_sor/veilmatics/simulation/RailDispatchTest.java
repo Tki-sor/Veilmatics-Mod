@@ -4,7 +4,36 @@ package io.github.tki_sor.veilmatics.simulation;
 final class RailDispatchTest {
     private RailDispatchTest() {}
 
+    private static void tandem() {
+        int[] stock = {0, 4, 8, 16, 24, 32, 48, 64};
+        for (int copper : stock) for (int iron : stock) for (int stop = 0; stop <= 5; stop++)
+            for (boolean load : new boolean[]{true, false}) {
+                var q = new TandemBill(load, copper, iron, stop);
+                int floor = stop == 0 ? 0 : 4 << stop;
+                int west = load ? Math.max(0, Math.min(16, copper - floor))
+                        : floor == 0 ? 24 : Math.clamp(floor - copper, 0, 24);
+                int east = Math.max(0, Math.min(16, iron - floor));
+                int lifts = (west+7)/8 + (east+7)/8;
+                if (q.pieces(false) != west || q.pieces(true) != east ||
+                        q.joules() != (lifts == 0 ? 0 : 250 * (lifts+1)) ||
+                        q.dwell() != (lifts == 0 ? 0 : 1+10*((Math.max(west, east)+7)/8)))
+                    throw new AssertionError("Arithmetic: " + q);
+                for (int i = -1; i <= q.dwell() * 10 + 1; i++) {
+                    double tick = i / 10.;
+                    for (boolean side : new boolean[]{true, false}) {
+                        int inClaw = q.inGrip(side, tick);
+                        int sum = q.depot(side, tick) + q.aboard(side, tick) + inClaw;
+                        if (sum != (side ? iron : copper + (load ? 0 : 24))
+                                || inClaw < 0 || inClaw > 8 || q.held(side, tick) && !q.moving(side, tick)
+                                || tick >= q.dwell() && q.settled(side, tick) != q.pieces(side))
+                            throw new AssertionError("Double handling: " + q + " / " + tick);
+                    }
+                }
+            }
+    }
+
     static void check() {
+        tandem();
         for (int dial = 1; dial <= 10; dial++) for (int open : new int[]{1, 9, 27, 54})
             for (int ticks = 10; ticks <= 150; ticks += 10) for (boolean cases : new boolean[]{true, false}) {
                 var test = new RailDispatch(dial, open, ticks, cases);

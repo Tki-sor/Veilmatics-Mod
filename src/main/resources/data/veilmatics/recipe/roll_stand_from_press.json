@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "P": "veilmatics:mechanical_press",
+    "M": "veilmatics:electric_motor"
+  },
+  "pattern": [
+    "SA",
+    "PM"
+  ],
+  "result": {
+    "id": "veilmatics:roll_stand",
+    "count": 1
+  }
+}

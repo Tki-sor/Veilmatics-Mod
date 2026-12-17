@@ -64,6 +64,7 @@ public final class DieTicketTest {
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
     private static final Identifier EXTRA = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_extra_delivery");
+    private static final Identifier REFIT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_refit_opt_in");
     private static final Identifier SIGN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_signed_tooling");
     private static final Identifier WOOD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_timber_stock");
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
@@ -88,11 +89,12 @@ public final class DieTicketTest {
             registry.register(WOOD, DieTicketTest::timber);
             registry.register(EXTRA, DieTicketTest::extra);
             registry.register(SIGN, DieTicketTest::drawings);
+            registry.register(REFIT, DieTicketTest::refit);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -537,6 +539,28 @@ public final class DieTicketTest {
     /// A replacement delivery must not require emptying the recipient's
     /// shelves. Reload between products and submit the same slip to the
     /// table itself, first as a stock target and then as a new shipment.
+    private static void refit(GameTestHelper t) {
+        var level = t.getLevel();
+        for (var item : List.of(ORE_CRUSHER_ITEM.get(), ROLL_STAND_ITEM.get())) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            var recipe = id.withSuffix("_from_press");
+            t.assertTrue(JigPattern.preferred(id).equals(id) && JigPattern.alternatives(level, item).isEmpty(),
+                    "Keep unattended manufacturing from taking whole machines");
+            var base = AssemblyProgram.order(item, id.getPath(), 1);
+            var selected = AssemblyProgram.order(item, id.getPath() + "/" + recipe.getPath(), 1);
+            t.assertTrue(base != null && selected != null && !base.equals(selected)
+                            && named(item, 1, recipe.getPath()).equals(selected),
+                    "Only the explicit conversion page stamps a retrofit");
+            var blank = JigPattern.industrial(level, item, recipe);
+            var die = DieMark.resolve(level, selected);
+            t.assertTrue(blank != null && die != null && blank.countItem(MECHANICAL_PRESS_ITEM.get()) == 1
+                            && die.proof(level, blank).is(item), "One complete press feeds each signed rebuild");
+            blank.removeItemType(MECHANICAL_PRESS_ITEM.get(), 1);
+            t.assertTrue(die.proof(level, blank).isEmpty(), "Cannot convert without a press");
+        }
+        t.succeed();
+    }
+
     private static void extra(GameTestHelper t) {
         var level = t.getLevel();
         var shop = shop(t);

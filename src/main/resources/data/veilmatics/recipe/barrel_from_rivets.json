@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "#minecraft:planks",
+    "C": "minecraft:copper_nugget"
+  },
+  "pattern": [
+    "P P",
+    "C C",
+    "P P"
+  ],
+  "result": {
+    "id": "minecraft:barrel",
+    "count": 1
+  }
+}

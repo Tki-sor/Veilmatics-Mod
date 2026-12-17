@@ -49,10 +49,12 @@ final class KittingPlate extends ProcessPlate {
                 case "motor_from_coil" -> "coils";
                 case "cable_from_wire" -> "wire";
                 case "picker_from_gears" -> "gears";
+                case "ore_crusher_from_press", "roll_stand_from_press" -> "refit";
                 default -> "standard";
             }, name);
             else if (bill.product() == Items.RAIL) name = label("steel", name);
             else if (bill.product() == Items.HOPPER) name = label("formed", name);
+            else if (bill.product() == Items.BARREL) name = label("riveted", name);
             else if (bill.product() == Items.CHEST_MINECART) name = label("running_gear", name);
             else if (bill.product() == Items.POWERED_RAIL) name = label("induction", name);
             else if (bill.product() == Items.DETECTOR_RAIL) name = label("circuit", name);

@@ -702,6 +702,24 @@
       ]
     },
     {
+      "id": "retooling",
+      "field": "mechanics",
+      "column": 8,
+      "rank": 1,
+      "needs": [
+        "gear_hobbing"
+      ],
+      "cost": {
+        "steel_gear": 1,
+        "precision_bearing": 1,
+        "shaft": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "salvage_bench"
+      ]
+    },
+    {
       "id": "plant_restock",
       "field": "logistics",
       "column": 7,
@@ -718,7 +736,8 @@
       "unlocks": [
         "restock_gauge",
         "wayside_loader",
-        "empty_canister"
+        "empty_canister",
+        "loading_yoke"
       ]
     },
     {

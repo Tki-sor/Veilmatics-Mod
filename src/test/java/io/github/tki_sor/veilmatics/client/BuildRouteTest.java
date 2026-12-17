@@ -15,6 +15,7 @@ public final class BuildRouteTest {
     private BuildRouteTest() {}
 
     public static void main(String[] args) {
+        GaugeLineTest.run();
         crossings();
         pipeBudget();
         flyovers();

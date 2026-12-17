@@ -120,6 +120,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     || io.github.tki_sor.veilmatics.simulation.KilnCycle.recovered(menu.programCode())));
         if (menu.machine() == PortStencil.BLAST)
             return List.of(new BlastSnapshot(menu.programCode()));
+        if (actual.is(ContentRegistry.SALVAGE_BENCH_ITEM.get()))
+            return List.of(new SalvageSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
             return List.of(new CrusherSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
@@ -298,6 +300,16 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.BLAST.recipeId(BlastPlate.page(sample)), page -> {
                 if (page instanceof BlastPlate furnace) furnace.inspect(sample);
+            });
+        }
+    }
+
+    private record SalvageSnapshot(int recipe, MachinePorts.Role fault) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            var job = io.github.tki_sor.veilmatics.server.SalvageBenchBlock.Job.read(recipe);
+            if (job == null) job = io.github.tki_sor.veilmatics.server.SalvageBenchBlock.Job.ROLL_STAND;
+            MachineBook.open(Machine.SALVAGE.recipeId(job.page()), page -> {
+                if (page instanceof SalvagePlate salvage) salvage.inspect(fault);
             });
         }
     }

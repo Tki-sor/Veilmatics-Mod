@@ -70,6 +70,8 @@ public final class WorkshopPlan {
     private static boolean overflow;
     private static Issue beltShape = Issue.CLEAR;
     private static PipeTrail pipeTrail;
+    private static GaugeLine.Mark grade = GaugeLine.Mark.OK;
+    private static RailSketch track;
     private static PipeTrail.Conflict pipeFault = PipeTrail.Conflict.NONE;
     private static int pipeCrossings;
     private static PipeSketch.Quote pipeQuote;
@@ -94,6 +96,10 @@ public final class WorkshopPlan {
         return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
     }
 
+    private static boolean lineTool() { return belt() || RailSketch.accepts(material); }
+    static RailSketch track() { return track; }
+    static boolean invalidTrack() { return track != null && track.invalid(); }
+
     /// These assemblies lock to a host instead of following the cursor. Once the
     /// quote is up, the empty cell under the pointer is not an interaction.
     static boolean fittingHost() {
@@ -105,7 +111,7 @@ public final class WorkshopPlan {
         if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) return true;
         if (!(material.getItem() instanceof BlockItem item)) return false;
         var block = item.getBlock();
-        return block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
+        return RailSketch.accepts(block) || block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
                 || block == ContentRegistry.FLUID_PIPE.get() || PlanPlacement.verticalTransport(block);
     }
 
@@ -117,7 +123,7 @@ public final class WorkshopPlan {
     public static boolean invalidBelt() { return beltShape.index() >= 0 || belt() && BeltDrawing.issue().index() >= 0; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
     public static boolean xFirst() {
-        int span = belt() ? bendSpan() : -1;
+        int span = lineTool() ? bendSpan() : -1;
         return span >= 0 && span < axes.size() ? axes.get(span) : xFirst;
     }
 
@@ -186,7 +192,7 @@ public final class WorkshopPlan {
     /// crossed while reaching the button. G resumes drawing explicitly.
     static void latch() {
         pull = null;
-        if (BeltTurnDraft.active() || !editing() || !belt() || anchors.isEmpty()) return;
+        if (BeltTurnDraft.active() || !editing() || !lineTool() || anchors.isEmpty()) return;
         latched = !latched;
         lastTarget = anchors.getLast();
         tip = null;
@@ -300,6 +306,8 @@ public final class WorkshopPlan {
         overflow = false;
         beltShape = Issue.CLEAR;
         pipeTrail = null;
+        grade = GaugeLine.Mark.OK;
+        track = null;
         pipeFault = PipeTrail.Conflict.NONE;
         pipeCrossings = 0;
         pipeQuote = null;
@@ -461,7 +469,7 @@ public final class WorkshopPlan {
     /// Camera input never counts as extending a track. Grabbing the mouse
     /// may warp it to the window centre and then back in the same game tick.
     static void holdTip() {
-        if (!belt() || anchors.isEmpty() || confirmed() || !CameraController.planning()) return;
+        if (!lineTool() || anchors.isEmpty() || confirmed() || !CameraController.planning()) return;
         var end = lastTarget != null ? lastTarget : anchors.getLast();
         if (end.getY() == CameraController.layer()) {
             tip = new BeltTip(end, CameraController.cursorX(), CameraController.cursorY());
@@ -472,7 +480,7 @@ public final class WorkshopPlan {
     /// the bridge on a different floor. Resume on the editing plane and
     /// take a fresh pointer origin without ever granting a stale use hit.
     static int resumeLayer(int feet) {
-        if (!belt() || anchors.isEmpty() || world != Minecraft.getInstance().level) return feet;
+        if (!lineTool() || anchors.isEmpty() || world != Minecraft.getInstance().level) return feet;
         var end = tip != null ? tip.end() : anchors.getLast();
         lastTarget = end;
         tip = new BeltTip(end, CameraController.cursorX(), CameraController.cursorY());
@@ -480,7 +488,7 @@ public final class WorkshopPlan {
     }
 
     private static BlockPos endpoint() {
-        if (latched && belt() && !anchors.isEmpty()) return anchors.getLast();
+        if (latched && lineTool() && !anchors.isEmpty()) return anchors.getLast();
         if (tip != null) {
             if (!anchors.isEmpty() && tip.holds(CameraController.layer(),
                     CameraController.cursorX(), CameraController.cursorY(), CameraController.orbiting())) {
@@ -492,7 +500,7 @@ public final class WorkshopPlan {
         // pinned points belong to the design confirmed from a dock button.
         if (!CameraController.worldPointer() && !anchors.isEmpty()) return anchors.getLast();
         var end = cursor();
-        if (belt() && end != null) holdTip();
+        if (lineTool() && end != null) holdTip();
         return end;
     }
 
@@ -519,7 +527,7 @@ public final class WorkshopPlan {
     public static void beginPin(int button) {
         if (BeltTurnDraft.active()) return;
         addAnchor();
-        if (anchors.isEmpty() || !belt() || !CameraController.worldPointer()
+        if (anchors.isEmpty() || !lineTool() || !CameraController.worldPointer()
                 || !CameraController.projectionReady() || !CameraController.planning() || confirmed()
                 || !anchors.getLast().equals(lastTarget) || anchors.size() >= BuildRoute.MAX_CELLS) return;
         pull = new BeltTip.Pull(button, anchors.getLast(), CameraController.cursorX(), CameraController.cursorY());
@@ -531,7 +539,7 @@ public final class WorkshopPlan {
         pull = null;
         var mc = Minecraft.getInstance();
         if (!CameraController.worldPointer() || !CameraController.projectionReady()
-                || ModulePlanner.active() || !editing() || !belt() || anchors.isEmpty()
+                || ModulePlanner.active() || !editing() || !lineTool() || anchors.isEmpty()
                 || !stroke.start().equals(anchors.getLast())) return;
         // A quick press/move/release can all arrive before the next tick.
         WorkshopPicking.update(mc);
@@ -585,7 +593,7 @@ public final class WorkshopPlan {
         // G sets an explicit corner, not the end of the mouse gesture.
         // Keep steering the next span with the wheel until the same button
         // comes up, even if the next anchor is on a different deck.
-        if (stroke != null && belt() && !anchors.isEmpty() && stroke.start().equals(anchors.getLast())
+        if (stroke != null && lineTool() && !anchors.isEmpty() && stroke.start().equals(anchors.getLast())
                 && CameraController.worldPointer())
             pull = stroke.bend(pos, CameraController.cursorX(), CameraController.cursorY());
         if (!anchors.isEmpty() && anchors.getLast().equals(pos)) return;
@@ -613,7 +621,7 @@ public final class WorkshopPlan {
             BeltDrawing.rotate();
             if (!anchors.isEmpty()) pinnedState = BeltDrawing.single(Minecraft.getInstance().level, anchors.getFirst());
         } else if (CameraController.planning()) {
-            int span = belt() ? bendSpan() : axes.size();
+            int span = lineTool() ? bendSpan() : axes.size();
             if (span < 0) return;
             if (span < axes.size()) axes.set(span, !axes.get(span));
             else xFirst = !xFirst;
@@ -688,6 +696,14 @@ public final class WorkshopPlan {
 
     private static List<BlockPos> trace(BlockPos end) {
         var points = new ArrayList<>(anchors);
+        if (RailSketch.accepts(material)) {
+            if (end != null && (points.isEmpty() || !points.getLast().equals(end))) points.add(end);
+            var level = Minecraft.getInstance().level;
+            var road = GaugeLine.plot(points, axes, xFirst, pos -> RailSketch.bed(level, pos));
+            grade = road.issue();
+            overflow = road.overflow();
+            return road.points();
+        }
         if (end != null) points.add(end);
         if (belt()) {
             var route = BeltArch.trace(points, axes, xFirst, arches);
@@ -733,7 +749,7 @@ public final class WorkshopPlan {
         if (!sync(mc) || !CameraController.planning() || running || invalidBelt()
                 || anchors.isEmpty() && !(belt() && BeltDrawing.single())
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
-                || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || PlacementAck.pending()) return;
+                || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || invalidTrack() || PlacementAck.pending()) return;
         if (BeltTurnDraft.active()) { BeltTurnDraft.confirm(); return; }
         if (RollDraft.active()) { RollDraft.confirm(); return; }
         if (CanopyDraft.active()) { CanopyDraft.confirm(); return; }
@@ -793,6 +809,7 @@ public final class WorkshopPlan {
             cursorState = null;
             cursorSeat = null;
             beltShape = Issue.CLEAR;
+            track = null;
             pipeFault = PipeTrail.Conflict.NONE;
             pipeCrossings = 0;
             pipeQuote = null;
@@ -823,7 +840,9 @@ public final class WorkshopPlan {
         pipeQuote = pipes == null ? null : pipes.quote();
         pipeFault = pipes == null ? PipeTrail.Conflict.NONE : pipes.conflict();
         pipeCrossings = pipes == null ? 0 : pipes.crossings();
-        if (invalidPipe()) running = false;
+        track = RailSketch.accepts(material) && (path.size() > 1 || grade.blocked())
+                ? new RailSketch(mc.level, path, ((BlockItem) material.getItem()).getBlock(), grade, blueprint) : null;
+        if (invalidPipe() || invalidTrack() && !PlacementAck.pending()) running = false;
         int available = mc.player.hasInfiniteMaterials() ? Integer.MAX_VALUE : mc.player.getMainHandItem().getCount();
         var snapshot = new ArrayList<Cell>(path.size());
         var supports = new HashMap<BlockPos, BlockState>();
@@ -839,7 +858,7 @@ public final class WorkshopPlan {
         int remaining = 0, last = -1, junction = -1;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
-            var state = pipes != null ? pipes.at(i) : confirmed() ? blueprint.get(i).state() : path.size() == 1
+            var state = track != null ? track.piece(i) : pipes != null ? pipes.at(i) : confirmed() ? blueprint.get(i).state() : path.size() == 1
                     ? (singleState != null ? singleState : PlanPlacement.preview(pos, null, null))
                     : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
                             beltPlan && !overflow ? BeltRoute.output(path, i) : null);
@@ -864,7 +883,8 @@ public final class WorkshopPlan {
                         != source.state.getValue(TransportBlock.FACING).getAxis()) junction = i;
             }
             if (!cables.isEmpty()) state = PowerCableBlock.connections(mc.level, pos, state, cables);
-            var status = beltShape.index() == i || pipes != null && pipes.blocked(i) ? Status.BLOCKED
+            var status = beltShape.index() == i || pipes != null && pipes.blocked(i)
+                    || track != null && track.blocked(i) ? Status.BLOCKED
                     : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
             else if (status != Status.BUILT && (i == junction || attempted.contains(pos))) status = Status.BLOCKED;
@@ -914,7 +934,10 @@ public final class WorkshopPlan {
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;
         cells = beltPlan ? checkedBelt(mc, snapshot) : List.copyOf(snapshot);
-        if (invalidBelt()) {
+        // A vanilla rail is predicted from yaw first, then bends when the server
+        // acknowledges the placement. Do not cancel (or advance) on that transient shape.
+        if (track != null && PlacementAck.pending()) return;
+        if (invalidBelt() || invalidTrack()) {
             running = false;
             return;
         }

@@ -65,11 +65,12 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, VesselRenderer.State> {
+    private final DeckIcons icons;
     private final CellTray tray;
     private final AssemblyLoad assembler;
 
     private VesselRenderer(BlockEntityRendererProvider.Context context) {
-        var icons = new DeckIcons(context.itemModelResolver());
+        icons = new DeckIcons(context.itemModelResolver());
         tray = new CellTray(icons);
         assembler = new AssemblyLoad(icons);
     }
@@ -80,7 +81,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -92,6 +93,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         boolean vent;
         RunLight.Lens pilot = RunLight.OFF.still();
         public int mode, recipe, outlets;
+        net.minecraft.client.renderer.item.@Nullable ItemStackRenderState retired, reclaimed, spare;
         CellMotion.@Nullable Port intake;
         boolean directValve;
         CellTray.@Nullable Frame cargo;
@@ -162,6 +164,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                                              ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.kind = State.HIDDEN;
+        state.retired = state.reclaimed = state.spare = null;
         state.intake = null;
         state.directValve = false;
         state.cargo = null;
@@ -244,6 +247,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(HydroHoistBlock.FACING);
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             HoistWorks.sample(entity, state, world, range < 28 * 28);
+            return;
+        }
+        if (block.is(ContentRegistry.SALVAGE_BENCH.get())) {
+            double distance = state.blockPos.distToCenterSqr(camera);
+            if (distance > 54 * 54) return;
+            state.kind = State.SALVAGE;
+            state.facing = block.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            SalvageWorks.extract(entity, state, icons, world, distance < 28 * 28);
             return;
         }
         if (block.is(ContentRegistry.ORE_CRUSHER.get())) {
@@ -567,6 +579,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.HOIST) {
             HoistWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.SALVAGE) {
+            SalvageWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.CRUSHER) {

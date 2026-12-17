@@ -124,6 +124,7 @@ final class ResearchScene {
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
             case "restock_gauge" -> new Layout(-15, 30, 5, 1.62f, 1.1f, .15f);
+            case "loading_yoke" -> new Layout(-38, 29, 5, 3, 5, -.1f);
             case "wayside_loader" -> new Layout(-20, 33, 5, 1.75f, 3, -.12f);
             case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
@@ -136,7 +137,7 @@ final class ResearchScene {
             case "river_pump" -> new Layout(-24, 24, 4, 1.32f, 1.24f, .04f);
             case "steam_duct" -> new Layout(-14, 31, 3, 1, 1, .04f);
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
-            case "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
+            case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
             case "annealing_roll" -> new Layout(-19, 39, 3, 1, 2, .08f);
@@ -194,6 +195,7 @@ final class ResearchScene {
             case "water_train" -> new BenchStand(7, 2, -.5);
             case "bucket_dock" -> new BenchStand(5, 3, -.5);
             case "restock_gauge" -> new BenchStand(5, 1, -1);
+            case "loading_yoke" -> new BenchStand(5, 5, -1);
             case "wayside_loader" -> new BenchStand(5, 3, -1);
             case "freight_dispatcher" -> new BenchStand(7, 2, -1);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
@@ -242,7 +244,7 @@ final class ResearchScene {
             case "bucket_dock" -> FreightPreview.waterFrame();
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
-            case "wayside_loader" -> 20;
+            case "wayside_loader", "loading_yoke" -> 20;
             case "cell_dock" -> 10;
             case "glass_kiln" -> 0;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
@@ -325,6 +327,7 @@ final class ResearchScene {
             case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
+            case "loading_yoke" -> new FreightPreview(canvas, icons).tandem(tick);
             case "wayside_loader" -> new FreightPreview(canvas, icons).siding(tick);
             case "freight_dispatcher" -> new FreightPreview(canvas, icons).dispatch(tick);
             case "ropeway_station" -> new FreightPreview(canvas, icons).crossing(tick);
@@ -584,6 +587,13 @@ final class ResearchScene {
                 s.vent = !WorkshopMotion.reduced();
                 s.time = tick;
                 BoilerWorks.submit(s, poses, out, camera);
+            }
+            case "salvage_bench" -> {
+                s.recipe = io.github.tki_sor.veilmatics.server.SalvageBenchBlock.Job.ROLL_STAND.program();
+                s.phase = (tick % 60) / 60;
+                s.ejecting = s.phase >= 5f / 6;
+                SalvageWorks.load(s, icons, Minecraft.getInstance().level, true);
+                SalvageWorks.submit(s, poses, out, camera);
             }
             case "ore_crusher" -> {
                 s.ejecting = tick % 20 >= 10;

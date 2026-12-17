@@ -40,6 +40,7 @@ final class ProcessStamps {
             case CASTING -> new CastingPlate.Mark();
             case GEARWORK -> new LathePlate.Mark();
             case WIREWORK -> new WirePlate.Mark();
+            case SALVAGE -> new SalvagePlate.Mark();
             case RESAW -> new TimberPlate.Mark();
             case ROLLING -> new Mark("rolling_mark");
         };

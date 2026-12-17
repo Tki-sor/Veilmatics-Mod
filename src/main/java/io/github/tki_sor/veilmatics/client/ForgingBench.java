@@ -81,7 +81,7 @@ final class ForgingBench {
             if (x < 35) return Role.WATER;
             if (x < 73) return y < 57 ? Role.FEED : Role.FUEL;
             if (x >= 133) return Role.PRODUCT;
-        } else if (type == PortStencil.CRUSHER) {
+        } else if (type == PortStencil.CRUSHER || type == PortStencil.SALVAGE) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 56) return Role.FEED;

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "S": "veilmatics:steel_plate",
+    "M": "veilmatics:electric_motor",
+    "P": "veilmatics:power_cable",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "G G",
+    "SAS",
+    " MP"
+  ],
+  "result": {
+    "id": "veilmatics:salvage_bench",
+    "count": 1
+  }
+}

@@ -98,10 +98,12 @@ public final class WorkshopOverlay {
                 case BUILT -> 0xadc7dc;
             };
             boolean belt = cell.state().is(ContentRegistry.BELT.get());
+            boolean rail = WorkshopPlan.track() != null && RailSketch.accepts(cell.state().getBlock());
             if (belt && cell.status() == WorkshopPlan.Status.READY) rgb = 0x68ffed;
             boolean endpoint = index == 0 || index == path.size() - 1;
             if (frustum.isVisible(new AABB(cell.pos()).expandTowards(0, 0.5, 0))) {
                 if (CanopyDraft.active()) { CanopyDraft.tile(cell, rgb); roof++; }
+                else if (rail) RailGhost.draw(cell, rgb, endpoint);
                 else if (RollDraft.active()) { RollDraft.draw(cell, rgb); stands++; }
                 else if (belt) {
                     BeltGhost.draw(path, index, rgb);
@@ -116,12 +118,12 @@ public final class WorkshopOverlay {
             if (CanopyDraft.active()) continue;
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
             boolean pipe = PipeGhost.shows(cell.state());
-            if (!RunwayDraft.active() && !belt && !pipe && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
+            if (!RunwayDraft.active() && !belt && !pipe && !rail && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
                     && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
             }
-            if (!RunwayDraft.active() && !belt && !pipe && endpoint && path.size() > 1) {
+            if (!RunwayDraft.active() && !belt && !pipe && !rail && endpoint && path.size() > 1) {
                 Gizmos.point(node, 0xffffffff, 10).setAlwaysOnTop();
                 Gizmos.point(node, 0xff000000 | rgb, 7).setAlwaysOnTop();
             }

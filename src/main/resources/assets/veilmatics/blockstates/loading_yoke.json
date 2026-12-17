@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/loading_yoke"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/loading_yoke",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/loading_yoke",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/loading_yoke",
+      "y": 270
+    }
+  }
+}

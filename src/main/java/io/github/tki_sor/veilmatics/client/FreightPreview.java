@@ -516,6 +516,40 @@ final class FreightPreview {
         if (!servicing || work > RailBill.PERIOD - 1) stock(copper, 0, .02f, 1, 0);
     }
 
+    void tandem(float tick) {
+        var q = io.github.tki_sor.veilmatics.simulation.TandemBill.DEFAULT;
+        float time = tick % q.period() - 14;
+        float car = Math.clamp(time / 6f, -2, 0) + Math.clamp((time - q.dwell()) / 6f, 0, 2);
+        c.pose().pushPose();
+        c.pose().translate(0, 0, -1);
+        var normal = net.minecraft.world.level.block.Blocks.RAIL.defaultBlockState()
+                .setValue(RailBlock.SHAPE, RailShape.EAST_WEST);
+        var sensor = net.minecraft.world.level.block.Blocks.DETECTOR_RAIL.defaultBlockState()
+                .setValue(DetectorRailBlock.SHAPE, RailShape.EAST_WEST).setValue(DetectorRailBlock.POWERED, Math.abs(car) < .72f);
+        for (int i = -2; i <= 2; i++) c.block(i == 0 ? sensor : normal, i, -.5, 1, 1);
+        ShuttleDockRenderer.wagon(c, car, LIGHT);
+        for (int i = -1; i <= 1; i += 2) {
+            boolean second = i > 0;
+            var facing = second ? SOUTH : NORTH;
+            var item = second ? Items.IRON_INGOT : Items.COPPER_INGOT;
+            c.block(SHUTTLE_DOCK.get().defaultBlockState().setValue(TransportBlock.FACING, facing), 0, -.5, 1+i, 1);
+            c.block(WAYSIDE_LOADER.get().defaultBlockState().setValue(TransportBlock.FACING, facing), 0, .5, 1+i, 1);
+            c.block(LOADING_YOKE.get().defaultBlockState().setValue(TransportBlock.FACING, facing), 0, 1.5, 1+i, 1);
+            c.block(WORKS_CRATE.get().defaultBlockState(), 0, -.5, 1+2*i, 1);
+            c.block(POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, second ? WEST : EAST)
+                    .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY), -i, -.5, 1+i, 1);
+            boolean active = q.moving(second, time);
+            float travel = active ? q.reach(time) : 0;
+            ShuttleDockRenderer.companion(c, second, active, travel, LIGHT);
+            float lane = i * 3.5f / 16;
+            if (q.held(second, time))
+                stock(item, lane, -.02f + .14f * travel, -1-i + i * (travel * 17f - 1.5f) / 16f, 0);
+            if (q.aboard(second, time) > 0) stock(item, lane - car, -.18f, -1, 0);
+            if (q.depot(second, time) > 0) stock(item, 0, .02f, -1-2*i, 0);
+        }
+        c.pose().popPose();
+    }
+
     void dispatch(float tick) {
         int crossing = CableFeed.FEED_TICKS + SPAN.strokes() * RopeSpan.PERIOD;
         int release = FreightHubEntity.LOAD_TICKS + FreightHubEntity.journeyTicks(1);

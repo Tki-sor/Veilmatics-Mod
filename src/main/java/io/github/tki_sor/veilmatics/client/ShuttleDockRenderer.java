@@ -45,7 +45,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         final ItemStackRenderState item = new ItemStackRenderState();
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
-        boolean active, loading, stroke, wayside;
+        boolean active, loading, stroke, wayside, paired;
         int flag, signal;
     }
 
@@ -70,6 +70,8 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.loading = station.limit() != 0;
         s.wayside = level.getBlockState(station.getBlockPos().above()).getBlock()
                 instanceof io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
+        s.paired = s.wayside && level.getBlockState(station.getBlockPos().above(2)).getBlock()
+                instanceof io.github.tki_sor.veilmatics.server.LoadingYokeBlock;
         s.flag = switch (station.state()) {
             case FREE, WAIT, ARRIVAL -> 0xFF547284;
             case STROKE, DEPART, THROUGH -> 0xFF60DAC3;
@@ -132,6 +134,9 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, s.yaw);
         poses.scale(1/16F, 1/16F, 1/16F);
+        // Local +X points to the other side for the opposing dock. Keep
+        // the two sliding claws on separate lanes underneath the crossbeam.
+        if (s.paired) lane(poses);
         var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
         out.submitCustomGeometry(poses, metal, (p, mesh) -> {
             int light = s.lightCoords;
@@ -170,6 +175,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
             }
         });
         if (s.size > 0) {
+            if (s.paired) poses.scale(2, 1, 1);
             float y = s.wayside ? 14.95F + .34F * s.height : 11.9F + s.height;
             poses.translate(0, y, s.distance-1.5F);
             poses.scale(s.size, s.size, s.size);
@@ -216,6 +222,36 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         });
         pose.popPose();
         return reach;
+    }
+
+    private static void lane(PoseStack poses) {
+        poses.translate(3.5F, 0, 0);
+        poses.scale(.5F, 1, 1);
+    }
+
+    static void wagon(io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas canvas,
+                      float car, int light) {
+        var pose = canvas.pose();
+        pose.pushPose();
+        pose.translate(0, -1, 0);
+        pose.scale(1/16f, 1/16f, 1/16f);
+        canvas.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, mesh) ->
+                wagon(p, mesh, light, 16 * car));
+        pose.popPose();
+    }
+
+    static void companion(io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas canvas,
+                          boolean second, boolean active, float reach, int light) {
+        var pose = canvas.pose();
+        pose.pushPose();
+        pose.translate(0, -1, second ? 2 : 0);
+        if (second) pose.rotateDegrees(Axis.YP, 180);
+        pose.scale(1/16f, 1/16f, 1/16f);
+        lane(pose);
+        int trim = second ? 0xFFF5B867 : 0xFF67D9C1;
+        canvas.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, mesh) ->
+                arm(p, mesh, light, active ? trim : 0xFF577181, trim, active, reach * 17, 8 * reach, 0));
+        pose.popPose();
     }
 
     private static void box(PoseStack.Pose p, VertexConsumer mesh, int light,

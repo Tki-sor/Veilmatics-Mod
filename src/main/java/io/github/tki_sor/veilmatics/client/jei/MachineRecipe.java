@@ -59,7 +59,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CASTING("casting", ContentRegistry.CONTINUOUS_CASTER_ITEM::get),
         GEARWORK("gearwork", ContentRegistry.GEAR_LATHE_ITEM::get),
         RESAW("resaw", ContentRegistry.TIMBER_MILL_ITEM::get),
-        WIREWORK("wirework", ContentRegistry.WIRE_MILL_ITEM::get);
+        WIREWORK("wirework", ContentRegistry.WIRE_MILL_ITEM::get),
+        SALVAGE("salvage", ContentRegistry.SALVAGE_BENCH_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;

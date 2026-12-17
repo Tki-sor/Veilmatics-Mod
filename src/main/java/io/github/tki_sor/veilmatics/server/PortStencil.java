@@ -79,7 +79,8 @@ public enum PortStencil {
             port(WATER,WEST), port(POWER,DOWN)),
     PAN("crystal_pan", port(SHAFT,SOUTH), port(PRODUCT,NORTH), port(POWER,DOWN)),
     BUCKET_DOCK("bucket_dock", port(FEED,SOUTH), port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN)),
-    CASTER("continuous_caster", port(FEED,SOUTH), port(FUEL,EAST), port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN));
+    CASTER("continuous_caster", port(FEED,SOUTH), port(FUEL,EAST), port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN)),
+    SALVAGE("salvage_bench", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

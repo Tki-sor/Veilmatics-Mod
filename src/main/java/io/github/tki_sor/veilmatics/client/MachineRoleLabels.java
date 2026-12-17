@@ -61,7 +61,7 @@ public final class MachineRoleLabels {
         // Neither machine assigns the generic BYPRODUCT role to waste.
         // The shaker can route either metal to its main chute; dies are fixed.
         if (mode == ProcessBuffer.JAMMED && (checked == Role.BYPRODUCT || checked == Role.PRODUCT)) {
-            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER || type == PortStencil.MAGNET || type == PortStencil.SAWMILL) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
+            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER || type == PortStencil.SALVAGE || type == PortStencil.MAGNET || type == PortStencil.SAWMILL) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
             if (type == PortStencil.SWAGE) return checked == Role.BYPRODUCT ? COPPER_CHUTE : IRON_CHUTE;
         }
         // A main product can have a completely free exit while a residual
@@ -168,6 +168,14 @@ public final class MachineRoleLabels {
             if (role == Role.FUEL) return ForgingBench.line("kiln.coal");
             if (role == Role.PRODUCT) return io.github.tki_sor.veilmatics.server.ContinuousCasterBlock
                     .plate(metal == 0 && (program & 0x4000) != 0 ? 3 : metal).getDefaultInstance().getHoverName();
+        }
+        if (machine == PortStencil.SALVAGE) {
+            var job = io.github.tki_sor.veilmatics.server.SalvageBenchBlock.Job.read(program);
+            if (job != null) {
+                if (role == Role.FEED) return job.machine().getDefaultInstance().getHoverName();
+                if (role == Role.PRODUCT) return job.main().getDefaultInstance().getHoverName();
+                if (role == Role.BYPRODUCT) return job.spare().getDefaultInstance().getHoverName();
+            }
         }
         if (machine == PortStencil.LATHE) {
             if (role == Role.FEED) return Component.translatable("item.veilmatics.steel_plate");

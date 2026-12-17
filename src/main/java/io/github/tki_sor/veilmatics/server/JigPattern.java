@@ -32,8 +32,14 @@ final class JigPattern {
     /// product is what a sample at the gantry selects. Further variations
     /// are available on a signed drawing or a replenishment roll. Append
     /// only: AssemblyProgram uses these positions for extra menu actions.
-    record Form(Identifier product, Identifier recipe) {
-        Form(String product, String recipe) { this(id(product), id(recipe)); }
+    record Form(Identifier product, Identifier recipe, boolean automatic) {
+        Form(String product, String recipe) { this(id(product), id(recipe), true); }
+
+        // Salvaging a whole machine is an explicit choice. Never let the
+        // unattended stock loop or a preassembly head take parked equipment.
+        static Form refit(String product, String recipe) {
+            return new Form(id(product), id(recipe), false);
+        }
 
         // The primary drawing has a product code of its own. Use the
         // additional page for the standard recipe in that case.
@@ -65,7 +71,9 @@ final class JigPattern {
             new Form("canopy_optic", "canopy_optic_from_blanks"),
             new Form("prism_mirror", "prism_mirror_from_blanks"),
             new Form("river_pump", "pump_from_gears"),
-            new Form("surge_tank", "tank_from_casing"));
+            new Form("surge_tank", "tank_from_casing"),
+            Form.refit("ore_crusher", "ore_crusher_from_press"),
+            Form.refit("roll_stand", "roll_stand_from_press"));
 
     private static final Map<Identifier, Identifier> PRODUCTS;
     private static final Map<Identifier, List<Identifier>> ROUTES;
@@ -75,7 +83,10 @@ final class JigPattern {
         for (var form : FORMS) {
             if (results.put(form.recipe(), form.product()) != null)
                 throw new IllegalStateException("Repeated die " + form.recipe());
-            paths.computeIfAbsent(form.product(), key -> new ArrayList<>()).add(form.recipe());
+            // An empty list still admits a hand-laid or signed imprint,
+            // without supplying a route to the automatic recipe search.
+            var offers = paths.computeIfAbsent(form.product(), key -> new ArrayList<>());
+            if (form.automatic()) offers.add(form.recipe());
         }
         PRODUCTS = Map.copyOf(results);
         paths.replaceAll((product, pathsForProduct) -> List.copyOf(pathsForProduct));
@@ -129,7 +140,7 @@ final class JigPattern {
 
     static Identifier preferred(Identifier target) {
         var drawing = ROUTES.get(target);
-        return drawing == null ? target : drawing.getFirst();
+        return drawing == null || drawing.isEmpty() ? target : drawing.getFirst();
     }
 
     /// A sample at the overhead feeder selects the industrial bill. The die

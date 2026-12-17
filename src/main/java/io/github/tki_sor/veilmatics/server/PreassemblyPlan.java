@@ -39,7 +39,7 @@ final class PreassemblyPlan {
         if (part == DEMAND_FEEDER_ITEM.get()) return 16;
         if (part == BELT_ITEM.get()) return 15;
         if (part == Items.RAIL) return 14;
-        if (part == Items.HOPPER) return 13;
+        if (part == Items.HOPPER || part == Items.BARREL) return 13;
         if (part == STOCK_GRIP_ITEM.get()) return 12;
         if (part == PICKER_ARM_ITEM.get()) return 11;
         if (part == KITTING_RAIL_ITEM.get()) return 10;

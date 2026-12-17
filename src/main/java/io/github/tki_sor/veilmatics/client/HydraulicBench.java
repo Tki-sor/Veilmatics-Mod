@@ -50,7 +50,7 @@ final class HydraulicBench {
                 || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
-                || machine == PortStencil.HOIST || machine == PortStencil.CRUSHER || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
+                || machine == PortStencil.HOIST || machine == PortStencil.CRUSHER || machine == PortStencil.SALVAGE || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE || machine == PortStencil.BLAST
                 || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
     }
 
@@ -108,6 +108,8 @@ final class HydraulicBench {
                     tip = BlastGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.HOIST) {
                     tip = HoistGauge.draw(g,m,mouseX,mouseY);
+                } else if (machine == PortStencil.SALVAGE) {
+                    tip = SalvageGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.CRUSHER) {
                     tip = CrusherGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.COPPICE) {

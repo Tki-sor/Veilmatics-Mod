@@ -16,13 +16,13 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "carbon_head", "capacitor_bank", "surplus_coil", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "surplus_coil", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "wayside_loader", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "restock_gauge", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "wayside_loader", "loading_yoke", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "restock_gauge", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -459,6 +459,7 @@ def check_blockstates():
     horizontal("swage_mill", lambda: ["swage_mill"])
     horizontal("wire_mill", lambda: ["wire_mill"])
     horizontal("gear_lathe", lambda: ["gear_lathe"])
+    horizontal("salvage_bench", lambda: ["salvage_bench"])
     horizontal("indexing_head", lambda: ["indexing_head"])
     horizontal("continuous_caster", lambda: ["continuous_caster"])
     horizontal("chill_roll", lambda: ["chill_roll"])
@@ -1002,6 +1003,7 @@ def check_blockstates():
     ], left=boolean, alarm=boolean)
     horizontal("freight_gate", lambda: ["freight_gate"])
     horizontal("shuttle_dock", lambda: ["shuttle_dock"])
+    horizontal("loading_yoke", lambda: ["loading_yoke"])
     horizontal("wayside_loader", lambda reserve: ["wayside_loader", f"wayside_stop_{reserve}"], reserve=range(6))
     horizontal("rope_turn", lambda: ["rope_turn"])
     compare("freight_hub", lambda: [rotation("freight_hub")])
@@ -1278,6 +1280,32 @@ def check_research(routes, starting, client_files):
         require(all(labels.get(k, "").strip() for k in text), f"Missing research text: {lang}")
 
 
+def salvage_yields():
+    """Disassembly cannot turn cheap alternate recipes into bonus materials."""
+    source = ROOT.parent / "java/io/github/tki_sor/veilmatics/server/SalvageBenchBlock.java"
+    table = source.read_text(encoding="utf-8").split("public enum Job {", 1)[1].split(";", 1)[0]
+    def key(token):
+        if token.startswith("() -> Items."):
+            return "minecraft:" + token.split(".")[-1].lower()
+        require(token.startswith("ContentRegistry."), f"Unknown salvage part: {token}")
+        return "veilmatics:" + token.split(".")[-1].removesuffix("_ITEM").lower()
+
+    returns = {}
+    programs = set()
+    for row in table.strip().splitlines():
+        label, args = row.strip().rstrip(",").rstrip(")").split("(", 1)
+        code, item, primary, first, secondary, second = args.split(", ")
+        machine = key(item)
+        require(machine == f"veilmatics:{label.lower()}" and machine not in returns, f"Ambiguous salvage input: {machine}")
+        require(0 < int(code) < 256 and not int(code) & 4 and code not in programs, f"Invalid salvage program: {label}")
+        programs.add(code)
+        parts = Counter({key(primary): int(first), key(secondary): int(second)})
+        require(len(parts) == 2 and min(parts.values()) > 0 and machine not in parts, f"Invalid salvage bill: {label}")
+        returns[machine] = parts
+    require(returns, "No salvage work orders found")
+    return returns
+
+
 def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
@@ -1316,10 +1344,13 @@ def check_recipes(client_files):
     unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
+    salvage = salvage_yields()
+    require(all(item.split(":")[-1] in recipes for item in salvage), "Salvage input has no assembly bill")
     shaped = {*CRAFTED_BLOCKS, "site_case", "rotary_gripper", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "motor_from_coil", "cable_from_wire", "cell_dock_from_coil",
               "rails_from_steel", "powered_rails_from_induction", "detector_rails_from_circuit",
               "hoppers_from_casing", "chest_minecart_from_bearings",
+              "ore_crusher_from_press", "roll_stand_from_press", "barrel_from_rivets",
               "picker_from_gears", "clutch_from_gears", "elbow_from_gears",
               "motor_from_windings",
               "sampler_from_lens",
@@ -1368,9 +1399,12 @@ def check_recipes(client_files):
         "cell_dock": ("veilmatics:cell_dock", 2),
         "hoppers_from_casing": ("minecraft:hopper", 2),
         "chest_minecart_from_bearings": ("minecraft:chest_minecart", 1),
+        "barrel_from_rivets": ("minecraft:barrel", 1),
         "rails_from_steel": ("minecraft:rail", 16),
         "powered_rails_from_induction": ("minecraft:powered_rail", 4),
         "detector_rails_from_circuit": ("minecraft:detector_rail", 2),
+        "ore_crusher_from_press": ("veilmatics:ore_crusher", 1),
+        "roll_stand_from_press": ("veilmatics:roll_stand", 1),
         "picker_from_gears": ("veilmatics:picker_arm", 2),
         "clutch_from_gears": ("veilmatics:shaft_clutch", 1),
         "elbow_from_gears": ("veilmatics:shaft_elbow", 2),
@@ -1419,6 +1453,7 @@ def check_recipes(client_files):
         "cable_from_strip": ("veilmatics:power_cable", 8),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
+        "loading_yoke": ("veilmatics:loading_yoke", 2),
         "shuttle_dock": ("veilmatics:shuttle_dock", 2),
         "ropeway_station": ("veilmatics:ropeway_station", 2),
         "rope_mast": ("veilmatics:rope_mast", 2),
@@ -1519,6 +1554,8 @@ def check_recipes(client_files):
                                      "veilmatics:steel_gear": 1, "minecraft:redstone": 1}),
         "casting_trough": Counter({"veilmatics:copper_strip": 2, "minecraft:smooth_stone": 3}),
         "carbon_head": Counter({"veilmatics:copper_strip": 2, "veilmatics:steel_gear": 1, "veilmatics:iron_plate": 1}),
+        "salvage_bench": Counter({"veilmatics:steel_gear": 2, "veilmatics:steel_plate": 2, "veilmatics:shaft": 1,
+                                  "veilmatics:electric_motor": 1, "veilmatics:power_cable": 1}),
         "gear_lathe": Counter({"veilmatics:precision_bearing": 2, "veilmatics:shaft": 1, "veilmatics:steel_plate": 2,
                                "veilmatics:power_cable": 1, "veilmatics:copper_strip": 2, "veilmatics:electric_motor": 1}),
         "indexing_head": Counter({"veilmatics:steel_plate": 1, "veilmatics:precision_bearing": 1,
@@ -1602,6 +1639,8 @@ def check_recipes(client_files):
                                 "minecraft:amethyst_shard": 1, "minecraft:glass": 2}),
         "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
                                 "minecraft:rail": 2, "veilmatics:steel_plate": 1}),
+        "loading_yoke": Counter({"veilmatics:iron_plate": 2, "veilmatics:shaft": 1,
+                                  "veilmatics:steel_gear": 1, "veilmatics:copper_strip": 2}),
         "wayside_loader": Counter({"veilmatics:shaft": 2, "veilmatics:control_circuit": 1,
                                     "veilmatics:steel_gear": 1, "veilmatics:power_cable": 1}),
         "shuttle_dock": Counter({"veilmatics:electric_motor": 1, "minecraft:rail": 2,
@@ -1636,11 +1675,16 @@ def check_recipes(client_files):
         "chest_minecart_from_bearings": Counter({"#minecraft:planks": 2, "veilmatics:iron_plate": 2,
                                                  "veilmatics:machine_casing": 1, "veilmatics:precision_bearing": 2,
                                                  "veilmatics:shaft": 1}),
+        "barrel_from_rivets": Counter({"#minecraft:planks": 4, "minecraft:copper_nugget": 2}),
         "rails_from_steel": Counter({"veilmatics:steel_plate": 4, "#minecraft:planks": 2}),
         "powered_rails_from_induction": Counter({"minecraft:rail": 4, "veilmatics:copper_wire": 1,
                                                   "veilmatics:induction_specimen": 1, "minecraft:redstone": 1}),
         "detector_rails_from_circuit": Counter({"minecraft:rail": 2, "veilmatics:control_circuit": 1,
                                                  "minecraft:redstone": 1}),
+        "ore_crusher_from_press": Counter({"veilmatics:mechanical_press": 1, "veilmatics:shaft": 1,
+                                          "minecraft:flint": 2, "veilmatics:copper_strip": 1}),
+        "roll_stand_from_press": Counter({"veilmatics:mechanical_press": 1, "veilmatics:shaft": 1,
+                                         "veilmatics:steel_plate": 1, "veilmatics:electric_motor": 1}),
         "picker_from_gears": Counter({"veilmatics:power_cable": 1, "veilmatics:arcane_chip": 1, "veilmatics:steel_gear": 2,
                                         "veilmatics:iron_plate": 2, "veilmatics:shaft": 1, "veilmatics:transfer_tray": 2}),
         "clutch_from_gears": Counter({"veilmatics:steel_gear": 1, "veilmatics:iron_plate": 1, "minecraft:redstone": 1,
@@ -1753,6 +1797,12 @@ def check_recipes(client_files):
             require((output, count) == expected_output[name], f"Recipe output: {name}")
         if name in bills:
             require(Counter(ingredients) == bills[name], f"Recipe inputs: {name}")
+        if output in salvage:
+            paid = Counter(ingredients)
+            if output == "veilmatics:mechanical_press":
+                paid["minecraft:iron_ingot"] += paid["veilmatics:iron_plate"]
+            for part, amount in salvage[output].items():
+                require(amount * count <= paid[part], f"Recovery exceeds input: {name} -> {part}")
         for ingredient in (*inputs, output):
             item_ref(ingredient, client_files, name)
 

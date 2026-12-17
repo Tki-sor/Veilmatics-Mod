@@ -50,12 +50,20 @@ public final class ShuttleDockGameTests {
     private static final Identifier TOPUP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_fill");
     private static final Identifier RESERVE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_reserve");
     private static final Identifier PASS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_pass");
+    private static final Identifier PAIR = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_twin");
+    private static final Identifier EQUAL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_same");
+    private static final Identifier SEVERED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_apart");
+    private static final Identifier FULL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_swap");
     private static final BlockPos A = new BlockPos(2, 2, 4);
     private static final BlockPos B = A.east(6);
     private ShuttleDockGameTests() {}
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(PAIR, t -> pair(t, false, false, false));
+            registry.register(EQUAL, t -> pair(t, true, false, false));
+            registry.register(SEVERED, t -> pair(t, false, true, false));
+            registry.register(FULL, t -> pair(t, false, false, true));
             registry.register(TOPUP, t -> siding(t, true, false));
             registry.register(RESERVE, t -> siding(t, false, false));
             registry.register(PASS, t -> siding(t, true, true));
@@ -67,7 +75,7 @@ public final class ShuttleDockGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { LOAD, BLOCK, SEALED, TOPUP, RESERVE, PASS }) {
+        for (var id : new Identifier[] { LOAD, BLOCK, SEALED, TOPUP, RESERVE, PASS, PAIR, EQUAL, SEVERED, FULL }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 360, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -258,6 +266,103 @@ public final class ShuttleDockGameTests {
                 }
                 if (age == 130) t.fail("分站未出发 " + body.state() + " " + stock + "/" + cargo
                         + " @" + cart.position() + " v=" + cart.getDeltaMovement());
+            }
+        });
+    }
+
+    private static void reloadBay(GameTestHelper t, BlockPos pos) {
+        var level = t.getLevel();
+        var p = t.absolutePos(pos);
+        var original = t.getBlockEntity(pos, ShuttleDockEntity.class);
+        var tag = original.saveWithFullMetadata(level.registryAccess());
+        var restored = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(p, t.getBlockState(pos),
+                tag, level.registryAccess());
+        t.assertTrue(restored instanceof ShuttleDockEntity, "双头读档");
+        level.removeBlockEntity(p);
+        level.setBlockEntity(restored);
+    }
+
+    /// One brake over a real detector. Both ledgers are restored while
+    /// moving stock, including an external withdrawal from each destination.
+    private static void pair(GameTestHelper t, boolean same, boolean loose, boolean swap) {
+        var west = A.east(2);
+        var rail = west.east();
+        var east = rail.east();
+        for (int dz = -3; dz <= 4; dz++) {
+            var p = rail.south(dz);
+            t.setBlock(p.below(), Blocks.STONE);
+            t.setBlock(p, dz != 0 ? Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH)
+                    : Blocks.DETECTOR_RAIL.defaultBlockState().setValue(DetectorRailBlock.SHAPE, RailShape.NORTH_SOUTH));
+        }
+        var worker = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "gantry"));
+        for (var side : new Direction[] { Direction.WEST, Direction.EAST }) {
+            var p = rail.relative(side);
+            var face = side.getOpposite();
+            var base = dock(t, p, face);
+            t.setBlock(p.relative(side), WORKS_CRATE.get());
+            t.setBlock(p.above(), WAYSIDE_LOADER.get().defaultBlockState().setValue(ShuttleDockBlock.FACING, face));
+            if (!loose || side == Direction.EAST)
+                t.setBlock(p.above(2), LOADING_YOKE.get().defaultBlockState().setValue(ShuttleDockBlock.FACING, face));
+            worker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(
+                    side == Direction.WEST || same ? Items.COPPER_INGOT : Items.IRON_INGOT));
+            adjust(t, worker, p, true);
+            worker.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            if (side == Direction.WEST) for (int i = 0; i < 12 && base.limit() != 0; i++) adjust(t, worker, p, false);
+        }
+        var copper = t.getBlockEntity(west.west(), BarrelBlockEntity.class);
+        var iron = t.getBlockEntity(east.east(), BarrelBlockEntity.class);
+        iron.setItem(0, new ItemStack(Items.IRON_INGOT, 32));
+        copper.setItem(0, new ItemStack(Items.COPPER_INGOT, 4));
+        var train = new MinecartChest(EntityTypes.CHEST_MINECART, t.getLevel());
+        var center = Vec3.atBottomCenterOf(t.absolutePos(rail));
+        train.setPos(center.add(0, .08, swap ? 2 : -2));
+        train.setDeltaMovement(0, 0, swap ? -.34 : .34);
+        train.setItem(0, new ItemStack(Items.COPPER_INGOT, swap ? 8 : 24));
+        if (swap) {
+            for (int i = 1; i < train.getContainerSize(); i++) train.setItem(i, new ItemStack(Items.STONE, 64));
+        } else train.setItem(1, new ItemStack(Items.IRON_INGOT, 3));
+        t.assertTrue(t.getLevel().addFreshEntity(train), "实车进站");
+        t.onEachTick(new Runnable() {
+            int age, paused = -1, takeCu, takeFe;
+            @Override public void run() {
+                int aboardCu = train.countItem(Items.COPPER_INGOT);
+                int aboardFe = train.countItem(Items.IRON_INGOT);
+                int cu = copper.countItem(Items.COPPER_INGOT);
+                int fe = iron.countItem(Items.IRON_INGOT);
+                age++;
+                t.assertValueEqual(cu + aboardCu + takeCu, swap ? 12 : 28, "铜守恒");
+                t.assertValueEqual(fe + aboardFe + takeFe, swap ? 32 : 35, "铁守恒");
+                if (!same && !loose && !swap && paused < 0 && aboardCu == 16) {
+                    t.assertValueEqual(aboardFe, 11, "同刻双臂交接");
+                    t.setBlock(east.above().north(), Blocks.REDSTONE_BLOCK);
+                    takeCu = copper.removeItem(0, 8).getCount();
+                    takeFe = train.removeItem(1, 4).getCount();
+                    reloadBay(t, west);
+                    reloadBay(t, east);
+                    paused = age;
+                }
+                if (paused >= 0 && age <= paused + 24) {
+                    t.assertValueEqual(energy(t, west), 27750, "单侧联锁两边停");
+                    t.assertValueEqual(energy(t, east), 27750, "停机不重复领电");
+                    if (age == paused + 24) t.setBlock(east.above().north(), Blocks.AIR);
+                }
+                if ((train.getZ() - center.z) * (swap ? -1 : 1) > 1.25) {
+                    if (same || loose) {
+                        t.assertValueEqual(aboardFe, 3, "冲突不取货");
+                        t.assertValueEqual(aboardCu, 24, "冲突不卸货");
+                        t.assertValueEqual(energy(t, west) + energy(t, east), 56000, "冲突不收费");
+                    } else {
+                        t.assertValueEqual(aboardCu, swap ? 0 : 12, "仅按入站缺口卸铜");
+                        t.assertValueEqual(aboardFe, swap ? 16 : 12, "仅按入站缺口装铁");
+                        t.assertValueEqual(energy(t, west), swap ? 27500 : 27250, "西站卸货与一次放车");
+                        t.assertValueEqual(energy(t, east), 27500, "东站两次装车");
+                        t.assertValueEqual(train.countItem(Items.STONE), swap ? 26 * 64 : 0, "保留同行货");
+                    }
+                    t.succeed();
+                }
+                if (age == 175) t.fail("双臂未出站 " + cu + "/" + fe + " 车载 " + aboardCu + "/" + aboardFe
+                        + " @" + train.position() + " " + t.getBlockEntity(west, ShuttleDockEntity.class).state()
+                        + " " + t.getBlockEntity(east, ShuttleDockEntity.class).state());
             }
         });
     }

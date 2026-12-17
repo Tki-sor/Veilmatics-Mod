@@ -79,6 +79,8 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
                 offer(item, card, index == 0 ? rating + 20 : rating);
             }
         }
+        // Retired hardware is never the default way to produce a new motor.
+        if (machine == MachineRecipe.Machine.SALVAGE) return;
         for (var result : card.outputs()) for (var piece : result.alternatives())
             offer(piece.asItem(), card, machine == MachineRecipe.Machine.KITTING ? 40 : 65);
     }
@@ -151,6 +153,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     /// A working line takes precedence over a parts list. Shared desks (e.g.
     /// mining and freight) have a separate subject for each production floor.
     private static @Nullable Technology subject(MachineRecipe.Machine machine, MachineRecipe card) {
+        if (machine == MachineRecipe.Machine.SALVAGE) return TechTree.find("retooling");
         String path = card.id().getPath();
         if (machine == MachineRecipe.Machine.ANALYSIS) return TechTree.find(path.substring(path.indexOf('/') + 1));
         String chapter = switch (path) {
@@ -159,7 +162,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "power_grid/capacitor" -> "capacitor_storage";
             case "resonance/surplus_cell" -> "surplus_charging";
-            case "warehousing/wayside_loader" -> "plant_restock";
+            case "warehousing/wayside_loader", "warehousing/loading_yoke" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
             case "casting/steel", "casting/iron", "casting/copper" -> "casting";
             case "gearwork/steel" -> "gear_hobbing";
@@ -192,6 +195,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
 
     private static int rank(MachineRecipe.Machine machine, MachineRecipe card, Technology subject) {
         if (machine == MachineRecipe.Machine.ANALYSIS) return 0;
+        if (machine == MachineRecipe.Machine.SALVAGE && card.id().getPath().equals("salvage/recover_roll_stand")) return 400;
         var main = subject.unlocks().getFirst();
         if (machine == MachineRecipe.Machine.KITTING) {
             if (!card.outputs().isEmpty() && card.outputs().getFirst().alternatives().getFirst().asItem() == main)
@@ -199,7 +203,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/restock", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/loading_yoke", "warehousing/wayside_loader", "warehousing/restock", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span",
                     "power_grid/capacitor", "resonance/surplus_cell" -> 100;
