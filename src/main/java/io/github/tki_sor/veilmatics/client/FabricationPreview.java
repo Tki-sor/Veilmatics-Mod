@@ -20,14 +20,14 @@ final class FabricationPreview {
 
     static ResearchScene.Layout layout(String name) {
         return name.equals("assembly_gantry") ? new ResearchScene.Layout(-24, 30, 3, 1.76F, 2)
-                : new ResearchScene.Layout(-14, 34, 1.26F, .81F, .88F);
+                : new ResearchScene.Layout(-14, 34, .99F, .65F, .69F);
     }
 
     static void draw(String name, BenchRenderer.Canvas canvas, float tick, DeckIcons icons) {
         if (name.equals("assembly_gantry")) {
             machine(canvas, icons, WorkshopMotion.reduced() ? 22 : tick * .63F % 49);
         } else {
-            parts(canvas, icons, name.equals("precision_bearing"), WorkshopMotion.reduced() ? 45 : tick % 78);
+            parts(canvas, icons, name.equals("precision_bearing"), WorkshopMotion.reduced() ? 45 : (tick + 32) % 78);
         }
     }
 

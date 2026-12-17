@@ -15,6 +15,8 @@ final class TechnologyPlot {
     static final int INK = 0xff0e1e26, BACK = 0xff122832, PANEL = 0xff172f39,
             TEXT = 0xffe2eee9, SOFT = 0xffa2bac0, DIM = 0xff7998a2, EDGE = 0xff36535d,
             MINT = 0xff6ce1cf, COPPER = 0xffefae69, AMBER = 0xffffbe60;
+    // Below this scale the nearest row would collide with the baseline.
+    private static final double LABEL_Z = .395;
     private static final int FUTURE = 0xff548e9c;
     private final TechnologyChart chart;
     private final Viewport map;
@@ -49,7 +51,7 @@ final class TechnologyPlot {
         for (var n : chart.nodes()) {
             double dx = Math.abs(map.screenX(n.x()) - x), dy = y - map.screenY(n.y());
             if (dx <= r + 2 && Math.abs(dy) <= r + 2) return n;
-            if (map.z >= .45 && dy > r && dy < r + 15 && dx < PITCH * map.z * .44) return n;
+            if (map.z >= LABEL_Z && dy > r && dy < r + 15 && dx < PITCH * map.z * .44) return n;
         }
         return null;
     }
@@ -113,28 +115,28 @@ final class TechnologyPlot {
 
     private void trace(Wire w, int kind) {
         int x1=map.screenX(w.from().x())+radius, x2=map.screenX(w.to().x())-radius;
-        int y1=map.screenY(w.from().y()), y2=map.screenY(w.to().y());
+        int y1=map.screenY(w.from().y());
+        int offset=(int)Math.round(w.inlet()*radius/16.0);
+        int y2=map.screenY(w.to().y())+offset;
         if (x2<map.left || x1>map.left+map.width || x2<=x1) return;
         boolean powered = view.known(w.from().id());
         int color = kind==0 ? powered ? 0xff396e73 : 0xff29434e : powered ? MINT : kind==2 ? COPPER : FUTURE;
         int x = map.screenX(w.channel());
         int y = y1;
-        if (w.underneath()) {
-            int stem = map.screenX(w.from().x()+PITCH/2);
-            y = map.screenY(w.from().y()+STEP*(map.z < .79 ? .68 : .58));
+        if (w.bypass()>=0) {
+            int stem = map.screenX(w.bypass());
+            y = map.screenY(w.from().y()+STEP*(map.z < .79 ? .75 : .61));
             wire(x1,y1,stem,y1,color);
             wire(stem,y1,stem,y,color);
             x1 = stem;
         }
         wire(x1,y,x,y,color);
-        if (y != y2) {
-            wire(x,y,x,y2,color);
-            if (kind!=0 && map.z>.69) {
-                g.fill(x-1,y-1,x+2,y+2,color);
-                g.fill(x-1,y2-1,x+2,y2+2,color);
-            }
-        }
+        if (y!=y2) wire(x,y,x,y2,color);
         wire(x,y2,x2,y2,color);
+        if (kind>0 && y!=y2 && map.z>.75) {
+            g.fill(x-1,y-1,x+2,y+2,color);
+            g.fill(x-1,y2-1,x+2,y2+2,color);
+        }
         if (x2-x>=8 && kind>0) {
             g.fill(x2-5,y2-1,x2-3,y2+2,color);
             g.fill(x2-6,y2-2,x2-5,y2+3,color);
@@ -148,6 +150,7 @@ final class TechnologyPlot {
     private void wire(int x1,int y1,int x2,int y2,int color) {
         int l = Math.min(x1,x2), r = Math.max(x1,x2)+1, t = Math.min(y1,y2), b = Math.max(y1,y2)+1;
         if (r-l == 1 && b-t > 6) g.fill(l-1,t+2,r+1,b-2,INK);
+        else if (b-t == 1 && r-l > 6) g.fill(l+2,t-1,r-2,b+1,INK);
         g.fill(l,t,r,b,color);
     }
 
@@ -189,13 +192,13 @@ final class TechnologyPlot {
         }
         int span = (int)(map.z * PITCH)-8;
         String title = n.tech().title().getString();
-        if (map.z >= .45) {
+        if (map.z >= LABEL_Z) {
             int tint = hovered ? TEXT : chosen || active ? COPPER : dim ? 0xff77949c : known ? MINT : free ? TEXT : SOFT;
-            float textScale = (float)Math.clamp(Math.min(span/(double)Math.max(1,font.width(title)),map.z*2),.79,1);
+            float textScale = (float)Math.clamp(Math.min(span/(double)Math.max(1,font.width(title)),map.z*2),.71,1);
             int capacity = (int)(span/textScale);
             if (font.width(title)>capacity)
                 title = font.plainSubstrByWidth(title,capacity-font.width("…"))+"…";
-            int base = y+radius+(map.z<.58?4:5);
+            int base = y+radius+(map.z<.45?2:map.z<.58?4:5);
             int half = (font.width(title)+1)/2;
             var pose = g.pose();
             pose.pushMatrix();
@@ -205,7 +208,7 @@ final class TechnologyPlot {
             g.text(font,title,-half,0,tint,false);
             pose.popMatrix();
         }
-        if (hovered && (map.z<.45 || title.endsWith("…")))
+        if (hovered && (map.z<LABEL_Z || title.endsWith("…")))
             g.setTooltipForNextFrame(n.tech().title(),mx,my);
     }
 

@@ -3,7 +3,10 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
+import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
+import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
@@ -62,11 +65,11 @@ public final class PowerLineOverlay {
         final BlockPos a, b;
         final int watts;
         final int link;
+        final @Nullable BlockState from;
         boolean visible, inspected;
 
-        private static long address(ClientLevel level, BlockPos pos, Direction side) {
+        private static long address(@Nullable BlockState state, BlockPos pos, Direction side) {
             long key = pos.asLong();
-            var state = PowerCableBlock.loaded(level, pos);
             if (state == null) return CircuitTrace.boundaryPort(key, side.ordinal());
             return state.getBlock() instanceof WireBridgeBlock && WireBridgeBlock.lower(state, side)
                     ? CircuitTrace.lowerLane(key) : key;
@@ -77,11 +80,14 @@ public final class PowerLineOverlay {
             watts = CircuitTrace.watts(sample);
             if (CircuitTrace.deficient(sample)) {
                 b = a;
+                from = null;
                 link = -1;
             } else {
                 Direction direction = DIRECTIONS[CircuitTrace.direction(sample)];
                 b = a.relative(direction);
-                link = route.add(address(level, a, direction), address(level, b, direction.getOpposite()), watts);
+                from = PowerCableBlock.loaded(level, a);
+                link = route.add(address(from, a, direction),
+                        address(PowerCableBlock.loaded(level, b), b, direction.getOpposite()), watts);
             }
         }
     }
@@ -149,7 +155,7 @@ public final class PowerLineOverlay {
                 ? route.selectBoth(chosen.asLong(), CircuitTrace.lowerLane(chosen.asLong()))
                 : route.select(chosen.asLong()));
         boolean selectedVisible = false;
-        BlockPos saturated = null;
+        Segment saturated = null;
         int limitNode = -1;
         int bottleneckDistance = Integer.MAX_VALUE;
         boolean isolated = false;
@@ -158,7 +164,8 @@ public final class PowerLineOverlay {
                 if (lines[i].link < 0 && lines[i].a.equals(chosen)) {
                     Direction inlet = motor ? state.getValue(ElectricMotorBlock.FACING).getOpposite()
                             : starter ? state.getValue(FlywheelStarterBlock.FACING).getOpposite() : null;
-                    isolated = cold.inspect(level, chosen, ceiling, now, inlet);
+                    isolated = cold.inspect(level, chosen, ceiling, now, inlet,
+                            state.getBlock() instanceof IndustrialAnalyzerBlock);
                     break;
                 }
             }
@@ -199,11 +206,13 @@ public final class PowerLineOverlay {
             var b = nodes.screen(view, sink, edge.b);
             if (a == null || b == null || !nodes.visible(level, source, edge.a)
                     || !nodes.visible(level, sink, edge.b)) continue;
-            if (step < 0 && -step < bottleneckDistance && route.sourceThroughput(edge.link) >= Electrical.CABLE_W
-                    && ratedLine(PowerCableBlock.loaded(level, edge.a))) {
-                saturated = edge.a;
-                limitNode = source;
-                bottleneckDistance = -step;
+            if (step < 0 && -step < bottleneckDistance) {
+                int capacity = rating(edge.from);
+                if (capacity > 0 && route.sourceThroughput(edge.link) >= capacity) {
+                    saturated = edge;
+                    limitNode = source;
+                    bottleneckDistance = -step;
+                }
             }
             drawLine(g, a, b, beat, edge.watts, step != 0, distant);
         }
@@ -239,8 +248,7 @@ public final class PowerLineOverlay {
             return;
         }
         int watts = Math.max(taken, sent);
-        int rated = state.getBlock() instanceof PowerPlant plant ? plant.ratedW()
-                : ratedLine(state) ? Electrical.CABLE_W : 0;
+        int rated = rating(state);
         boolean warning = missing > 0 || rated > 0 && watts >= rated;
         int samples = history.read(address, serial, last, watts);
         var text = reading(taken, sent, missing, rated);
@@ -248,9 +256,8 @@ public final class PowerLineOverlay {
         else FactoryLabels.submitMeter(g, target.x(), target.y(), warning ? RED : AMBER, text, 25, samples);
         if (isolated) cold.draw(g, level, view, target, refresh);
         if (missing > 0 && saturated != null) {
-            var limit = nodes.screen(view, limitNode, saturated);
-            if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED,
-                    Component.translatable("meter.veilmatics.loaded"), 22);
+            var limit = nodes.screen(view, limitNode, saturated.a);
+            if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED, limitText(saturated.from), 22);
         }
     }
 
@@ -315,8 +322,9 @@ public final class PowerLineOverlay {
         private boolean checkView;
         private Component caption = Component.empty();
 
-        private boolean inspect(ClientLevel level, BlockPos selected, int top, long now, @Nullable Direction inlet) {
-            if (inlet == null) {
+        private boolean inspect(ClientLevel level, BlockPos selected, int top, long now,
+                                @Nullable Direction inlet, boolean anyFace) {
+            if (inlet == null && !anyFace) {
                 var ports = FactoryPorts.wiring(selected);
                 if (ports == null || ports.type() == null || !ports.type().roles().contains(MachinePorts.Role.POWER)) return false;
                 inlet = ports.side(MachinePorts.Role.POWER);
@@ -328,12 +336,13 @@ public final class PowerLineOverlay {
                 sweep = serial;
                 sampled = now;
                 socket = inlet;
-                var end = lead.trace(level, selected, inlet, top);
+                var end = inlet == null ? lead.traceAny(level, selected, top) : lead.trace(level, selected, inlet, top);
                 length = lead.size();
                 checkView = true;
                 boolean fed = false;
                 for (int i = 1; i < length; i++) {
-                    if (route.throughput(lead.point(i).asLong()) == 0) continue;
+                    long node = lead.point(i).asLong();
+                    if (route.throughput(lead.lowerLane(i) ? CircuitTrace.lowerLane(node) : node) == 0) continue;
                     length = i + 1;
                     fed = true;
                     break;
@@ -384,14 +393,31 @@ public final class PowerLineOverlay {
         }
     }
 
-    private static boolean ratedLine(@Nullable BlockState state) {
-        if (state == null) return false;
+    private static final Component FULL = Component.translatable("meter.veilmatics.loaded");
+    private static final Component[] SETTINGS = new Component[FeederShare.LAST + 1];
+
+    private static Component limitText(@Nullable BlockState state) {
+        if (state == null || !(state.getBlock() instanceof FeederGovernorBlock)
+                || state.getValue(FeederGovernorBlock.BYPASS)) return FULL;
+        int notch = state.getValue(FeederGovernorBlock.LIMIT);
+        if (SETTINGS[notch] == null) SETTINGS[notch] = Component.translatable("meter.veilmatics.governed",
+                EngineeringUnits.power(notch * FeederShare.NOTCH_W));
+        return SETTINGS[notch];
+    }
+
+    /// Use the governor setting sampled with this particular paid edge.
+    /// Never infer a bottleneck merely because the branch contains a governor.
+    static int rating(@Nullable BlockState state) {
+        if (state == null) return 0;
         var block = state.getBlock();
+        if (block instanceof PowerPlant plant) return plant.ratedW();
+        if (block instanceof FeederGovernorBlock) return state.getValue(FeederGovernorBlock.BYPASS)
+                ? Electrical.CABLE_W : state.getValue(FeederGovernorBlock.LIMIT) * FeederShare.NOTCH_W;
         return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
                 || block == ContentRegistry.THERMAL_BREAKER.get() || block == ContentRegistry.WIRE_BRIDGE.get()
-                || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
+                || block == ContentRegistry.SUPPLY_YOKE.get()
                 || block == ContentRegistry.SPAN_MAST.get() || block == ContentRegistry.LINE_WINDING.get() || block == ContentRegistry.GRAVITY_WINCH.get()
-                || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
+                || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get() ? Electrical.CABLE_W : 0;
     }
 
     private static @Nullable BlockState lastBridge;

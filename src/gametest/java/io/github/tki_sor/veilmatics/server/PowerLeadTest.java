@@ -1,10 +1,12 @@
 package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUSTRIAL_ANALYZER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_DISCONNECT;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.WIRE_BRIDGE;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PowerLead.End;
@@ -81,6 +83,22 @@ public final class PowerLeadTest {
         test.setBlock(SITE.west(2), Blocks.AIR);
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.CABLE, "Broken lead");
         test.assertValueEqual(lead.size(), 2, "Only confirmed wiring");
+        test.setBlock(SITE, INDUSTRIAL_ANALYZER.get());
+        test.setBlock(SITE.west(2), gate.setValue(PowerDisconnectBlock.OPEN, true));
+        test.assertValueEqual(lead.traceAny(level, load, ceiling+1), End.OPEN, "Find a single feed without a fixed face");
+        test.assertValueEqual(lead.point(2), load.west(2), "Stop at the actual switch");
+        test.setBlock(SITE.above(), POWER_CABLE.get());
+        test.assertValueEqual(lead.traceAny(level, load, ceiling+1), End.FORK, "Do not guess between two candidate feeds");
+        test.assertValueEqual(lead.size(), 1, "No arbitrary preferred face");
+        test.assertValueEqual(lead.traceAny(level, load, ceiling), End.UNKNOWN, "Second lead behind cutaway");
+        test.setBlock(SITE.west(), Blocks.AIR);
+        test.assertValueEqual(lead.traceAny(level, load, ceiling+1), End.CABLE, "Find remaining vertical feed");
+        test.assertValueEqual(lead.point(1), load.above(), "Vertical socket");
+        test.setBlock(SITE.above(), WIRE_BRIDGE.get().defaultBlockState().setValue(WireBridgeBlock.AXIS, Direction.Axis.X));
+        test.assertValueEqual(lead.traceAny(level, load, ceiling+2), End.CABLE, "Dead lower lane");
+        test.assertTrue(lead.lowerLane(1), "Do not confuse an adjacent live crossing with this rising wire");
+        test.setBlock(SITE.above(), Blocks.AIR);
+        test.assertValueEqual(lead.traceAny(level, load, ceiling+1), End.SOCKET, "No wiring left");
         test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 20_000, "Zero cost");
         test.assertValueEqual(PowerCircuit.actualW(level, load), 0, "Not a paid edge");
         test.succeed();

@@ -34,7 +34,7 @@ public final class DieDrumEntity extends BlockEntity {
     private KitDocketItem.@Nullable Bill bill;
     private int row, size, skipped;
     private long enteredAt = -100, ticket;
-    private boolean issued, busy;
+    private boolean issued, busy, inherited;
     private Phase phase = Phase.EMPTY;
     private Item sign = Items.AIR;
 
@@ -109,6 +109,7 @@ public final class DieDrumEntity extends BlockEntity {
 
     Component mount(ServerLevel server, KitDocketItem.Bill sheet) {
         if (busy || bill != null && row < size) return read();
+        inherited = false;
         bill = sheet;
         size = sheet.rows().size();
         row = skipped = 0;
@@ -123,6 +124,7 @@ public final class DieDrumEntity extends BlockEntity {
         if (busy || bill == null) return read();
         if (unclip) {
             bill = null;
+            inherited = false;
             ticket = 0;
             size = row = skipped = 0;
         } else if (phase == Phase.UNSUPPORTED && !issued) {
@@ -154,7 +156,7 @@ public final class DieDrumEntity extends BlockEntity {
         // An issued die belongs to the old workshop, not to today's unlock
         // catalogue. Only a change of product needs a newly learned pattern.
         // Leave the previous offcut in its slide until the change can start.
-        if (table.product() != line.item() && Manufacturing.missing(server, line.item()) != null)
+        if (!inherited && table.product() != line.item() && Manufacturing.missing(server, line.item()) != null)
             return Phase.RESEARCH;
         if (JigPattern.find(server, line.item(), null) == null) return Phase.UNSUPPORTED;
         if (table.product() != line.item()) {
@@ -168,7 +170,7 @@ public final class DieDrumEntity extends BlockEntity {
         // Only mint a new serial on handoff. A reload or another controller
         // must never silently re-issue a job whose outlet has been emptied.
         long serial = UUID.randomUUID().getLeastSignificantBits() | 1L;
-        if (!table.index(server, line, serial)) return Phase.BUSY;
+        if (!table.index(server, line, serial, inherited ? ticket : 0)) return Phase.BUSY;
         issued = true;
         ticket = serial;
         return Phase.WORK;
@@ -232,6 +234,7 @@ public final class DieDrumEntity extends BlockEntity {
         } catch (IllegalArgumentException invalid) {
             return false;
         }
+        inherited = false;
         size = rows.size();
         sign = rows.getFirst().item();
         enteredAt = server.getGameTime();
@@ -246,6 +249,7 @@ public final class DieDrumEntity extends BlockEntity {
         out.putInt("row", row);
         out.putInt("missed", skipped);
         out.putLong("signed", ticket);
+        out.putBoolean("inherited", inherited);
         out.putBoolean("active", issued);
         out.putLong("turned", enteredAt);
         out.putInt("mode", phase.ordinal());
@@ -268,6 +272,10 @@ public final class DieDrumEntity extends BlockEntity {
         skipped = Math.clamp(input.getIntOr("missed", 0), 0, row);
         ticket = input.getLongOr("signed", 0);
         issued = input.getBooleanOr("active", false);
+        // Before research existed a signed sheet could already be halfway
+        // through a multi-die run. Its matching bench may finish this roll
+        // only. A blank drum, fresh docket or copied layout gets no permit.
+        inherited = ticket != 0 && row < size && phase != Phase.RESEARCH && input.getBooleanOr("inherited", true);
         sign = bill == null || row >= size ? Items.AIR : bill.rows().get(row).item();
         if (row == size) phase = bill == null ? Phase.EMPTY : Phase.DONE;
     }

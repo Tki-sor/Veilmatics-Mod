@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 public final class PowerLead {
     private static final Direction[] SIDES = Direction.values();
     private final BlockPos[] points = new BlockPos[PowerCableBlock.MAX_LENGTH + 2];
+    private final boolean[] lower = new boolean[points.length];
     private int count;
 
     public enum End { UNKNOWN, SOCKET, CABLE, OPEN, REVERSED, SOURCE, FORK, LIMIT }
@@ -20,6 +21,30 @@ public final class PowerLead {
 
     public BlockPos point(int index) {
         return points[java.util.Objects.checkIndex(index, count)];
+    }
+
+    public boolean lowerLane(int index) {
+        return lower[java.util.Objects.checkIndex(index, count)];
+    }
+
+    /// Stations with no assigned socket accept all six faces. A second lead
+    /// means we cannot tell which one should have carried the missing power.
+    public End traceAny(Level level, BlockPos load, int ceiling) {
+        count = 0;
+        if (load.getY() > ceiling || PowerCableBlock.loaded(level, load) == null) return End.UNKNOWN;
+        points[count++] = load.immutable();
+        Direction socket = null;
+        var cursor = new BlockPos.MutableBlockPos();
+        for (var side : SIDES) {
+            cursor.setWithOffset(load, side);
+            if (cursor.getY() > ceiling) return End.UNKNOWN;
+            var state = PowerCableBlock.loaded(level, cursor);
+            if (state == null) return End.UNKNOWN;
+            if (!PowerCableBlock.supplyPort(state, side)) continue;
+            if (socket != null) return End.FORK;
+            socket = side;
+        }
+        return socket != null ? trace(level, load, socket, ceiling) : End.SOCKET;
     }
 
     /// Follow a single line in either a client scene or a native server fixture.
@@ -46,6 +71,7 @@ public final class PowerLead {
                     && state.getBlock() instanceof FlywheelStarterBlock
                     && state.getValue(FlywheelStarterBlock.FACING) == heading.getOpposite()
                     && terminal.getBlock() instanceof ElectricMotorBlock) {
+                lower[count] = false;
                 points[count++] = at;
                 return End.SOURCE;
             }
@@ -60,6 +86,7 @@ public final class PowerLead {
             if ((gate || governor) && !PowerDisconnectBlock.port(state, heading)
                     || bridge && !WireBridgeBlock.allows(state, heading))
                 return count == 1 ? End.SOCKET : End.CABLE;
+            lower[count] = bridge && WireBridgeBlock.lower(state, heading);
             points[count++] = at;
             if (governor || bridge) continue;
             if (state.getBlock() instanceof SupplyYokeBlock) {

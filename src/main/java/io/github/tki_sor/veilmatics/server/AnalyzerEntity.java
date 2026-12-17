@@ -73,6 +73,13 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     public int inputAt(long tick) {
         return tick >= measured && tick - measured < PowerWindow.TICKS ? watts : 0;
     }
+    /// A final half-step may ask for less than the nominal wattage. It is
+    /// not a brownout if the supply met that smaller request in full.
+    public boolean starvedAt(long tick) {
+        int input = inputAt(tick);
+        return input > 0 && input < Math.min(STEP_J, required - progress) * 2;
+    }
+
     public boolean clearForRemoval() { return !processing && isEmpty(); }
 
     private int vacant() {
@@ -83,12 +90,19 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     public int deficit(ServerLevel server, Item item) {
         if (server != level || isRemoved() || vacant() < 0) return 0;
         var ledger = ResearchLedger.get(server);
-        var order = ledger.request(item);
-        if (order == null) return 0;
-        int count = ledger.unclaimed(server, worldPosition, item);
+        if (ledger.request(item) == null) return 0;
+        return Math.max(0, ledger.unclaimed(server, worldPosition, item) - available(ledger, item));
+    }
+
+    /// This tray alone: neither upstream belts nor work already pledged to
+    /// another study may be advertised as a spare for the selected order.
+    int available(ResearchLedger ledger, Item item) {
+        var project = ledger.tech();
+        if (project == null) return 0;
+        int count = 0;
         for (int slot : SLOTS) if (tray[slot].is(item) && (plans[slot] == null
-                || order.equals(plans[slot]) || !ledger.outstanding(plans[slot]))) count--;
-        return Math.max(0, count);
+                || project.id().equals(plans[slot].tech()) || !ledger.outstanding(plans[slot]))) count++;
+        return count;
     }
 
     public @Nullable Item missing(ServerLevel server) {
@@ -209,7 +223,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     private void analyze(ServerLevel server, ResearchLedger ledger) {
         if (server.hasNeighborSignal(worldPosition) || ledger.paused()) {
             int held = current(ledger, null);
-            ledger.observePaused(server, worldPosition, held < 0 ? null : plans[held], held < 0 ? 0 : paid[held]);
+            ledger.observePaused(server, this, held < 0 ? null : plans[held], held < 0 ? 0 : paid[held]);
             display(server, Mode.PAUSED, held, 0);
             return;
         }
@@ -253,12 +267,12 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
                 setChanged();
             }
             display(server, amount > 0 ? Mode.WORKING : Mode.OFFLINE, slot, amount);
-            ledger.observe(server, worldPosition, order, paid[slot] - amount, amount * 2);
+            ledger.observe(server, this, order, paid[slot] - amount, amount * 2);
             return;
         }
         boolean waiting = ledger.awaitingSamples();
         display(server, waiting ? Mode.WAITING : Mode.IDLE, -1, 0);
-        ledger.observe(server, worldPosition, null, 0, 0);
+        ledger.observe(server, this, null, 0, 0);
     }
 
     private int current(ResearchLedger ledger, @Nullable ServerLevel server) {

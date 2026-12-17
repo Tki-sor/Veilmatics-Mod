@@ -154,7 +154,7 @@ final class FreightPreview {
         var loader = ROPE_LOADER.get().defaultBlockState().setValue(RopeLoaderBlock.FACING, EAST);
         c.block(loader, 2, .5, 0, 1);
         c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, UP), -2, -.5, 0, 1);
-        for (int side : new int[]{1, -1}) {
+        for (int side = 1; side >= -1; side -= 2) {
             boolean drive = side == 1;
             var face = drive ? EAST : WEST;
             float x = drive ? -1 : 2;
@@ -210,13 +210,9 @@ final class FreightPreview {
         }
         float travel = (t % 28) / 8 - 1.5f;
         var material = north ? IRON_PLATE.get() : COPPER_STRIP.get();
-        if (travel < -.5f) {
-            stock(material, travel, ConveyorMotion.DECK - .492f, 0, 90);
-            return;
-        }
         var s = new FreightHubRenderer.State();
         s.eye = new SolidView((eye.x + .5) * 16, (eye.y + .5) * 16, (eye.z + .5) * 16);
-        s.panel = RunLight.WORK.still();
+        s.panel = (travel < -.5f ? RunLight.IDLE : RunLight.WORK).still();
         s.lightCoords = LIGHT;
         s.pad = true;
         s.icon = icons.icon(material, Minecraft.getInstance().level);
@@ -226,8 +222,10 @@ final class FreightPreview {
         s.y = 9.02f;
         s.width = 6.75f;
         s.height = 4.12f;
-        if (travel < 0) FreightHubRenderer.belt(s, WEST, 2 * travel + 1);
-        else {
+        if (travel < 0) {
+            FreightHubRenderer.belt(s, WEST, Math.max(0, 2 * travel + 1));
+            if (travel < -.5f) s.x = -16 + (s.x + 16) * (travel + 1.5f);
+        } else {
             s.x += 16;
             s.phase = 1 - Math.abs(travel % 1 * 2 - 1);
             FreightHubRenderer.corner(s, EAST, side, (travel - 1) * 16);

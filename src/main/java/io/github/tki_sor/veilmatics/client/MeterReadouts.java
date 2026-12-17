@@ -58,7 +58,7 @@ final class MeterReadouts {
         int power = lab.inputAt(tick);
         return switch (lab.mode()) {
             case WORKING -> new Row(power > 0 ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE,
-                    Component.translatable(key + (power > 0 && power < AnalyzerEntity.RATED_W ? "limited" : "analyzing"),
+                    Component.translatable(key + (lab.starvedAt(tick) ? "limited" : "analyzing"),
                             lab.sample().getHoverName(), lab.percentAt(tick)),
                     details && power > 0 ? Component.translatable(key + "input", EngineeringUnits.power(power), tray) : tray);
             case OFFLINE -> new Row(ProcessBuffer.UNPOWERED,

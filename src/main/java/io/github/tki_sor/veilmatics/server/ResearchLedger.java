@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.ResearchView.Book;
 import io.github.tki_sor.veilmatics.research.ResearchView.Meter;
 import io.github.tki_sor.veilmatics.research.ResearchView.Status;
+import io.github.tki_sor.veilmatics.research.ResearchView.Supply;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
 import io.github.tki_sor.veilmatics.server.ResearchNetwork.Action;
@@ -40,7 +41,8 @@ public final class ResearchLedger extends SavedData {
             () -> new ResearchLedger(Book.EMPTY), Book.CODEC.xmap(ResearchLedger::new, ResearchLedger::book));
 
     public record Sample(String tech, Item item, int joules) {}
-    private record Station(long time, @Nullable Sample sample, int charged, int watts, boolean paused) {}
+    private record Station(long time, @Nullable Sample sample, int charged, int watts, boolean paused,
+                           @Nullable Technology project, int[] slides) {}
 
     private static final Comparator<Station> LEAD = Comparator
             .comparingInt((Station station) -> station.watts > 0 ? 1 : 0)
@@ -281,20 +283,26 @@ public final class ResearchLedger extends SavedData {
 
     /// Short leases reflect loaded benches only. Neither this map nor its
     /// partially spent energy is credited to the persistent research ledger.
-    public void observe(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ, int watts) {
-        record(level, pos, sample, progressJ, watts, false);
+    void observe(ServerLevel level, AnalyzerEntity bench, @Nullable Sample sample, int progressJ, int watts) {
+        record(level, bench, sample, progressJ, watts, false);
     }
 
-    public void observePaused(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ) {
-        record(level, pos, sample, progressJ, 0, true);
+    void observePaused(ServerLevel level, AnalyzerEntity bench, @Nullable Sample sample, int progressJ) {
+        record(level, bench, sample, progressJ, 0, true);
     }
 
-    private void record(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ, int watts, boolean held) {
+    private void record(ServerLevel level, AnalyzerEntity bench, @Nullable Sample sample, int progressJ, int watts, boolean held) {
         long now = level.getServer().overworld().getGameTime();
         expire(now);
-        var key = GlobalPos.of(level.dimension(), pos.immutable());
-        var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), held);
-        var old = stations.put(key, reading);
+        var key = GlobalPos.of(level.dimension(), bench.getBlockPos());
+        var old = stations.get(key);
+        // Sample at the existing power cadence. Do not keep the block entity
+        // alive or discover distant storage by traversing the delivery network.
+        int[] slides = old != null && old.project == technology ? old.slides : new int[ingredients.size()];
+        for (int i = 0; i < slides.length; i++) slides[i] = bench.available(this, ingredients.get(i));
+        var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), held,
+                technology, slides);
+        stations.put(key, reading);
         if (old != null && (watts <= 0 || !java.util.Objects.equals(sample, old.sample))) release(key, old);
         if (watts > 0 && sample != null && active(sample))
             powering.computeIfAbsent(sample.item(), ignored -> new HashSet<>()).add(key);
@@ -328,7 +336,10 @@ public final class ResearchLedger extends SavedData {
         int busy = 0, held = 0, waiting = 0, offline = 0;
         boolean needsMaterial = !paused && awaitingSamples();
         var processing = new HashMap<Item, List<Station>>();
+        int[] present = new int[ingredients.size()];
         for (var station : stations.values()) {
+            if (station.project == technology)
+                for (int i = 0; i < present.length; i++) present[i] += station.slides[i];
             if (paused || station.paused) held++;
             var sample = station.sample;
             if (sample == null || !sample.tech().equals(project()) || !need.containsKey(sample.item())) {
@@ -341,9 +352,12 @@ public final class ResearchLedger extends SavedData {
         }
         // If several benches hold the final specimen, only one can settle it.
         // Never project the duplicates as usable progress or simultaneous speed.
-        for (var group : processing.entrySet()) {
-            var line = group.getValue();
-            int cap = requested(group.getKey());
+        var supply = new ArrayList<Supply>(ingredients.size());
+        for (int cost = 0; cost < ingredients.size(); cost++) {
+            var item = ingredients.get(cost);
+            var line = processing.getOrDefault(item, List.of());
+            int cap = requested(item);
+            int before = busy;
             if (line.size() > cap) line.sort(LEAD);
             for (int i = 0; i < Math.min(cap, line.size()); i++) {
                 var bench = line.get(i);
@@ -358,10 +372,12 @@ public final class ResearchLedger extends SavedData {
                     busy++;
                 } else if (requestedW > 0) offline++;
             }
+            int active = busy - before;
+            supply.add(new Supply(active, Math.max(0, present[cost] - active)));
         }
         var status = paused || held == loaded ? Status.PAUSED : busy > 0 ? Status.WORKING
                 : offline > 0 ? Status.OFFLINE : waiting > 0 ? Status.MISSING : Status.PAUSED;
-        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand);
+        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand, supply);
     }
 
     ResearchNetwork.Snapshot snapshot(ServerLevel level) {

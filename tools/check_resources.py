@@ -1087,6 +1087,10 @@ def check_research(routes, starting):
     nodes = catalog["nodes"]
     require(len(fields) == len(set(fields)) and set(fields) == {n["field"] for n in nodes},
             "Unknown or empty research field")
+    lanes = catalog.get("lanes", [])
+    require(len(lanes) == len(set(lanes)) and set(lanes) <= set(fields)
+            and all(n.get("lane", n["field"]) in fields for n in nodes),
+            "Unknown or duplicate research lane")
     owners = {}
     text = {f"tech.veilmatics.field.{field}" for field in fields}
     paths = {}

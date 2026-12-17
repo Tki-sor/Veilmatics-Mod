@@ -21,16 +21,17 @@ public final class ResearchPreview {
         if (scene == null || !Objects.equals(technology, techId) || !scene.displays(item)) {
             scene = new ResearchScene(item);
             technology = techId;
-            ticks = 0;
+            ticks = scene.keyframe();
             last = System.nanoTime();
             reset();
         }
         long now = System.nanoTime();
         float dt = Math.clamp((now - last) * 1e-9f, 0, .2f);
         last = now;
-        ticks += 20 * dt;
-        zoom += (target - zoom) * (WorkshopMotion.reduced() ? 1 : (float) -Math.expm1(-18 * dt));
-        float scale = scene.layout().fit(w, h) * zoom;
+        boolean reduced = WorkshopMotion.reduced();
+        if (!reduced) ticks += 20 * dt;
+        zoom += (target - zoom) * (reduced ? 1 : (float) -Math.expm1(-18 * dt));
+        float scale = scene.layout().fit(w, h, yaw, pitch) * zoom;
         var subject = scene;
         float time = ticks;
         g.submitPictureInPictureRenderState(new BenchRenderer.View(new ScreenRectangle(x, y, w, h),

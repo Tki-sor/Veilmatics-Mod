@@ -284,17 +284,17 @@ final class WorkcellLabels {
         Component target = null;
         if (details) {
             int sets = 1 << feeder.pitch();
-            target = feeder.pocket() < 0 ? tag("feed_sets", sets) : tag("feed_slot", feeder.pocket() + 1, sets);
+            target = feeder.pocket() < 0 ? feeder.target() : tag("feed_slot", feeder.pocket() + 1, sets);
         }
         return switch (feeder.phase()) {
-            case READY -> new Row(ProcessBuffer.IDLE, tag("die_ready"), target);
-            case IDLE -> new Row(ProcessBuffer.IDLE, tag("hold"), target);
+            case READY -> new Row(ProcessBuffer.IDLE, tag(feeder.sampleLine() ? "feed_covered" : "die_ready"), target);
+            case IDLE -> new Row(ProcessBuffer.IDLE, tag(feeder.sampleLine() ? "feed_research" : "hold"), target);
             case HOLD -> new Row(ProcessBuffer.PAUSED, tag("pause"), target);
             case RACK -> new Row(ProcessBuffer.NO_STOCK, tag("die_rack"), target);
             case SHORT -> new Row(ProcessBuffer.NO_STOCK,
                     feeder.part() == Items.AIR ? tag("feed") : tag("missing", name(feeder.part())), target);
-            case LINE -> new Row(ProcessBuffer.JAMMED, tag("die_line"), target);
-            case STRAY -> new Row(ProcessBuffer.JAMMED, tag("die_extra"), target);
+            case LINE -> new Row(ProcessBuffer.JAMMED, tag("feed_line"), target);
+            case STRAY -> new Row(ProcessBuffer.JAMMED, tag(feeder.sampleLine() ? "feed_stray" : "die_extra"), target);
             case CLOSED -> new Row(ProcessBuffer.JAMMED, tag("feed_blocked"), target);
             case BUSY -> new Row(ProcessBuffer.IDLE, tag("feed_wait"), target);
             case DRIVE -> new Row(ProcessBuffer.UNPOWERED, tag("rotary_drive"), target);

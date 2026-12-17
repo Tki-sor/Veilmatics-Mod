@@ -240,13 +240,14 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     private Component program(ServerLevel server, Item target, Item @Nullable [] grid) {
-        return program(server, target, grid, this);
+        return program(server, target, grid, this, 0);
     }
 
-    private Component program(ServerLevel server, Item target, Item @Nullable [] grid, Container candidate) {
+    private Component program(ServerLevel server, Item target, Item @Nullable [] grid, Container candidate,
+                              long previousTicket) {
         if (busy || !batch.isEmpty()) return read();
         var tech = Manufacturing.missing(server, target);
-        if (tech != null) return Manufacturing.requires(tech);
+        if (tech != null && !signed(previousTicket)) return Manufacturing.requires(tech);
         var pattern = target == Items.AIR ? null : JigPattern.find(server, target, grid);
         if (pattern == null || grid != null && pattern.proof(server, candidate).isEmpty())
             return Component.translatable(KEY + "unsupported");
@@ -308,11 +309,11 @@ public final class JigTableEntity extends AssemblyBed {
         return busy || charge > 0 || quota > 0 && !finished();
     }
 
-    boolean index(ServerLevel server, KitOrder next, long serial) {
+    boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket) {
         if (serial == 0 || !active(server) || booked()) return false;
         if (next.item() != product) {
             if (!batch.isEmpty() || !isEmpty()) return false;
-            program(server, next.item(), null);
+            program(server, next.item(), null, this, previousTicket);
             if (next.item() != product || !active(server)) return false;
         }
         order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial);
@@ -366,7 +367,7 @@ public final class JigTableEntity extends AssemblyBed {
     private Component capture(ServerLevel server, Container sample, Item target) {
         Item[] grid = new Item[SLOTS];
         for (int i = 0; i < SLOTS; i++) grid[i] = sample.getItem(i).getItem();
-        return program(server, target, grid, sample);
+        return program(server, target, grid, sample, 0);
     }
 
     Component release(ServerLevel server, ServerPlayer player) {

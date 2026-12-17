@@ -426,12 +426,16 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         Node active=chart.find(state.project());
         if (active==null) {
             int x=start;
+            int learned=state.book().known().size();
+            boolean complete=learned>=chart.nodes().size();
             if (railIcons) {
                 g.fill(x,8,x+2,header-8,COPPER);
                 x+=7;
             }
-            label(g,tr("idle").getString(),x,mid-10,end-x,TEXT);
-            label(g,tr("idle_tip").getString(),x,mid+2,end-x,SOFT);
+            label(g,tr(complete?"finished":"idle").getString(),x,mid-10,end-x,complete?MINT:TEXT);
+            var info=complete || !PlantRoute.GUIDANCE.get()
+                    ? tr("count",learned,chart.nodes().size()) : tr("idle_tip");
+            label(g,info.getString(),x,mid+2,end-x,SOFT);
             return;
         }
         end=drawQueue(g,start,end,mid);
@@ -451,6 +455,10 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         String speed=state.status()==ResearchView.Status.WORKING ?
                 metric(state.watts())+"   "+duration(active.id()):
                 tr("state."+state.status().name().toLowerCase(Locale.ROOT)).getString();
+        if (state.status()==ResearchView.Status.MISSING) {
+            var missing=waitingFor();
+            if (missing!=null && font.width(missing)<barWidth/2-12) speed=missing.getString();
+        }
         String percent=pct+"%";
         int top=mid-(compact?13:15);
         label(g,active.tech().title().getString(),tx,top,barWidth-font.width(percent)-5,TEXT);
@@ -463,7 +471,7 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         label(g,volume,tx,mid+4,barWidth/2+10,SOFT);
         int sx=Math.max(tx+Math.min(font.width(volume),barWidth/2+10)+6,right-font.width(speed));
         label(g,speed,sx,mid+4,right-sx,state.status()==ResearchView.Status.WORKING?MINT:AMBER);
-        hint(g,box,tr("running",state.busy(),state.stations(),paid.toString(),goal.toString()));
+        hint(g,new Box(start,1,tx-start,header-3),tr("running",state.busy(),state.stations(),paid.toString(),goal.toString()));
         var pause=new Box(end-stopWidth,mid-stopWidth/2,stopWidth,stopWidth);
         button(g,pause,state.paused()?">":"II",state.paused()?MINT:COPPER,
                 state.paused()?ResearchClient::resume:ResearchClient::pause,tr(state.paused()?"resume":"pause"));
@@ -638,6 +646,110 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
                 this::togglePrimer,n.tech().title());
     }
 
+    private int prerequisites(GuiGraphicsExtractor g,Technology tech,int x,int y,int w) {
+        if (!tech.prerequisites().isEmpty()) {
+            y=section(g,"requires",x,y,w);
+            for (var id:tech.prerequisites()) {
+                var dep=chart.find(id);
+                if (dep==null) continue;
+                boolean met=state.known(id);
+                var b=new Box(x-1,y-1,w,15);
+                boolean in=visible(b);
+                if (in) {
+                    boolean hot=scrollBox.hover(g)&&b.hover(g);
+                    if (hot) g.fill(b.x,b.y,b.x+b.w,b.y+b.h,0xff24434d);
+                    icon(g,dep.icon(),x+6,y+6,12);
+                    label(g,dep.tech().title().getString(),x+16,y+2,w-29,met?MINT:TEXT);
+                    if (met) check(g,x+w-7,y+5,MINT);
+                    else g.text(font,">",x+w-10,y+2,COPPER,false);
+                    if (hot) g.setTooltipForNextFrame(tr("locate",dep.tech().title()),g.mouseX(),g.mouseY());
+                    if (scrollBox.hover(g)) action(b,()->locate(id));
+                }
+                y+=16;
+            }
+            y+=3;
+        }
+        return y;
+    }
+
+    private Box clipNotes(Box b) {
+        int top=Math.max(scrollBox.y,b.y);
+        return new Box(b.x,top,b.w,Math.min(scrollBox.y+scrollBox.h,b.y+b.h)-top);
+    }
+
+    /// Active and queued specimens are already inside a machine. Project a deficit
+    /// only for samples that have not been paid and are not held by any analyzer.
+    private BigInteger unsupplied(Technology.Cost cost) {
+        var item=cost.item();
+        long local=(long)state.active(item)+state.stocked(item);
+        return cost.total().subtract(state.paid(state.project(),item)).subtract(BigInteger.valueOf(local)).max(BigInteger.ZERO);
+    }
+
+    private @Nullable Component waitingFor() {
+        var project=chart.find(state.project());
+        if (project==null || state.paused() || state.waiting()==0) return null;
+        for (var cost:project.tech().costs()) {
+            var item=cost.item();
+            if (state.stocked(item)==0 && state.active(item)==0 && unsupplied(cost).signum()>0)
+                return tr("awaiting",item.getDefaultInstance().getHoverName());
+        }
+        return null;
+    }
+
+    private int supplies(GuiGraphicsExtractor g,Node n,int x,int y,int w,boolean known,boolean active) {
+        y=section(g,"supplies",x,y,w);
+        for (var cost:n.tech().costs()) {
+            var item=cost.item();
+            var total=cost.total();
+            var paid=known?total:state.paid(n.id(),item);
+            boolean done=paid.compareTo(total)>=0;
+            boolean detail=active && !done;
+            var b=new Box(x-1,y-1,w,detail?28:17);
+            if (visible(b)) {
+                var bounds=clipNotes(b);
+                boolean hot=bounds.hover(g);
+                boolean craft=TechnologyGuide.available();
+                var icon=item.getDefaultInstance();
+                if (craft) action(bounds,()->TechnologyGuide.forItem(icon,n.id(),false));
+                if (hot&&craft) g.fill(b.x,b.y,b.x+b.w,b.y+b.h,PANEL);
+                icon(g,icon,x+7,y+7,15);
+                String count=shortNumber(paid)+"/"+shortNumber(total);
+                int cw=font.width(count);
+                label(g,icon.getHoverName().getString(),x+18,y+3,w-cw-23,TEXT);
+                g.text(font,count,x+w-cw-1,y+3,done?MINT:COPPER,false);
+                int analyzing=state.active(item), held=state.stocked(item);
+                var need=detail?unsupplied(cost):BigInteger.ZERO;
+                if (detail) {
+                    boolean missing=held==0 && analyzing==0 && !state.paused();
+                    String line=tr("flow",analyzing,held,shortNumber(need)).getString();
+                    if (font.width(line)>w-17) line=tr("to_lab",shortNumber(need)).getString();
+                    g.fill(x+6,y+18,x+9,y+21,missing?AMBER:analyzing>0?MINT:SOFT);
+                    label(g,line,x+18,y+16,w-19,missing?AMBER:SOFT);
+                }
+                if (hot) {
+                    offer(icon,x,y,16,16);
+                    var tip=new ArrayList<Component>();
+                    tip.add(tr("submitted",icon.getHoverName(),paid.toString(),total.toString()));
+                    if (detail) {
+                        tip.add(tr("in_lab",analyzing,held));
+                        tip.add(tr("to_lab",need.toString()));
+                    }
+                    if (craft) tip.add(tr("open_recipe").copy().withColor(MINT&0xffffff));
+                    g.setComponentTooltipForNextFrame(font,tip,g.mouseX(),g.mouseY());
+                }
+            }
+            y+=b.h+1;
+        }
+        if (!known && state.required(n.id()).signum()>0) {
+            String suffix=shortNumber(state.required(n.id()))+" J";
+            int sw=font.width(suffix);
+            label(g,tr("energy").getString(),x,y+3,w-sw-2,SOFT);
+            g.text(font,suffix,x+w-sw-1,y+3,SOFT,false);
+            y+=15;
+        }
+        return y;
+    }
+
     private int capacity(GuiGraphicsExtractor g,int x,int y,int w) {
         if (state.stations()==0)
             return paragraph(g,tr("station_needed"),x,y,w,AMBER)+5;
@@ -663,7 +775,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         } else y+=29;
         if (state.paused()) return paragraph(g,tr("state.paused"),x,y,w,COPPER)+5;
         if (shortfall) y=paragraph(g,tr("watt_needed",metric(state.demandW()-state.watts())),x,y,w,AMBER)+3;
-        if (state.waiting()>0) y=paragraph(g,tr("material_needed",state.waiting()),x,y,w,AMBER)+3;
+        var missing=waitingFor();
+        if (missing!=null) y=paragraph(g,missing,x,y,w,AMBER)+3;
         return y+3;
     }
 
@@ -671,55 +784,9 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         var tech=n.tech();
         if (active) y=capacity(g,x,y,w);
         else y=paragraph(g,tech.description(),x,y,w,SOFT)+6;
-        if (!tech.prerequisites().isEmpty()) {
-            y=section(g,"requires",x,y,w);
-            for (var id:tech.prerequisites()) {
-                var dep=chart.find(id);
-                if (dep==null) continue;
-                boolean met=state.known(id);
-                var b=new Box(x-1,y-1,w,15);
-                boolean in=visible(b);
-                if (in) {
-                    boolean hot=scrollBox.hover(g)&&b.hover(g);
-                    if (hot) g.fill(b.x,b.y,b.x+b.w,b.y+b.h,0xff24434d);
-                    icon(g,dep.icon(),x+6,y+6,12);
-                    label(g,dep.tech().title().getString(),x+16,y+2,w-29,met?MINT:TEXT);
-                    if (met) check(g,x+w-7,y+5,MINT);
-                    else g.text(font,">",x+w-10,y+2,COPPER,false);
-                    if (hot) g.setTooltipForNextFrame(tr("locate",dep.tech().title()),g.mouseX(),g.mouseY());
-                    if (scrollBox.hover(g)) action(b,()->locate(id));
-                }
-                y+=16;
-            }
-            y+=3;
-        }
-        y=section(g,"supplies",x,y,w);
-        for (var cost:tech.costs()) {
-            var item=cost.item();
-            var icon=item.getDefaultInstance();
-            var total=cost.total();
-            var paid=known?total:state.paid(n.id(),item);
-            String count=shortNumber(paid)+"/"+shortNumber(total);
-            var b=new Box(x-1,y-1,w,17);
-            if (visible(b)) {
-                icon(g,icon,x+7,y+7,15);
-                int cw=font.width(count);
-                label(g,icon.getHoverName().getString(),x+18,y+3,w-cw-23,TEXT);
-                g.text(font,count,x+w-cw-1,y+3,paid.compareTo(total)>=0?MINT:COPPER,false);
-                if (scrollBox.hover(g)&&b.hover(g)) {
-                    offer(icon,x,y,16,16);
-                    g.setTooltipForNextFrame(tr("submitted",icon.getHoverName(),paid.toString(),total.toString()),g.mouseX(),g.mouseY());
-                }
-            }
-            y+=18;
-        }
-        if (!known && state.required(n.id()).signum()>0) {
-            String suffix=shortNumber(state.required(n.id()))+" J";
-            int sw=font.width(suffix);
-            label(g,tr("energy").getString(),x,y+3,w-sw-2,SOFT);
-            g.text(font,suffix,x+w-sw-1,y+3,SOFT,false);
-            y+=15;
-        }
+        if (!active) y=prerequisites(g,tech,x,y,w);
+        y=supplies(g,n,x,y,w,known,active);
+        if (active) y=prerequisites(g,tech,x,y,w);
         y=section(g,"unlocks",x,y+3,w);
         int columns=Math.max(1,w/20);
         for (int i=0;i<tech.unlocks().size();i++) {
@@ -728,11 +795,15 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             var b=new Box(u,v,19,19);
             if (!visible(b)) continue;
             boolean hot=scrollBox.hover(g)&&b.hover(g);
+            if (TechnologyGuide.available()) action(clipNotes(b),()->TechnologyGuide.forItem(icon,n.id(),true));
             g.fill(u,v,u+19,v+19,hot?EDGE:INK);
             icon(g,icon,u+9,v+9,16);
             if (hot) {
                 offer(icon,u,v,19,19);
-                g.setTooltipForNextFrame(font,icon,g.mouseX(),g.mouseY());
+                if (TechnologyGuide.available())
+                    g.setComponentTooltipForNextFrame(font,List.of(icon.getHoverName(),
+                            tr("open_recipe").copy().withColor(MINT&0xffffff)),g.mouseX(),g.mouseY());
+                else g.setTooltipForNextFrame(font,icon,g.mouseX(),g.mouseY());
             }
         }
         y+=21*((tech.unlocks().size()+columns-1)/columns)+5;

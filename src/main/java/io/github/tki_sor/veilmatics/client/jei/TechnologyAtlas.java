@@ -66,6 +66,23 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
         return true;
     }
 
+    @Override public boolean forItem(ItemStack stack, String project, boolean unlock) {
+        if (Minecraft.getInstance().level == null) return false;
+        // Keep all real ways to obtain this part, not just crafting. Iron
+        // plates, for example, also have their own production-line recipes.
+        var output = runtime.getJeiHelpers().getFocusFactory()
+                .createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, stack.copyWithCount(1));
+        var focus = List.<IFocus<?>>of(output);
+        if (runtime.getRecipeManager().createRecipeCategoryLookup().limitFocus(focus).get().findAny().isPresent()) {
+            runtime.getGuiRuntime().getRecipesGui().show(focus);
+            return true;
+        }
+        // An extracted resource may have uses but no registered producer.
+        // Prefer the exact bill it appears in rather than an unrelated usage.
+        return unlock ? open(project)
+                : chapters.containsKey(project) && MachineBook.open(MachineRecipe.Machine.ANALYSIS.recipeId(project));
+    }
+
     @Override public @Nullable Item pointingAt(Screen screen) {
         var gui = runtime.getGuiRuntime();
         if (screen != gui.getRecipesGui() || gui.getIngredientListOverlay().hasKeyboardFocus()) return null;

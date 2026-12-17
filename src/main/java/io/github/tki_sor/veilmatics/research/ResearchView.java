@@ -18,12 +18,20 @@ public record ResearchView(long revision, Book book, Meter meter) {
 
     public enum Status { IDLE, PAUSED, NO_LAB, MISSING, OFFLINE, WORKING }
 
+    /// Disjoint counts. One powered test is no longer a spare slide on the rack.
+    /// The order is that of the current technology's bundled material bill.
+    public record Supply(int active, int stocked) {
+        private static final Supply NONE = new Supply(0, 0);
+    }
+
     public record Meter(Status status, int stations, int busy, long watts, long inFlightJ,
-                        int waiting, int offline, int held, long demandW) {
+                        int waiting, int offline, int held, long demandW, List<Supply> supply) {
+        public Meter { supply = List.copyOf(supply); }
+
         public static final Meter IDLE = new Meter(Status.IDLE, 0, 0, 0, 0);
 
         public Meter(Status status, int stations, int busy, long watts, long inFlightJ) {
-            this(status, stations, busy, watts, inFlightJ, 0, 0, 0, 0);
+            this(status, stations, busy, watts, inFlightJ, 0, 0, 0, 0, List.of());
         }
     }
 
@@ -76,6 +84,18 @@ public record ResearchView(long revision, Book book, Meter meter) {
     public int held() { return meter.held(); }
     public long ratedW() { return (long) stations() * ANALYZER_W; }
     public long demandW() { return meter.demandW(); }
+    public int active(Item item) { return supply(item).active(); }
+    public int stocked(Item item) { return supply(item).stocked(); }
+
+    private Supply supply(Item item) {
+        if (meter.supply().isEmpty()) return Supply.NONE;
+        var tech = TechTree.find(project());
+        if (tech == null || tech.costs().size() != meter.supply().size()) return Supply.NONE;
+        for (int i = 0; i < tech.costs().size(); i++)
+            if (tech.costs().get(i).item() == item) return meter.supply().get(i);
+        return Supply.NONE;
+    }
+
     public int efficiency() {
         return ratedW() == 0 ? 0 : Math.clamp(Math.round(watts() * 100d / ratedW()), 0, 100);
     }

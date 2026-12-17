@@ -16,15 +16,17 @@ public final class Technology {
     }
 
     private final String id, field, preview, milestone;
+    private final int lane;
     private final List<String> prerequisites;
     private final List<Cost> costs;
     private final List<Item> unlocks;
     private final BigInteger samples, joules;
 
-    Technology(String id, String field, List<String> prerequisites, List<Cost> costs,
+    Technology(String id, String field, int lane, List<String> prerequisites, List<Cost> costs,
                List<Item> unlocks, String preview, String milestone) {
         this.id = id;
         this.field = field;
+        this.lane = lane;
         this.preview = preview;
         this.milestone = milestone;
         this.prerequisites = List.copyOf(prerequisites);
@@ -39,6 +41,7 @@ public final class Technology {
 
     public String id() { return id; }
     public String field() { return field; }
+    public int lane() { return lane; }
     public String preview() { return preview; }
     public String milestone() { return milestone; }
     public List<String> prerequisites() { return prerequisites; }

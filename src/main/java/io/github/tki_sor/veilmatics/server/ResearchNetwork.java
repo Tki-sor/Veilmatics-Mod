@@ -5,8 +5,10 @@ import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.ResearchView.Book;
 import io.github.tki_sor.veilmatics.research.ResearchView.Meter;
 import io.github.tki_sor.veilmatics.research.ResearchView.Status;
+import io.github.tki_sor.veilmatics.research.ResearchView.Supply;
 import io.netty.buffer.ByteBuf;
 import java.math.BigInteger;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.nbt.NbtAccounter;
@@ -53,12 +55,18 @@ public final class ResearchNetwork {
         @Override public Type<Selection> type() { return TYPE; }
     }
 
+    private static final StreamCodec<ByteBuf, Supply> SUPPLY = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, Supply::active, ByteBufCodecs.VAR_INT, Supply::stocked, Supply::new);
+
+    private static final StreamCodec<ByteBuf, List<Supply>> SUPPLIES = SUPPLY.apply(ByteBufCodecs.list(256));
+
     private static final StreamCodec<ByteBuf, Meter> METER = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.map(i -> Status.values()[i], Status::ordinal), Meter::status,
             ByteBufCodecs.VAR_INT, Meter::stations, ByteBufCodecs.VAR_INT, Meter::busy,
             ByteBufCodecs.VAR_LONG, Meter::watts, ByteBufCodecs.VAR_LONG, Meter::inFlightJ,
             ByteBufCodecs.VAR_INT, Meter::waiting, ByteBufCodecs.VAR_INT, Meter::offline,
-            ByteBufCodecs.VAR_INT, Meter::held, ByteBufCodecs.VAR_LONG, Meter::demandW, Meter::new);
+            ByteBufCodecs.VAR_INT, Meter::held, ByteBufCodecs.VAR_LONG, Meter::demandW,
+            SUPPLIES, Meter::supply, Meter::new);
 
     public record Snapshot(long revision, Book book, Meter meter) implements CustomPacketPayload {
         public static final Type<Snapshot> TYPE = new Type<>(id("research_book"));
@@ -79,7 +87,7 @@ public final class ResearchNetwork {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
+        event.registrar("3").playToServer(Selection.TYPE, Selection.CODEC, ResearchNetwork::receive)
                 .playToClient(Open.TYPE, ByteBufCodecs.stringUtf8(96).map(Open::new, Open::project))
                 .playToClient(Snapshot.TYPE, Snapshot.CODEC).playToClient(Reading.TYPE, Reading.CODEC);
     }

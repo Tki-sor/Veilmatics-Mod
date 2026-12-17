@@ -31,13 +31,25 @@ import static net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION;
 /// The workshop camera looks north into a model. Positions here use normal world
 /// axes; only the handoff to the workbench changes the sign of X and Z.
 final class ResearchScene {
-    record Layout(float yaw, float pitch, float width, float height, float depth) {
-        float fit(int w, int h) {
-            double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+    record Layout(float yaw, float pitch, float width, float height, float depth, float lift) {
+        Layout(float yaw, float pitch, float width, float height, float depth) {
+            this(yaw, pitch, width, height, depth, 0);
+        }
+
+        /// Keep the same magnification while orbiting until a long girder or
+        /// conveyor would leave the frame. Explicit wheel zoom still wins.
+        float fit(int w, int h, float heading, float elevation) {
+            double home = .92 * span(w, h, yaw, pitch);
+            if (heading == yaw && elevation == pitch) return (float) home;
+            return (float) Math.min(home, .965 * span(w, h, heading, elevation));
+        }
+
+        private double span(int w, int h, float heading, float elevation) {
+            double a = Math.toRadians(heading), b = Math.toRadians(Math.abs(elevation));
             double cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
             double across = width * cos + depth * sin;
             double tall = height * Math.cos(b) + (depth * cos + width * sin) * Math.sin(b);
-            return (float) (.94 * Math.min(w / across, h / tall));
+            return Math.min(w / across, h / tall);
         }
     }
 
@@ -55,22 +67,23 @@ final class ResearchScene {
         analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
         layout = switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> FabricationPreview.layout(name);
-            case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f);
-            case "bridge_crane" -> new Layout(-18, 18, 4, 2.78f, 1);
-            case "ropeway_station" -> new Layout(13, 24, 5, 2, 1);
-            case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3);
-            case "electrolysis_cell" -> new Layout(-28, 42, 1, .94f, 1);
-            case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2);
+            case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
+            case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
+            case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
+            case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3, -.18f);
+            case "electrolysis_cell" -> new Layout(-28, 42, 1, .94f, 1, .125f);
+            case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2, .08f);
             case "steam_generator" -> new Layout(42, 25, 1, 1, 1);
-            case "electric_motor", "mechanical_press" -> new Layout(-24, 24, 3, 1, 1);
-            case "powered_mine" -> new Layout(-28, 28, 1, 1, 1);
-            case "moon_resonator" -> new Layout(-23, 35, 2, 1, 1);
-            case "roll_stand" -> new Layout(66, 27, 1, 1.64f, 3);
+            case "electric_motor", "mechanical_press" -> new Layout(-24, 24, 3, 1, 1, .045f);
+            case "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
+            case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
+            case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
+            case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
-            case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1);
-            case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1);
+            case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
+            case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
-            case "crystal_retort" -> new Layout(24, 28, 2, 1, 2);
+            case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
     }
@@ -78,7 +91,28 @@ final class ResearchScene {
     boolean displays(ItemStack other) { return ItemStack.isSameItemSameComponents(item, other); }
     Layout layout() { return layout; }
 
+    /// Open on an identifiable operation, including when motion is disabled:
+    /// an ore bucket between decks, for example, rather than behind its station.
+    float keyframe() {
+        return switch (name) {
+            case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
+            case "freight_hub", "electrolysis_cell", "industrial_analyzer" -> 17;
+            case "electric_motor", "mechanical_press", "hydro_hoist" -> 32;
+            case "crystal_retort", "power_accumulator" -> 54;
+            case "moon_resonator" -> 8;
+            default -> 0;
+        };
+    }
+
     void draw(BenchRenderer.Canvas canvas, float tick) {
+        var pose = canvas.pose();
+        pose.pushPose();
+        pose.translate(0, layout.lift(), 0);
+        render(canvas, tick);
+        pose.popPose();
+    }
+
+    private void render(BenchRenderer.Canvas canvas, float tick) {
         if (analyzer != null) {
             analyzer.draw(canvas, tick);
             return;
@@ -107,7 +141,6 @@ final class ResearchScene {
             case "electric_motor", "mechanical_press" -> DrivePreview.coupling(canvas, tick, icons);
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
             case "roll_stand", "powered_mine", "moon_resonator" -> DrivePreview.shaft(canvas, name, tick, icons);
-            case "electrolysis_cell" -> machine(canvas, state, 0, .09f, 0, tick);
             case "hydro_hoist" -> {
                 canvas.block(ContentRegistry.HOIST_FRAME.get().defaultBlockState(), 0, .5, 0, 1);
                 for (var tray : TRAYS) {

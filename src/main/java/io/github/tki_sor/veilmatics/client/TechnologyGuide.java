@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 public final class TechnologyGuide {
     public interface Handbook {
         boolean crafting(ItemStack stack);
+        boolean forItem(ItemStack stack, String project, boolean unlock);
         @Nullable Item pointingAt(Screen screen);
         boolean contains(String techId);
         boolean open(String techId);
@@ -39,6 +40,12 @@ public final class TechnologyGuide {
 
     public static boolean crafting(ItemStack stack) {
         return handbook != null && !stack.isEmpty() && handbook.crafting(stack);
+    }
+
+    /// Opening one sample or unlock is different from opening the whole
+    /// industrial chapter. Keep recipe-viewer types behind the optional bridge.
+    public static boolean forItem(ItemStack stack, String project, boolean unlock) {
+        return handbook != null && !stack.isEmpty() && handbook.forItem(stack, project, unlock);
     }
 
     public static boolean canOpen(String techId) {

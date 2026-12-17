@@ -147,7 +147,7 @@ final class HoistPlate extends ProcessPlate {
     }
 
     @Override Component stage(double p) {
-        return text(p < .18 ? "hoist.fill" : p < .84 ? "hoist.raise" : "hoist.release");
+        return text(p < .12 ? "hoist.fill" : p < .76 ? "hoist.raise" : "hoist.release");
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
@@ -167,9 +167,8 @@ final class HoistPlate extends ProcessPlate {
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         sync();
         float phase = frame.phase();
-        float progress = Math.clamp((phase - .18f) / .66f, 0f, 1f);
-        if (phase > .92f) progress = (1f - phase) / .08f;
-        HoistGauge.tower(g, lift, progress, true, false);
+        boolean copper = recipe.outputs().getFirst().alternatives().getFirst() == Items.RAW_COPPER;
+        HoistGauge.tower(g, lift, phase, true, false, copper);
         for (int i = 0; i < HydraulicLift.HEIGHT; i++) {
             int x = 57 + i * 15;
             boolean selected = lift.tiers() == i + 1;

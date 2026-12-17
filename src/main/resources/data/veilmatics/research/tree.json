@@ -7,6 +7,14 @@
     "precision",
     "lunar"
   ],
+  "lanes": [
+    "power",
+    "materials",
+    "mechanics",
+    "precision",
+    "logistics",
+    "lunar"
+  ],
   "nodes": [
     {
       "id": "electrolysis",
@@ -208,6 +216,7 @@
     {
       "id": "bearings",
       "field": "precision",
+      "lane": "mechanics",
       "needs": [
         "rolling"
       ],
@@ -285,6 +294,7 @@
     {
       "id": "smelting",
       "field": "materials",
+      "lane": "mechanics",
       "needs": [
         "milling",
         "bearings"

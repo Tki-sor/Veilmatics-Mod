@@ -22,9 +22,9 @@ import org.jspecify.annotations.Nullable;
 public final class TechTree {
     private TechTree() {}
 
-    private record Row(String id, String field, List<String> needs, Map<String, BigInteger> cost,
+    private record Row(String id, String field, @Nullable String lane, List<String> needs, Map<String, BigInteger> cost,
                        BigInteger cycles, List<String> unlocks, String preview, String milestone) {}
-    private record Tree(List<String> fields, List<Row> nodes) {}
+    private record Tree(List<String> fields, @Nullable List<String> lanes, List<Row> nodes) {}
     private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
                          Map<Item, Technology> products) {}
 
@@ -47,6 +47,13 @@ public final class TechTree {
         try (var source = TechTree.class.getResourceAsStream(path)) {
             if (source == null) throw new IllegalStateException("Missing " + path);
             var data = new Gson().fromJson(new InputStreamReader(source, StandardCharsets.UTF_8), Tree.class);
+            // Chart order need not be menu order. An extension that adds a
+            // field without updating the drawing still gets its own lane.
+            var lanes = data.lanes() == null ? new ArrayList<String>() : new ArrayList<>(data.lanes());
+            if (!data.fields().containsAll(lanes) || lanes.stream().distinct().count() != lanes.size()) {
+                throw new IllegalStateException("Unknown or repeated research lane");
+            }
+            for (var field : data.fields()) if (!lanes.contains(field)) lanes.add(field);
             Map<String, Technology> ids = new LinkedHashMap<>();
             Map<Item, Technology> products = new HashMap<>();
             for (Row row : data.nodes()) {
@@ -59,7 +66,9 @@ public final class TechTree {
                 var costs = new ArrayList<Technology.Cost>();
                 row.cost().forEach((key, amount) ->
                         costs.add(new Technology.Cost(item(key), amount.multiply(row.cycles()))));
-                var tech = new Technology(row.id(), row.field(), row.needs(), costs,
+                int lane = lanes.indexOf(row.lane() == null ? row.field() : row.lane());
+                if (lane < 0) throw new IllegalStateException("Unknown research lane: " + row.lane());
+                var tech = new Technology(row.id(), row.field(), lane, row.needs(), costs,
                         row.unlocks().stream().map(TechTree::item).toList(),
                         row.preview() != null ? row.preview() : row.unlocks().getFirst(),
                         row.milestone() != null ? row.milestone() : "");

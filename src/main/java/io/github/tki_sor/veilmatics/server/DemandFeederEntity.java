@@ -53,6 +53,9 @@ public final class DemandFeederEntity extends BlockEntity {
     private long stamped = -100;
     private int travel = 8;
     private boolean busy;
+    // The regulation dial means different things on the two kinds of line.
+    // Reuse the routing pass; labels must not walk the conveyor every frame.
+    private boolean supplyingLab;
 
     public DemandFeederEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DEMAND_SHUTTLE.get(), pos, state);
@@ -64,6 +67,12 @@ public final class DemandFeederEntity extends BlockEntity {
 
     public Phase phase() { return phase; }
     public int pitch() { return pitch; }
+    public boolean sampleLine() { return supplyingLab; }
+
+    public Component target() {
+        String key = phase == Phase.LINE ? "feed_window" : supplyingLab ? "feed_samples" : "feed_sets";
+        return Component.translatable("factory.veilmatics." + key, 1 << pitch);
+    }
     public Item part() { return part; }
     public int pocket() { return pocket; }
     public long stamped() { return stamped; }
@@ -100,9 +109,11 @@ public final class DemandFeederEntity extends BlockEntity {
         busy = true;
         try {
             int old = signal();
+            boolean wasSamples = supplyingLab;
             var request = server.hasNeighborSignal(worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
             if (isRemoved()) return;
-            if (phase != request.phase() || pocket != request.pocket() || part != request.sample()
+            if (request.phase() == Phase.LINE) supplyingLab = false;
+            if (wasSamples != supplyingLab || phase != request.phase() || pocket != request.pocket() || part != request.sample()
                     || request.phase() == Phase.SENT) {
                 phase = request.phase();
                 pocket = request.pocket();
@@ -138,11 +149,13 @@ public final class DemandFeederEntity extends BlockEntity {
             var state = server.getBlockState(pos);
             var endpoint = TransportBlockEntity.present(server, pos);
             if (!descending && endpoint instanceof AssemblyBed jig) {
+                supplyingLab = false;
                 if (!jig.accepts(server, entering.getOpposite()) || !ComparatorOutput.canNotify(server, pos))
                     return Pull.stopped(Phase.LINE);
                 return dispense(server, first, nose, jig::request, traffic);
             }
             if (!descending && endpoint instanceof AnalyzerEntity lab) {
+                supplyingLab = true;
                 if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
                 return dispense(server, first, nose, (world, trail, depth, stock, start) ->
                         samples(world, lab, trail, depth, stock, start), traffic);
@@ -221,7 +234,7 @@ public final class DemandFeederEntity extends BlockEntity {
         if (slot < 0) return pull;
         var stock = rack.getItem(slot);
         var one = stock.copyWithCount(1);
-        if (!one.is(pull.sample()) || !one.getComponentsPatch().isEmpty()
+        if (!one.is(pull.sample()) || !one.isComponentsPatchEmpty()
                 || !ComparatorOutput.canSetItem(server, pos, rack, slot)
                 || !first.receivePick(server, worldPosition, nose, one, false)) return Pull.stopped(Phase.CLOSED);
 
@@ -248,8 +261,9 @@ public final class DemandFeederEntity extends BlockEntity {
 
     public Component read() {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
-        if (pocket < 0 && (phase == Phase.SENT || phase == Phase.SHORT)) key += "_sample";
-        return Component.translatable(key, 1 << pitch, part.getDefaultInstance().getHoverName(), pocket + 1);
+        if (supplyingLab && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
+                || phase == Phase.IDLE || phase == Phase.STRAY)) key += "_sample";
+        return Component.translatable(key, target(), part.getDefaultInstance().getHoverName(), pocket + 1);
     }
 
     boolean installPitch(int setting) {
@@ -274,6 +288,7 @@ public final class DemandFeederEntity extends BlockEntity {
         travel = Math.clamp(in.getIntOr("travel", 8), 1, 20);
         phase = Phase.values()[Math.clamp(in.getIntOr("phase", 0), 0, Phase.values().length - 1)];
         pocket = Math.clamp(in.getIntOr("pocket", -1), -1, 8);
+        supplyingLab = in.getBooleanOr("samples", false);
         part = in.read("part", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
     }
 
@@ -287,6 +302,7 @@ public final class DemandFeederEntity extends BlockEntity {
         tag.putInt("pitch", pitch);
         tag.putInt("travel", travel);
         tag.putInt("phase", phase.ordinal());
+        if (supplyingLab) tag.putBoolean("samples", true);
         tag.putInt("pocket", pocket);
         if (part != Items.AIR) tag.putString("part", BuiltInRegistries.ITEM.getKey(part).toString());
         return tag;

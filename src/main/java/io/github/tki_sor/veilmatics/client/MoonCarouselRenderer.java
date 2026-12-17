@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -53,6 +54,10 @@ public final class MoonCarouselRenderer implements BlockEntityRenderer<Rotor, Mo
         s.seats = rotor.seats();
         float f = level == null ? 1 : rotor.progress(level.getGameTime(), partial);
         s.close = pos.distToCenterSqr(camera) < 20 * 20;
+        pose(s, f, camera, pos);
+    }
+
+    static void pose(State s, float f, Vec3 camera, BlockPos pos) {
         s.lift = 2.2f * f * (1 - f);
         s.angle = (1 - f * f * (3 - 2 * f)) * 90;
         double sin = f >= 1 ? 0 : Math.sin(Math.toRadians(s.angle));
@@ -68,6 +73,10 @@ public final class MoonCarouselRenderer implements BlockEntityRenderer<Rotor, Mo
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        draw(s, poses, out);
+    }
+
+    static void draw(State s, PoseStack poses, SubmitNodeCollector out) {
         poses.pushPose();
         poses.translate(.5f, s.lift/16, .5f);
         poses.scale(1f/16, 1f/16, 1f/16);

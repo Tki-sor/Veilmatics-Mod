@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.research.Technology;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -23,9 +24,8 @@ final class TechnologyChart {
         String id() { return tech.id(); }
         boolean matches(String query) { return query.isEmpty() || index.contains(query); }
     }
-    record Wire(Node from, Node to, int channel, boolean underneath) {}
+    record Wire(Node from, Node to, int channel, int bypass, int inlet) {}
     record Point(double x, double y) {}
-    private record Berth(int column, int lane) {}
 
     private final Map<String, Node> index = new LinkedHashMap<>();
     private final List<Wire> wires = new ArrayList<>();
@@ -36,25 +36,27 @@ final class TechnologyChart {
     final int xMax, yMax;
 
     TechnologyChart() {
-        var berths = new LinkedHashMap<String, Berth>();
+        var columns = new HashMap<Integer, BitSet>();
+        var rows = new HashMap<Integer, BitSet>();
         int right = 0, bottom = 0;
         for (var tech : TechTree.all()) {
             int layer = 0;
             for (String id : tech.prerequisites()) {
-                var parent = berths.get(id);
-                if (parent != null) layer = Math.max(layer, parent.column + 1);
+                var parent = index.get(id);
+                layer = Math.max(layer, parent.x / PITCH + 1);
                 dependents.computeIfAbsent(id, k -> new ArrayList<>()).add(tech.id());
             }
-            var spot = berth(tech.id(), layer);
-            while (berths.containsValue(spot)) spot = new Berth(spot.column, spot.lane + 1);
-            berths.put(tech.id(), spot);
+            var taken = columns.computeIfAbsent(layer, k -> new BitSet());
+            int lane = taken.nextClearBit(tech.lane());
+            taken.set(lane);
+            rows.computeIfAbsent(lane, k -> new BitSet()).set(layer);
             ItemStack icon = tech.unlocks().isEmpty()
                     ? tech.costs().isEmpty() ? Items.SPYGLASS.getDefaultInstance() : tech.costs().getFirst().item().getDefaultInstance()
                     : tech.unlocks().getFirst().getDefaultInstance();
             var terms = new StringBuilder(tech.id()).append(' ').append(tech.title().getString())
                     .append(' ').append(Technology.fieldTitle(tech.field()).getString());
             for (var item : tech.unlocks()) terms.append(' ').append(item.getDefaultInstance().getHoverName().getString());
-            var node = new Node(tech, icon, spot.column * PITCH, spot.lane * STEP, terms.toString().toLowerCase(Locale.ROOT));
+            var node = new Node(tech, icon, layer * PITCH, lane * STEP, terms.toString().toLowerCase(Locale.ROOT));
             index.put(tech.id(), node);
             topics.computeIfAbsent(tech.field(), k -> new ArrayList<>()).add(node);
             right = Math.max(right, node.x);
@@ -63,37 +65,38 @@ final class TechnologyChart {
         nodes = List.copyOf(index.values());
         xMax = right;
         yMax = bottom;
+        // A switchyard belongs to its source. Only wires with a shared source
+        // may share a vertical trunk; separate terminals keep joins distinct.
+        var trunks = new HashMap<Integer, List<String>>();
         for (var to : nodes) {
-            int inlet = 0;
             for (var id : to.tech.prerequisites()) {
                 var from = index.get(id);
-                if (from == null) continue;
-                // Bypass occupied cells on the long factory-return feed.
-                boolean bypass = nodes.stream().anyMatch(n -> from.x < n.x && n.x < to.x && n.y == from.y);
-                int channel = to.x - PITCH / 2 + (2 * inlet++ - to.tech.prerequisites().size() + 1) * 6;
-                wires.add(new Wire(from, to, channel, bypass));
+                if (from.y != to.y || to.x - from.x > PITCH) {
+                    var bank = trunks.computeIfAbsent(to.x, k -> new ArrayList<>());
+                    if (!bank.contains(id)) bank.add(id);
+                }
             }
         }
-    }
-
-    private static Berth berth(String id, int layer) {
-        int lane = switch (id) {
-            case "storage", "steam_bank", "recovery" -> 0;
-            case "prospecting", "milling", "deep_mining" -> 1;
-            case "electrolysis", "motors", "rolling", "bearings", "smelting" -> 2;
-            case "substrates", "circuits", "assembly" -> 3;
-            case "handling", "cranes", "ropeway", "freight" -> 4;
-            case "resonance" -> 5;
-            default -> 0;
-        };
-        int suggested = switch (id) {
-            case "resonance" -> 0;
-            case "cranes" -> 2;
-            case "ropeway", "milling", "circuits" -> 3;
-            case "recovery", "assembly", "smelting", "deep_mining", "freight" -> 4;
-            default -> layer;
-        };
-        return new Berth(Math.max(layer, suggested), lane);
+        for (var to : nodes) {
+            var bank = trunks.getOrDefault(to.x, List.of());
+            var sources = new ArrayList<>(to.tech.prerequisites());
+            sources.sort(java.util.Comparator.comparingInt(k -> index.get(k).y));
+            for (int i=0; i<sources.size(); i++) {
+                var id = sources.get(i);
+                var from = index.get(id);
+                int next = rows.get(from.y / STEP).nextSetBit(from.x / PITCH + 1);
+                int bypass = next >= 0 && next < to.x / PITCH ? next*PITCH - PITCH/2 + 18 : -1;
+                int trunk = bank.indexOf(id);
+                int channel = to.x - PITCH/2;
+                if (trunk>=0) channel += (int)Math.round(42.0*(trunk - (bank.size()-1)*.5)/Math.max(3,bank.size()-1));
+                int port = 0;
+                if (sources.size()>1 && (from.y!=to.y || bypass>=0)) {
+                    int rank = from.y<to.y ? i : sources.size()-1-i;
+                    port = (from.y<to.y ? -1:1)*Math.max(4,10-rank*5);
+                }
+                wires.add(new Wire(from,to,channel,bypass,port));
+            }
+        }
     }
 
     void select(String id) {
@@ -154,7 +157,13 @@ final class TechnologyChart {
         void fit(boolean now) { set(maxX * .5, maxY * .5 + 6, overview(), now); }
 
         void show(Node n) {
-            set(n.x, n.y, Math.max(targetZoom, Math.min(1.26, overview() * 1.75)), false);
+            double scale = Math.max(targetZoom, Math.min(1.26, overview() * 1.75));
+            // Keep room for the nearest connected branches when selecting a
+            // first/last-column project, without constraining manual pan.
+            double marginX=Math.min(maxX*.5,Math.max(0, width*.5/scale-62));
+            double marginY=Math.min(maxY*.5,Math.max(0, height*.5/scale-47));
+            set(Math.clamp(n.x,marginX,maxX-marginX),
+                    Math.clamp(n.y,marginY,maxY-marginY),scale,false);
         }
 
         void frame(List<Node> nodes) {

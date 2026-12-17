@@ -93,10 +93,18 @@ final class HoistWorks {
         return HydroHoistBlock.source(s.recipe) == HydroHoistBlock.COPPER ? 0xffe89356 : 0xffebc9aa;
     }
 
+    static float travel(float phase) {
+        return CellMotion.eased(phase, .12f, .73f) - CellMotion.eased(phase, .84f, .995f);
+    }
+
+    static float charge(float phase) {
+        return CellMotion.eased(phase, .06f, .17f) - CellMotion.eased(phase, .76f, .83f);
+    }
+
     private static void lift(VesselRenderer.State s, SolidView eye, PoseStack.Pose pose, VertexConsumer sink, boolean near) {
         float p = s.phase;
         float drum = 16 + 16 * s.towerLinks - 3.5f;
-        float travel = CellMotion.eased(p, .06f, .50f) - CellMotion.eased(p, .63f, .97f);
+        float travel = travel(p);
         float y = 16.2f + travel * (drum - 23.5f);
         int light = travel > .6f ? s.crownLight : s.lightCoords;
         solid(eye, pose, sink, light, 7.65f, y + 3.5f, 7.65f, 8.35f, drum, 8.35f,
@@ -106,7 +114,7 @@ final class HoistWorks {
         solid(eye, pose, sink, light, 4.05f, y + 3.1f, 4.05f, 11.95f, y + 3.9f, 11.95f,
                 0xffedab66, 0xffc17b44, 0xff66412d);
         if (s.active || p > 0) {
-            float load = CellMotion.eased(p, .13f, .49f) - CellMotion.eased(p, .92f, .99f);
+            float load = charge(p);
             if (load > 0) solid(eye, pose, sink, light, 5, y + 3.9f, 5, 11, y + 3.9f + load * 1.7f, 11,
                     metal(s), 0xff9a6545, 0xff47332e);
         }
