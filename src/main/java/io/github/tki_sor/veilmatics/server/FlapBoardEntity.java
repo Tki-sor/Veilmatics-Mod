@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.DemandWatch;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.ShiftBook;
@@ -23,7 +24,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN, VANE, HOT_VANE }
+    enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN, VANE, HOT_VANE, RESERVE }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -264,11 +265,22 @@ public final class FlapBoardEntity extends BlockEntity {
         if (host instanceof DemandDial dial) {
             var at = host.getBlockPos().below();
             var core = PowerCableBlock.activePosition(server, at) ? PowerCableBlock.loaded(server, at) : null;
+            var watch = dial.watch();
+            if (DemandDial.storage(core)) {
+                if (!watch.reserve() || watch.incomplete()) return Reading.OFF;
+                int reserve = switch (page) {
+                    case 1 -> watch.peak();
+                    case 2 -> watch.threshold();
+                    case 3 -> Math.max(0, watch.reading() - watch.threshold());
+                    default -> watch.reading();
+                };
+                return new Reading(Feed.RESERVE, page, DemandWatch.percent(reserve), watch.comparator(), watch.shed());
+            }
+            if (watch.reserve()) return Reading.OFF;
             boolean linked = core != null && PowerCableBlock.isConductor(core);
             // A retained needle and a setting remain legible with the
             // cable disconnected; do not invent zero measured consumption.
             if (!linked && (page == 0 || page == 3)) return Reading.OFF;
-            var watch = dial.watch();
             int value = switch (page) {
                 case 1 -> watch.peak();
                 case 2 -> watch.threshold();

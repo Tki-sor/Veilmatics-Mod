@@ -25,7 +25,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int demand;
     private final int rating;
     private final int priority;
-    private final boolean windOnly;
+    private final boolean windOnly, steamOnly;
     private final boolean charging;
     private final boolean commit;
     private @Nullable Long2IntOpenHashMap preview, lowerPreview;
@@ -76,10 +76,13 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         var destination = level.getBlockState(load).getBlock();
         boolean lifting = destination instanceof GravityWinchBlock;
         this.charging = lifting || destination instanceof PowerAccumulatorBlock;
-        /// Preserve the caller's wind-only contract across one overhead span.
+        /// A pole transports power, not permission to mix sources. Keep the original
+        /// storage inlet and background priority on both sides of the span.
         var client = destination instanceof SpanMastBlock ? PowerCableBlock.loaded(level, inventoryOwner) : null;
         this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
-        this.priority = charging || windOnly ? -1 : 0;
+        this.steamOnly = destination instanceof PowerAccumulatorBlock
+                || client != null && client.getBlock() instanceof PowerAccumulatorBlock;
+        this.priority = windOnly || steamOnly ? -1 : 0;
         this.commit = commit;
     }
 
@@ -119,6 +122,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     public boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
+        if (steamOnly && !PowerCableBlock.chargingSource(source)) return false;
         int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))
                 : source.getBlock() instanceof ExhaustTurbineBlock ? ExhaustTurbineBlock.limitJ(level, pos)
                 : source.getBlock() instanceof PowerPlant plant ? plant.ceilingJ() : PowerWindow.LINE_J;

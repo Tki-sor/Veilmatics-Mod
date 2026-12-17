@@ -80,7 +80,8 @@ public final class RopeSurveyor {
         boolean overhead = CameraController.controlsActive();
         if (overhead && !CameraController.projectionReady()) return;
         var held = mc.player.getMainHandItem();
-        if (!overhead && start == null && !held.is(ContentRegistry.POWER_PROBE.get())) return;
+        boolean measuring = held.is(ContentRegistry.POWER_PROBE.get()) || mc.player.getOffhandItem().is(ContentRegistry.POWER_PROBE.get());
+        if (!overhead && start == null && !measuring) return;
         BlockPos cursor = overhead ? WorkshopPicking.target()
                 : mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
         if (cursor != null && WorkshopPicking.loaded(level, cursor)
@@ -88,11 +89,17 @@ public final class RopeSurveyor {
             cursor = RopeMastBlock.foot(level, cursor);
         if (start == null) {
             if (cursor == null || !WorkshopPicking.loaded(level, cursor)
-                    || cursor.getY() > WorkshopCutaway.ceiling()
-                    || !level.getBlockState(cursor).is(ContentRegistry.ROPEWAY_STATION.get())) return;
-            if ((held.is(ContentRegistry.POWER_PROBE.get()) || CameraController.planning())
+                    || cursor.getY() > WorkshopCutaway.ceiling()) return;
+            var state = level.getBlockState(cursor);
+            if (state.is(ContentRegistry.FREIGHT_DISPATCHER.get())
+                    && (measuring || CameraController.planning())) {
+                DispatchSurvey.draw(level, cursor, state, measuring);
+                return;
+            }
+            if (!state.is(ContentRegistry.ROPEWAY_STATION.get())) return;
+            if ((measuring || CameraController.planning())
                     && level.getBlockEntity(cursor) instanceof RopewayStationEntity post && post.span() != null) {
-                if (held.is(ContentRegistry.POWER_PROBE.get())) {
+                if (measuring) {
                     if (reading.get() != post) reading = new WeakReference<>(post);
                     readUntil = level.getGameTime() + 1200;
                 }

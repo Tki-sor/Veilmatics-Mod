@@ -40,6 +40,15 @@ final class AssemblyArrivals {
         return true;
     }
 
+    boolean inspectBin(ServerLevel level) {
+        AssemblyTransit.onOrder(level, target).forEach((item, amount) -> add(item, amount, true));
+        return scan(level, target, null, true, 1);
+    }
+
+    boolean clear() { return docking.isEmpty(); }
+
+    int waiting(Item part) { return docking.getOrDefault(part, 0); }
+
     private void add(Item part, int units, boolean here) {
         pending.merge(part, units, Integer::sum);
         if (here) docking.merge(part, units, Integer::sum);

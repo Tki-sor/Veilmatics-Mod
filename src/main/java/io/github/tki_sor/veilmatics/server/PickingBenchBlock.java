@@ -6,8 +6,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
-import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -91,7 +89,7 @@ public final class PickingBenchBlock extends BaseEntityBlock implements PowerInl
         if (hand != InteractionHand.MAIN_HAND || stack.is(ContentRegistry.POWER_PROBE.get()))
             return InteractionResult.PASS;
         if (!stack.isEmpty() && (player.isSecondaryUseActive()
-                || !BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(Veilmatics.MOD_ID)))
+                || !KitOrder.workshopItem(stack.getItem())))
             return InteractionResult.PASS;
         if (!player.mayBuild() || player.isSpectator() || !player.isAlive() || player.level() != level
                 || !hit.getBlockPos().equals(pos) || !player.isWithinBlockInteractionRange(pos, 0.0)

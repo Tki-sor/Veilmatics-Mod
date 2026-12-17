@@ -55,12 +55,21 @@ public final class StockGateBlock extends BaseEntityBlock implements PowerProbeI
         return WorksCrateBlock.dock(state) || state.is(Blocks.CHEST);
     }
 
-    /// A deliberate attachment should fit the gate or optical terminal, not open the box.
+    public static boolean attaches(ItemStack held) {
+        return held.is(ContentRegistry.STOCK_GATE_ITEM.get()) || held.is(ContentRegistry.RESTOCK_GAUGE_ITEM.get());
+    }
+
+    public static boolean accepts(ItemStack held, BlockState base) {
+        return held.is(ContentRegistry.RESTOCK_GAUGE_ITEM.get()) ? WorksCrateBlock.accepts(base)
+                : held.is(ContentRegistry.STOCK_GATE_ITEM.get()) && storage(base);
+    }
+
+    /// A deliberate attachment should fit the gate, gauge or optical terminal, not open the box.
     /// Let vanilla check the hit, placement, inventory and permissions in the normal item path.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void fit(PlayerInteractEvent.RightClickBlock event) {
         boolean post = event.getItemStack().is(ContentRegistry.MOON_POST_ITEM.get());
-        if (event.getHand() != InteractionHand.MAIN_HAND || !(post || event.getItemStack().is(ContentRegistry.STOCK_GATE_ITEM.get()))
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(post || attaches(event.getItemStack()))
                 || !event.getUseBlock().isDefault() || event.getUseItem().isFalse() || event.getFace() == null
                 || !event.getItemStack().getComponentsPatch().isEmpty()) return;
         var player = event.getEntity();
@@ -69,7 +78,7 @@ public final class StockGateBlock extends BaseEntityBlock implements PowerProbeI
         if (player.isSpectator() || !player.mayBuild() || !player.isWithinBlockInteractionRange(store, 0.0)
                 || !level.mayInteract(player, store)) return;
         var backing = PowerCableBlock.loaded(level, store);
-        if (backing == null || !(post ? MoonPostBlock.store(backing) : storage(backing))) return;
+        if (backing == null || !(post ? MoonPostBlock.store(backing) : accepts(event.getItemStack(), backing))) return;
         var seat = store.relative(event.getFace());
         var free = PowerCableBlock.loaded(level, seat);
         if (free != null && free.isAir() && level.mayInteract(player, seat)) event.setUseBlock(TriState.FALSE);

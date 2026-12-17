@@ -34,7 +34,7 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
     public static final class State extends BlockEntityRenderState {
         float yaw, needle;
         int held, set, strip;
-        boolean alarm, near, mounted, sleeve;
+        boolean alarm, near, mounted, sleeve, storage;
         SolidView eye = SolidView.RELATIVE;
         RunLight.Lens current = RunLight.OFF.still();
     }
@@ -60,13 +60,15 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
                 camera.z - pos.getZ() - .5, face.getStepX(), face.getStepZ());
         state.near = pos.distToCenterSqr(camera) < 24 * 24;
         var below = level == null ? null : level.getBlockState(pos.below());
-        state.mounted = below != null && PowerCableBlock.isConductor(below);
+        state.storage = DemandDial.storage(below);
+        state.mounted = state.storage ? watch.reserve() && !watch.incomplete()
+                : !watch.reserve() && below != null && PowerCableBlock.isConductor(below);
         state.sleeve = state.near && below != null && below.getBlock() instanceof PowerCableBlock;
         state.alarm = block.getValue(DemandWatchBlock.TRIPPED);
-        state.current = (!state.mounted ? RunLight.OFF : watch.watts() > 0 ? RunLight.WORK : RunLight.IDLE).still();
-        state.needle = !state.mounted || level == null ? 0 : WorkshopMotion.reduced() ? watch.watts()
+        state.current = (!state.mounted ? RunLight.OFF : watch.reading() > 0 ? RunLight.WORK : RunLight.IDLE).still();
+        state.needle = !state.mounted || level == null ? 0 : WorkshopMotion.reduced() ? watch.reading()
                 : dial.needle(level.getGameTime(), fraction);
-        state.held = watch.peak();
+        state.held = watch.incomplete() ? 0 : watch.peak();
         state.set = watch.threshold();
         state.strip = state.mounted ? watch.strip() : 0;
     }
@@ -86,12 +88,17 @@ public final class DemandWatchRenderer implements BlockEntityRenderer<DemandDial
         int light = s.lightCoords;
         if (s.mounted) {
             /// Reach the three-pixel run as well as the taller elbow and bridge casings.
-            LiquidMesh.solid(s.eye,pose,out,light,6.75f,-7.25f,6.75f,9.25f,.1f,9.25f,
+            LiquidMesh.solid(s.eye,pose,out,light,6.75f,s.storage ? -.75f : -7.25f,6.75f,9.25f,.1f,9.25f,
                     0xFFDFA565,0xFF91603A,0xFF30242B);
             if (s.sleeve) LiquidMesh.solid(s.eye,pose,out,light,5.7f,-6.625f,5.7f,10.3f,-4.35f,10.3f,
                     0xFF8D9E9D,0xFF3D535E,0xFF15212D);
         }
         int bright = RunLight.FULL.still().light(light);
+        if (s.storage && s.near && s.eye.y() > 9.5) {
+            // Differentiate the storage pickup without covering the pointer sweep.
+            LiquidMesh.cap(pose,out,light,6.82f,9.59f,11.25f,9.18f,11.73f,0xFFA9D2C4);
+            LiquidMesh.cap(pose,out,light,6.82f,9.59f,11.96f,9.18f,12.44f,0xFFCF9E72);
+        }
         if (s.alarm) LiquidMesh.solid(s.eye,pose,out,bright,6.7f,8.8f,.11f,9.3f,9.91f,.99f,
                 0xFFFFBE72,0xFFDC6747,0xFF8C382A);
         if (s.eye.y() <= 9.5) return;

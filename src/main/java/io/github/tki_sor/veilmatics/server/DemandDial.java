@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.DemandWatch;
 import io.github.tki_sor.veilmatics.simulation.DemandTape;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -37,9 +38,9 @@ public final class DemandDial extends BlockEntity {
     public DemandWatch watch() { return watch; }
 
     public float needle(long tick, float partial) {
-        if (movement == Long.MIN_VALUE || movement > tick || tick - movement >= 5) return watch.watts();
+        if (movement == Long.MIN_VALUE || movement > tick || tick - movement >= 5) return watch.reading();
         float t = Math.clamp((tick - movement + partial) / 5, 0, 1);
-        return previous + (watch.watts() - previous) * t * t * (3 - 2 * t);
+        return previous + (watch.reading() - previous) * t * t * (3 - 2 * t);
     }
 
     @Override public void onLoad() {
@@ -85,10 +86,25 @@ public final class DemandDial extends BlockEntity {
         long old = watch.face();
         int analog = watch.comparator();
         int held = watch.peak();
-        int watts = core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1;
-        if (spool == null && watts >= 0) spool = new DemandTape.Spool();
-        if (spool != null) spool.take(level.getGameTime(), watch, watts);
-        watch.sample(watts);
+        boolean reserve = watch.reserve();
+        if (storage(core)) {
+            spool = null; // Never print stored charge as transferred power.
+            if (core.getBlock() instanceof PowerAccumulatorBlock) {
+                var bank = PowerAccumulatorBlock.reserve(level, below, core);
+                watch.sampleReserve(bank.held(), bank.partial() ? 0 : bank.goal());
+            } else {
+                // The individual cassette is intentionally a local tap, even
+                // when two heads with different settings meet across it.
+                watch.sampleReserve(core.getValue(CapacitorBankBlock.CHARGE) * Electrical.STORAGE_STEP_J,
+                        Electrical.ACCUMULATOR_J);
+            }
+        } else {
+            int watts = core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1;
+            if (reserve) watch.restore(watch.notch(), 0, false);
+            if (spool == null && watts >= 0) spool = new DemandTape.Spool();
+            if (spool != null) spool.take(level.getGameTime(), watch, watts);
+            watch.sample(watts);
+        }
         var state = getBlockState();
         boolean edge = state.getValue(DemandWatchBlock.TRIPPED) != watch.shed();
         if (old == watch.face() && !edge) return;
@@ -100,8 +116,13 @@ public final class DemandDial extends BlockEntity {
             level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .26F, watch.shed() ? .62F : 1.05F);
         } else level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         if (isRemoved()) return;
-        if (held != watch.peak()) setChanged();
+        if (reserve != watch.reserve() || held != watch.peak()) setChanged();
         if (analog != watch.comparator()) ComparatorOutput.update(level, worldPosition, state.getBlock());
+    }
+
+    public static boolean storage(@org.jspecify.annotations.Nullable BlockState core) {
+        return core != null && (core.getBlock() instanceof PowerAccumulatorBlock
+                || core.getBlock() instanceof CapacitorBankBlock);
     }
 
     void tap(ServerLevel level, boolean reset) {
@@ -136,21 +157,24 @@ public final class DemandDial extends BlockEntity {
         super.saveAdditional(output);
         output.putInt("peak", watch.peak());
         output.putInt("setting", watch.notch());
+        if (watch.reserve()) output.putBoolean("reserve", true);
     }
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         long panel = input.getLongOr("panel", -1);
         if (panel >= 0) {
-            int old = watch.watts();
+            int old = watch.reading();
+            boolean frozen = watch.incomplete(), reserve = watch.reserve();
             watch.receive(panel);
-            if (old != watch.watts()) {
+            if (frozen || watch.incomplete() || reserve != watch.reserve()) movement = Long.MIN_VALUE;
+            else if (old != watch.reading()) {
                 previous = old;
                 movement = level == null ? Long.MIN_VALUE : level.getGameTime();
             }
         } else {
             watch.restore(input.getIntOr("setting", 3), input.getIntOr("peak", 0),
-                    getBlockState().getValue(DemandWatchBlock.TRIPPED));
+                    getBlockState().getValue(DemandWatchBlock.TRIPPED), input.getBooleanOr("reserve", false));
             movement = Long.MIN_VALUE;
         }
     }

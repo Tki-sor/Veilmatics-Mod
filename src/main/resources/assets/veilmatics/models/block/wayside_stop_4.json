@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/dock_spring",
+    "ivory": "veilmatics:block/dock_buff",
+    "tag": "veilmatics:block/workshop_teal"
+  },
+  "elements": [
+    {"from": [10, 7, 10.6], "to": [11, 7.75, 12.4], "faces": {"north": {"uv": [2, 1, 14, 15], "texture": "#tag"}, "east": {"uv": [2, 1, 14, 15], "texture": "#tag"}, "west": {"uv": [2, 1, 14, 15], "texture": "#tag"}, "up": {"uv": [2, 1, 14, 15], "texture": "#tag"}, "south": {"uv": [2, 1, 14, 15], "texture": "#tag"}}},
+    {"from": [9.75, 7.75, 10.1], "to": [11.25, 8.25, 12.4], "faces": {"north": {"uv": [2, 10, 7, 15], "texture": "#ivory"}, "east": {"uv": [2, 10, 7, 15], "texture": "#ivory"}, "west": {"uv": [2, 10, 7, 15], "texture": "#ivory"}, "up": {"uv": [2, 10, 7, 15], "texture": "#ivory"}, "south": {"uv": [2, 10, 7, 15], "texture": "#ivory"}, "down": {"uv": [2, 10, 7, 15], "texture": "#ivory"}}}
+  ]
+}

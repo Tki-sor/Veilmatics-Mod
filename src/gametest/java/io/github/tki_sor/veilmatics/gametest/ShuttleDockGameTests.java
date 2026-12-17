@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.simulation.RailBill;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.DetectorRailBlock;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import java.util.UUID;
@@ -46,12 +47,18 @@ public final class ShuttleDockGameTests {
     private static final Identifier LOAD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_return");
     private static final Identifier BLOCK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_hold");
     private static final Identifier SEALED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_sealed");
+    private static final Identifier TOPUP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_fill");
+    private static final Identifier RESERVE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_reserve");
+    private static final Identifier PASS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_pass");
     private static final BlockPos A = new BlockPos(2, 2, 4);
     private static final BlockPos B = A.east(6);
     private ShuttleDockGameTests() {}
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TOPUP, t -> siding(t, true, false));
+            registry.register(RESERVE, t -> siding(t, false, false));
+            registry.register(PASS, t -> siding(t, true, true));
             registry.register(SEALED, ShuttleDockGameTests::sealed);
             registry.register(LOAD, t -> run(t, false));
             registry.register(BLOCK, t -> run(t, true));
@@ -60,7 +67,7 @@ public final class ShuttleDockGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { LOAD, BLOCK, SEALED }) {
+        for (var id : new Identifier[] { LOAD, BLOCK, SEALED, TOPUP, RESERVE, PASS }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 360, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -189,6 +196,68 @@ public final class ShuttleDockGameTests {
                     t.assertValueEqual(energy(t, B), 28_000 - 3 * RailBill.JOULES, "卸车与回程");
                     t.succeed();
                 }
+            }
+        });
+    }
+
+    private static void siding(GameTestHelper t, boolean unloading, boolean full) {
+        var pos = A.east(2);
+        var rear = pos.west();
+        var rail = pos.east();
+        int direction = unloading ? 1 : -1;
+        for (int z = -3; z <= 4; z++) {
+            var cell = rail.south(z);
+            t.setBlock(cell.below(), Blocks.STONE);
+            t.setBlock(cell, z == 0 ? Blocks.DETECTOR_RAIL.defaultBlockState()
+                    .setValue(DetectorRailBlock.SHAPE, RailShape.NORTH_SOUTH)
+                    : Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH));
+        }
+        t.setBlock(rear, WORKS_CRATE.get());
+        var bay = t.getBlockEntity(rear, BarrelBlockEntity.class);
+        bay.setItem(0, new ItemStack(Items.COPPER_INGOT, full ? 16 : unloading ? 4 : 27));
+        var body = dock(t, pos, Direction.EAST);
+        t.setBlock(pos.above(), WAYSIDE_LOADER.get().defaultBlockState().setValue(ShuttleDockBlock.FACING, Direction.EAST));
+        var worker = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "siding"));
+        worker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.COPPER_INGOT));
+        adjust(t, worker, pos, true);
+        worker.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        if (unloading) for (int i = 0; i < 12 && body.limit() != 0; i++) adjust(t, worker, pos, false);
+        t.assertValueEqual(body.limit(), unloading ? 0 : 16, "调挡");
+        var cart = new MinecartChest(EntityTypes.CHEST_MINECART, t.getLevel());
+        var center = Vec3.atBottomCenterOf(t.absolutePos(rail));
+        cart.setPos(center.add(0, .08, -2 * direction));
+        cart.setDeltaMovement(0, 0, .34 * direction);
+        cart.setItem(0, new ItemStack(Items.IRON_INGOT, 3));
+        if (unloading) cart.setItem(1, new ItemStack(Items.COPPER_INGOT, 24));
+        t.assertTrue(t.getLevel().addFreshEntity(cart), "原版运输矿车");
+        t.onEachTick(new Runnable() {
+            int age;
+            int stopped = -1;
+            int withdrawn;
+            @Override public void run() {
+                age++;
+                int stock = bay.countItem(Items.COPPER_INGOT), cargo = cart.countItem(Items.COPPER_INGOT);
+                t.assertValueEqual(cart.countItem(Items.IRON_INGOT), 3, "只动签样");
+                t.assertValueEqual(stock + cargo + withdrawn, full ? 40 : unloading ? 28 : 27, "原料守恒");
+                if (unloading && !full && stopped == -1 && cargo == 16) {
+                    t.setBlock(pos.above().north(), Blocks.REDSTONE_BLOCK);
+                    withdrawn = bay.removeItem(0, 8).getCount();
+                    t.assertValueEqual(withdrawn, 8, "中途仓被取货");
+                    stopped = age;
+                }
+                if (stopped != -1 && age <= stopped + 21) {
+                    t.assertValueEqual(cargo, 16, "急停保留本车");
+                    t.assertValueEqual(energy(t, pos), 28_000 - RailBill.JOULES, "停机不付费");
+                    if (age == stopped + 21) t.setBlock(pos.above().north(), Blocks.AIR);
+                }
+                if ((cart.getZ() - center.z) * direction > 1.25) {
+                    t.assertValueEqual(stock, full || !unloading ? 16 : 8, "不蚕食途中动态缺口");
+                    t.assertValueEqual(cargo, full ? 24 : unloading ? 12 : 11, "分站留车");
+                    t.assertValueEqual(energy(t, pos), 28_000 - (full ? 0 : 3 * RailBill.JOULES), "仅两次交货和一次放车");
+                    t.succeed();
+                }
+                if (age == 130) t.fail("分站未出发 " + body.state() + " " + stock + "/" + cargo
+                        + " @" + cart.position() + " v=" + cart.getDeltaMovement());
             }
         });
     }

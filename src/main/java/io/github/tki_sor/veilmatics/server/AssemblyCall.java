@@ -23,7 +23,7 @@ final class AssemblyCall {
     static boolean sink(ServerLevel level, @Nullable BlockEntity end) {
         if (!(end instanceof BarrelBlockEntity) || !WorksCrateBlock.accepts(end.getBlockState())) return false;
         var grip = PowerCableBlock.loaded(level, end.getBlockPos().above());
-        return grip != null && KitTrussBlock.pickup(grip);
+        return grip != null && KitTrussBlock.pickup(grip) || RestockCall.installed(level, end.getBlockPos());
     }
 
     static Pull request(ServerLevel level, SupplyLine line, List<ItemStack> traffic, int depth,
@@ -37,9 +37,22 @@ final class AssemblyCall {
         if (end == null || !sink(level, end)) return Pull.stopped(Phase.LINE);
         if (traffic.size() >= depth) return Pull.READY;
         var bay = end.getBlockPos();
-        if (!KitReach.live(level, bay)) return Pull.stopped(Phase.HOLD);
         var bin = FreightBay.find(level, bay);
         if (bin == null || bin == source || bin != end) return Pull.stopped(Phase.CLOSED);
+        var grip = PowerCableBlock.loaded(level, bay.above());
+        if (grip == null || !KitTrussBlock.pickup(grip))
+            return RestockCall.request(level, bay, bin, source, cursor, filter);
+        // A stock gauge is its own order source, not an extension of a
+        // gripper. A stopped bridge must not turn off an independent bin.
+        var craft = KitReach.live(level, bay)
+                ? recipe(level, bay, bin, source, cursor, filter) : Pull.stopped(Phase.HOLD);
+        if (craft.callTarget() != null || !RestockCall.installed(level, bay)) return craft;
+        var reserve = RestockCall.request(level, bay, bin, source, cursor, filter);
+        return reserve.callTarget() != null || craft == Pull.IDLE || craft == Pull.READY ? reserve : craft;
+    }
+
+    private static Pull recipe(ServerLevel level, BlockPos bay, Container bin, Container source,
+                               int cursor, Item filter) {
         var owner = KitTrussBlock.SHAPE.read(level, bay.above()).owner();
         if (owner == null
                 || !(TransportBlockEntity.present(level, owner.below()) instanceof LocatorTableEntity bed)

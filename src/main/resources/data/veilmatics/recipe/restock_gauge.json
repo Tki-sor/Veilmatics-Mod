@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "G": "veilmatics:steel_gear",
+    "F": "veilmatics:demand_feeder",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CG",
+    "FP"
+  ],
+  "result": {
+    "id": "veilmatics:restock_gauge",
+    "count": 1
+  }
+}

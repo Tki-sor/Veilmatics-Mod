@@ -100,7 +100,8 @@ public final class ModuleWaterScreen extends Screen implements WorkshopSurface {
         for (int r = 0; r < groups.size(); r++) {
             var cut = groups.get(r);
             for (int part : cut.members()) group[part] = r;
-            if (best < 0 && cut.loads() > 0 && graph.budget(cut,sky,pumps,full).balance() < 0) best = r;
+            if (best < 0 && (cut.shortReservoir()
+                    || cut.loads() > 0 && graph.budget(cut,sky,pumps,full).balance() < 0)) best = r;
         }
         row = keep >= 0 && group[keep] >= 0 ? group[keep] : Math.max(0,best);
     }
@@ -142,7 +143,7 @@ public final class ModuleWaterScreen extends Screen implements WorkshopSurface {
             int i = tap-NODE;
             var n = graph.nodes().get(i);
             plot.select(i);
-            if (n.kind() == Kind.VALVE) {
+            if (n.kind() == Kind.VALVE || n.kind().dock()) {
                 thrown.flip(n.slot());
                 refresh(i);
             } else if (group[i] >= 0) row = group[i];
@@ -238,7 +239,12 @@ public final class ModuleWaterScreen extends Screen implements WorkshopSurface {
         Component hint;
         int ink = BRASS;
         if (cut.tooLong()) hint = text("water.limit",ProcessWater.PIPE_LIMIT);
-        else if (cut.variable()) hint = text("water.conditional");
+        else if (cut.shortReservoir()) {
+            hint = text("water.bucket_tank");
+            ink = RUST;
+        } else if (cut.pouring() > 0) {
+            hint = text("water.bucket_limit",EngineeringUnits.flowPerMinute(cut.pouring()));
+        } else if (cut.variable()) hint = text("water.conditional");
         else if (a.balance() < 0) {
             hint = text("water.need",a.seconds(),a.extraPumps());
             ink = RUST;

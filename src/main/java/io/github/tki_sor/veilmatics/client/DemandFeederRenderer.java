@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -77,15 +78,35 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
         s.lens = light.at(level.getGameTime(), partial, pos);
         // The push ends immediately over the belt lip. The springs then
         // pull the cheeks back to the warehouse; no play while stalled.
-        float reach = f < .23F ? f / .23F : 1F - (f - .23F) / .77F;
-        s.z = 6.85F - 4.25F * reach * reach * (3 - 2 * reach);
+        s.z = stroke(f);
         s.sample = s.near && s.eye.y() > 10.8 && head.part() != Items.AIR ? icons.icon(head.part(), level) : null;
         s.upright = CarriedPart.upright(head.part(), s.sample);
     }
 
+    private static float stroke(float f) {
+        float reach = f < .23F ? f / .23F : 1F - (f - .23F) / .77F;
+        return 6.85F - 4.25F * reach * reach * (3 - 2 * reach);
+    }
+
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!s.draw) return;
-        int light = s.lightCoords;
+        if (s.draw) draw(s, pose, collector, s.lightCoords);
+    }
+
+    static void sample(PoseStack pose, SubmitNodeCollector collector, int light, Direction face, SolidView eye,
+                       @Nullable ItemStackRenderState card, boolean upright, float phase) {
+        var s = new State();
+        s.front = 180 - face.toYRot();
+        s.eye = eye;
+        s.near = true;
+        s.pocket = -1;
+        s.lens = (phase < 1 ? RunLight.WORK : RunLight.IDLE).still();
+        s.z = stroke(phase);
+        s.sample = eye.y() > 10.8 && phase < 1 ? card : null;
+        s.upright = upright;
+        draw(s, pose, collector, light);
+    }
+
+    private static void draw(State s, PoseStack pose, SubmitNodeCollector collector, int light) {
         pose.pushPose();
         pose.translate(.5F, 0, .5F);
         pose.rotateDegrees(Axis.YP, s.front);

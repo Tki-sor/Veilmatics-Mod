@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.PreassemblyHeadEntity;
 import io.github.tki_sor.veilmatics.server.PreassemblyHeadEntity.Phase;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -61,7 +62,8 @@ public final class PreassemblyRenderer implements BlockEntityRenderer<Preassembl
         float t = Math.clamp((now - head.last() + partial) / JigTableEntity.STEP, 0F, 1F);
         boolean delivered = phase == Phase.SENT;
         boolean running = (phase == Phase.WORK || delivered) && t < 1;
-        s.light = (running ? RunLight.WORK : switch (phase) {
+        boolean lit = running || phase == Phase.WORK && AssemblyClock.indicated(now - head.last(), true);
+        s.light = (lit ? RunLight.WORK : switch (phase) {
             case POWER -> RunLight.OFF;
             case FULL -> RunLight.BLOCKED;
             default -> RunLight.IDLE;

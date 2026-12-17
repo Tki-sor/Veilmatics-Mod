@@ -8,6 +8,7 @@ import static io.github.tki_sor.veilmatics.client.jei.ProcessIndicators.retained
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import static io.github.tki_sor.veilmatics.server.FreightHubEntity.*;
 
+import io.github.tki_sor.veilmatics.client.DispatchSurvey;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
@@ -22,12 +23,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jspecify.annotations.Nullable;
 
 /// One actual departure, not a steady-state rate. Both orders share the
 /// same winch. A gate abuts the hub on either side, so each quote pays one
 /// roller step. The issuing shoe travels during the first paid stroke.
 final class DistrictPlate extends ProcessPlate {
-    private static final int DISTANCE = 4, KIT = 5, LAB = 6, RELAY = 7;
+    private static final int DISTANCE = 4, KIT = 5, LAB = 6, RELAY = 7, SURVEY = 8;
     private static final int IN = 90, OUT = 108;
     private static final int LEFT = 54, RIGHT = 144, ROPE = 44, PAN = 60, RAIL = 88;
     private static final int FRAME = 0xff496674, BEAM = 0xff1b3440, BRASS = 0xffbe7b49;
@@ -38,17 +40,17 @@ final class DistrictPlate extends ProcessPlate {
     private static final Component[] LIMITS = {
             Component.literal("1"), Component.literal("4"), Component.literal("8"), Component.literal("16")
     };
-    private record Ticket(RopeSpan span, boolean relay, int order, int quantity, Component distance,
+    private record Ticket(RopeSpan span, @Nullable RopeSpan second, int order, int quantity, Component distance,
                           Component joules, Component duration, Component manifest) {
-        static Ticket issue(RopeSpan span, boolean relay, int order, int n) {
-            int bill = cost(span,n) + (relay ? span.energyJ(n, 0) : 0);
-            var length = relay ? Component.literal(span.run()+"+"+span.run()) : say("length",span.run());
-            return new Ticket(span, relay, order, n, length, Component.literal(EngineeringUnits.energy(bill)),
-                    Component.literal(EngineeringUnits.duration(Electrical.seconds(flight(span,relay)+HANDOFF))),
+        static Ticket issue(RopeSpan span, @Nullable RopeSpan second, int order, int n) {
+            int bill = cost(span,n) + (second == null ? 0 : second.energyJ(n, 0));
+            var length = second == null ? say("length",span.run()) : Component.literal(span.run()+"+"+second.run());
+            return new Ticket(span, second, order, n, length, Component.literal(EngineeringUnits.energy(bill)),
+                    Component.literal(EngineeringUnits.duration(Electrical.seconds(flight(span,second)+HANDOFF))),
                     Component.literal(n+" / "+order));
         }
     }
-    private Ticket ticket = Ticket.issue(SPANS[1], false, NEED, NEED);
+    private Ticket ticket = Ticket.issue(SPANS[1], null, NEED, NEED);
     private final ItemStack copper = Items.COPPER_INGOT.getDefaultInstance();
     private final ItemStack sample = IRON_PLATE.get().getDefaultInstance();
 
@@ -67,8 +69,8 @@ final class DistrictPlate extends ProcessPlate {
 
     private static Component say(String id, Object... args) { return MachineRecipe.text("air_order." + id, args); }
     private static int ticks(RopeSpan span) { return span.strokes() * RopeSpan.PERIOD; }
-    private static int flight(RopeSpan span, boolean relay) {
-        return relay ? 2 * ticks(span) + RopeTurnEntity.TICKS : ticks(span);
+    private static int flight(RopeSpan span, @Nullable RopeSpan second) {
+        return ticks(span) + (second == null ? 0 : ticks(second) + RopeTurnEntity.TICKS);
     }
     private static int cost(RopeSpan span, int n) { return span.energyJ(n, 0) + journeyJ(1, n); }
 
@@ -89,10 +91,17 @@ final class DistrictPlate extends ProcessPlate {
     }
 
     DistrictPlate(MachineRecipe recipe) { super(recipe, null, new Track(7, 112, 61)); }
-    private RopeSpan line() { return SPANS[preview().setting(0, 1)]; }
+    private RopeSpan line() {
+        var rig = preview().freight;
+        return rig != null ? rig.first() : SPANS[preview().setting(0, 1)];
+    }
+    private @Nullable RopeSpan onward() {
+        var rig = preview().freight;
+        return rig == null ? preview().setting(3, 0) == 0 ? null : line() : rig.next();
+    }
     private int dial() { return preview().setting(1, 2); }
     private boolean lab() { return preview().setting(2, LAB) == LAB; }
-    private boolean relay() { return preview().setting(3, 0) != 0; }
+    private boolean relay() { return onward() != null; }
     private int order() { return lab() ? NEED : 2; }
     private int count() { return Math.min(CableFeed.batch(dial()), order()); }
 
@@ -102,6 +111,8 @@ final class DistrictPlate extends ProcessPlate {
             if (x >= 83 && x < 119) return DISTANCE;
         }
         if (x >= 159 && x < 200 && y >= 39 && y < 54) return RELAY;
+        if (x >= 4 && x < 72 && y >= 76 && y < 104
+                && (preview().freight != null || DispatchSurvey.measured() != null)) return SURVEY;
         if (y >= 102 && y < 119) {
             if (x >= 77 && x < 136) return KIT;
             if (x >= 142 && x < 201) return LAB;
@@ -110,18 +121,31 @@ final class DistrictPlate extends ProcessPlate {
     }
 
     @Override void pressKey(int key) {
-        if (key == DISTANCE) preview().settingAt(0, (preview().setting(0, 1) + 1) % SPANS.length);
+        if (key == SURVEY) {
+            if (preview().freight == null) {
+                var rig = DispatchSurvey.measured();
+                if (rig == null) return;
+                preview().freight = rig;
+                preview().settingAt(1, rig.dial());
+            } else preview().freight = null;
+        } else if (key == DISTANCE) {
+            preview().freight = null;
+            preview().settingAt(0, (preview().setting(0, 1) + 1) % SPANS.length);
+        }
         else if (key == LAB || key == KIT) preview().settingAt(2, key);
-        else if (key == RELAY) preview().settingAt(3, relay() ? 0 : 1);
+        else if (key == RELAY) {
+            preview().settingAt(3, relay() ? 0 : 1);
+            preview().freight = null;
+        }
         else preview().settingAt(1, key);
         long at = now();
-        preview().cycleTicks(flight(line(),relay()) + HANDOFF, at);
+        preview().cycleTicks(flight(line(),onward()) + HANDOFF, at);
         preview().seek(0, at);
         preview().togglePause(at);
     }
 
     @Override Component stage(double p) {
-        int travel = flight(line(),relay());
+        int travel = flight(line(),onward());
         double t = p * (travel + HANDOFF);
         if (t < CableFeed.FEED_TICKS) return say("load");
         if (relay() && t >= ticks(line()) && t < ticks(line()) + RopeTurnEntity.TICKS) return say("slide");
@@ -131,19 +155,39 @@ final class DistrictPlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x,y);
-        if (key == KIT || key == LAB) tip.add(say(key == KIT ? "stock" : "samples"));
+        if (key == SURVEY) {
+            tip.add(say(preview().freight == null ? "copy" : "reset"));
+            var rig = preview().freight != null ? preview().freight : DispatchSurvey.measured();
+            if (rig != null) {
+                detail(tip, rig.first());
+                if (rig.next() != null) detail(tip, rig.next());
+                tip.add(say("example", CableFeed.batch(rig.dial())));
+            }
+        } else if (key == KIT || key == LAB) tip.add(say(key == KIT ? "stock" : "samples"));
         else if (key == RELAY || relay() && key < 0 && x >= IN-8 && x <= OUT+8 && y >= 39 && y < 71) {
             tip.add(say("bend"));
             tip.add(say("drive"));
         }
         else if (key == DISTANCE) tip.add(say("span"));
         else if (key >= 0) tip.add(say("limit", CableFeed.batch(key)));
-        else if (x >= 119 && y < 39)
-            tip.add(say(relay() ? "fare" : "cost", EngineeringUnits.energy(line().energyJ(count(), 0)),
-                    EngineeringUnits.energy(journeyJ(1, count()))));
-        else if (x < 74 && y > 73) tip.add(say("count"));
+        else if (x >= 119 && y < 39) {
+            var first = EngineeringUnits.energy(line().energyJ(count(), 0));
+            var hub = EngineeringUnits.energy(journeyJ(1, count()));
+            var second = onward();
+            if (second != null && !second.equals(line()))
+                tip.add(say("pair", first, EngineeringUnits.energy(second.energyJ(count(),0)), hub));
+            else tip.add(say(second != null ? "fare" : "cost", first, hub));
+        } else if (x < 74 && y > 73) {
+            tip.add(say("count"));
+            tip.add(say("probe"));
+        }
         else if (y > 73) tip.add(say("gate"));
         else tip.add(say("connect"));
+    }
+
+    private static void detail(ITooltipBuilder tip, RopeSpan span) {
+        tip.add(say("geometry", span.run(), span.baseRise() > 0 ? "+" + span.baseRise() : span.baseRise(),
+                span.near(), span.far()));
     }
 
     static void paint(GuiGraphicsExtractor g, MachineRecipe recipe) {
@@ -174,14 +218,15 @@ final class DistrictPlate extends ProcessPlate {
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         int dye = lab() ? MINT : GOLD;
         var span = line();
-        boolean turn = relay();
-        if (ticket.span != span || ticket.relay != turn || ticket.quantity != count() || ticket.order != order())
-            ticket = Ticket.issue(span, turn, order(), count());
-        int flight = flight(span,turn);
+        var second = onward();
+        boolean turn = second != null;
+        if (ticket.span != span || ticket.second != second || ticket.quantity != count() || ticket.order != order())
+            ticket = Ticket.issue(span, second, order(), count());
+        int flight = flight(span,second);
         int total = flight + HANDOFF;
         float age = frame.phase()*total;
         for (int i=0; i<4; i++) key(g,i,4+i*19,22,18,LIMITS[i],dial() == i ? GOLD : FRAME);
-        key(g,DISTANCE,83,22,35,ticket.distance,WATER);
+        key(g,DISTANCE,83,22,35,ticket.distance,preview().freight != null ? MINT : WATER);
         text(g,ticket.joules,142,25,44,GOLD);
         text(g,ticket.duration,182,25,36,PAPER);
         key(g,RELAY,159,39,41,say("relay"),turn ? WATER : FRAME);
@@ -212,7 +257,7 @@ final class DistrictPlate extends ProcessPlate {
         int leg = ticks(span);
         if (turn) {
             cable(g,span,LEFT,IN);
-            cable(g,span,OUT,RIGHT);
+            cable(g,second,OUT,RIGHT);
             // The paired sliding trays are staggered, just as on the floor.
             g.fill(IN-8,53,OUT+8,70,BEAM);
             rollers(g,IN-7,68,OUT-IN+14,0,age>=leg && age<leg+RopeTurnEntity.TICKS,(int)age);
@@ -230,9 +275,11 @@ final class DistrictPlate extends ProcessPlate {
         } else if (age < flight) {
             boolean last = turn && age >= leg;
             int from = last ? OUT : LEFT, to = turn && !last ? IN : RIGHT;
-            double d = span.distance((last ? age - leg - RopeTurnEntity.TICKS : age)/RopeSpan.PERIOD);
-            int x = from + (int)Math.round(d*(to-from)/span.run());
-            int y = wire(span,d);
+            var line = last ? second : span;
+            double step = (last ? age - leg - RopeTurnEntity.TICKS : age)/RopeSpan.PERIOD;
+            double d = line.distance(step);
+            int x = from + (int)Math.round(d*(to-from)/line.run());
+            int y = wire(line,d) + (int)Math.round(line.drop(step));
             g.fill(x-4,y-2,x+5,y+2,BRASS);
             g.fill(x-3,y-2,x+3,y-1,PAPER);
             g.fill(x-1,y+2,x+2,y+8,BRASS);
@@ -249,7 +296,13 @@ final class DistrictPlate extends ProcessPlate {
             icon(g,part,x,PAN+(RAIL-PAN)*Math.min(1,2*p),14);
         }
         // A manifest is reserved at pickup. It isn't a delivery receipt.
-        g.fill(4,76,72,104,BEAM);
+        boolean site = preview().freight != null;
+        if (site || DispatchSurvey.measured() != null) {
+            int ink = overKey(SURVEY) ? PAPER : site ? MINT : BRASS;
+            g.fill(4,76,72,104,ink);
+            g.fill(5,77,71,103,BEAM);
+            for (int t = 0; t <= 8; t++) g.fill(8+7*t,77,9+7*t,t%4 == 0 ? 81 : 79,ink);
+        } else g.fill(4,76,72,104,BEAM);
         icon(g,part,16,88,17);
         text(g,ticket.manifest,47,83,41,dye);
         for (int i=0; i<order(); i++) {
@@ -271,6 +324,10 @@ final class DistrictPlate extends ProcessPlate {
     }
 
     private static int wire(RopeSpan span, double d) {
-        return ROPE + (int)Math.round(18*(RopeSpan.EYE-span.height(d)));
+        // Compress grade into the inset while preserving the sign, cable
+        // sag and paid rise. A full-size mountain would cover the controls.
+        double u = Math.clamp((d-RopeSpan.LEAD)/(span.run()-2*RopeSpan.LEAD), 0, 1);
+        double sag = 4*span.sag()*u*(1-u);
+        return ROPE + (int)Math.round(14*sag + Math.clamp(span.rise(),-4,4)*(.5-u));
     }
 }

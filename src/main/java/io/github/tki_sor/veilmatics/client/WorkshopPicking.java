@@ -92,7 +92,8 @@ public final class WorkshopPicking {
             /// 浅俯视角下，传送带、解析台与电池架的低顶面可能投影到邻格。只取切层下第一处可见支点。
             var tool = player.getMainHandItem();
             boolean crown = tool.is(ContentRegistry.ROLL_STAND_ITEM.get());
-            if (hit == null && (crown || tool.is(ContentRegistry.PHASE_LENS_ITEM.get())
+            if (hit == null && (crown || tool.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
+                    || tool.is(ContentRegistry.PHASE_LENS_ITEM.get())
                     || tool.is(ContentRegistry.CELL_RACK_ITEM.get()) || tool.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))) {
                 var deck = lowerFace(ray, point, p -> loaded(level, p)
                         ? level.getBlockState(p).getShape(level, p, context) : null);
@@ -128,8 +129,8 @@ public final class WorkshopPicking {
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
                 boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
                 boolean bracket = PlanPlacement.anchorPart(held);
-                if (!hit.isInside() && held.is(ContentRegistry.STOCK_GATE_ITEM.get())
-                        && held.getComponentsPatch().isEmpty() && StockGateBlock.storage(level.getBlockState(target))) {
+                if (!hit.isInside() && held.isComponentsPatchEmpty()
+                        && StockGateBlock.accepts(held, level.getBlockState(target))) {
                     var socket = target.relative(face);
                     if (loaded(level, socket) && level.getWorldBorder().isWithinBounds(socket)
                             && level.getBlockState(socket).isAir()) {
@@ -183,7 +184,7 @@ public final class WorkshopPicking {
                         && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))
                         && held.getComponentsPatch().isEmpty();
                 exactCap = liftExit || PlanPlacement.frameMount(base, held, Direction.UP)
-                        || held.is(ContentRegistry.STOCK_GATE_ITEM.get()) && StockGateBlock.storage(base)
+                        || StockGateBlock.accepts(held, base)
                         || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
                         || PlanPlacement.vesselMount(base, held, Direction.UP);
                 if (cable || tower || exactCap || PipeSketch.support(support, base, Direction.UP, held)) {

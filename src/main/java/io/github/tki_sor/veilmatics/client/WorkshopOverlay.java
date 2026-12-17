@@ -144,6 +144,8 @@ public final class WorkshopOverlay {
                 hoistGuide(mc, path.getFirst());
                 recoveryGuide(mc, path.getFirst());
                 EqualizerGuide.draft(first);
+                if (first.status() == WorkshopPlan.Status.READY && first.state().is(ContentRegistry.FREIGHT_DISPATCHER.get()))
+                    DispatchSurvey.draw(level, first.pos(), first.state(), false);
             }
         }
     }

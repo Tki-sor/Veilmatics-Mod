@@ -499,7 +499,7 @@ public final class WorkshopPlan {
         if (!PlanPlacement.inlinePart(material)
                 && !material.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 && !material.is(ContentRegistry.TALLY_COUNTER_ITEM.get())
-                && !material.is(ContentRegistry.STOCK_GATE_ITEM.get())
+                && !io.github.tki_sor.veilmatics.server.StockGateBlock.attaches(material)
                 && !material.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
                 && !material.is(Items.CRAFTER)) return cursorState;
         var held = Minecraft.getInstance().player.getMainHandItem();

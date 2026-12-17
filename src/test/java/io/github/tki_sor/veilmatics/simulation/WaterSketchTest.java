@@ -107,7 +107,36 @@ public final class WaterSketchTest {
         check(Reflux.comparator(0) == 0 && Reflux.comparator(Reflux.HOLD_MB) == 15);
     }
 
+    private static void bucketLoop() {
+        var drawing = new WaterSketch(List.of(
+                part(0, Kind.RIVER, E, 0),
+                part(1, Kind.PIPE, W|N|E, 0),
+                part(2, Kind.FILL_DOCK, W, 30_000),
+                new Node(3, Kind.TANK, S, S, 8_000, 7_000, 0),
+                part(4, Kind.POUR_DOCK, E, 30_000),
+                part(5, Kind.WORK, W, 12_000)),
+                List.of(new Edge(0,1,5), new Edge(1,2,5), new Edge(1,3,2), new Edge(4,5,5)));
+        var controls = new BitSet();
+        var runs = drawing.circuits(controls);
+        check(runs.size() == 2);
+        var source = runs.getFirst();
+        var receiving = runs.getLast();
+        check(!source.shortReservoir() && !source.variable() && source.loads() == 1);
+        check(drawing.budget(source, Weather.NOON, true, true).balance() == WaterSketch.PUMP - 30_000);
+        check(receiving.pouring() == 30_000 && receiving.variable());
+        check(drawing.budget(receiving, Weather.NOON, true, true).balance() == -12_000);
+        controls.set(4);
+        var reversed = drawing.circuits(controls).getLast();
+        check(reversed.shortReservoir() && reversed.loads() == 2);
+        check(drawing.budget(reversed, Weather.NOON, true, true).balance() == -42_000);
+        controls.set(2);
+        var fresh = drawing.circuits(controls).getFirst();
+        check(fresh.filling() == 0 && fresh.loads() == 0 && fresh.variable());
+        check(drawing.budget(fresh, Weather.NOON, false, true).balance() == 0);
+    }
+
     public static void main(String[] args) {
+        bucketLoop();
         reclaimedWater();
         crossing();
         sky();

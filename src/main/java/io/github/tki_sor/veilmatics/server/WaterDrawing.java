@@ -79,7 +79,14 @@ final class WaterDrawing {
             add(pos, new Node(slot, Kind.RIVER, out, out, 0, 0, 0));
             return;
         }
-        if (block instanceof BucketDockBlock || block instanceof RelayPumpBlock
+        if (block instanceof BucketDockBlock) {
+            int side = bit(ports.side(Role.WATER));
+            var kind = part.note().number(0) == BucketDockBlock.POUR ? Kind.POUR_DOCK : Kind.FILL_DOCK;
+            add(pos, new Node(slot, kind, side, side,
+                    BucketDockBlock.WATER_MB * WaterSketch.MINUTE / BucketDockBlock.CYCLE, 0, 0));
+            return;
+        }
+        if (block instanceof RelayPumpBlock
                 || block instanceof HeadRunnerBlock || block instanceof WeirBlock
                 || block instanceof RefluxStillBlock) {
             // A relay moves existing water; its wattage is not a new water source.
@@ -132,6 +139,8 @@ final class WaterDrawing {
                 yield beds == 0 ? 0 : Coppice.WATER_MB * WaterSketch.MINUTE / Coppice.cycle(beds);
             }
             case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0)) * WaterSketch.MINUTE / GlassRun.CYCLE;
+            case TimberMillBlock saw -> TimberMillBlock.water(part.note().number(0))
+                    * WaterSketch.MINUTE / TimberMillBlock.CYCLE;
             case OpticalPolisherBlock lap -> OpticalPolisherBlock.WATER_MB * WaterSketch.MINUTE / OpticalPolisherBlock.CYCLE;
             case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
@@ -147,6 +156,7 @@ final class WaterDrawing {
                     Thermopile.RATED_W * 60 * Thermopile.WATER_PER_LAVA / Thermopile.J_PER_MB;
             default -> 0;
         };
+        if (block instanceof TimberMillBlock && rate == 0) return;
         add(pos, new Node(slot, rate > 0 ? Kind.WORK : Kind.CONDITIONAL, throat, throat, rate, 0, 0));
     }
 
@@ -185,6 +195,7 @@ final class WaterDrawing {
 
     private static boolean direct(Kind a, Kind b) {
         if (a.bore() || b.bore()) return true;
+        if (a.dock() || b.dock()) return a.dock() != b.dock();
         // FluidLine.relieve never fills another stationary reserve.
         if (a.store() || b.store()) return a.store() != b.store();
         return a.source() && b.load() || b.source() && a.load();

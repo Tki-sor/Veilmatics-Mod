@@ -2,10 +2,15 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /// A work ticket is a requested number of finished goods, not a grant
@@ -89,7 +94,34 @@ public record KitOrder(Item item, int target) {
             WIRE_MILL_ITEM, WINDING_HEAD_ITEM, CELL_DOCK_ITEM, MAKEUP_VALVE_ITEM, CANOPY_OPTIC_ITEM, MAGNETIC_SEPARATOR_ITEM,
             GLASS_KILN_ITEM, ANNEALING_ROLL_ITEM,
             GEAR_LATHE_ITEM, INDEXING_HEAD_ITEM, TIMBER_MILL_ITEM, PULP_SCREEN_ITEM,
-            OPTICAL_POLISHER_ITEM, LENS_BLANK, FREIGHT_DISPATCHER_ITEM, CRYSTAL_PAN_ITEM, BUCKET_DOCK_ITEM, CAPACITOR_BANK_ITEM);
+            OPTICAL_POLISHER_ITEM, LENS_BLANK, FREIGHT_DISPATCHER_ITEM, CRYSTAL_PAN_ITEM, BUCKET_DOCK_ITEM, CAPACITOR_BANK_ITEM,
+            RESTOCK_GAUGE_ITEM, WAYSIDE_LOADER_ITEM,
+            () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL);
+
+    /// These specific pieces of vanilla equipment have their own shop
+    /// drawings. A vanilla recipe for the same product is not a request to
+    /// draw from nearby bins. Do not offer the entire vanilla recipe book.
+    private static final Map<Identifier, Identifier> RAILS = Map.of(
+            Identifier.withDefaultNamespace("rail"), drawing("rails_from_steel"),
+            Identifier.withDefaultNamespace("powered_rail"), drawing("powered_rails_from_induction"),
+            Identifier.withDefaultNamespace("detector_rail"), drawing("detector_rails_from_circuit"));
+
+    private static Identifier drawing(String name) {
+        return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);
+    }
+
+    static Identifier standard(Identifier product) {
+        return RAILS.getOrDefault(product, product);
+    }
+
+    public static boolean workshopItem(Item item) {
+        return standard(BuiltInRegistries.ITEM.getKey(item)).getNamespace().equals(Veilmatics.MOD_ID);
+    }
+
+    static Identifier productOf(Identifier standard) {
+        for (var entry : RAILS.entrySet()) if (entry.getValue().equals(standard)) return entry.getKey();
+        return standard;
+    }
 
 
     private static final class Codes {

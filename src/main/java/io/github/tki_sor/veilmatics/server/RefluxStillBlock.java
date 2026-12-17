@@ -109,21 +109,33 @@ public final class RefluxStillBlock extends Block implements EnergyBuffer.Host, 
     /// Called once, after both item delivery and the water debit commit. A
     /// second arm on the same load is a fallback, never a second receipt.
     static void collect(ServerLevel level, BlockPos site, int spentMb) {
-        if (spentMb <= 0) return;
+        collect(level, site, spentMb, 0);
+    }
+
+    /// A casting run pays once for the whole bed. Sample its committed
+    /// layout instead of walking every neighboring roller: a nearby idle
+    /// spur or another drive's frame must never receive this coolant.
+    static void collect(ServerLevel level, BlockPos site, int spentMb, int rack) {
+        int limit = Reflux.capture(spentMb, Reflux.TIERS, 0);
+        if (limit == 0) return;
         RefluxDrive best = null;
         int captured = 0;
-        for (var side : FluidPipeBlock.SIDES) {
-            var next = site.relative(side);
-            var state = PowerCableBlock.loaded(level, next);
-            if (state == null || !(state.getBlock() instanceof WashGalleryBlock)) continue;
-            var view = TOWER.read(level, next);
-            var owner = view.owner();
-            if (!view.active() || owner == null || !PowerCableBlock.activePosition(level, owner)
-                    || !(TransportBlockEntity.present(level, owner) instanceof RefluxDrive drive) || drive.isRemoved()) continue;
-            int amount = Reflux.capture(spentMb, drive.tiers(view), drive.pendingMb());
-            if (amount > captured) {
-                best = drive;
-                captured = amount;
+        sites: for (int slot = 0; slot < ToolRackBlock.size(rack); slot++) {
+            var seat = slot == 0 ? site : site.offset(ToolRackBlock.x(rack, slot), 0, ToolRackBlock.z(rack, slot));
+            for (var side : FluidPipeBlock.SIDES) {
+                var next = seat.relative(side);
+                var state = PowerCableBlock.loaded(level, next);
+                if (state == null || !(state.getBlock() instanceof WashGalleryBlock)) continue;
+                var view = TOWER.read(level, next);
+                var owner = view.owner();
+                if (!view.active() || owner == null || !PowerCableBlock.activePosition(level, owner)
+                        || !(TransportBlockEntity.present(level, owner) instanceof RefluxDrive drive) || drive == best || drive.isRemoved()) continue;
+                int amount = Reflux.capture(spentMb, drive.tiers(view), drive.pendingMb());
+                if (amount > captured) {
+                    best = drive;
+                    captured = amount;
+                    if (amount == limit) break sites;
+                }
             }
         }
         if (best != null) {

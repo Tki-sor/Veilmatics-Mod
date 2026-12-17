@@ -288,15 +288,16 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         return false;
     }
 
-    private record Reserve(int held, int goal, int limit) {
+    record Reserve(int held, int goal, int limit, boolean partial) {
         String refill() { return EngineeringUnits.energy(goal); }
     }
 
-    private static Reserve reserve(ServerLevel level, BlockPos pos, BlockState state) {
+    static Reserve reserve(ServerLevel level, BlockPos pos, BlockState state) {
         var bank = CapacitorBus.attached(level, pos);
         int units = 1 + (bank == null ? 0 : bank.size());
         return new Reserve(EnergyBuffer.storedJ(level, pos, state) + (bank == null ? 0 : bank.chargeJ()),
-                units * target(state) * Electrical.STORAGE_STEP_J, Electrical.ACCUMULATOR_J * units);
+                units * target(state) * Electrical.STORAGE_STEP_J, Electrical.ACCUMULATOR_J * units,
+                bank != null && bank.partial());
     }
 
     private static String phase(ServerLevel level, BlockPos pos, BlockState state, Reserve reserve, boolean traceInput) {

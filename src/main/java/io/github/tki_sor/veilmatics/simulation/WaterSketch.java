@@ -15,7 +15,9 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
     public static final int PUMP = ProcessWater.PUMP_MB * MINUTE / ProcessWater.PUMP_TICKS;
 
     public enum Kind {
-        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER;
+        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER, FILL_DOCK, POUR_DOCK;
+
+        public boolean dock() { return this == FILL_DOCK || this == POUR_DOCK; }
 
         public boolean bore() { return this == PIPE || this == CROSSING || this == VALVE; }
         public boolean store() { return this == TANK || this == SPRAY_TANK; }
@@ -36,6 +38,12 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
         }
 
         public int mask(BitSet thrown) { return thrown.get(slot) ? shift : rest; }
+        /// Reversing a dock on paper means trying the other bucket, not
+        /// changing a port or asserting that a truck will deliver anything.
+        public boolean filling(BitSet toggled) {
+            return kind.dock() && (kind == Kind.FILL_DOCK) != toggled.get(slot);
+        }
+
         public int draw(Weather sky) {
             return switch (kind) {
                 case WORK -> rating;
@@ -84,12 +92,14 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
     }
 
     public record Circuit(List<Integer> members, int bores, int pumps, int loads,
-                          int tanks, int area, int capacity, int locked, boolean variable) {
+                          int tanks, int area, int capacity, int locked, boolean variable,
+                          int filling, int pouring) {
+        public boolean shortReservoir() { return filling > 0 && capacity - locked < ProcessWater.BUCKET_MB; }
         public boolean tooLong() { return bores > ProcessWater.PIPE_LIMIT; }
     }
 
     public Budget budget(Circuit circuit, Weather weather, boolean powered, boolean full) {
-        int rain = 0, draw = 0;
+        int rain = 0, draw = circuit.filling;
         for (int index : circuit.members) {
             var part = nodes.get(index);
             if (part.kind.store() && part.rating > part.floor) rain += weather.rain(part.area);
@@ -99,7 +109,7 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
                 full ? circuit.capacity - circuit.locked : 0, circuit.locked);
     }
 
-    /// Re-run only when a valve is turned on paper. Isolated pipe offcuts have no
+    /// Re-run when a valve or bucket is changed on paper. Isolated pipe offcuts have no
     /// budget. A disconnected machine or a capped tank still gets its own page.
     public List<Circuit> circuits(BitSet thrown) {
         int[] parent = new int[nodes.size()];
@@ -115,10 +125,20 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
         for (var entries : lists.values()) {
             int pipes = 0, pumps = 0, loads = 0, tanks = 0, capacity = 0, held = 0, area = 0;
             boolean conditional = false;
+            int filling = 0, pouring = 0;
             for (int i : entries) {
                 var n = nodes.get(i);
                 if (n.kind.bore()) pipes++;
                 if (n.kind.load()) loads++;
+                if (n.kind.dock()) {
+                    if (n.filling(thrown)) {
+                        filling += n.rating;
+                        loads++;
+                    } else {
+                        pouring += n.rating;
+                        conditional = true;
+                    }
+                }
                 if (n.kind == Kind.RIVER) pumps++;
                 if (n.kind.store()) {
                     tanks++;
@@ -128,9 +148,9 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
                 }
                 if (n.kind == Kind.TRANSFER || n.kind == Kind.CONDITIONAL || n.kind == Kind.SPRAY_TANK) conditional = true;
             }
-            if (pumps + loads + tanks > 0)
+            if (pumps + loads + tanks > 0 || pouring > 0)
                 output.add(new Circuit(List.copyOf(entries), pipes, pumps, loads, tanks, area,
-                        capacity, held, conditional));
+                        capacity, held, conditional, filling, pouring));
         }
         return List.copyOf(output);
     }

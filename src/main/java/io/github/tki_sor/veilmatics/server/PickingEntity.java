@@ -324,8 +324,11 @@ public final class PickingEntity extends BlockEntity {
                 return PostPlaceAction.NOTHING;
             if (all && craftSlots.isEmpty() && !bench.busy && edition == bench.edition
                     && !bench.onTable() && worker.getRecipeBook().contains(recipe.id())) {
-                Item sample = BuiltInRegistries.ITEM.getOptional(recipe.id().identifier()).orElse(Items.AIR);
-                if (sample != Items.AIR && PickSheet.find(server, sample, 1) != null) {
+                var id = recipe.id().identifier();
+                var product = KitOrder.productOf(id);
+                Item sample = BuiltInRegistries.ITEM.getOptional(product).orElse(Items.AIR);
+                if (sample != Items.AIR && id.equals(KitOrder.standard(product))
+                        && PickSheet.find(server, sample, 1) != null) {
                     if (!canPrepare(worker, server, sample)) return PostPlaceAction.NOTHING;
                     return request(worker, server, sample, 1);
                 }

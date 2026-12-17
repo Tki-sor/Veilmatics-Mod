@@ -59,6 +59,8 @@ public final class DieTicketTest {
 
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
+    private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -73,11 +75,12 @@ public final class DieTicketTest {
             registry.register(TWIN, t -> supply(t, TWIN));
             registry.register(SAG, t -> supply(t, SAG));
             registry.register(COPY, DieTicketTest::copyStock);
+            registry.register(TRACK, DieTicketTest::railway);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -411,7 +414,18 @@ public final class DieTicketTest {
         }).thenSucceed();
     }
 
-    private static void compete(GameTestHelper t) {
+    private record Shop(BlockPos bed, BlockPos jig, BlockPos head, BlockPos power,
+                        BarrelBlockEntity store, BarrelBlockEntity out) {
+        void energize(GameTestHelper t) {
+            var level = t.getLevel();
+            t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState()
+                    .setValue(PowerAccumulatorBlock.FACING, EAST).setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
+            for (var p : List.of(bed.west().below(), bed.below(), jig.below()))
+                t.setBlock(p, PowerCableBlock.connections(level, t.absolutePos(p), POWER_CABLE.get().defaultBlockState(), Set.of()));
+        }
+    }
+
+    private static Shop shop(GameTestHelper t) {
         var level = t.getLevel();
         var bed = new BlockPos(5, 2, 5);
         var jig = bed.east();
@@ -432,6 +446,54 @@ public final class DieTicketTest {
         t.setBlock(jig.east(), Blocks.BARREL);
         var store = t.getBlockEntity(bed.west(), BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
+        return new Shop(bed, jig, head, power, store, out);
+    }
+
+    private static void railway(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var drum = t.getBlockEntity(shop.head(), DieDrumEntity.class);
+        var orders = List.of(new KitOrder(Items.RAIL, 16), new KitOrder(Items.POWERED_RAIL, 4),
+                new KitOrder(Items.DETECTOR_RAIL, 2));
+        for (var order : orders) {
+            t.assertTrue(order.equals(KitOrder.parse(order.button())), "Order catalogue round trip");
+            var plan = PickSheet.find(level, order.item(), order.target());
+            t.assertTrue(plan != null && plan.copies() == 1 && plan.result() == order.target(), "One shop drawing per row");
+        }
+        var ordinary = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE,
+                Identifier.withDefaultNamespace("rail"))).orElseThrow();
+        t.assertTrue(PickSheet.inspect(ordinary, Items.RAIL, 1) == null
+                && JigPattern.find(level, Items.ACTIVATOR_RAIL, null) == null,
+                "Neither the vanilla drawing nor other rails may withdraw from bins");
+        var store = shop.store();
+        store.setItem(0, new ItemStack(STEEL_PLATE.get(), 4));
+        store.setItem(1, new ItemStack(Items.SPRUCE_PLANKS, 2));
+        store.setItem(2, new ItemStack(Items.RAIL, 6));
+        store.setItem(3, new ItemStack(COPPER_WIRE.get()));
+        store.setItem(4, new ItemStack(INDUCTION_SPECIMEN.get()));
+        store.setItem(5, new ItemStack(Items.REDSTONE, 2));
+        store.setItem(6, new ItemStack(CONTROL_CIRCUIT.get()));
+        shop.energize(t);
+        drum.mount(level, new KitDocketItem.Bill(orders));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.DONE,
+                "Cycle rail, powered rail and detector dies")).thenExecute(() -> {
+            for (var order : orders)
+                t.assertValueEqual(shop.out().countItem(order.item()), order.target(), "Real shipment");
+            t.assertTrue(store.isEmpty(), "Only the three drawings' exact stock was consumed");
+            int remaining = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
+            t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - remaining,
+                    3 * JigTableEntity.WORK_J, "One powered cut per rail type");
+        }).thenSucceed();
+    }
+
+    private static void compete(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var power = shop.power();
+        var head = shop.head();
+        var jig = shop.jig();
+        var store = shop.store();
+        var out = shop.out();
         store.setItem(0, new ItemStack(IRON_PLATE.get()));
         store.setItem(1, new ItemStack(Items.COPPER_INGOT, 3));
         store.setItem(2, new ItemStack(Items.OAK_PLANKS, 3));
@@ -451,10 +513,7 @@ public final class DieTicketTest {
                 "Pass an empty, unpowered fixture back to the drum")).thenExecute(() -> {
             t.assertTrue(table.signal() == 0 && table.dialFilled() == 0 && drum.controls(table),
                     "No completion or manufactured inventory on defer");
-            t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState()
-                    .setValue(PowerAccumulatorBlock.FACING, EAST).setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
-            for (var p : List.of(bed.west().below(), bed.below(), jig.below()))
-                t.setBlock(p, PowerCableBlock.connections(level, t.absolutePos(p), POWER_CABLE.get().defaultBlockState(), Set.of()));
+            shop.energize(t);
         }).thenWaitUntil(() -> t.assertTrue(out.countItem(belt) == 6 && drum.phase() == DieDrumEntity.Phase.DRY,
                 "Skip an unavailable row while keeping it on the roll")).thenExecute(() -> {
             t.assertTrue(store.countItem(Items.COPPER_INGOT) == 2 && out.countItem(cable) == 0,

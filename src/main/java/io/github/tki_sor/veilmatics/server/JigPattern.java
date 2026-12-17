@@ -81,7 +81,7 @@ final class JigPattern {
     }
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path); }
-    private static Identifier productOf(Identifier key) { return PRODUCTS.getOrDefault(key, key); }
+    private static Identifier productOf(Identifier key) { return PRODUCTS.getOrDefault(key, KitOrder.productOf(key)); }
 
     private final Item[] models = new Item[PickSheet.AREA];
     private final boolean exact;
@@ -103,7 +103,7 @@ final class JigPattern {
 
     static @Nullable JigPattern find(ServerLevel level, Item product, Item @Nullable [] imprint) {
         var target = BuiltInRegistries.ITEM.getKey(product);
-        if (product == Items.AIR || !target.getNamespace().equals(Veilmatics.MOD_ID)
+        if (product == Items.AIR || !KitOrder.workshopItem(product)
                 || imprint != null && imprint.length != PickSheet.AREA) return null;
         var recipes = level.recipeAccess();
         RecipeHolder<?> token;
@@ -117,7 +117,7 @@ final class JigPattern {
             token = recipes.getRecipeFor(RecipeType.CRAFTING, input, level).orElse(null);
             if (token == null || !target.equals(productOf(token.id().identifier()))) return null;
         } else {
-            token = recipes.byKey(ResourceKey.create(Registries.RECIPE, target)).orElse(null);
+            token = recipes.byKey(ResourceKey.create(Registries.RECIPE, KitOrder.standard(target))).orElse(null);
             if (token == null) return null;
         }
         PickSheet plan = PickSheet.inspect(token, product, 1);

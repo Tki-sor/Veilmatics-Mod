@@ -14,7 +14,6 @@ import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
-import io.github.tki_sor.veilmatics.server.BucketDockBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -122,6 +121,8 @@ final class ResearchScene {
             case "sample_sorter" -> new Layout(-24, 42, 3, 1.82f, 3, -.34f);
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
+            case "restock_gauge" -> new Layout(-15, 30, 5, 1.62f, 1.1f, .15f);
+            case "wayside_loader" -> new Layout(-20, 33, 5, 1.75f, 3, -.12f);
             case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
             case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3, -.18f);
@@ -160,7 +161,7 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
-            case "bucket_dock" -> new Layout(24, 31, 1, 1, 1, .02f);
+            case "bucket_dock" -> new Layout(-12, 39, 5, 1, 3, .03f);
             case "optical_polisher", "lens_blank" -> new Layout(-26, 45, 1, 1, 1, .06f);
             case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
@@ -184,6 +185,9 @@ final class ResearchScene {
                     : name.equals("makeup_valve") ? -.775 : -.5);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
+            case "bucket_dock" -> new BenchStand(5, 3, -.5);
+            case "restock_gauge" -> new BenchStand(5, 1, -1);
+            case "wayside_loader" -> new BenchStand(5, 3, -1);
             case "freight_dispatcher" -> new BenchStand(7, 2, -1);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
@@ -226,9 +230,11 @@ final class ResearchScene {
             case "freight_hub", "electrolysis_cell" -> 17;
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
-            case "bucket_dock" -> BucketDockBlock.CYCLE * .43f;
+            case "restock_gauge" -> 20;
+            case "bucket_dock" -> FreightPreview.LAP - FreightPreview.CROSSING * .5f;
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
+            case "wayside_loader" -> 20;
             case "cell_dock" -> 10;
             case "glass_kiln" -> 0;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
@@ -267,7 +273,7 @@ final class ResearchScene {
         }
         switch (exhibit) {
             case "bucket_dock" -> {
-                machine(canvas, ContentRegistry.BUCKET_DOCK.get().defaultBlockState(), 0, 0, 0, tick);
+                new FreightPreview(canvas, icons).water(tick);
                 return;
             }
             case "optical_polisher" -> {
@@ -302,9 +308,11 @@ final class ResearchScene {
         }
         var state = block.getBlock().defaultBlockState();
         switch (exhibit) {
+            case "restock_gauge" -> new FreightPreview(canvas, icons).restock(tick, state);
             case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
+            case "wayside_loader" -> new FreightPreview(canvas, icons).siding(tick);
             case "freight_dispatcher" -> new FreightPreview(canvas, icons).dispatch(tick);
             case "ropeway_station" -> new FreightPreview(canvas, icons).crossing(tick);
             case "freight_hub" -> new FreightPreview(canvas, icons).junction(tick);
@@ -601,11 +609,6 @@ final class ResearchScene {
                 s.phase = (tick / period + (line ? .45f : .83f)) % 1;
                 GlassWorks.submit(s, poses, out, camera);
 
-            }
-            case "bucket_dock" -> {
-                s.recipe = (int)(tick / BucketDockBlock.CYCLE) % 2 == 0 ? BucketDockBlock.FILL : BucketDockBlock.POUR;
-                s.phase = tick % BucketDockBlock.CYCLE / BucketDockBlock.CYCLE;
-                BucketWorks.submit(s, poses, out, camera);
             }
             case "optical_polisher" -> {
                 s.recipe = name.equals("lens_blank") ? OpticalPolisherBlock.QUARTZ : OpticalPolisherBlock.CROWN;

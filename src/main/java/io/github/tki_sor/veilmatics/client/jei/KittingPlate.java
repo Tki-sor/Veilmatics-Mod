@@ -18,6 +18,7 @@ import mezz.jei.common.Internal;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /// The drawing stays searchable as a real JEI recipe. Its moving cross-section
 /// is a dry run; selection at a workshop never transfers an ingredient.
@@ -50,6 +51,9 @@ final class KittingPlate extends ProcessPlate {
                 case "picker_from_gears" -> "gears";
                 default -> "standard";
             }, name);
+            else if (bill.product() == Items.RAIL) name = label("steel", name);
+            else if (bill.product() == Items.POWERED_RAIL) name = label("induction", name);
+            else if (bill.product() == Items.DETECTOR_RAIL) name = label("circuit", name);
             else if (bill.product() == CELL_DOCK_ITEM.get()) name = label("coils", name);
             else if (bill.product() == SHAFT_CLUTCH_ITEM.get() || bill.product() == SHAFT_ELBOW_ITEM.get())
                 name = label("gears", name);
@@ -63,6 +67,11 @@ final class KittingPlate extends ProcessPlate {
     private static int left(int i) { return 5 + (i % 3) * 20; }
     private static int top(int i) { return 47 + (i / 3) * 20; }
 
+    private static boolean precut(Stack slot) {
+        return slot.count() == 1 && slot.alternatives().size() == 1
+                && AssemblyProgram.precut(slot.alternatives().getFirst().asItem());
+    }
+
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
         for (int i = 0; i < MACHINES.length; i++) {
             var slot = builder.addSlot(CRAFTING_STATION, 5 + 20 * i, 23)
@@ -75,10 +84,12 @@ final class KittingPlate extends ProcessPlate {
             var piece = recipe.inputs().get(i);
             if (piece.count() == 0) continue;
             builder.addSlot(INPUT, left(i), top(i)).addItemStacks(piece.displayStacks())
-                    .addRichTooltipCallback(ProcessLayout.hint(label("stock")));
+                    .addRichTooltipCallback(ProcessLayout.hint(label(precut(piece) ? "precut" : "stock")));
         }
-        builder.addSlot(OUTPUT, 176, 53).addItemStacks(recipe.outputs().getFirst().displayStacks())
-                .addRichTooltipCallback(ProcessLayout.hint(label("buffer")));
+        var output = recipe.outputs().getFirst();
+        builder.addSlot(OUTPUT, 176, 53).addItemStacks(output.displayStacks())
+                .addRichTooltipCallback(output.alternatives().contains(Items.RAIL)
+                        ? ProcessLayout.hint(label("branch"), label("buffer")) : ProcessLayout.hint(label("buffer")));
     }
 
     private static void rim(GuiGraphicsExtractor g, int x, int y, int edge) {
@@ -111,6 +122,7 @@ final class KittingPlate extends ProcessPlate {
     private final ItemStack sample;
     private final ItemStack output;
     private final int units;
+    private final int work;
     private int reach = -1;
     private Component cycle = Component.empty(), throughput = Component.empty(), length = Component.empty();
 
@@ -121,6 +133,9 @@ final class KittingPlate extends ProcessPlate {
         var result = recipe.outputs().getFirst();
         output = new ItemStack(result.alternatives().getFirst());
         units = result.count();
+        int mask = 0;
+        for (int i = 0; i < 9; i++) if (precut(recipe.inputs().get(i))) mask |= 1 << i;
+        work = mask;
         refresh();
     }
 
@@ -189,11 +204,23 @@ final class KittingPlate extends ProcessPlate {
         if (!minus) g.fill(x + 6, 96, x + 8, 104, ink);
     }
 
+    /// The same copper jaw seats the tool and the parts it can make.
+    /// Leave the centre clear for JEI's real stack and count.
+    private static void jaw(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x + 3, y - 2, x + 13, y - 1, COPPER);
+        g.fill(x + 5, y - 2, x + 11, y, BROWN);
+        g.fill(x + 6, y - 2, x + 10, y + 1, GOLD);
+    }
+
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         refresh();
         if (upgraded()) {
             rim(g, 65, 23, COPPER);
             rim(g, 85, 23, COPPER);
+            if (work != 0) {
+                jaw(g, 85, 23);
+                for (int i = 0; i < 9; i++) if ((work & 1 << i) != 0) jaw(g, left(i), top(i));
+            }
             key(g, 67, 0);
             text(g, length, 96, 96, 29, GOLD);
             key(g, 111, 1);

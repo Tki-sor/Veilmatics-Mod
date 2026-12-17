@@ -4,6 +4,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateEntity;
@@ -11,6 +12,7 @@ import io.github.tki_sor.veilmatics.server.FreightHubEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
+import io.github.tki_sor.veilmatics.server.RestockGaugeBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
@@ -25,6 +27,14 @@ import io.github.tki_sor.veilmatics.simulation.GripperMotion;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.server.BucketDockBlock;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.BlockPos;
+import io.github.tki_sor.veilmatics.simulation.RailBill;
+import net.minecraft.world.level.block.DetectorRailBlock;
+import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
@@ -166,6 +176,41 @@ final class FreightPreview {
         AnalyzerPreview.receiver(c, icons, sample, time - step, (int) (age / period));
     }
 
+    /// One piece per stroke, four requested. The jaw parks as soon as
+    /// stock plus in-flight gears is four, not when the last gear arrives.
+    void restock(float tick, BlockState gauge) {
+        float beat = tick / BeltTransfer.STANDARD_TICKS % 8;
+        var part = STEEL_GEAR.get();
+        var icon = icons.icon(part, Minecraft.getInstance().level);
+        var crate = WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, UP);
+        c.block(crate, -2, -.5, 0, 1);
+        c.block(crate, 2, -.5, 0, 1);
+        belt(0, -.5f, 0, WEST);
+        belt(-1, -.5f, 0, WEST);
+        c.block(DEMAND_FEEDER.get().defaultBlockState().setValue(DemandFeederBlock.FACING, WEST), -1, -.5, 0, 1);
+        start(1, -.5f, 0);
+        DemandFeederRenderer.sample(c.pose(), c.out(), LIGHT, WEST,
+                SolidView.facing(eye.x - 1, eye.y + .5, eye.z, -1, 0),
+                icon, CarriedPart.upright(part, icon), beat < 4 ? beat % 1 : 1);
+        c.pose().popPose();
+
+        int arrived = 0, moving = 0;
+        for (int i = 0; i < 4; i++) {
+            float progress = beat - i;
+            if (progress < 0) break;
+            if (progress >= 2) {
+                arrived++;
+                continue;
+            }
+            moving++;
+            stock(part, .5f - progress, ConveyorMotion.DECK - .995f, 0, -WEST.toYRot());
+        }
+        c.block(gauge.setValue(RestockGaugeBlock.FACING, DOWN), 2, .5, 0, 1);
+        start(-2, .5f, 0);
+        RestockGaugeRenderer.sample(c.pose(), c.out(), LIGHT, DOWN, icon, arrived * .25f, moving * .25f);
+        c.pose().popPose();
+    }
+
     void splitter(float tick) {
         var state = SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING, NORTH);
         c.block(state, 0, 0, 0, 1);
@@ -236,6 +281,78 @@ final class FreightPreview {
             stock(material, 1.5f, -.47f - .37f * t, 0, 90);
     }
 
+    /// Two reusable buckets half a lap apart. Both cradles finish together,
+    /// then the full bucket crosses the front run while its empty twin comes
+    /// back on the far lane. One cycle always moves exactly one bucket.
+    static final int CROSSING = 3 * BeltTransfer.STANDARD_TICKS;
+    static final int LAP = BucketDockBlock.CYCLE + CROSSING;
+
+    void water(float tick) {
+        float t = tick % LAP;
+        int done = (int) (tick / LAP) % 8;
+        var camera = ResearchScene.observer(c);
+        for (int side = 1; side >= -1; side -= 2) {
+            boolean drawing = side > 0;
+            var face = drawing ? NORTH : SOUTH;
+            var line = drawing ? WEST : EAST;
+            var dock = BUCKET_DOCK.get().defaultBlockState().setValue(BucketDockBlock.FACING, face);
+            c.block(dock, -side, 0, 0, 1);
+            start(side, 0, 0);
+            var s = new VesselRenderer.State();
+            s.facing = face;
+            s.blockPos = BlockPos.ZERO;
+            s.lightCoords = LIGHT;
+            s.active = t < BucketDockBlock.CYCLE;
+            s.pilot = (s.active ? RunLight.WORK : RunLight.IDLE).still();
+            s.recipe = s.active ? drawing ? BucketDockBlock.FILL : BucketDockBlock.POUR : 0;
+            s.phase = s.active ? t / BucketDockBlock.CYCLE : 0;
+            BucketWorks.submit(s, c.pose(), c.out(), camera);
+            c.pose().popPose();
+
+            // A half-bucket mark would falsely imply a partial transfer.
+            // Step the gauge at handoff, not at the first hint of movement.
+            int sent = done + (s.active ? 0 : 1);
+            float level = (drawing ? 12 - sent : 4 + sent)
+                    * (float) BucketDockBlock.WATER_MB / ProcessWater.RESERVE_MB;
+            c.block(SURGE_TANK.get().defaultBlockState(), -2 * side, 0, 0, 1);
+            start(2 * side, 0, 0);
+            var view = new SolidView(camera.pos.x - 2 * side, camera.pos.y, camera.pos.z);
+            c.out().submitCustomGeometry(c.pose(), RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (pose, sink) -> ReserveWindow.draw(view, pose, sink, LIGHT, level, 0, true, false));
+            c.pose().popPose();
+
+            var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, line);
+            c.belt(belt, line, face.getOpposite(), -side, 0, side);
+            c.belt(belt, line, line.getOpposite(), 0, 0, side);
+            c.belt(belt.setValue(TransportBlock.FACING, face.getOpposite()), face.getOpposite(),
+                    line.getOpposite(), side, 0, side);
+            if (s.active) continue;
+            float u = (t - BucketDockBlock.CYCLE) / BeltTransfer.STANDARD_TICKS;
+            float x, z, yaw = -face.toYRot();
+            if (u < 1) {
+                float arc = ConveyorMotion.turn(u);
+                x = 1 - ConveyorMotion.cornerOffset(1 - arc);
+                z = -1 + ConveyorMotion.cornerOffset(arc);
+                yaw += 90 * arc;
+            } else if (u < 2) {
+                x = 1.5f - u;
+                z = -1;
+                yaw += 90;
+            } else {
+                float arc = ConveyorMotion.turn(u - 2);
+                x = -1 + ConveyorMotion.cornerOffset(arc);
+                z = -1 + ConveyorMotion.cornerOffset(1 - arc);
+                yaw += 90 * (1 + arc);
+            }
+            stock(drawing ? Items.WATER_BUCKET : Items.BUCKET, x * side,
+                    ConveyorMotion.DECK - .495f, z * side, yaw);
+        }
+        // Both inner power sockets share one vertical feed through the plinth.
+        var spur = POWER_CABLE.get().defaultBlockState().setValue(PROPERTY_BY_DIRECTION.get(WEST), true)
+                .setValue(PROPERTY_BY_DIRECTION.get(EAST), true).setValue(PROPERTY_BY_DIRECTION.get(DOWN), true);
+        c.block(spur, 0, 0, 0, 1);
+    }
+
     void crossing(float tick) {
         float period = SPAN.strokes() * RopeSpan.PERIOD + 12;
         float t = tick % period;
@@ -299,6 +416,34 @@ final class FreightPreview {
 
     /// One item at a time, requested by the receiving analyzer. The last
     /// sample stays on the bench while the next one crosses the river.
+    /// One passing copper cart, two actual eight-item transfers and a
+    /// second visit where the depot has enough and the arm never moves.
+    void siding(float tick) {
+        float cycle = 52 + 2 * RailBill.PERIOD;
+        float t = tick % (cycle + 48);
+        boolean servicing = t < cycle;
+        float work = t - 14;
+        boolean active = servicing && work >= 0 && work < 2 * RailBill.PERIOD;
+        float car = servicing ? Math.clamp(work / 6f, -2, 0) + Math.clamp((work - 2 * RailBill.PERIOD) / 6f, 0, 2)
+                : Math.clamp((t - cycle - 12) / 6f, -2, 2);
+        var normal = net.minecraft.world.level.block.Blocks.RAIL.defaultBlockState()
+                .setValue(RailBlock.SHAPE, RailShape.EAST_WEST);
+        var sensor = net.minecraft.world.level.block.Blocks.DETECTOR_RAIL.defaultBlockState()
+                .setValue(DetectorRailBlock.SHAPE, RailShape.EAST_WEST).setValue(DetectorRailBlock.POWERED, Math.abs(car) < .72f);
+        for (int i = -2; i <= 2; i++) c.block(i == 0 ? sensor : normal, i, -.5, 1, 1);
+        c.block(SHUTTLE_DOCK.get().defaultBlockState().setValue(TransportBlock.FACING, NORTH), 0, -.5, 0, 1);
+        c.block(WAYSIDE_LOADER.get().defaultBlockState().setValue(TransportBlock.FACING, NORTH), 0, .5, 0, 1);
+        c.block(WORKS_CRATE.get().defaultBlockState(), 0, -.5, -1, 1);
+        c.block(POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY), 1, -.5, 0, 1);
+        float progress = active ? (work % RailBill.PERIOD) / RailBill.PERIOD : 0;
+        float travel = ShuttleDockRenderer.siding(c, car, progress, active, servicing, LIGHT);
+        var copper = net.minecraft.world.item.Items.COPPER_INGOT;
+        if (active && progress > .62f) stock(copper, 0, -.02f + .14f * travel, -(travel * 17f - 1.5f) / 16f, 0);
+        if (!servicing || work < 2 * RailBill.PERIOD - 3.8f) stock(copper, -car, -.18f, -1, 0);
+        if (!servicing || work > RailBill.PERIOD - 1) stock(copper, 0, .02f, 1, 0);
+    }
+
     void dispatch(float tick) {
         int crossing = CableFeed.FEED_TICKS + SPAN.strokes() * RopeSpan.PERIOD;
         int release = FreightHubEntity.LOAD_TICKS + FreightHubEntity.journeyTicks(1);

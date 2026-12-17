@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:rail",
+    "C": "veilmatics:control_circuit",
+    "D": "minecraft:redstone"
+  },
+  "pattern": [
+    " C ",
+    "RDR"
+  ],
+  "result": {
+    "id": "minecraft:detector_rail",
+    "count": 2
+  }
+}

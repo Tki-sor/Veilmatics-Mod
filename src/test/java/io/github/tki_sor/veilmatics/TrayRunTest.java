@@ -57,6 +57,10 @@ final class TrayRunTest {
         check(TrayRun.of(4, true, false).trays() == 60);
         check(TrayRun.of(4, true, true, 1).trays() == 80);
         check(TrayRun.of(4, true, true, 2).trays() == 120);
+        for (int age = -1; age <= 21; ++age) {
+            check(AssemblyClock.indicated(age, false) == (age >= 0 && age < 10));
+            check(AssemblyClock.indicated(age, true) == (age >= 0 && age < 12));
+        }
         splitOutlets();
         System.out.println("Tray line: 60 inlet, station and dispatch settings, " + sum + " real-clock boundaries");
     }

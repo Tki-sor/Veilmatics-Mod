@@ -119,6 +119,8 @@ public final class StockCarouselEntity extends BlockEntity {
         if (source == null || slot < 0 || slot >= source.getContainerSize()) return OBSTRUCTED;
         var pos = bay(index);
         var part = source.getItem(slot);
+        if (choice.callTarget() != null && RestockCall.installed(server, choice.callTarget())
+                && RestockCall.surplus(server, source, choice.sample()) == 0) return Pull.READY;
         if (!PickerRoute.matches(part, choice.sample()) || !ComparatorOutput.canSetItem(server, pos, source, slot)
                 || !belt.receivePick(server, head.getBlockPos(), nose, part.copyWithCount(1), false))
             return Pull.stopped(Phase.CLOSED);

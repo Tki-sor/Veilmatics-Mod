@@ -104,7 +104,8 @@ public final class JigTableEntity extends AssemblyBed {
     /// unloading the chunk or leaving the machine idle must not latch a kW.
     public int receivedJ(long now) {
         long age = now - paidAt;
-        return age >= 0 && age < STEP ? lastDraw : 0;
+        boolean live = phase == Phase.WORK && level != null && level.isClientSide();
+        return AssemblyClock.indicated(age, live) ? lastDraw : 0;
     }
     public float carriage(long now, float partial) {
         long age = now - stamp;

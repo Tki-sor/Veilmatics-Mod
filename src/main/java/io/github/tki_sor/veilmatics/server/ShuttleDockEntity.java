@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DetectorRailBlock;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 /// Feed the real inventory of a vanilla chest minecart at a dead-end track.
 /// There is deliberately no second inventory, chunk ticket or remote destination.
 public final class ShuttleDockEntity extends BlockEntity {
-    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART }
+    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE }
     private static final String KEY = "status.veilmatics.shuttle_dock.";
     private ItemStack sample = ItemStack.EMPTY;
     private int dial = RailBill.DEFAULT;
@@ -45,6 +46,7 @@ public final class ShuttleDockEntity extends BlockEntity {
     // The receiving dock cannot launch an empty visitor until it has unloaded
     // something from that particular wagon. This also bounds two empty docks.
     private @Nullable UUID received;
+    private @Nullable RailVisit visit;
 
     public ShuttleDockEntity(BlockPos pos, BlockState block) {
         super(ContentRegistry.SHUTTLE_DOCK_ENTITY.get(), pos, block);
@@ -76,6 +78,7 @@ public final class ShuttleDockEntity extends BlockEntity {
             sample = test.copyWithCount(1);
         } else dial = RailBill.next(dial);
         received = null;
+        if (visit != null) visit.remaining = 0;
         state = State.WAIT;
         signal = progress = 0;
         publish(server, true);
@@ -90,6 +93,11 @@ public final class ShuttleDockEntity extends BlockEntity {
     private void schedule(ServerLevel server, int time) {
         if (!isRemoved() && !server.getBlockTicks().hasScheduledTick(worldPosition, getBlockState().getBlock()))
             server.scheduleTick(worldPosition, getBlockState().getBlock(), time);
+    }
+
+    void returnToTerminal(ServerLevel server) {
+        forgetVisit(server);
+        schedule(server, 1);
     }
 
     private boolean live(ServerLevel server) {
@@ -208,7 +216,7 @@ public final class ShuttleDockEntity extends BlockEntity {
             target.setItem(shift.to(), merged);
             source.setItem(shift.from(), left);
         } else {
-            received = cart.getUUID();
+            if (visit == null) received = cart.getUUID();
             source.setItem(shift.from(), left);
             target.setItem(shift.to(), merged);
         }
@@ -216,7 +224,154 @@ public final class ShuttleDockEntity extends BlockEntity {
         bay.setChanged();
     }
 
+    /// The raised loader uses the detector's edge instead of polling an
+    /// unoccupied line. A loaded cart is braked once and never teleported.
+    int wayside(ServerLevel server, BlockState head) {
+        if (!live(server)) return 0;
+        var forward = face();
+        var rail = worldPosition.relative(forward);
+        var neighbor = rail.relative(forward);
+        var above = worldPosition.above();
+        var track = PowerCableBlock.loaded(server, rail);
+        var shape = forward.getAxis() == Direction.Axis.Z ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH;
+        if (track == null || !track.is(Blocks.DETECTOR_RAIL) || track.getValue(DetectorRailBlock.SHAPE) != shape
+                || head.getValue(WaysideLoaderBlock.FACING) != forward) {
+            forgetVisit(server);
+            show(server, State.SIDING, 0, 0, false);
+            return 0;
+        }
+        if (!track.getValue(DetectorRailBlock.POWERED)) {
+            forgetVisit(server);
+            show(server, State.FREE, 0, 0, false);
+            return 0;
+        }
+        if (!TransportBlockEntity.available(server, neighbor.above())
+                || !TransportBlockEntity.available(server, rail.above())) return RailBill.PERIOD;
+        if (server.getBlockState(neighbor).getBlock() instanceof ShuttleDockBlock
+                && server.getBlockState(neighbor).getValue(ShuttleDockBlock.FACING) == forward.getOpposite()
+                && server.getBlockState(neighbor.above()).getBlock() instanceof WaysideLoaderBlock) {
+            show(server, State.CONFLICT, 0, 0, false);
+            return RailBill.PERIOD;
+        }
+        var wagons = server.getEntitiesOfClass(AbstractMinecart.class, new AABB(rail).deflate(.02));
+        if (wagons.isEmpty()) {
+            forgetVisit(server);
+            show(server, State.FREE, 0, 0, false);
+            // A second car can follow while the detector remains high.
+            return 2;
+        }
+        if (wagons.size() != 1 || !(wagons.getFirst() instanceof MinecartChest cart)
+                || !cart.isAlive() || cart.isPassenger() || cart.isVehicle()
+                || cart.getClass() != MinecartChest.class || cart.getContainerLootTable() != null) {
+            show(server, State.WRONG, 0, 0, false);
+            return 2;
+        }
+        if (visit != null && !visit.id.equals(cart.getUUID())) forgetVisit(server);
+        if (visit != null && visit.released) return 1;
+        if (!cart.isOnRails() || !rail.equals(cart.getCurrentBlockPosOrRailBelow())) return 1;
+        if (!server.getBlockState(rail.above()).getCollisionShape(server, rail.above()).isEmpty()) {
+            show(server, State.ROOF, 0, 0, false);
+            return RailBill.PERIOD;
+        }
+        if (server.hasNeighborSignal(above)) {
+            show(server, State.HELD, progress, signal, false);
+            return RailBill.PERIOD;
+        }
+        long now = server.getGameTime();
+        if (visit != null && now < visit.next && visit.next - now <= RailBill.PERIOD)
+            return (int)(visit.next - now);
+        var rear = worldPosition.relative(forward.getOpposite());
+        var bay = FreightBay.find(server, rear);
+        if (bay == null) {
+            show(server, State.BAY, 0, 0, false);
+            return RailBill.PERIOD;
+        }
+        int n = count(cart);
+        boolean load = limit() != 0;
+        int floor = WaysideLoaderBlock.reserve(head);
+        int allowance = RailBill.allowance(limit(), floor, n, count(bay));
+        if (visit == null) {
+            var towards = forward.getClockWise();
+            double v = cart.getDeltaMovement().x * towards.getStepX() + cart.getDeltaMovement().z * towards.getStepZ();
+            if (Math.abs(v) < 1.0e-4) {
+                show(server, State.ARRIVAL, n, 0, false);
+                return 2;
+            }
+            if (v < 0) towards = towards.getOpposite();
+            double offset = (cart.getX() - rail.getX() - .5) * towards.getStepX()
+                    + (cart.getZ() - rail.getZ() - .5) * towards.getStepZ();
+            if (offset < -.19) return 1;
+            boolean skip = allowance == 0 || plan(load ? bay : cart, load ? cart : bay, allowance) == null;
+            visit = new RailVisit(cart.getUUID(), towards, allowance, now, skip);
+            server.blockEntityChanged(worldPosition);
+            if (skip) {
+                show(server, State.THROUGH, n, 0, false);
+                return 1;
+            }
+            cart.setDeltaMovement(0, 0, 0);
+            cart.needsSync = true;
+            show(server, State.BRAKE, n, 1, false);
+            return 1;
+        }
+        var job = visit;
+        if (job.heading.getAxis() == forward.getAxis() || !aligned(cart, rail, job.heading)) {
+            forgetVisit(server);
+            return 1;
+        }
+        int room = Math.min(job.remaining, allowance);
+        boolean done = room <= 0 || plan(load ? bay : cart, load ? cart : bay, room) == null;
+        int indication = RailBill.indication(n, limit(), done);
+        if (done && !exitClear(server, rail, job.heading, cart)) {
+            show(server, State.JAM, n, indication, false);
+            return RailBill.PERIOD;
+        }
+        int setting = dial;
+        var sampleBefore = sample;
+        if (!charge(server)) {
+            show(server, State.LOW, n, indication, false);
+            return RailBill.PERIOD;
+        }
+        // Payment can synchronously trigger an observer or a warehouse
+        // change. Re-read every participant before the physical transfer.
+        if (!live(server) || face() != forward || setting != dial || sample != sampleBefore || visit != job
+                || server.getBlockState(above) != head || server.getBlockState(rail) != track
+                || server.hasNeighborSignal(above) || !aligned(cart, rail, job.heading)
+                || FreightBay.find(server, rear) != bay) return 1;
+        n = count(cart);
+        int remaining = Math.min(job.remaining, RailBill.allowance(limit(), floor, n, count(bay)));
+        var fresh = remaining > 0 ? plan(load ? bay : cart, load ? cart : bay, remaining) : null;
+        if (fresh == null) {
+            if (!exitClear(server, rail, job.heading, cart)) return 1;
+            job.released = true;
+            wallet = 0;
+            moved = now;
+            badge = ItemStack.EMPTY;
+            cart.setDeltaMovement(.39 * job.heading.getStepX(), 0, .39 * job.heading.getStepZ());
+            cart.needsSync = true;
+            show(server, State.DEPART, n, 15, true);
+            return 1;
+        }
+        job.remaining -= fresh.moved().getCount();
+        job.next = now + RailBill.PERIOD;
+        exchange(server, cart, bay, fresh);
+        if (live(server)) show(server, State.STROKE, count(cart), indication, true);
+        return RailBill.PERIOD;
+    }
+
+    private void forgetVisit(ServerLevel server) {
+        if (visit == null) return;
+        visit = null;
+        server.blockEntityChanged(worldPosition);
+    }
+
+
     void advance(ServerLevel server) {
+        var head = PowerCableBlock.loaded(server, worldPosition.above());
+        if (head != null && head.getBlock() instanceof WaysideLoaderBlock) {
+            WaysideLoaderBlock.wake(server, worldPosition.above(), 1);
+            return;
+        }
+        if (visit != null) forgetVisit(server);
         var facing = face();
         var rail = worldPosition.relative(facing);
         boolean attached = live(server) && berth(server, rail, facing);
@@ -325,6 +480,7 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (visit != null) visit.write(out);
         out.putInt("step", dial);
         out.store("sample", ItemStack.OPTIONAL_CODEC, sample);
         out.putInt("traction", wallet);
@@ -342,6 +498,7 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        visit = RailVisit.read(in);
         dial = RailBill.clamp(in.getIntOr("step", RailBill.DEFAULT));
         sample = in.read("sample", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         wallet = Math.clamp(in.getIntOr("traction", 0), 0, RailBill.JOULES);
@@ -367,6 +524,7 @@ public final class ShuttleDockEntity extends BlockEntity {
         var tag = saveCustomOnly(registries);
         tag.remove("wagon1");
         tag.remove("wagon2");
+        RailVisit.redact(tag);
         return tag;
     }
 }

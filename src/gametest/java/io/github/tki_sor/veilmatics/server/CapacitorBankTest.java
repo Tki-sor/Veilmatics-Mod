@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CAPACITOR_BANK;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.DEMAND_WATCH;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_ACCUMULATOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
@@ -57,6 +58,8 @@ public final class CapacitorBankTest {
         test.setBlock(SITE.south(2).above(), CAPACITOR_BANK.get());
         test.setBlock(SITE.south(2), CAPACITOR_BANK.get());
         test.setBlock(SITE.west(), POWER_CABLE.get());
+        test.setBlock(SITE.above(), DEMAND_WATCH.get().defaultBlockState()
+                .setValue(DemandWatchBlock.OUTPUT, Direction.EAST));
         test.setBlock(SITE.west(2), STEAM_GENERATOR.get().defaultBlockState()
                 .setValue(SteamGeneratorBlock.FACING, Direction.EAST).setValue(SteamGeneratorBlock.CHARGE, 7));
         test.assertValueEqual(CapacitorBus.inspect(level, root).size(), 4, "Each folded card appears once");
@@ -67,6 +70,12 @@ public final class CapacitorBankTest {
 
         test.runAfterDelay(170, () -> {
             var full = CapacitorBus.inspect(level, root);
+            var tap = (DemandDial) level.getBlockEntity(root.above());
+            test.assertTrue(tap != null && tap.watch().reserve() && tap.watch().shed(),
+                    "The actual charge on the whole folded bank is below the red line");
+            test.assertValueEqual(tap.watch().reading(), 3000, "60 of 160 kJ fills 37.5% of the dial");
+            test.assertTrue(level.hasNeighborSignal(root.above().east()) && !level.hasNeighborSignal(root),
+                    "The reserve relay disconnects a lateral branch, never the monitored charging head");
             int left = EnergyBuffer.storedJ(level, source, level.getBlockState(source));
             int here = EnergyBuffer.storedJ(level, root, level.getBlockState(root));
             test.assertValueEqual(left + here + full.chargeJ(), 60_000, "No energy created during charging");

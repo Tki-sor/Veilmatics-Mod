@@ -31,9 +31,14 @@ final class PreassemblyPlan {
     }
 
     /// Only these components can be cut overhead. The strict order is also
-    /// a cycle barrier if a datapack reverses a recipe. Shaft blanks are
-    /// shared by bearings and trays, so expand their demands first.
+    /// a cycle barrier if a datapack reverses a recipe. The overhead tools
+    /// may prepare a new pick station, but only the finishing table can make
+    /// another complete gantry or another preassembly head. Expand a grip
+    /// before its arm; this pools the bearings and shafts across both jobs.
     static int rank(Item part) {
+        if (part == STOCK_GRIP_ITEM.get()) return 12;
+        if (part == PICKER_ARM_ITEM.get()) return 11;
+        if (part == KITTING_RAIL_ITEM.get()) return 10;
         if (part == SHAFT_CLUTCH_ITEM.get()) return 9;
         if (part == ELECTRIC_MOTOR_ITEM.get()) return 8;
         if (part == PRECISION_BEARING.get()) return 7;
@@ -144,17 +149,17 @@ final class PreassemblyPlan {
         return null;
     }
 
-    List<JigPattern> tools(Item part) { return tools.computeIfAbsent(part, this::drawings); }
+    List<JigPattern> tools(Item part) { return tools.computeIfAbsent(part, item -> drawings(level, item)); }
 
-    private List<JigPattern> drawings(Item output) {
+    static List<JigPattern> drawings(ServerLevel level, Item output) {
         if (Manufacturing.missing(level, output) != null) return List.of();
         var options = new ArrayList<JigPattern>(2);
-        for (var alternate : JigPattern.alternatives(level, output)) add(options, alternate);
-        add(options, JigPattern.find(level, output, null));
+        for (var alternate : JigPattern.alternatives(level, output)) add(level, options, alternate);
+        add(level, options, JigPattern.find(level, output, null));
         return options;
     }
 
-    private void add(List<JigPattern> options, @Nullable JigPattern die) {
+    private static void add(ServerLevel level, List<JigPattern> options, @Nullable JigPattern die) {
         if (die == null) return;
         var cells = new ArrayList<ItemStack>(PickSheet.AREA);
         for (int i = 0; i < PickSheet.AREA; ++i) {

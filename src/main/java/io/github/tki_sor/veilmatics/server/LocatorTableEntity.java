@@ -82,7 +82,8 @@ public final class LocatorTableEntity extends AssemblyBed {
     public Direction direction() { return direction; }
 
     public int receivedJ(long now) {
-        return now >= paidAt && now - paidAt < JigTableEntity.STEP ? lastDraw : 0;
+        boolean live = phase == Phase.CLAMP && level != null && level.isClientSide();
+        return AssemblyClock.indicated(now - paidAt, live) ? lastDraw : 0;
     }
 
     public float closure(long now, float partial) {

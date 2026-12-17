@@ -22,7 +22,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "wayside_loader", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "restock_gauge", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -975,6 +975,7 @@ def check_blockstates():
     ], left=boolean, alarm=boolean)
     horizontal("freight_gate", lambda: ["freight_gate"])
     horizontal("shuttle_dock", lambda: ["shuttle_dock"])
+    horizontal("wayside_loader", lambda reserve: ["wayside_loader", f"wayside_stop_{reserve}"], reserve=range(6))
     horizontal("rope_turn", lambda: ["rope_turn"])
     compare("freight_hub", lambda: [rotation("freight_hub")])
     compare("freight_gallery", lambda **ports: [rotation("freight_gallery")] + [
@@ -982,6 +983,7 @@ def check_blockstates():
         for i, direction in enumerate(DIRECTIONS)
     ], **{side: boolean for side in DIRECTIONS})
     horizontal("freight_dispatcher", lambda lot: ["freight_dispatcher"], lot=range(4))
+    compare("restock_gauge", lambda facing: [rotation("restock_gauge", *branches[facing])], facing=branches)
     horizontal("rope_loader", lambda lot: ["rope_loader"], lot=range(4))
     for name in ("ropeway_station", "rope_mast"):
         horizontal(name, lambda crown: [name if crown else name + "_open"], crown=boolean)
@@ -1287,6 +1289,7 @@ def check_recipes(client_files):
     check_placement_variants(recipes)
     shaped = {*CRAFTED_BLOCKS, "site_case", "rotary_gripper", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "motor_from_coil", "cable_from_wire", "cell_dock_from_coil",
+              "rails_from_steel", "powered_rails_from_induction", "detector_rails_from_circuit",
               "picker_from_gears", "clutch_from_gears", "elbow_from_gears",
               "motor_from_windings",
               "sampler_from_lens",
@@ -1330,6 +1333,9 @@ def check_recipes(client_files):
         "cell_rack": ("veilmatics:cell_rack", 2),
         "capacitor_bank": ("veilmatics:capacitor_bank", 2),
         "cell_dock": ("veilmatics:cell_dock", 2),
+        "rails_from_steel": ("minecraft:rail", 16),
+        "powered_rails_from_induction": ("minecraft:powered_rail", 4),
+        "detector_rails_from_circuit": ("minecraft:detector_rail", 2),
         "picker_from_gears": ("veilmatics:picker_arm", 2),
         "clutch_from_gears": ("veilmatics:shaft_clutch", 1),
         "elbow_from_gears": ("veilmatics:shaft_elbow", 2),
@@ -1385,6 +1391,7 @@ def check_recipes(client_files):
         "freight_hub": ("veilmatics:freight_hub", 1),
         "freight_gallery": ("veilmatics:freight_gallery", 6),
         "freight_dispatcher": ("veilmatics:freight_dispatcher", 1),
+        "restock_gauge": ("veilmatics:restock_gauge", 1),
         "bucket_dock": ("veilmatics:bucket_dock", 1),
         "rope_loader": ("veilmatics:rope_loader", 1),
         "canopy_optic": ("veilmatics:canopy_optic", 4),
@@ -1545,6 +1552,8 @@ def check_recipes(client_files):
                                 "minecraft:amethyst_shard": 1, "minecraft:glass": 2}),
         "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
                                 "minecraft:rail": 2, "veilmatics:steel_plate": 1}),
+        "wayside_loader": Counter({"veilmatics:shaft": 2, "veilmatics:control_circuit": 1,
+                                    "veilmatics:steel_gear": 1, "veilmatics:power_cable": 1}),
         "shuttle_dock": Counter({"veilmatics:electric_motor": 1, "minecraft:rail": 2,
                                  "minecraft:hopper": 2, "veilmatics:steel_plate": 2, "veilmatics:shaft": 1}),
         "freight_hub": Counter({"veilmatics:transfer_tray": 1, "veilmatics:precision_bearing": 1,
@@ -1554,6 +1563,8 @@ def check_recipes(client_files):
         "bucket_dock": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:precision_bearing": 1, "minecraft:bucket": 1,
                                 "veilmatics:machine_casing": 1, "veilmatics:shaft": 1,
                                 "veilmatics:control_circuit": 1, "veilmatics:power_cable": 1}),
+        "restock_gauge": Counter({"veilmatics:steel_gear": 1, "veilmatics:control_circuit": 1,
+                                  "veilmatics:demand_feeder": 1, "veilmatics:iron_plate": 1}),
         "freight_dispatcher": Counter({"veilmatics:precision_bearing": 2, "veilmatics:control_circuit": 1,
                                        "veilmatics:steel_plate": 2, "veilmatics:demand_feeder": 1, "veilmatics:rope_loader": 1}),
         "rope_loader": Counter({"veilmatics:transfer_tray": 1, "veilmatics:shaft": 2,
@@ -1568,6 +1579,11 @@ def check_recipes(client_files):
         "mill_floor": Counter({"minecraft:stone": 6, "veilmatics:iron_plate": 2}),
         "azimuth_tile": Counter({"veilmatics:mill_floor": 8, "minecraft:copper_ingot": 1}),
         "bay_panel": Counter({"veilmatics:mill_floor": 4, "veilmatics:steel_plate": 1}),
+        "rails_from_steel": Counter({"veilmatics:steel_plate": 4, "#minecraft:planks": 2}),
+        "powered_rails_from_induction": Counter({"minecraft:rail": 4, "veilmatics:copper_wire": 1,
+                                                  "veilmatics:induction_specimen": 1, "minecraft:redstone": 1}),
+        "detector_rails_from_circuit": Counter({"minecraft:rail": 2, "veilmatics:control_circuit": 1,
+                                                 "minecraft:redstone": 1}),
         "picker_from_gears": Counter({"veilmatics:power_cable": 1, "veilmatics:arcane_chip": 1, "veilmatics:steel_gear": 2,
                                         "veilmatics:iron_plate": 2, "veilmatics:shaft": 1, "veilmatics:transfer_tray": 2}),
         "clutch_from_gears": Counter({"veilmatics:steel_gear": 1, "veilmatics:iron_plate": 1, "minecraft:redstone": 1,

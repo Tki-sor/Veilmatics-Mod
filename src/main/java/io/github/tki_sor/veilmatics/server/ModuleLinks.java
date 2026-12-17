@@ -228,6 +228,10 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof RestockGaugeBlock)
+            return WorksCrateBlock.accepts(b) && a.getValue(RestockGaugeBlock.FACING) == side;
+        if (b.getBlock() instanceof RestockGaugeBlock)
+            return WorksCrateBlock.accepts(a) && b.getValue(RestockGaugeBlock.FACING) == back;
         if (a.getBlock() instanceof FreightDispatcherBlock) return dispatch(a, side, b);
         if (b.getBlock() instanceof FreightDispatcherBlock) return dispatch(b, back, a);
         // Only a mounted mine head can feed a lift. A side pan has its own
@@ -322,7 +326,7 @@ final class ModuleLinks {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
-                || state.getBlock() instanceof FreightDispatcherBlock
+                || state.getBlock() instanceof FreightDispatcherBlock || state.getBlock() instanceof RestockGaugeBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
                 || state.getBlock() instanceof PhaseLensBlock || state.getBlock() instanceof CanopyOpticBlock
                 || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
@@ -389,7 +393,7 @@ final class ModuleLinks {
             if (!PowerCableBlock.isSource(from)) return false;
             if (outlet != null ? !terminal(outlet, Role.POWER_OUT, face)
                     : !PowerCableBlock.supplyPort(from, direction)) return false;
-            if (to.getBlock() instanceof PowerAccumulatorBlock && !PowerCableBlock.steamDriven(from)) return false;
+            if (to.getBlock() instanceof PowerAccumulatorBlock && !PowerCableBlock.chargingSource(from)) return false;
             if (from.getBlock() instanceof SpanMastBlock && to.getBlock() instanceof SpanMastBlock) return false;
         }
         if (to.getBlock() instanceof SupplyYokeBlock)
@@ -408,7 +412,7 @@ final class ModuleLinks {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
-                || state.getBlock() instanceof FreightDispatcherBlock
+                || state.getBlock() instanceof FreightDispatcherBlock || state.getBlock() instanceof RestockGaugeBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
                 || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
                 || warehouse(state) || site.ports() != null)) return 0;

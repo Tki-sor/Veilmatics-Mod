@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:rail",
+    "W": "veilmatics:copper_wire",
+    "I": "veilmatics:induction_specimen",
+    "D": "minecraft:redstone"
+  },
+  "pattern": [
+    "RWR",
+    " I ",
+    "RDR"
+  ],
+  "result": {
+    "id": "minecraft:powered_rail",
+    "count": 4
+  }
+}

@@ -35,7 +35,7 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     static final int AREA = 9;
 
     static @Nullable PickSheet find(ServerLevel server, Item output, int requested) {
-        var id = BuiltInRegistries.ITEM.getKey(output);
+        var id = KitOrder.standard(BuiltInRegistries.ITEM.getKey(output));
         if (!id.getNamespace().equals(Veilmatics.MOD_ID)) return null;
         var recipes = server.recipeAccess();
         var holder = recipes.byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
@@ -45,8 +45,10 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     /// Used by exact dies after the live grid has selected a whitelisted
     /// alternate. This never widens the ordinary, product-keyed pick list.
     static @Nullable PickSheet inspect(RecipeHolder<?> holder, Item output, int requested) {
-        if (!holder.id().identifier().getNamespace().equals(Veilmatics.MOD_ID)
-                || !BuiltInRegistries.ITEM.getKey(output).getNamespace().equals(Veilmatics.MOD_ID)) return null;
+        var item = BuiltInRegistries.ITEM.getKey(output);
+        var key = holder.id().identifier();
+        if (!key.getNamespace().equals(Veilmatics.MOD_ID)
+                || !item.getNamespace().equals(Veilmatics.MOD_ID) && !key.equals(KitOrder.standard(item))) return null;
         var recipe = holder.value();
         var plan = new Ingredient[AREA];
         ItemStack product;
@@ -207,7 +209,7 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
             if (die != null) valid = !die.proof(server, input).isEmpty();
             else {
                 var match = server.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, server).orElse(null);
-                valid = match != null && match.id().identifier().equals(BuiltInRegistries.ITEM.getKey(output));
+                valid = match != null && match.id().identifier().equals(KitOrder.standard(BuiltInRegistries.ITEM.getKey(output)));
             }
         }
         return new Ticket(icons, missing, valid, kinds, due, stacks);

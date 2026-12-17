@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.PreassemblyHeadEntity.Phase;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -37,7 +38,8 @@ public record ToolStroke(Phase phase, Item part, Item other, int running, int as
             if (state == Phase.SENT || state == Phase.WORK) {
                 if (running++ == 0) first = head.part();
                 else if (head.part() != first) second = head.part();
-                if (now - head.last() < JigTableEntity.STEP) draw += head.draw();
+                boolean live = state == Phase.WORK && level.isClientSide();
+                if (AssemblyClock.indicated(now - head.last(), live)) draw += head.draw();
                 if (phase != Phase.WORK) phase = state;
             } else if (running == 0) {
                 phase = state;

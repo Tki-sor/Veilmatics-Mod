@@ -183,6 +183,8 @@ public final class PlanPlacement {
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.PICKING_BENCH.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player).getOpposite());
+        } else if (state.is(ContentRegistry.RESTOCK_GAUGE.get())) {
+            state = io.github.tki_sor.veilmatics.server.RestockGaugeBlock.aim(player.level(), pos, state, Direction.DOWN);
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, direction(player));
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.BANDER.get())
@@ -213,7 +215,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.DEVIATION_RELAY.get())
                 || state.is(ContentRegistry.ROUTE_FLAG.get())
                 || state.is(ContentRegistry.PRISM_SELECTOR.get())
-                || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
+                || state.is(ContentRegistry.GAP_WATCH.get()) || StockGateBlock.attaches(player.getMainHandItem()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
         if (crafter) return state.setValue(BlockStateProperties.ORIENTATION,
@@ -318,6 +320,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
                 || held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get())
+                || held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
@@ -362,6 +365,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.COPPICE_MILL.get())
                     || base.is(ContentRegistry.COPPICE_BED.get()));
+        if (held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.SHUTTLE_DOCK.get());
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
         if (held.is(ContentRegistry.CELL_DOCK_ITEM.get()))
@@ -612,7 +617,8 @@ public final class PlanPlacement {
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
-        if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
+        if (planned.is(ContentRegistry.STOCK_GATE.get()) || planned.is(ContentRegistry.RESTOCK_GAUGE.get())
+                || WorksCrateBlock.accepts(planned)
                 || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.FLOW_VANE.get())
@@ -693,7 +699,7 @@ public final class PlanPlacement {
                 && !state.is(ContentRegistry.FLUID_PIPE.get())
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.HELIOSTAT.get())
-                && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
+                && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !StockGateBlock.attaches(stack) && !elbow
                 && !state.is(ContentRegistry.FREIGHT_DISPATCHER.get())
                 && !state.is(ContentRegistry.ROPE_TURN.get()) && !state.is(ContentRegistry.ROPE_LOADER.get())
                 && !state.is(ContentRegistry.BRIDGE_CRANE.get()) && !state.is(ContentRegistry.ROPEWAY_STATION.get())
@@ -710,22 +716,23 @@ public final class PlanPlacement {
     private static @Nullable Attempt find(BlockPos pos, @Nullable BlockState state) {
         var mc = Minecraft.getInstance();
         var held = mc.player.getMainHandItem();
-        if (held.is(ContentRegistry.STOCK_GATE_ITEM.get())) {
+        if (StockGateBlock.attaches(held)) {
             // Prefer an actual store over the floor; an already-pinned inlet must never swivel.
             if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
                     && !hit.isInside() && pos.equals(hit.getBlockPos().relative(hit.getDirection()))
-                    && loaded(mc.level, hit.getBlockPos()) && StockGateBlock.storage(mc.level.getBlockState(hit.getBlockPos()))) {
+                    && loaded(mc.level, hit.getBlockPos()) && StockGateBlock.accepts(held, mc.level.getBlockState(hit.getBlockPos()))) {
                 var direct = against(pos, hit.getDirection(), null, state, 0, null);
                 if (direct != null && (state == null || matches(direct.state, state))) return direct;
             }
             for (var outward : FACES) {
                 if (state != null && state.getValue(StockGateBlock.SOURCE) != outward.getOpposite()) continue;
                 var box = pos.relative(outward.getOpposite());
-                if (!loaded(mc.level, box) || !StockGateBlock.storage(mc.level.getBlockState(box))) continue;
+                if (!loaded(mc.level, box) || !StockGateBlock.accepts(held, mc.level.getBlockState(box))) continue;
                 var seat = against(pos, outward, null, state, 0, null);
                 if (seat != null && (state == null || matches(seat.state, state))) return seat;
             }
         }
+        if (held.is(ContentRegistry.RESTOCK_GAUGE_ITEM.get())) return null;
         boolean looseSwitch = state == null && inlinePart(held);
         boolean sensor = state == null && (held.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 || held.is(ContentRegistry.TALLY_COUNTER_ITEM.get()));
@@ -860,8 +867,8 @@ public final class PlanPlacement {
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
         boolean mount = frameMount(base, stack, face);
-        boolean gate = projected == null && siblings == null && lift == 0 && stack.is(ContentRegistry.STOCK_GATE_ITEM.get())
-                && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.storage(base);
+        boolean gate = projected == null && siblings == null && lift == 0 && StockGateBlock.attaches(stack)
+                && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.accepts(stack, base);
         // A manifest specifies its own grade. Clip the real centre of a narrow
         // beam, not the off-centre click previously used to encode direction.
         // This is a top seat only, not a general-purpose automatic interaction.

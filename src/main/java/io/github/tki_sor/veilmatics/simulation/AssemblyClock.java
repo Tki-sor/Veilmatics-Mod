@@ -11,6 +11,13 @@ public final class AssemblyClock {
 
     private AssemblyClock() {}
 
+    /// Read the last paid interval. Allow a still-working client lamp to
+    /// bridge a packet arriving a frame or two behind the client clock.
+    /// This never advances motion, grants work or changes server metering.
+    public static boolean indicated(long age, boolean awaitingSample) {
+        return age >= 0 && age < STEP_TICKS + (awaitingSample ? 2 : 0);
+    }
+
     /// Two 200 J half-strokes, simultaneous only on a straight twin head.
     public static int armTicks(boolean inlineTwin) { return ARM_HALF_TICKS * (inlineTwin ? 1 : 2); }
     public static int armWatts(boolean inlineTwin) {

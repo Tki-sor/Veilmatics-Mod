@@ -14,6 +14,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.redstone.Orientation;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,6 +63,11 @@ public final class ShuttleDockBlock extends BaseEntityBlock implements PowerInle
 
     @Override public ShuttleDockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ShuttleDockEntity(pos, state);
+    }
+
+    @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+            @Nullable Orientation orientation, boolean moved) {
+        if (level instanceof ServerLevel server) WaysideLoaderBlock.wake(server, pos.above(), 1);
     }
 
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {

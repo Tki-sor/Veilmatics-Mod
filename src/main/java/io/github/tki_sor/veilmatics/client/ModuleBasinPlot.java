@@ -98,7 +98,8 @@ final class ModuleBasinPlot {
                         g.fill(cx-r,cy-r,cx+r,cy+r,layer == 1 ? WATER : DIM);
                 } else {
                     int size = Math.min(10, (step-1)/2);
-                    int tint = node.kind().store() ? WATER : node.kind().source() ? GREEN : COPPER;
+                    int tint = node.kind().store() ? WATER
+                            : node.kind().source() || node.kind().dock() && !node.filling(thrown) ? GREEN : COPPER;
                     g.fill(cx-size,cy-size,cx+size+1,cy+size+1,layer == 1 ? tint : DIM);
                     if (size >= 3) g.fill(cx-size+1,cy-size+1,cx+size,cy+size,PLATE);
                     if (size >= 9) g.item(survey.cells().get(node.slot()).shape()
@@ -142,6 +143,9 @@ final class ModuleBasinPlot {
         } else if (node.kind().store()) {
             lines.add(text("water.protected",EngineeringUnits.volume(node.floor()),EngineeringUnits.volume(node.rating())));
             lines.add(text("water.roof",node.area()));
+        } else if (node.kind().dock()) {
+            lines.add(text(node.filling(thrown) ? "water.bucket_fill" : "water.bucket_pour",
+                    EngineeringUnits.flowPerMinute(node.rating())));
         } else if (node.kind() == Kind.RIVER) {
             lines.add(text("water.in", EngineeringUnits.flowPerMinute(pump ? WaterSketch.PUMP : 0)));
         } else if (node.kind() == Kind.CONDITIONAL || node.kind() == Kind.TRANSFER) {

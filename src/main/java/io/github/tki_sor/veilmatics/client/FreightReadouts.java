@@ -8,7 +8,11 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.UNPOWERED;
 
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
 import io.github.tki_sor.veilmatics.server.DispatchSlip;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherEntity;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
+import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
+import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.FreightGateEntity;
 import io.github.tki_sor.veilmatics.server.FreightHubBlock;
 import io.github.tki_sor.veilmatics.server.FreightHubEntity;
@@ -25,7 +29,7 @@ final class FreightReadouts {
     private FreightReadouts() {}
 
     static boolean matches(Block block) {
-        return block instanceof FreightGateBlock || block instanceof FreightHubBlock;
+        return block instanceof FreightGateBlock || block instanceof FreightHubBlock || block instanceof FreightDispatcherBlock;
     }
 
     private static @Nullable Component part(boolean details, Item item, int count) {
@@ -47,7 +51,35 @@ final class FreightReadouts {
         return new Row(mode, header, detail, FactoryInspection.Detail.CARGO);
     }
 
+    private static @Nullable Row desk(FreightDispatcherEntity desk, boolean details) {
+        var level = desk.getLevel();
+        var at = desk.getBlockPos();
+        if (level == null || !ChunkView.loaded(level, at, 2)) return null;
+        var slot = at.relative(desk.face());
+        if (!(level.getBlockEntity(slot) instanceof RopewayStationEntity post) || post.face() != desk.face()
+                || post.span() == null || level.getBlockState(slot.below()).getBlock() instanceof RopeTurnBlock)
+            return cargo(JAMMED, "freight.post", DispatchSlip.NONE, null);
+        if (level.hasNeighborSignal(at)) return cargo(PAUSED, "pause", DispatchSlip.NONE, null);
+        // Read the outgoing parcel, not the previous issue pulse, which
+        // can outlive the shipment and the entire research project.
+        if (post.clip() != DispatchSlip.NONE && post.basketSize() > 0) {
+            if (post.state() != RopewayStationEntity.State.MOVING) return LiftReadouts.read(post, details);
+            var item = post.plainLayer();
+            return cargo(RUNNING, "active", post.clip(), details && item != null
+                    ? part(true, item, post.basketSize()) : null);
+        }
+        var detail = details ? Component.translatable("factory.veilmatics.freight.limit", desk.limit()) : null;
+        return switch (desk.phase()) {
+            case HUB -> cargo(JAMMED, "freight.hub", DispatchSlip.NONE, detail);
+            case WAIT -> cargo(JAMMED, "freight.wait", DispatchSlip.NONE, detail);
+            case DRY -> cargo(IDLE, "freight.dry", DispatchSlip.NONE, detail);
+            case CRATE -> cargo(IDLE, "freight.crate", DispatchSlip.NONE, detail);
+            default -> cargo(IDLE, "hold", DispatchSlip.NONE, detail);
+        };
+    }
+
     static @Nullable Row read(@Nullable BlockEntity unit, boolean details) {
+        if (unit instanceof FreightDispatcherEntity desk) return desk(desk, details);
         if (unit instanceof FreightHubEntity hub) {
             var content = part(details, hub.article(), hub.pieces());
             if (hub.paused()) return cargo(PAUSED, "pause", hub.slip(), content);

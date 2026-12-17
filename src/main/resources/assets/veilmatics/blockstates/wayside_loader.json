@@ -1,0 +1,32 @@
+{
+  "multipart": [
+    {"when": {"facing": "north"}, "apply": {"model": "veilmatics:block/wayside_loader"}},
+    {"when": {"facing": "north", "reserve": "0"}, "apply": {"model": "veilmatics:block/wayside_stop_0"}},
+    {"when": {"facing": "north", "reserve": "1"}, "apply": {"model": "veilmatics:block/wayside_stop_1"}},
+    {"when": {"facing": "north", "reserve": "2"}, "apply": {"model": "veilmatics:block/wayside_stop_2"}},
+    {"when": {"facing": "north", "reserve": "3"}, "apply": {"model": "veilmatics:block/wayside_stop_3"}},
+    {"when": {"facing": "north", "reserve": "4"}, "apply": {"model": "veilmatics:block/wayside_stop_4"}},
+    {"when": {"facing": "north", "reserve": "5"}, "apply": {"model": "veilmatics:block/wayside_stop_5"}},
+    {"when": {"facing": "east"}, "apply": {"model": "veilmatics:block/wayside_loader", "y": 90}},
+    {"when": {"facing": "east", "reserve": "0"}, "apply": {"model": "veilmatics:block/wayside_stop_0", "y": 90}},
+    {"when": {"facing": "east", "reserve": "1"}, "apply": {"model": "veilmatics:block/wayside_stop_1", "y": 90}},
+    {"when": {"facing": "east", "reserve": "2"}, "apply": {"model": "veilmatics:block/wayside_stop_2", "y": 90}},
+    {"when": {"facing": "east", "reserve": "3"}, "apply": {"model": "veilmatics:block/wayside_stop_3", "y": 90}},
+    {"when": {"facing": "east", "reserve": "4"}, "apply": {"model": "veilmatics:block/wayside_stop_4", "y": 90}},
+    {"when": {"facing": "east", "reserve": "5"}, "apply": {"model": "veilmatics:block/wayside_stop_5", "y": 90}},
+    {"when": {"facing": "south"}, "apply": {"model": "veilmatics:block/wayside_loader", "y": 180}},
+    {"when": {"facing": "south", "reserve": "0"}, "apply": {"model": "veilmatics:block/wayside_stop_0", "y": 180}},
+    {"when": {"facing": "south", "reserve": "1"}, "apply": {"model": "veilmatics:block/wayside_stop_1", "y": 180}},
+    {"when": {"facing": "south", "reserve": "2"}, "apply": {"model": "veilmatics:block/wayside_stop_2", "y": 180}},
+    {"when": {"facing": "south", "reserve": "3"}, "apply": {"model": "veilmatics:block/wayside_stop_3", "y": 180}},
+    {"when": {"facing": "south", "reserve": "4"}, "apply": {"model": "veilmatics:block/wayside_stop_4", "y": 180}},
+    {"when": {"facing": "south", "reserve": "5"}, "apply": {"model": "veilmatics:block/wayside_stop_5", "y": 180}},
+    {"when": {"facing": "west"}, "apply": {"model": "veilmatics:block/wayside_loader", "y": 270}},
+    {"when": {"facing": "west", "reserve": "0"}, "apply": {"model": "veilmatics:block/wayside_stop_0", "y": 270}},
+    {"when": {"facing": "west", "reserve": "1"}, "apply": {"model": "veilmatics:block/wayside_stop_1", "y": 270}},
+    {"when": {"facing": "west", "reserve": "2"}, "apply": {"model": "veilmatics:block/wayside_stop_2", "y": 270}},
+    {"when": {"facing": "west", "reserve": "3"}, "apply": {"model": "veilmatics:block/wayside_stop_3", "y": 270}},
+    {"when": {"facing": "west", "reserve": "4"}, "apply": {"model": "veilmatics:block/wayside_stop_4", "y": 270}},
+    {"when": {"facing": "west", "reserve": "5"}, "apply": {"model": "veilmatics:block/wayside_stop_5", "y": 270}}
+  ]
+}

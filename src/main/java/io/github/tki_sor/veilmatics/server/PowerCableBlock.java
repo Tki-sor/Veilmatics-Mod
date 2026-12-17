@@ -103,6 +103,12 @@ public final class PowerCableBlock extends PipeBlock {
                 || state.getBlock() instanceof PowerPlant plant && plant.steamDriven();
     }
 
+    /// A receiver is only a candidate. Its sending end must reach a real
+    /// thermal source; PowerDispatch verifies that end before quoting or paying.
+    static boolean chargingSource(BlockState state) {
+        return steamDriven(state) || SpanMastBlock.supplies(state);
+    }
+
     static boolean steamPort(BlockState rear, Direction inlet) {
         if (rear.getBlock() instanceof WireBridgeBlock) return WireBridgeBlock.allows(rear, inlet);
         if (rear.getBlock() instanceof SupplyYokeBlock) return rear.getValue(SupplyYokeBlock.FACING) == inlet.getOpposite();
@@ -682,7 +688,7 @@ public final class PowerCableBlock extends PipeBlock {
                 Direction output = side.getOpposite();
                 if (flow != null) {
                     if (steamInlet == null || !(start.state.getBlock() instanceof PowerAccumulatorBlock)
-                            || steamDriven(state)) {
+                            || chargingSource(state)) {
                         if (flow.visit(tail, pos, state, output)) return tail.supplied(level, pos, state, false);
                     }
                     continue;
@@ -697,7 +703,8 @@ public final class PowerCableBlock extends PipeBlock {
                     return tail.supplied(level, pos, state, false);
                 }
                 boolean supplied;
-                if (SpanMastBlock.supplies(state) && steamInlet == null) {
+                if (SpanMastBlock.supplies(state)
+                        && (steamInlet == null || start.state.getBlock() instanceof PowerAccumulatorBlock)) {
                     if (!partial) {
                         if (!commit && fallback == NO_SOURCE && SpanMastBlock.tap(state) == output)
                             fallback = SPAN_LOSS;

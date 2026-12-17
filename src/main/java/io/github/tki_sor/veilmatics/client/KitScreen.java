@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -138,8 +137,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             if (squares == 0 && idle()) edit(g, null);
         } else {
             int batch = result.getCount();
-            if (sets == Integer.MAX_VALUE || !BuiltInRegistries.ITEM.getKey(result.getItem())
-                    .getNamespace().equals(Veilmatics.MOD_ID)) sets = 1;
+            if (sets == Integer.MAX_VALUE || !KitOrder.workshopItem(result.getItem())) sets = 1;
             if (lastResult != result.getItem() || lastBatch != batch || lastSets != sets) {
                 lastResult = result.getItem();
                 lastBatch = batch;

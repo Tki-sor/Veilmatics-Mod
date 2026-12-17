@@ -45,7 +45,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         final ItemStackRenderState item = new ItemStackRenderState();
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
-        boolean active, loading, stroke;
+        boolean active, loading, stroke, wayside;
         int flag, signal;
     }
 
@@ -53,7 +53,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     @Override public AABB getRenderBoundingBox(ShuttleDockEntity station) {
         var d = station.face();
-        return new AABB(station.getBlockPos()).expandTowards(d.getStepX(), .625, d.getStepZ());
+        return new AABB(station.getBlockPos()).expandTowards(d.getStepX(), 1, d.getStepZ());
     }
 
     @Override public void extractRenderState(ShuttleDockEntity station, State s, float sub,
@@ -68,10 +68,12 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.yaw = -station.face().toYRot();
         s.signal = station.signal();
         s.loading = station.limit() != 0;
+        s.wayside = level.getBlockState(station.getBlockPos().above()).getBlock()
+                instanceof io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
         s.flag = switch (station.state()) {
             case FREE, WAIT, ARRIVAL -> 0xFF547284;
-            case STROKE, DEPART -> 0xFF60DAC3;
-            case HELD, LOW, STOCK -> 0xFFF0B856;
+            case STROKE, DEPART, THROUGH -> 0xFF60DAC3;
+            case HELD, LOW, STOCK, BRAKE -> 0xFFF0B856;
             default -> 0xFFCB5535;
         };
         float time = station.stroke(level.getGameTime(), sub);
@@ -112,6 +114,14 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
         out.submitCustomGeometry(poses, metal, (p, mesh) -> {
             int light = s.lightCoords;
+            if (s.wayside) {
+                // The upper jaw slides over the cart, leaving the dock's
+                // low, outward-kicking terminal latch retracted.
+                int signal = s.flag;
+                int arrow = s.loading ? 0xFFF5B867 : 0xFF67D9C1;
+                arm(p, mesh, light, signal, arrow, s.stroke, s.distance, s.height, s.latch);
+                return;
+            }
             // A semaphore on the left cheek and a brass or teal direction key on the right.
             box(p,mesh,light, -6.7F, 15.6F, -5.5F, -3.3F, 16.25F, -3.8F, s.flag, 0xFF30485C);
             int key = s.loading ? 0xFFF3B467 : 0xFF69CBBF;
@@ -139,12 +149,62 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
             }
         });
         if (s.size > 0) {
-            poses.translate(0, 11.9F+s.height, s.distance-1.5F);
+            float y = s.wayside ? 14.95F + .34F * s.height : 11.9F + s.height;
+            poses.translate(0, y, s.distance-1.5F);
             poses.scale(s.size, s.size, s.size);
             poses.translate(s.cx, s.cy, s.cz);
             s.item.submit(poses, out, s.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         }
         poses.popPose();
+    }
+
+    private static void arm(PoseStack.Pose p, VertexConsumer mesh, int light, int signal, int arrow,
+                            boolean stroke, float distance, float height, float latch) {
+        for (int i = -1; i <= 1; i += 2) {
+            float x = i * 5;
+            box(p,mesh,light,x-1.1F,25.5F,-1,x+1.1F,25.9F,1,signal,0xFF394857);
+            float run = stroke ? 1 + distance : 2 + 2 * latch;
+            box(p,mesh,light,x-.7F,24.9F,1,x+.7F,25.6F,2+run,0xFFB3C5CB,0xFF465D72);
+            box(p,mesh,light,x-1,23.5F,run,x+1,25.9F,2+run,arrow,0xFF805135);
+        }
+        float run = stroke ? 1 + distance : 2 + 2 * latch;
+        box(p,mesh,light,-4.3F,24,run+.2F,4.3F,25.2F,run+1.5F,0xFF8199A2,0xFF334557);
+        if (stroke) {
+            float dz = distance - 1.5F;
+            float reach = 19 + height * .34f;
+            box(p,mesh,light,-.75F,reach,dz-.45F,.75F,25,dz+3.4F,0xFFBFA26F,0xFF634933);
+            for (int i = -1; i <= 1; i += 2) {
+                float x = 2.45f * i;
+                box(p,mesh,light,x-.35F,reach-2.8F,dz-.7F,x+.35F,reach,dz+.7F,arrow,0xFF904F30);
+            }
+            box(p,mesh,light,-3,reach-.5F,dz-.8F,3,reach+.45F,dz+.8F,0xFFA7C1CD,0xFF43596B);
+        }
+    }
+
+    static float siding(io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas canvas,
+                        float cartX, float progress, boolean active, boolean serving, int light) {
+        var pose = canvas.pose();
+        float reach = active ? ease(progress < .62f ? progress / .62f : (1-progress) / .38f) : 0;
+        pose.pushPose();
+        pose.translate(0, -1, 0);
+        pose.scale(1/16f, 1/16f, 1/16f);
+        canvas.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, mesh) -> {
+            float x = 16 * cartX;
+            int steel = 0xFF677581, dark = 0xFF273843, trim = 0xFF94A0AC;
+            // Rolling tub, four flanges and the cargo box ride as one.
+            for (int i = -1; i <= 1; i += 2) {
+                float axle = x + 5*i;
+                box(p,mesh,light,axle-1,1,10,axle+1,3.3F,22,steel,dark);
+            }
+            box(p,mesh,light,x-7,2.4F,10,x+7,7.5F,22,steel,dark);
+            box(p,mesh,light,x-7.5F,7,9.5F,x+7.5F,8,22.5F,trim,steel);
+            box(p,mesh,light,x-5,8,11,x+5,12.8F,21,0xFFBE8756,0xFF824C34);
+            box(p,mesh,light,x-1,9,20.8F,x+1,12,21.4F,0xFFEDD9BE,0xFFC1BAB1);
+            int lamp = serving ? 0xFF79DBC4 : 0xFF577181;
+            arm(p, mesh, light, lamp, 0xFF67D9C1, active, reach * 17, 8 * reach, 0);
+        });
+        pose.popPose();
+        return reach;
     }
 
     private static void box(PoseStack.Pose p, VertexConsumer mesh, int light,

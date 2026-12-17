@@ -42,6 +42,12 @@ public final class AssemblyProgram {
             BLAST_FOUNDRY_ITEM, MOON_LENS_ITEM, MOON_DRIVE, MOON_CELL,
             LOAD_SPECIMEN, INDUCTION_SPECIMEN);
 
+    /// Recipe displays show tool compatibility. Actual work still
+    /// requires the live recipe, technology and materials.
+    public static boolean precut(Item item) {
+        return PreassemblyPlan.rank(item) > 0;
+    }
+
     static int index(Item item) {
         int machine = new KitOrder(item, 1).catalogIndex();
         // Printed parts also have older drawing numbers. A machine keeps
@@ -93,8 +99,9 @@ public final class AssemblyProgram {
     }
 
     private static @Nullable Bill read(RecipeMap recipes, Item item, Identifier drawing, String page) {
-        var token = recipes.byKey(ResourceKey.create(Registries.RECIPE, drawing));
         boolean imprint = !drawing.equals(BuiltInRegistries.ITEM.getKey(item));
+        var key = imprint ? drawing : KitOrder.standard(drawing);
+        var token = recipes.byKey(ResourceKey.create(Registries.RECIPE, key));
         if (token == null || !(token.value() instanceof CraftingRecipe cut)) return null;
         var sheet = PickSheet.inspect(token, item, 1);
         if (sheet == null || sheet.result() > item.getDefaultInstance().getMaxStackSize()) return null;

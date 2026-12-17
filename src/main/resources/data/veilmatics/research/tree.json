@@ -702,6 +702,25 @@
       ]
     },
     {
+      "id": "plant_restock",
+      "field": "logistics",
+      "column": 7,
+      "needs": [
+        "district_freight",
+        "gear_hobbing"
+      ],
+      "cost": {
+        "steel_gear": 1,
+        "control_circuit": 1,
+        "shaft": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "restock_gauge",
+        "wayside_loader"
+      ]
+    },
+    {
       "id": "timberworks",
       "field": "materials",
       "lane": "power",

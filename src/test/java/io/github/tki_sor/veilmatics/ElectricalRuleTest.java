@@ -202,6 +202,34 @@ public final class ElectricalRuleTest {
         }
     }
 
+    private static void reserveRelay() {
+        var meter = new DemandWatch();
+        meter.sample(8000);
+        meter.sample(8000);
+        meter.sampleReserve(32_000, 64_000);
+        check(!meter.shed() && meter.reserve() && meter.watts() == 0);
+        meter.sampleReserve(32_001, 64_000);
+        meter.sampleReserve(32_000, 64_000);
+        check(!meter.shed());
+        meter.sampleReserve(28_000, 64_000);
+        check(meter.shed() && meter.peak() == 3500 && meter.comparator() == 7);
+        for (int i = 0; i < 5; i++) meter.sampleReserve(38_400, 64_000);
+        meter.sampleReserve(0, 0);
+        var plate = new DemandWatch();
+        plate.receive(meter.face());
+        check(plate.incomplete() && plate.reserve() && plate.peak() == 3500);
+        check(meter.shed() && plate.reading() == 4800 && plate.threshold() == 4000);
+        for (int i = 0; i < 5; i++) meter.sampleReserve(38_400, 64_000);
+        check(meter.shed());
+        meter.sampleReserve(38_400, 64_000);
+        check(!meter.shed());
+        meter.clearPeak();
+        meter.sampleReserve(64_000, 16_000);
+        check(meter.comparator() == 15 && meter.peak() == 4800);
+        meter.sample(4200);
+        check(!meter.reserve() && meter.peak() == 4200 && meter.threshold() == 6000);
+    }
+
     private static void demandWatch() {
         var meter = new DemandWatch();
         var frame = new DemandWatch();
@@ -522,6 +550,7 @@ public final class ElectricalRuleTest {
         optics();
         thermalSand();
         demandWatch();
+        reserveRelay();
         demandTape();
         demandBench();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);

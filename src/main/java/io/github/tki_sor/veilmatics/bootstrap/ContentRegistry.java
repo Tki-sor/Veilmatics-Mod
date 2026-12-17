@@ -149,6 +149,7 @@ import io.github.tki_sor.veilmatics.server.PointStandBlock;
 import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
+import io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
@@ -157,6 +158,8 @@ import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
 import io.github.tki_sor.veilmatics.server.FreightGateEntity;
 import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
 import io.github.tki_sor.veilmatics.server.FreightDispatcherEntity;
+import io.github.tki_sor.veilmatics.server.RestockGaugeBlock;
+import io.github.tki_sor.veilmatics.server.RestockGaugeEntity;
 import io.github.tki_sor.veilmatics.server.FreightHubBlock;
 import io.github.tki_sor.veilmatics.server.FreightHubEntity;
 import io.github.tki_sor.veilmatics.server.FreightGalleryBlock;
@@ -764,6 +767,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PointStandEntity>> POINT_STAND_ENTITY =
             ENTITIES.register("point_stand", () -> new BlockEntityType<>(PointStandEntity::new, POINT_STAND.get()));
 
+    public static final DeferredBlock<WaysideLoaderBlock> WAYSIDE_LOADER = BLOCKS.registerBlock(
+            "wayside_loader", WaysideLoaderBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WAYSIDE_LOADER_ITEM = ITEMS.registerSimpleBlockItem(WAYSIDE_LOADER);
     public static final DeferredBlock<ShuttleDockBlock> SHUTTLE_DOCK = BLOCKS.registerBlock(
             "shuttle_dock", ShuttleDockBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
@@ -774,6 +780,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> ROPE_TURN_ITEM = ITEMS.registerSimpleBlockItem(ROPE_TURN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeTurnEntity>> ROPE_TURN_ENTITY =
             ENTITIES.register("rope_turn", () -> new BlockEntityType<>(RopeTurnEntity::new, ROPE_TURN.get()));
+    public static final DeferredBlock<RestockGaugeBlock> RESTOCK_GAUGE = BLOCKS.registerBlock(
+            "restock_gauge", RestockGaugeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RESTOCK_GAUGE_ITEM = ITEMS.registerSimpleBlockItem(RESTOCK_GAUGE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RestockGaugeEntity>> RESTOCK_GAUGE_ENTITY =
+            ENTITIES.register("restock_gauge", () -> new BlockEntityType<>(RestockGaugeEntity::new, RESTOCK_GAUGE.get()));
+
     public static final DeferredBlock<FreightDispatcherBlock> FREIGHT_DISPATCHER = BLOCKS.registerBlock(
             "freight_dispatcher", FreightDispatcherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FREIGHT_DISPATCHER_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_DISPATCHER);

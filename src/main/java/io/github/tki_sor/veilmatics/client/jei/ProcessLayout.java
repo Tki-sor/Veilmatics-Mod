@@ -76,6 +76,7 @@ enum ProcessLayout {
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
+    WAYSIDE("rail_yard", SidingPlate::slots, SidingPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
     LODE_RELAY(LodePlate::paint, LodePlate::slots, LodePlate::new),
@@ -85,6 +86,7 @@ enum ProcessLayout {
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
+    RESTOCK(RestockPlate::paint, RestockPlate::slots, RestockPlate::new),
     DISTRICT(DistrictPlate::paint, DistrictPlate::slots, DistrictPlate::new),
     SAMPLE_ROUTE(SampleRoutePlate::paint, SampleRoutePlate::slots, SampleRoutePlate::new),
     SAMPLE_SORTER(SampleSorterPlate::paint, SampleSorterPlate::slots, SampleSorterPlate::new),
@@ -119,6 +121,7 @@ enum ProcessLayout {
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
+    CAPACITORS(CapacitorPlate::paint, CapacitorPlate::slots, CapacitorPlate::new),
     DEMAND("relay_bench", DemandPlate::slots, DemandPlate::new),
     ROLLS(RollPlate::paint, RollPlate::slots, RollPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
@@ -199,6 +202,7 @@ enum ProcessLayout {
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
+            case "power_grid/capacitor" -> CAPACITORS;
             case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
             case "mining/pan_iron", "mining/pan_copper" -> BRINE;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
@@ -209,10 +213,12 @@ enum ProcessLayout {
             case "warehousing/drop_gauge" -> WINCH;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
+            case "warehousing/wayside_loader" -> WAYSIDE;
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
+            case "warehousing/restock" -> RESTOCK;
             case "warehousing/district_freight" -> DISTRICT;
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
             case "mining/survey" -> SURVEY;

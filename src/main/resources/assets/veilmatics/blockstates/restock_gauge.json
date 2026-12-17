@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/restock_gauge"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/restock_gauge",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/restock_gauge",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/restock_gauge",
+      "y": 270
+    },
+    "facing=down": {
+      "model": "veilmatics:block/restock_gauge",
+      "x": 90
+    },
+    "facing=up": {
+      "model": "veilmatics:block/restock_gauge",
+      "x": 270
+    }
+  }
+}

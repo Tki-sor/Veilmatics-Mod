@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.KitQuote;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,15 +10,32 @@ import java.util.Map;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 
-/// A one-level cutting list. Round each finished item to actual workbench
-/// batches before merging identical input choices. Don't subtract the same
-/// raw stack from several compatible alternatives, or count partial goods.
-record MaterialForecast(List<Material> inputs, int batches, int spare, int unknown) {
-    record Part(Item product, int amount) {}
-    record Material(KitQuote.Choice options, int amount, List<Part> where) {}
+/// Price the standard docket, never a load-sensitive replenishment order.
+/// Top-level products leave by the discharge port. Their surplus is distinct
+/// from blanks kept on the input side for reuse by later lines on this roll.
+record MaterialForecast(List<Material> inputs, int batches, int spare, int unknown,
+                        List<Job> jobs, BigInteger cuts) {
+    record Part(Item product, BigInteger amount) {}
+    record Material(KitQuote.Choice options, BigInteger amount, List<Part> where) {}
+    record Job(Item product, BigInteger batches, BigInteger output, BigInteger spare, List<Part> where) {}
 
-    static MaterialForecast calculate(KitQuote quote, Inventory inventory, boolean unpack, int focus) {
-        Map<KitQuote.Choice, Map<Item, Integer>> needs = new LinkedHashMap<>();
+    BigInteger energy() {
+        return cuts.add(BigInteger.valueOf(batches)).multiply(BigInteger.valueOf(AssemblyClock.BATCH_J));
+    }
+
+    private static Material total(KitQuote.Choice options, Map<Item, BigInteger> uses) {
+        var where = new ArrayList<Part>();
+        var quantity = BigInteger.ZERO;
+        for (var entry : uses.entrySet()) {
+            quantity = quantity.add(entry.getValue());
+            where.add(new Part(entry.getKey(), entry.getValue()));
+        }
+        return new Material(options, quantity, List.copyOf(where));
+    }
+
+    static MaterialForecast calculate(KitQuote quote, Inventory inventory, boolean unpack, int focus,
+                                      boolean tooling) {
+        Map<KitQuote.Choice, Map<Item, BigInteger>> needs = new LinkedHashMap<>();
         int batches = 0, spare = 0, unknown = 0;
         var rows = quote.bill().rows();
         for (int i = 0; i < rows.size(); i++) {
@@ -33,18 +52,31 @@ record MaterialForecast(List<Material> inputs, int batches, int spare, int unkno
             batches += count;
             spare += count * recipe.yield() - due;
             for (var entry : recipe.input())
-                needs.computeIfAbsent(entry, ignored -> new LinkedHashMap<>()).merge(order.item(), count, Integer::sum);
+                needs.computeIfAbsent(entry, ignored -> new LinkedHashMap<>())
+                        .merge(order.item(), BigInteger.valueOf(count), BigInteger::add);
+        }
+
+        // The server sends higher-ranked dies first. Encounter each blank
+        // only after its last consumer, round the pooled demand to whole
+        // batches once, then show the operations in working order.
+        var jobs = new ArrayList<Job>();
+        var cuts = BigInteger.ZERO;
+        if (tooling) for (var die : quote.tools()) {
+            var part = new KitQuote.Choice(List.of(die.product()));
+            var requests = needs.remove(part);
+            if (requests == null) continue;
+            var order = total(part, requests);
+            var lot = BigInteger.valueOf(die.yield());
+            var runs = order.amount().subtract(BigInteger.ONE).divide(lot).add(BigInteger.ONE);
+            var made = lot.multiply(runs);
+            cuts = cuts.add(runs);
+            jobs.add(new Job(die.product(), runs, made, made.subtract(order.amount()), order.where()));
+            for (var blank : die.blanks())
+                needs.computeIfAbsent(new KitQuote.Choice(List.of(blank)), ignored -> new LinkedHashMap<>())
+                        .merge(die.product(), runs, BigInteger::add);
         }
         var list = new ArrayList<Material>();
-        for (var group : needs.entrySet()) {
-            var cuts = new ArrayList<Part>();
-            int quantity = 0;
-            for (var entry : group.getValue().entrySet()) {
-                quantity += entry.getValue();
-                cuts.add(new Part(entry.getKey(), entry.getValue()));
-            }
-            list.add(new Material(group.getKey(), quantity, List.copyOf(cuts)));
-        }
-        return new MaterialForecast(List.copyOf(list), batches, spare, unknown);
+        needs.forEach((choice, uses) -> list.add(total(choice, uses)));
+        return new MaterialForecast(List.copyOf(list), batches, spare, unknown, List.copyOf(jobs.reversed()), cuts);
     }
 }

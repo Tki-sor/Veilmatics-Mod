@@ -152,6 +152,8 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "conveying/belt_line", "warehousing/belt_spur", "warehousing/check_rail" -> "handling";
             case "warehousing/swing_picker" -> "motors";
             case "power_grid/span", "power_grid/relay" -> "storage";
+            case "power_grid/capacitor" -> "capacitor_storage";
+            case "warehousing/wayside_loader" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
             case "gearwork/steel" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
@@ -190,9 +192,10 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/restock", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
-                    "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
+                    "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span",
+                    "power_grid/capacitor" -> 100;
             default -> machine.blockItem().asItem() == main ? 80 : 50;
         };
     }

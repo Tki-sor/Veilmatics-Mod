@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "C": "veilmatics:control_circuit",
+    "W": "veilmatics:power_cable"
+  },
+  "pattern": [
+    " G ",
+    "SCS",
+    " W "
+  ],
+  "result": {
+    "id": "veilmatics:wayside_loader",
+    "count": 1
+  }
+}

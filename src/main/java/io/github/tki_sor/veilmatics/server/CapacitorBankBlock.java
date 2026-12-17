@@ -32,6 +32,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 /// Each glazed card holds one whole release. Fractions stay in the existing
 /// accumulator clock. No ticking entity, stand-alone outlet or shared save ID.
 public final class CapacitorBankBlock extends Block implements PowerProbeItem.LocalReadout {
+    public static final int LIMIT = CapacitorBus.LIMIT;
     public static final IntegerProperty CHARGE = PowerAccumulatorBlock.CHARGE;
     private static final VoxelShape BODY = box(.5, 0, .5, 15.5, 15.5, 15.5);
     private static final String STATUS = "status.veilmatics.capacitor_bank.";

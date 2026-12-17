@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import static io.github.tki_sor.veilmatics.simulation.DemandWatch.percent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -116,6 +117,10 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (!(player instanceof ServerPlayer viewer) || !MachinePorts.permitted(viewer, server, pos)
                 || !level.isAreaLoaded(pos, 2)
                 || !(TransportBlockEntity.present(server, pos) instanceof DemandDial dial)) return InteractionResult.FAIL;
+        if (DemandDial.storage(PowerCableBlock.loaded(server, pos.below()))) {
+            viewer.sendOverlayMessage(Component.translatable(KEY + "cable_only"));
+            return InteractionResult.SUCCESS;
+        }
         var sheet = viewer.getItemInHand(hand);
         var traced = DemandSlipItem.read(sheet);
         if (traced != null) {
@@ -150,6 +155,14 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (!(TransportBlockEntity.present(level, pos) instanceof DemandDial dial)) return getName();
         var below = PowerCableBlock.loaded(level, pos.below());
         var watch = dial.watch();
+        if (DemandDial.storage(below)) {
+            if (!watch.reserve() || watch.incomplete()) return Component.translatable(KEY + "checking");
+            String tap = below.getBlock() instanceof PowerAccumulatorBlock ? "bank" : "cell";
+            return Component.translatable(KEY + tap, percent(watch.reading()), percent(watch.peak()))
+                    .append(Component.translatable(KEY + (watch.shed() ? "release" : "protect"),
+                            percent(watch.threshold()) + (watch.shed() ? 10 : 0)));
+        }
+        if (watch.reserve()) return Component.translatable(KEY + "checking");
         var trip = EngineeringUnits.power(watch.threshold());
         var peak = EngineeringUnits.power(watch.peak());
         if (below == null || !PowerCableBlock.isConductor(below))

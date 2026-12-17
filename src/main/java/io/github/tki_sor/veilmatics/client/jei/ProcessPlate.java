@@ -105,6 +105,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     final boolean latched() { return playback.latched(); }
     final boolean dry() { return playback.dry(); }
     final int portions() { return playback.portions(); }
+    final boolean overRegulator() { return hover == Action.ADJUST; }
     final boolean adjusting() { return pressed == Action.ADJUST; }
     final boolean highlighting(Switch key) { return hover == key; }
     final Ratings rates() { return upgraded() ? alternate : basic; }
