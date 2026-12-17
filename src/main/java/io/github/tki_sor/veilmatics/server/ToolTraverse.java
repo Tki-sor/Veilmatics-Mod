@@ -11,11 +11,15 @@ import org.jspecify.annotations.Nullable;
 final class ToolTraverse {
     static final int TRAVEL_J=200;
     final BlockPos tool;final List<BlockPos> rails;final Map<BlockPos,Integer> docks;
-    private final int[][] neighbors;private final int[] nextToward;private int cachedDock=-1;
+    private final int[][] incoming;private final boolean[] serviceable;private final int[] nextToward;private int cachedDock=-1;
     private final int[] districts;private final int district;private boolean trackOccupied;
     final int home;int car;@Nullable BlockPos target,lastFinished;
-    ToolTraverse(BlockPos tool,List<BlockPos> rails,int home,Map<BlockPos,Integer> docks,int[][] neighbors,int[] districts,int district){
-        this.tool=tool;this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;this.neighbors=neighbors;this.districts=districts;this.district=district;nextToward=new int[rails.size()];
+    ToolTraverse(BlockPos tool,List<BlockPos> rails,int home,Map<BlockPos,Integer> docks,int[][] permitted,int[][] incoming,int[] districts,int district){
+        this.tool=tool;this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;this.districts=districts;this.district=district;nextToward=new int[rails.size()];this.incoming=incoming;
+        // One flood when the actual route changes. Empty production ticks never
+        // rescan the footprint, and an inactive branch cannot repeatedly call the carriage.
+        serviceable=new boolean[rails.size()];serviceable[home]=true;var q=new ArrayDeque<Integer>();q.add(home);
+        while(!q.isEmpty()){int a=q.removeFirst();for(int n:permitted[a])if(!serviceable[n]&&districts[n]==district){serviceable[n]=true;q.addLast(n);}}
     }
     static boolean touchesWay(VoxelPlant.Snapshot s,BlockPos p){
         var part=s.parts().get(p);
@@ -54,6 +58,16 @@ final class ToolTraverse {
                 }
                 neighbors[k]=Arrays.copyOf(exits,n);
             }
+            // Ownership follows every physically fitted rail; the position of a
+            // spring turnout only changes which branch can be entered from here.
+            int[][] permitted=new int[rails.size()][],incoming=new int[rails.size()][];
+            var arrivals=new ArrayList<ArrayList<Integer>>();for(int i=0;i<rails.size();i++)arrivals.add(new ArrayList<>());
+            for(int i=0;i<rails.size();i++){var at=rails.get(i);var state=s.parts().get(at).state();int[] exits=new int[neighbors[i].length];int n=0;
+                for(int j:neighbors[i]){var delta=rails.get(j).subtract(at);var face=Direction.getNearest(delta.getX(),delta.getY(),delta.getZ(),Direction.EAST);
+                    if(state.getBlock() instanceof SpindleTurnoutBlock sw&&!sw.dispatch(state,face))continue;
+                    exits[n++]=j;arrivals.get(j).add(i);}
+                permitted[i]=Arrays.copyOf(exits,n);}
+            for(int i=0;i<rails.size();i++)incoming[i]=arrivals.get(i).stream().mapToInt(Integer::intValue).toArray();
             // Each installed spindle occupies its own home saddle. A multi-
             // source flood over real track edges splits the connected works into
             // work districts; adding a head can now increase productive capacity.
@@ -85,7 +99,7 @@ final class ToolTraverse {
             }
             for(int id=0;id<motors.size();id++)if(!assignments.get(id).isEmpty()){
                 assigned.add(motors.get(id));
-                result.add(new ToolTraverse(motors.get(id),rails,homes.get(id),assignments.get(id),neighbors,owner,id));
+                result.add(new ToolTraverse(motors.get(id),rails,homes.get(id),assignments.get(id),permitted,incoming,owner,id));
             }
         }
         return result;
@@ -104,7 +118,7 @@ final class ToolTraverse {
             var frontier=new ArrayDeque<Integer>();frontier.add(dock);
             while(!frontier.isEmpty()){
                 int at=frontier.removeFirst();
-                for(int n:neighbors[at])if(districts[n]==district&&nextToward[n]<0){
+                for(int n:incoming[at])if(districts[n]==district&&nextToward[n]<0){
                     nextToward[n]=at;frontier.addLast(n);
                 }
             }
@@ -130,7 +144,7 @@ final class ToolTraverse {
         queue.add(dock);back[dock]=dock;
         while(!queue.isEmpty()){
             int at=queue.removeFirst();
-            for(int n:neighbors[at]){
+            for(int n:incoming[at]){
                 if(n==car)return at;
                 if(back[n]<0&&clear(l,n)){back[n]=at;queue.addLast(n);}
             }
@@ -143,6 +157,7 @@ final class ToolTraverse {
     boolean owns(BlockPos p){
         int at=rails.indexOf(p);return at>=0&&districts[at]==district;
     }
+    boolean serves(BlockPos seat){var dock=docks.get(seat);return dock!=null&&serviceable[dock];}
     boolean trackOccupied(){return trackOccupied;}
     static void park(ServerLevel l,BlockPos p,@Nullable BlockPos head,int sign){
         var b=ProcessBuffer.get(l,p,false);if(b==null)return;b.toolCar=head;b.setChanged();

@@ -37,6 +37,6 @@ public record PitLift(int rise, int landing, boolean copper, int cost, int start
     }
     static @Nullable PitLift read(ValueInput in){
         int h=in.getIntOr("pit_lift_h",0);if(h<2||h>512)return null;
-        return new PitLift(h,Math.clamp(in.getIntOr("pit_landing_h",h),2,h),in.getBooleanOr("pit_copper",false),Math.clamp(in.getIntOr("pit_bill_j",base(h)),1,base(h)),in.getIntOr("pit_start_j",0),Math.clamp(in.getIntOr("pit_step_j",0),0,1000),in.getLongOr("pit_at",0L));
+        return new PitLift(h,Math.clamp(in.getIntOr("pit_landing_h",h),2,h),in.getBooleanOr("pit_copper",false),Math.clamp(in.getIntOr("pit_bill_j",base(h)),1,base(h)+VoxelPlant.PART_LIMIT*MineDrifts.HAUL_J),in.getIntOr("pit_start_j",0),Math.clamp(in.getIntOr("pit_step_j",0),0,1000),in.getLongOr("pit_at",0L));
     }
 }

@@ -94,7 +94,8 @@
       },
       "cycles": 2,
       "unlocks": [
-        "geologic_sampler"
+        "geologic_sampler",
+        "well_recharge"
       ]
     },
     {
@@ -310,6 +311,7 @@
         "precision_bearing",
         "machine_casing",
         "merge_gate",
+        "plant_service_frame",
         "load_specimen"
       ],
       "milestone": "BEARING"
@@ -806,6 +808,9 @@
         "steel_gear",
         "gearbox_inlet",
         "gearbox_takeoff",
+        "gearbox_selector",
+        "line_pulley",
+        "belt_take_up",
         "pinion_wheel",
         "bull_wheel",
         "line_shaft_post",
@@ -815,6 +820,7 @@
         "workholding_bed",
         "traverse_way",
         "traverse_index",
+        "spindle_turnout",
         "machining_port",
         "machining_drive"
       ]
@@ -1106,7 +1112,9 @@
         "skip_guide",
         "head_sheave",
         "ore_tippler",
-        "pit_capstan"
+        "pit_capstan",
+        "mine_gallery",
+        "ore_drawbell"
       ]
     },
     {

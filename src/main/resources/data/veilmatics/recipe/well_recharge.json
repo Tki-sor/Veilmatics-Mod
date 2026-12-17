@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:iron_ingot",
+    "S": "minecraft:sand",
+    "B": "minecraft:barrel",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " G ",
+    "SBS",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:well_recharge",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "minecraft:stick",
+    "C": "minecraft:copper_nugget",
+    "G": "minecraft:gravel"
+  },
+  "pattern": [
+    "SCS",
+    "SGS"
+  ],
+  "result": {
+    "id": "veilmatics:well_screen",
+    "count": 1
+  }
+}

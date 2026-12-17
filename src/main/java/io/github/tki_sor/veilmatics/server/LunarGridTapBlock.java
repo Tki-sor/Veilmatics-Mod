@@ -47,8 +47,12 @@ public final class LunarGridTapBlock extends VoxelPlantBlock implements PowerPla
     @Override protected LayoutPort layoutPort(BlockState s){
         return new LayoutPort(s.getValue(FACING),Component.translatable("status.veilmatics.lunarium.grid_out"));
     }
-    static boolean exposed(VoxelPlant.Part p){
-        return p.state().getBlock() instanceof LunarGridTapBlock && p.exposed(p.state().getValue(FACING));
+    static boolean exposed(VoxelPlant.Snapshot shape,VoxelPlant.Part p){
+        if(!(p.state().getBlock() instanceof LunarGridTapBlock))return false;
+        var face=p.state().getValue(FACING);
+        if(p.exposed(face))return true;
+        var support=shape.parts().get(p.pos().relative(face));
+        return support!=null&&support.state().getBlock() instanceof PlantServiceFrame;
     }
     record Rack(VoxelPlant.Snapshot shape,LunariumStore store){}
     static @Nullable Rack rack(ServerLevel l,BlockPos p,Direction out){
@@ -56,7 +60,7 @@ public final class LunarGridTapBlock extends VoxelPlantBlock implements PowerPla
         if(state==null || !(state.getBlock() instanceof LunarGridTapBlock) || state.getValue(FACING)!=out
                 || SignalLanes.held(l,p))return null;
         var s=VoxelPlant.read(l,p);var part=s.parts().get(p);
-        return s.formed() && part!=null && exposed(part) && !SignalLanes.held(l,s.core())
+        return s.formed() && part!=null && exposed(s,part) && !SignalLanes.held(l,s.core())
                 && TransportBlockEntity.present(l,s.core()) instanceof LunariumStore store?new Rack(s,store):null;
     }
     @Override public int generate(ServerLevel l,BlockPos p,BlockState s,Direction out,int j,boolean exact,boolean commit){

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "minecraft:lever",
+    "S": "minecraft:stick",
+    "P": "#minecraft:planks",
+    "B": "minecraft:barrel",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " LS",
+    "PBP",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:well_head",
+    "count": 1
+  }
+}

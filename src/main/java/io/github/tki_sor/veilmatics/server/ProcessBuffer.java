@@ -51,6 +51,7 @@ import org.jspecify.annotations.Nullable;
 /// A finite, transaction-aware tank at the machine. Pipe blocks keep neither stock nor a ticker.
 public final class ProcessBuffer extends EnergyBuffer {
     @Nullable BlockPos pitDestination;
+    @Nullable BlockPos pitOreFace;
     @Nullable PitLift pitLift;
     public @Nullable PitLift pitLift(){return pitLift;}
     PressureBank pressure =
@@ -347,6 +348,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     public static void capabilities(RegisterCapabilitiesEvent registry) {
         registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?DistillationBody.tap(server,p,f):null,ContentRegistry.DESAL_PORT.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(level,pos,state,be,face)->level instanceof ServerLevel l?ReservoirEntity.intake(l,pos,face):null,ContentRegistry.DAM_INTAKE.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side)->world instanceof ServerLevel l && entity instanceof WellGalleryEntity e?e.handle(l,side):null,ContentRegistry.WELL_HEAD.get(),ContentRegistry.WELL_RECHARGE.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
                 level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
@@ -369,7 +371,7 @@ public final class ProcessBuffer extends EnergyBuffer {
                 ContentRegistry.FLUID_PIPE.get(), ContentRegistry.CONDUIT.get(), ContentRegistry.CISTERN_VALVE.get(), ContentRegistry.INDUCTION_COIL.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server && Conduits.is(state) ? PipeTap.hosted(server, pos, side) : null,
-                ContentRegistry.BELT.get(), ContentRegistry.SLEEVED_PIER.get());
+                ContentRegistry.BELT.get(), ContentRegistry.SLEEVED_PIER.get(), ContentRegistry.PLANT_SERVICE_FRAME.get());
     }
 
     /// Existing saves may have an old machine block without data. Never allocate storage for a probe.
@@ -896,7 +898,13 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         if(getBlockState().getBlock() instanceof PitWorks.Collar){
+            // Long galleries and tall hoists may exceed a small machine's 32 kJ
+            // persisted cap; restore only this collar's already-paid work.
+            int held=input.getIntOr("joules",0);
+            if(held>io.github.tki_sor.veilmatics.simulation.Electrical.STEAM_BATCH_J)
+                store(Math.min(held,4_000+VoxelPlant.PART_LIMIT*(500+MineDrifts.HAUL_J)+200));
             pitLift=PitLift.read(input);
+            pitOreFace=input.getBooleanOr("pit_has_face",false)?BlockPos.of(input.getLongOr("pit_ore_face",0L)):null;
             pitDestination=input.getBooleanOr("pit_has_target",false)?BlockPos.of(input.getLongOr("pit_target",0L)):null;
         }
         machiningOrder=getBlockState().getBlock() instanceof MachiningControl?MachiningOrder.load(input):null;
@@ -953,6 +961,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if(pitOreFace!=null){output.putBoolean("pit_has_face",true);output.putLong("pit_ore_face",pitOreFace.asLong());}
         if(pitDestination!=null){output.putBoolean("pit_has_target",true);output.putLong("pit_target",pitDestination.asLong());}
         if(machiningOrder!=null && getBlockState().getBlock() instanceof MachiningControl)machiningOrder.save(output);
         if (hatch != null) hatch.store(output);

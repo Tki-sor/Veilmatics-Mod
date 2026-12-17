@@ -1,0 +1,217 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "clip": "veilmatics:block/induction_frame",
+    "ore": "minecraft:block/raw_copper_block",
+    "particle": "#clip"
+  },
+  "elements": [
+    {
+      "name": "Clip",
+      "from": [
+        12.78,
+        8.43,
+        10.65
+      ],
+      "to": [
+        15.0,
+        8.81,
+        13.45
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        },
+        "down": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        },
+        "north": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        },
+        "south": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        },
+        "east": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        },
+        "west": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#clip"
+        }
+      }
+    },
+    {
+      "name": "Ore sample",
+      "from": [
+        13.04,
+        8.8,
+        10.98
+      ],
+      "to": [
+        14.76,
+        9.97,
+        13.08
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "down": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "north": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "south": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "east": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "west": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        }
+      }
+    },
+    {
+      "name": "High edge",
+      "from": [
+        13.18,
+        9.97,
+        11.14
+      ],
+      "to": [
+        14.49,
+        10.3,
+        12.68
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "down": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "north": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "south": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "east": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        },
+        "west": {
+          "uv": [
+            1,
+            2,
+            7,
+            8
+          ],
+          "texture": "#ore"
+        }
+      }
+    }
+  ]
+}

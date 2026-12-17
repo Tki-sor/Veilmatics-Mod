@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "t": "veilmatics:block/well_fittings",
+    "particle": "veilmatics:block/well_fittings"
+  },
+  "elements": [
+    {"from":[5.01,3.73,0.19],"to":[10.99,7.73,3.52],"faces":{"down":{"texture":"#t","uv":[0,12,4,16]},"up":{"texture":"#t","uv":[8,0,12,4]},"north":{"texture":"#t","uv":[4,12,8,16]},"south":{"texture":"#t","uv":[0,4,4,8]},"west":{"texture":"#t","uv":[0,4,4,8]},"east":{"texture":"#t","uv":[0,4,4,8]}}},
+    {"from":[5.7,4.25,0.09],"to":[10.3,7.19,1.17],"faces":{"down":{"texture":"#t","uv":[0,12,4,16]},"up":{"texture":"#t","uv":[8,12,12,16]},"north":{"texture":"#t","uv":[4,4,8,8]},"south":{"texture":"#t","uv":[8,0,12,4]},"west":{"texture":"#t","uv":[8,0,12,4]},"east":{"texture":"#t","uv":[8,0,12,4]}}}
+  ]
+}

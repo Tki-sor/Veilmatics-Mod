@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " PP",
+    " BS",
+    " PP"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:line_pulley",
+    "count": 1
+  }
+}

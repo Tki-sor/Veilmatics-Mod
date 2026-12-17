@@ -49,6 +49,7 @@ final class UtilityMachineRecipes {
         return List.of(
                 TerracedGatePlate.recipe(),
                 CoastalPlate.recipe(1), CoastalPlate.recipe(2),
+                WellSectionPlate.sheet(false),WellSectionPlate.sheet(true),
                 card(Machine.PUMPING, "pipe_water", "pump.pipe", List.of(),
                         List.of(drivers.getFirst(), drivers.getLast(), pipe()), List.of(), drive,
                         List.of(outlet), text("pump.source"), text("pump.drive")),

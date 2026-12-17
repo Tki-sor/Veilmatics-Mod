@@ -232,7 +232,7 @@ final class FluidLine {
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
                         || next.getBlock() instanceof FoundryTuyere || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
-                        || next.getBlock() instanceof DamPlant.Intake || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
+                        || next.getBlock() instanceof WellGalleryBlock || next.getBlock() instanceof DamPlant.Intake || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
@@ -306,6 +306,15 @@ final class FluidLine {
             if(tap==null)return;var owner=tap.body().getBlockPos();
             for(var sink:sinks)if(sink.pos.equals(owner))return;
             shared=true;sinks.add(new Sink(owner,side,tube,false,true,0,tap.body().fresh(),tap.body().fresh(),tap.body().storage(),pos));return;
+        }
+        if (state.getBlock() instanceof WellGalleryBlock well) {
+            waterRoot=true;
+            if (intake==well.recharge() || !(level.getBlockEntity(pos) instanceof WellGalleryEntity e) || e.handle(level,side)==null) return;
+            for(var old:sinks)if(old.pos.equals(pos))return;
+            shared=true;int room=well.recharge()?e.rechargeRoom(level):0,draw=well.recharge()?0:e.sump;
+            // Spare water fills factory process tanks before going underground.
+            sinks.add(new Sink(pos.immutable(),side,tube,false,true,room,draw,e.sump,e.sump+room,pos.immutable()));
+            return;
         }
         if (state.getBlock() instanceof SteamCondenserBlock.Drain) {
             waterRoot = true;
@@ -628,6 +637,10 @@ final class FluidLine {
             if(shell!=null&&shell.getBlock() instanceof CoastalStillBlock.Port){
                 var tap=intake?DistillationBody.tap(level,sink.valve,sink.face):null;
                 return tap!=null&&tap.body().getBlockPos().equals(sink.pos)?tap:null;
+            }
+            if(shell!=null && shell.getBlock() instanceof WellGalleryBlock well){
+                if(well.recharge()==intake || !sink.valve.equals(sink.pos))return null;
+                return level.getBlockEntity(sink.pos) instanceof WellGalleryEntity e?e.handle(level,sink.face):null;
             }
             if (shell!=null && shell.getBlock() instanceof SteamCondenserBlock.Drain) {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;

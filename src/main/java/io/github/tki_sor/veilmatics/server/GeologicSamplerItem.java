@@ -101,6 +101,12 @@ public final class GeologicSamplerItem extends Item {
     private static Component survey(ServerLevel level, UseOnContext context, String kind, Player player,
                                     BlockState state) {
         if (level.dimension() != Level.OVERWORLD) return Component.translatable(MESSAGE + "unsupported");
+        if(kind.equals("soil")){
+            var f=SeepAquifer.field(level,context.getClickedPos());if(f.capacity()==0)return Component.translatable(WellGalleryBlock.K+"dry");int left=SeepAquifer.stock(level,f);
+            if(left<=0)return Component.translatable(WellGalleryBlock.K+"spent",f.top()-3,f.capacity());
+            int high=f.top();while(high>f.top()-3&&left<=f.reserve(high))high--;
+            return Component.translatable(WellGalleryBlock.K+"survey",f.top()-3,high,left,f.capacity());
+        }
         boolean mine = kind.equals("mine");
         if (!mine && !kind.equals("ore") && !kind.equals("rock")) return Component.translatable(MESSAGE + "matrix");
 

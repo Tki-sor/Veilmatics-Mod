@@ -87,6 +87,7 @@ final class ResearchScene {
     private final ReservoirPreview reservoir;
     private final WindFarmPreview ridge;
     private final WaterworksExhibit waterworks;
+    private final io.github.tki_sor.veilmatics.client.processscene.WellGalleryExhibit groundwater;
     private final SwitchyardPreview switchyard;
     private final CrystalHousePreview crystalHouse;
     private final InertiaExhibit inertia;
@@ -96,6 +97,7 @@ final class ResearchScene {
     private final GlassworksExhibit glassPlant;
     private final WarehouseExhibit warehouse;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
+    private final DriftExhibit drift;
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
 
@@ -120,6 +122,7 @@ final class ResearchScene {
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
             case "shaft_collar","skip_guide","head_sheave","ore_tippler" -> "pit_winder";
+            case "mine_gallery","ore_drawbell" -> "mine_drift";
             case "hoist_frame", "return_tray", "hoist_balance" -> "hydro_hoist";
             case "blast_section", "blast_stove", "induction_coil" -> "blast_foundry";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
@@ -128,10 +131,13 @@ final class ResearchScene {
             default -> name;
         };
         gears=switch(name){
+            case "line_pulley","belt_take_up" -> new GearWorkshopPreview(false,false,true);
+            case "gearbox_selector" -> new GearWorkshopPreview(true,true);
             case "gearbox_inlet","pinion_wheel" -> new GearWorkshopPreview(false);
             case "gearbox_takeoff","bull_wheel","line_shaft_post" -> new GearWorkshopPreview(true);
             default -> null;
         };
+        drift=exhibit.equals("mine_drift")?new DriftExhibit():null;
         inertia=switch(name){
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new InertiaExhibit(false);
             case "flywheel_rim","flywheel_spoke" -> new InertiaExhibit(true);
@@ -163,6 +169,7 @@ final class ResearchScene {
             case "warehouse_track" -> new WarehouseExhibit(io.github.tki_sor.veilmatics.server.WarehouseLayouts.aisles());
             default -> null;
         };
+        groundwater=switch(name){case "well_recharge","well_head","well_screen"->new io.github.tki_sor.veilmatics.client.processscene.WellGalleryExhibit();default->null;};
         waterworks = switch(name){
             case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> new WaterworksExhibit(name);
             default -> null;
@@ -229,6 +236,7 @@ final class ResearchScene {
             case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2, .08f);
             case "steam_generator" -> new Layout(42, 25, 1, 1, 1);
             case "electric_motor", "mechanical_press", "steam_engine" -> new Layout(-14, 22, 3, 1, 3, .06f);
+            case "well_recharge","well_head","well_screen" -> new Layout(18,23,6,3.4f,3,.01f);
             case "river_pump" -> new Layout(-24, 24, 4, 1.32f, 1.24f, .04f);
             case "steam_duct" -> new Layout(-14, 31, 3, 1, 1, .04f);
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
@@ -280,7 +288,8 @@ final class ResearchScene {
             case "blast_section" -> new Layout(39, 18, 1, 3, 1);
             case "induction_coil" -> new Layout(32, 29, 3, 2, 1);
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
-            case "pit_winder" -> new Layout(-27,22,4,4.5f,3,.03f);
+            case "pit_winder","shaft_collar","skip_guide","head_sheave","ore_tippler" -> new Layout(-27,22,4,4.5f,3,.03f);
+            case "mine_gallery","ore_drawbell" -> new Layout(-27,19,5.4f,5.3f,4.15f,.02f);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
             case "draft_stack" -> new Layout(18, 28, 2, 3, 1, .14f);
@@ -314,6 +323,7 @@ final class ResearchScene {
             case "gear_lathe", "forming_die" -> new BenchStand(2, 2, -.5);
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> name.equals("strip_payoff") ? new BenchStand(3, 1, -.50) : new BenchStand(2, 1, -.92);
+            case "well_recharge","well_head","well_screen" -> new BenchStand(6,3,-1.71);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.stand();
             case "warehouse_controller","warehouse_shuttle","warehouse_bay","warehouse_port" -> warehouse.stand();
@@ -339,6 +349,7 @@ final class ResearchScene {
             case "capacitor_bank" -> new BenchStand(2, 2, -1);
             case "capacitor_tap" -> new BenchStand(3, 2, -1);
             case "pit_winder" -> new BenchStand(4,3,-2);
+            case "mine_drift" -> new BenchStand(5,4,-2.5f);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "draft_stack" -> new BenchStand(2, 1, -1.5f);
@@ -414,6 +425,7 @@ final class ResearchScene {
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if(drift!=null){drift.draw(canvas,tick);return;}
         if (pressure != null) {
             pressure.draw(canvas,tick);
             return;
@@ -440,6 +452,7 @@ final class ResearchScene {
             return;
         }
         if(warehouse!=null){warehouse.draw(canvas);return;}
+        if(groundwater!=null){groundwater.draw(canvas,tick);return;}
         if (waterworks != null){waterworks.draw(canvas,tick);return;}
         if (reservoir != null) {
             reservoir.draw(canvas, tick);

@@ -32,6 +32,7 @@ enum ProcessLayout {
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     TERRAIN_DAM(TerracedGatePlate::paint,TerracedGatePlate::slots,TerracedGatePlate::new),
     COAST(CoastalPlate::paint, CoastalPlate::slots, CoastalPlate::new),
+    WELL_SECTION(WellSectionPlate::shell,WellSectionPlate::slots,WellSectionPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
     TANK_LINK(LinkPlate::sheet, LinkPlate::slots, LinkPlate::new),
     WEIR("weir_bench", WeirPlate::slots, WeirPlate::new),
@@ -288,6 +289,7 @@ enum ProcessLayout {
             case "steam_power/bank" -> TURBINE_BANK;
             case "pumping/terrain_dam" -> TERRAIN_DAM;
             case "pumping/coast_single","pumping/coast_cascade" -> COAST;
+            case "pumping/groundwater_gallery","pumping/recharge_gallery" -> WELL_SECTION;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/equalize" -> TANK_LINK;

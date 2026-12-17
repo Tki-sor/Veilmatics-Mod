@@ -134,6 +134,7 @@
     "veilmatics:return_casing",
     "veilmatics:isolation_frame",
     "veilmatics:plant_frame",
+    "veilmatics:plant_service_frame",
     "veilmatics:steam_reservoir",
     "veilmatics:steam_vessel",
     "veilmatics:steam_receiver",
@@ -316,6 +317,15 @@
     "veilmatics:pinion_wheel",
     "veilmatics:bull_wheel",
     "veilmatics:line_shaft_post",
-    "veilmatics:pit_capstan"
+    "veilmatics:pit_capstan",
+    "veilmatics:gearbox_selector",
+    "veilmatics:line_pulley",
+    "veilmatics:belt_take_up",
+    "veilmatics:well_head",
+    "veilmatics:well_recharge",
+    "veilmatics:well_screen",
+    "veilmatics:mine_gallery",
+    "veilmatics:ore_drawbell",
+    "veilmatics:spindle_turnout"
   ]
 }

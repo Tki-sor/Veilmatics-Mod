@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "t": "veilmatics:block/gear_train",
+    "particle": "veilmatics:block/gear_train"
+  },
+  "elements": [
+    {"from":[6.27,4.17,4.49],"to":[9.73,4.69,5.51],"faces":{"down":{"texture":"#t","uv":[8,0,12,4]},"up":{"texture":"#t","uv":[12,4,16,8]},"north":{"texture":"#t","uv":[8,12,12,16]},"south":{"texture":"#t","uv":[8,4,12,8]},"west":{"texture":"#t","uv":[8,4,12,8]},"east":{"texture":"#t","uv":[8,4,12,8]}}},
+    {"from":[6.91,4.36,4.32],"to":[9.09,4.57,4.55],"faces":{"down":{"texture":"#t","uv":[8,0,12,4]},"up":{"texture":"#t","uv":[4,4,8,8]},"north":{"texture":"#t","uv":[0,4,4,8]},"south":{"texture":"#t","uv":[0,4,4,8]},"west":{"texture":"#t","uv":[0,4,4,8]},"east":{"texture":"#t","uv":[0,4,4,8]}}}
+  ]
+}

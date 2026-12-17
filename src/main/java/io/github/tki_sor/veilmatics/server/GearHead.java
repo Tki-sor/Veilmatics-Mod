@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -25,13 +26,34 @@ public final class GearHead extends EnergyBuffer {
     private long checked=Long.MIN_VALUE, window=Long.MIN_VALUE, receipt=Long.MIN_VALUE, totalTeeth;
     private boolean free,engaged,dirty=true;
     private int drawn,receiptSize;
+    private record Follower(BlockPos outlet,GearTrain.Rotation speed){}
+    // Only installed followers are visited when the shaft actually buys a stroke.
+    private final Map<BlockPos,Follower> cams=new HashMap<>();
     private int[] scene=new int[0];
     private @Nullable AABB bounds;
     GearHead(BlockPos p,BlockState s){super(p,s);}
     void bind(ServerLevel l,VoxelPlant.Snapshot s){
         if(s==structure)return;structure=s;layout=s.formed()?GearTrain.inspect(s):EMPTY;checked=Long.MIN_VALUE;
+        cams.clear();
+        for(var p:s.parts().values())if(p.state().getBlock() instanceof GearCaseBlock.Port out&&!out.isPlantCore()){
+            var key=p.pos().relative(p.state().getValue(GearCaseBlock.Port.FACING));trackCam(l,p.pos(),key);
+        }
         int[] newScene=GearTrain.pose(layout,worldPosition);
         if(!Arrays.equals(newScene,scene)){scene=newScene;bounds=null;dirty=true;broadcast(l);}
+    }
+    void trackCam(ServerLevel l,BlockPos outlet,BlockPos cam){
+        var ratio=layout.driven().get(outlet);
+        if(ratio!=null&&TransportBlockEntity.present(l,cam) instanceof CamDrumEntity drum&&drum.faces(outlet)){
+            cams.put(cam.immutable(),new Follower(outlet,ratio));
+        }else cams.remove(cam);
+    }
+    private void tripCams(ServerLevel l,int teeth){
+        for(var it=cams.entrySet().iterator();it.hasNext();){
+            var e=it.next();var follower=e.getValue();
+            if(TransportBlockEntity.present(l,e.getKey()) instanceof CamDrumEntity drum&&drum.faces(follower.outlet())){
+                drum.shaft(l,teeth,follower.speed().exponent());
+            }else it.remove();
+        }
     }
     boolean clear(ServerLevel l){
         long now=l.getGameTime();
@@ -43,7 +65,7 @@ public final class GearHead extends EnergyBuffer {
     MechanicalPressBlock.Drive workAt(ServerLevel l,BlockPos outlet,int teeth,MechanicalPressBlock.DriveIntent intent){
         var motion=layout.driven().get(outlet);
         if(motion==null||teeth<1||teeth>motion.maxTeeth()||engaged)return MechanicalPressBlock.Drive.CRANK_STANDBY;
-        if(SignalLanes.held(l,outlet)||SignalLanes.held(l,worldPosition)||l.hasNeighborSignal(outlet)||l.hasNeighborSignal(worldPosition))return MechanicalPressBlock.Drive.MOTOR_PAUSED;
+        if(!(l.getBlockState(outlet).getBlock() instanceof GearShiftBlock)&&SignalLanes.held(l,outlet)||SignalLanes.held(l,worldPosition))return MechanicalPressBlock.Drive.MOTOR_PAUSED;
         long now=l.getGameTime(),quarter=now/10;int used=window==quarter?drawn:0;
         if(used+teeth>5)return MechanicalPressBlock.Drive.CRANK_STANDBY;
         // Recursion ends at a real prime mover or at a locked shaft. Prevent a circle of gearboxes
@@ -54,7 +76,7 @@ public final class GearHead extends EnergyBuffer {
             if(!got.running())return got;
             boolean commit=intent==MechanicalPressBlock.DriveIntent.RUN||intent==MechanicalPressBlock.DriveIntent.RUN_STORED;
             if(commit){window=quarter;drawn=used+teeth;receiptSize=receipt==now?Math.min(5,receiptSize+teeth):teeth;receipt=now;
-                totalTeeth=Math.min(Long.MAX_VALUE-teeth,totalTeeth)+teeth;setChanged();broadcast(l);}
+                totalTeeth=Math.min(Long.MAX_VALUE-teeth,totalTeeth)+teeth;tripCams(l,teeth);setChanged();broadcast(l);}
             return MechanicalPressBlock.Drive.CRANK_READY;
         }finally{engaged=false;}
     }
@@ -67,7 +89,7 @@ public final class GearHead extends EnergyBuffer {
     }
     public AABB extent(){
         if(bounds!=null)return bounds;var p=worldPosition;var b=new AABB(p);
-        for(int i=0;i+4<scene.length;i+=5){var q=p.offset(scene[i],scene[i+1],scene[i+2]);b=b.minmax(new AABB(q).inflate(scene[i+3]*.5,0,scene[i+3]*.5));}
+        for(int i=0;i+4<scene.length;i+=5){var q=p.offset(scene[i],scene[i+1],scene[i+2]);b=b.minmax(new AABB(q).inflate((scene[i+3]<0?.47:scene[i+3]*.5),0,(scene[i+3]<0?.47:scene[i+3]*.5)));}
         return bounds=b;
     }
     private void broadcast(ServerLevel l){if(!isRemoved()){var st=getBlockState();l.sendBlockUpdated(worldPosition,st,st,Block.UPDATE_CLIENTS);}}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "IBI",
+    " C "
+  ],
+  "key": {
+    "P": "veilmatics:precision_bearing",
+    "I": "veilmatics:steel_plate",
+    "B": "veilmatics:gearbox_takeoff",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:gearbox_selector",
+    "count": 1
+  }
+}

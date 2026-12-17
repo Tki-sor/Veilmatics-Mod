@@ -45,7 +45,7 @@ public class LunariumPart extends VoxelPlantBlock {
             for (var p:s.parts().values()) {
                 if(p.role().equals(LIGHT)) sky|=p.exposed(Direction.UP);
                 else if(LunarTemperBlock.reaches(p))temper=true;
-                else if(LunarGridTapBlock.exposed(p))grid=true;
+                else if(LunarGridTapBlock.exposed(s,p))grid=true;
                 else if(p.state().getBlock() instanceof Socket port && p.exposed(p.state().getValue(Socket.FACING))){
                     if(port.inlet) in=true;
                     else out=true;

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LLL",
+    "LWL",
+    " TT"
+  ],
+  "key": {
+    "L": "minecraft:white_wool",
+    "T": "veilmatics:steel_plate",
+    "W": "veilmatics:line_pulley"
+  },
+  "result": {
+    "id": "veilmatics:belt_take_up",
+    "count": 1
+  }
+}

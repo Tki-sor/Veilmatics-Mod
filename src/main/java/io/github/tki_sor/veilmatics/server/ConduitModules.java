@@ -27,6 +27,7 @@ final class ConduitModules implements ModuleRule {
 
     @Override public BlockState shell(BlockState live) {
         if (live.getBlock() instanceof SleevedPierBlock) return live.getBlock().defaultBlockState();
+        if (live.getBlock() instanceof PlantServiceFrame) return PlantServiceFrame.copyOf(live);
         return live.getBlock() instanceof ConduitBlock ? ModuleRule.keep(live, ConduitBlock.DECK, ConduitBlock.TREAD)
                 : BELTS.shell(live).setValue(TransportBlock.UNDER, true);
     }
@@ -40,7 +41,7 @@ final class ConduitModules implements ModuleRule {
         if (belt(s.live()) && !(BeltLoom.supports(s.live()) && BELTS.complete(s)
                 && BeltLoom.clearBelow(s.level(), s.pos()))) return false;
         var parts = Conduits.at(s.level(), s.pos());
-        return !parts.isEmpty() && Conduits.fits(parts, s.live(),
+        return (!parts.isEmpty() || s.live().getBlock() instanceof PlantServiceFrame) && Conduits.fits(parts, s.live(),
                 face -> Conduits.preview(s.level(),s.pos().relative(face)));
     }
 
@@ -119,6 +120,7 @@ final class ConduitModules implements ModuleRule {
 
     @Override public @Nullable Item material(BlockState shell, Note note) {
         if (shell.getBlock() instanceof SleevedPierBlock) return ContentRegistry.PIER_COLUMN_ITEM.get();
+        if (shell.getBlock() instanceof PlantServiceFrame) return ContentRegistry.PLANT_SERVICE_FRAME_ITEM.get();
         if (belt(shell)) return ContentRegistry.BELT_ITEM.get();
         return Conduits.deck(shell) ? ConduitBlock.standalone(shell).getBlock().asItem() : null;
     }

@@ -1,0 +1,136 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/moon_brass"
+  },
+  "elements": [
+    {
+      "from": [
+        0.05,
+        0,
+        0.05
+      ],
+      "to": [
+        1.45,
+        0.8,
+        1.45
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    },
+    {
+      "from": [
+        0.05,
+        0,
+        14.55
+      ],
+      "to": [
+        1.45,
+        0.8,
+        15.950000000000001
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    },
+    {
+      "from": [
+        14.55,
+        0,
+        0.05
+      ],
+      "to": [
+        15.950000000000001,
+        0.8,
+        1.45
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    },
+    {
+      "from": [
+        14.55,
+        0,
+        14.55
+      ],
+      "to": [
+        15.950000000000001,
+        0.8,
+        15.950000000000001
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    }
+  ]
+}

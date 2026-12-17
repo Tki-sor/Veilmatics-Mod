@@ -1,0 +1,72 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/moon_brass"
+  },
+  "elements": [
+    {
+      "from": [
+        0.05,
+        6,
+        0.03
+      ],
+      "to": [
+        1.45,
+        10,
+        1.46
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    },
+    {
+      "from": [
+        14.55,
+        6,
+        0.03
+      ],
+      "to": [
+        15.95,
+        10,
+        1.46
+      ],
+      "faces": {
+        "down": {
+          "texture": "#particle"
+        },
+        "up": {
+          "texture": "#particle"
+        },
+        "north": {
+          "texture": "#particle"
+        },
+        "south": {
+          "texture": "#particle"
+        },
+        "west": {
+          "texture": "#particle"
+        },
+        "east": {
+          "texture": "#particle"
+        }
+      }
+    }
+  ]
+}

@@ -287,6 +287,7 @@ public final class FormedBoring {
         boolean signed=false;int commissioned=0;
         for(int i=0;i<line.pairs.size()&&commissioned<Math.clamp(depth,1,8);i++){
             var pair=line.pairs.get((i+line.next)%line.pairs.size());
+            if(pair.guide!=null&&!pair.guide.serves(pair.seat))continue;
             var local=pair.drive.equals(s.core())?controller:ProcessBuffer.get(l,pair.drive,false);
             var bill=local!=null && local.machiningOrder!=null?local.machiningOrder:controller.machiningOrder;
             if(bill==null||bill.left(pair.product())==0)continue;signed=true;
@@ -351,6 +352,10 @@ public final class FormedBoring {
             var pair=line.pairs.get((first+i)%n);var bed=ProcessBuffer.get(l,pair.seat,false);
             if(bed==null)continue;
             var guide=pair.guide;
+            if(guide!=null&&!guide.serves(pair.seat)){
+                if(pass==0)feedback(l,pair,PAUSED,bed.joules(),bed.joules()>=pair.firstCut()?2:1);
+                if(pair.seat.equals(guide.target))guide.target=null;continue;
+            }
             int priority=bed.joules()>0?0:guide==null?2:pair.seat.equals(guide.target)?1:pair.seat.equals(guide.lastFinished)?3:2;
             if(priority!=pass || (guide!=null&&allocated.contains(guide)))continue;
             int paid=bed.joules(),stage=paid>=pair.firstCut()?2:1;

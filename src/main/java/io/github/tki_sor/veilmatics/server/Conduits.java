@@ -29,11 +29,11 @@ public final class Conduits {
     static final Direction[] FACES = Direction.values();
 
     public static boolean is(BlockState state) {
-        return state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock
+        return state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock || state.getBlock() instanceof PlantServiceFrame
                 || state.getValueOrElse(TransportBlock.UNDER, false);
     }
     public static boolean canHost(BlockState state) {
-        return BeltLoom.supports(state) || state.getBlock() instanceof PierColumnBlock && state.getFluidState().isEmpty();
+        return state.getBlock() instanceof PlantServiceFrame || BeltLoom.supports(state) || state.getBlock() instanceof PierColumnBlock && state.getFluidState().isEmpty();
     }
     static @Nullable LoomContents get(Level level, BlockPos pos) {
         var state = PowerCableBlock.loaded(level, pos);
@@ -72,7 +72,7 @@ public final class Conduits {
                 state.is(ContentRegistry.STEAM_DUCT.get()) ? Kind.STEAM : null;
     }
     static boolean site(Level level, BlockPos pos, BlockState state) {
-        if (state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock)
+        if (state.getBlock() instanceof ConduitBlock || state.getBlock() instanceof SleevedPierBlock || state.getBlock() instanceof PlantServiceFrame)
             return get(level,pos) != null;
         if (state.getBlock() instanceof PierColumnBlock) return state.getFluidState().isEmpty();
         if (BeltLoom.supports(state)) return BeltLoom.clearBelow(level,pos) && get(level,pos) != null;
@@ -196,7 +196,15 @@ public final class Conduits {
 
     static boolean fits(List<LoomPart> parts, BlockState state,
                         @Nullable Function<Direction,List<LoomPart>> neighbor) {
-        return fits(parts,deck(state),BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,neighbor);
+        if(!fits(parts,deck(state),BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,neighbor))return false;
+        if(state.getBlock() instanceof PlantServiceFrame){
+            var paid=keyed(parts);
+            for(var part:paid){
+                var form=neighbor==null?LoomGeometry.form(part):form(paid,part,neighbor);
+                if(!PlantServiceFrame.clear(form))return false;
+            }
+        }
+        return true;
     }
     private static boolean fits(List<LoomPart> parts, boolean deck, boolean belt, boolean post,
                                 @Nullable Function<Direction,List<LoomPart>> neighbor) {
@@ -239,6 +247,7 @@ public final class Conduits {
     static BlockState shell(BlockState state, boolean empty, boolean deck, int tread) {
         if (state.getBlock() instanceof PierColumnBlock) return SleevedPierBlock.convert(state,!empty);
         if (BeltLoom.supports(state)) return state.setValue(TransportBlock.UNDER,!empty);
+        if (state.getBlock() instanceof PlantServiceFrame) return state;
         return empty
                 ? (deck ? ConduitBlock.covering(tread) : Blocks.AIR.defaultBlockState())
                 : ContentRegistry.CONDUIT.get().defaultBlockState().setValue(ConduitBlock.DECK,deck)
@@ -256,12 +265,13 @@ public final class Conduits {
         var state = PowerCableBlock.loaded(level, pos);
         if (tread < 0 || tread > 2 || !deck && tread != 0 || state == null || !site(level,pos,state)
                 || !fits(parts,deck,BeltLoom.supports(state),state.getBlock() instanceof PierColumnBlock,null)) return false;
+        if(state.getBlock() instanceof PlantServiceFrame && (deck || !fits(parts,state,null)))return false;
         var storage = get(level,pos);
         if (storage != null) {
             parts = LoomLinks.retain(level,pos,storage.parts(),parts);
             parts = LoomHydraulics.keepReturn(level,pos,storage.parts(),parts);
         }
-        if (BeltLoom.supports(state)) {
+        if (state.getBlock() instanceof PlantServiceFrame || BeltLoom.supports(state)) {
             if (storage == null) return false;
             storage.replace(parts);
             return true;
@@ -309,7 +319,8 @@ public final class Conduits {
     private static double obstruction(Level level, BlockPos pos, Vec3 start, Vec3 end) {
         var state = PowerCableBlock.loaded(level, pos);
         if (state == null) return 0;
-        VoxelShape shell = state.getBlock() instanceof SleevedPierBlock ? SleevedPierBlock.frame(state)
+        VoxelShape shell = state.getBlock() instanceof PlantServiceFrame ? PlantServiceFrame.FRAME
+                : state.getBlock() instanceof SleevedPierBlock ? SleevedPierBlock.frame(state)
                 : state.getValueOrElse(TransportBlock.UNDER, false) ? BeltLoom.BRIDGE
                 : deck(state) ? ConduitBlock.COVER : null;
         var shellHit = shell == null ? null : shell.clip(start, end, pos);

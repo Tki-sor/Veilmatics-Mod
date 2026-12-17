@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " WP",
+    "  S"
+  ],
+  "key": {
+    "W": "veilmatics:traverse_way",
+    "P": "minecraft:piston",
+    "S": "minecraft:redstone"
+  },
+  "result": {
+    "id": "veilmatics:spindle_turnout",
+    "count": 1
+  }
+}

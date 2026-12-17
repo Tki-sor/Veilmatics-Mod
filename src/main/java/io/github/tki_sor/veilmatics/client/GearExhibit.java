@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
-import java.util.ArrayList;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import io.github.tki_sor.veilmatics.server.FlatBelt;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
@@ -16,6 +18,21 @@ final class GearExhibit {
     private static final class Wheel {
         final ArrayList<Face> faces=new ArrayList<>();
         final KineticSkin top,wall,web;
+        Wheel(KineticSkin cap,KineticSkin side,KineticSkin core){top=cap;wall=side;web=core;}
+        static Wheel drum(boolean tension){
+            var w=new Wheel(KineticSkin.cut(4,4,8,8),KineticSkin.cut(0,4,4,8),
+                      tension?KineticSkin.cut(12,4,16,8):KineticSkin.cut(8,12,12,16));
+            for(int i=0;i<16;i++){
+                double a=i*Math.TAU/16,b=(i+1)*Math.TAU/16;
+                var A=point(a,6.23,1.72f);var B=point(b,6.23,1.72f);var C=point(b,4.7,1.72f);var D=point(a,4.7,1.72f);
+                w.face(A,B,C,D,w.top);w.face(low(A,1.72f),low(B,1.72f),B,A,w.wall);
+                w.face(low(C,1.72f),low(D,1.72f),D,C,w.web);w.face(low(D,1.72f),low(C,1.72f),low(B,1.72f),low(A,1.72f),w.top);
+            }
+            for(int i=0;i<3;i++)w.box(i*Math.TAU/3,-.72,-.65,1.15,.72,.65,5.1,w.web);
+            w.box(0,-1.4,-2.1,-1.4,1.4,2.05,1.4,w.top);
+            w.box(0,-1.12,2.06,-.35,1.12,2.36,.35,w.web);
+            return w;
+        }
         Wheel(int pitch,boolean distant){
             boolean big=pitch==3;
             top=big?KineticSkin.cut(12,4,16,8):KineticSkin.cut(4,4,8,8);
@@ -68,9 +85,60 @@ final class GearExhibit {
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(lm).setNormal(pose,f.nx,f.ny,f.nz);
         }
     }
+    private static final KineticSkin LEATHER=KineticSkin.cut(0,0,4,4), EDGE=KineticSkin.cut(4,8,8,12), SPLICE=KineticSkin.cut(12,4,16,8);
+    private static final Wheel SHEAVE=Wheel.drum(false),TENSIONER=Wheel.drum(true);
+    private record Run(Wheel shell,FlatBelt.Course loop,double[] offsets,double length,int motion){}
+    // Per shape, never per frame. Preview shapes and in-world render states share the same immutable outline.
+    private static final Map<int[],List<Run>> RIBBONS=Collections.synchronizedMap(new WeakHashMap<>());
+    private static List<Run> wrap(int[] cells){
+        var decks=new HashMap<Integer,Map<BlockPos,Boolean>>();var ratios=new HashMap<BlockPos,Integer>();
+        for(int i=0;i+4<cells.length;i+=5)if(cells[i+3]<0){
+            var p=new BlockPos(cells[i],cells[i+1],cells[i+2]);decks.computeIfAbsent(p.getY(),y->new HashMap<>()).put(p,cells[i+3]==-2);ratios.put(p,cells[i+4]);
+        }
+        var built=new ArrayList<Run>();
+        for(var layer:decks.values()){
+            var d=FlatBelt.fit(layer);if(!d.tight())continue;
+            var mesh=new Wheel(EDGE,LEATHER,LEATHER);var chain=d.ribbon();double[] distance=new double[chain.size()+1];
+            int code=ratios.get(d.corners().getFirst());
+            for(int i=0;i<chain.size();i++){
+                var a=chain.get(i);var b=chain.get((i+1)%chain.size());double len=Math.hypot(a.x()-b.x(),a.z()-b.z());
+                plank(mesh,a.x()*16,a.z()*16,b.x()*16,b.z()*16,d.height()*16,.25f,1.14f,LEATHER,EDGE);
+                distance[i+1]=distance[i]+len;
+            }
+            built.add(new Run(mesh,d,distance,distance[chain.size()],code));
+        }
+        return List.copyOf(built);
+    }
+    private static void plank(Wheel mesh,double x,double z,double u,double v,float y,float thickness,float height,KineticSkin side,KineticSkin cap){
+        double dx=u-x,dz=v-z,len=Math.hypot(dx,dz);if(len<1e-6)return;
+        float ox=(float)(dz*thickness/len),oz=(float)(-dx*thickness/len);
+        V a=new V((float)x+ox,y+height,(float)z+oz),b=new V((float)u+ox,y+height,(float)v+oz),
+          c=new V((float)u-ox,y+height,(float)v-oz),d=new V((float)x-ox,y+height,(float)z-oz);
+        V A=new V(a.x,y-height,a.z),B=new V(b.x,y-height,b.z),C=new V(c.x,y-height,c.z),D=new V(d.x,y-height,d.z);
+        mesh.face(d,c,b,a,cap);mesh.face(a,b,B,A,side);mesh.face(c,d,D,C,side);mesh.face(A,B,C,D,side);
+    }
+    private static void belt(PoseStack.Pose fixed,VertexConsumer out,HydroKinetics.State view){
+        var runs=RIBBONS.computeIfAbsent(view.gearWheels,GearExhibit::wrap);
+        for(var r:runs){
+            var d=r.loop;if(d.height()>view.gear)continue;
+            r.shell.draw(fixed,out,view.lightCoords,view.eye.x(),view.eye.y(),view.eye.z());
+            // One honest brass clip rides the leather: the run's phase is paid angular travel, not wall time.
+            int code=r.motion;double turns=code==io.github.tki_sor.veilmatics.server.GearHead.STILL_WHEEL?0:view.gearTurns*Math.pow(3,Math.clamp(code>>1,-12,12))*((code&1)==0?1:-1);
+            double walk=(-turns*FlatBelt.R*Math.TAU)%r.length;if(walk<0)walk+=r.length;
+            int ix=Arrays.binarySearch(r.offsets,walk);if(ix<0)ix=-ix-2;ix=Math.clamp(ix,0,r.offsets.length-2);
+            var a=d.ribbon().get(ix);var b=d.ribbon().get((ix+1)%d.ribbon().size());
+            double t=(walk-r.offsets[ix])/(r.offsets[ix+1]-r.offsets[ix]),x=16*(a.x()+(b.x()-a.x())*t),z=16*(a.z()+(b.z()-a.z())*t);
+            double ex=view.eye.x()-x,ey=view.eye.y()-16*d.height(),ez=view.eye.z()-z;
+            if(ex*ex+ey*ey+ez*ez>16*16*45*45)continue;
+            var pose=fixed.copy();pose.translate((float)x,16*d.height(),(float)z);
+            float ang=(float)Math.atan2(b.x()-a.x(),b.z()-a.z());pose.rotateDegrees(Axis.YP,(float)Math.toDegrees(ang));
+            double co=Math.cos(ang),si=Math.sin(ang);
+            KineticSkin.box(pose,out,view.lightCoords,new SolidView(ex*co-ez*si,ey,ex*si+ez*co),-.38f,-1.26f,-.68f,.38f,1.26f,.68f,SPLICE,EDGE);
+        }
+    }
     private static final Wheel SMALL=new Wheel(1,false),BIG=new Wheel(3,false),SMALL_FAR=new Wheel(1,true),BIG_FAR=new Wheel(3,true);
     static void draw(PoseStack.Pose fixed,VertexConsumer out,HydroKinetics.State s){
-        int[] a=s.gearWheels;
+        int[] a=s.gearWheels;belt(fixed,out,s);
         for(int i=0;i+4<a.length;i+=5){
             if(a[i+1]>s.gear)continue;
             int x=a[i]*16,y=a[i+1]*16,z=a[i+2]*16,pitch=a[i+3],motion=a[i+4];
@@ -78,10 +146,10 @@ final class GearExhibit {
             if(d>16*16*88*88)continue;
             boolean rev=(motion&1)!=0,far=d>16*16*32*32;
             int n=motion>>1;double ratio=Math.pow(3,Math.clamp(n,-12,12));
-            double orientation=motion==io.github.tki_sor.veilmatics.server.GearHead.STILL_WHEEL?0:((rev?-s.gearTurns:s.gearTurns)*ratio+(rev?.5/(8*pitch):0.))%1;
+            double orientation=motion==io.github.tki_sor.veilmatics.server.GearHead.STILL_WHEEL?0:((rev?-s.gearTurns:s.gearTurns)*ratio+(rev&&pitch>0?.5/(8*pitch):0.))%1;
             double angle=orientation*Math.TAU,co=Math.cos(angle),si=Math.sin(angle);
             var pose=fixed.copy();pose.translate(x,y,z);pose.rotateDegrees(Axis.YP,(float)(orientation*360));
-            (pitch==3?(far?BIG_FAR:BIG):(far?SMALL_FAR:SMALL)).draw(pose,out,s.lightCoords,ex*co-ez*si,ey,ex*si+ez*co);
+            (pitch==-1?SHEAVE:pitch==-2?TENSIONER:pitch==3?(far?BIG_FAR:BIG):(far?SMALL_FAR:SMALL)).draw(pose,out,s.lightCoords,ex*co-ez*si,ey,ex*si+ez*co);
         }
     }
     private GearExhibit(){}

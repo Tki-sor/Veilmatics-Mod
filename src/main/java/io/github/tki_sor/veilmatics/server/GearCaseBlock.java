@@ -17,12 +17,14 @@ import org.jspecify.annotations.Nullable;
 public class GearCaseBlock extends VoxelPlantBlock {
     private static final String TEXT="status.veilmatics.gear_train.";
     protected GearCaseBlock(Properties p,String role,boolean core){super(p,GearTrain.FAMILY,role,core);}
+    public static GearCaseBlock sheave(Properties p){return new GearCaseBlock(p,GearTrain.SHEAVE,false);}
+    public static GearCaseBlock takeup(Properties p){return new GearCaseBlock(p,GearTrain.TENSION,false);}
     public static GearCaseBlock pinion(Properties p){return new GearCaseBlock(p,GearTrain.PIN,false);}
     public static GearCaseBlock wheel(Properties p){return new GearCaseBlock(p,GearTrain.LARGE,false);}
     public static GearCaseBlock post(Properties p){return new GearCaseBlock(p,GearTrain.COLUMN,false);}
 
     private static Component trouble(int reason){return Component.translatable(TEXT+switch(reason){
-        case GearTrain.NO_WHEELS->"no_wheels";case GearTrain.NO_OUTPUT->"no_output";
+        case GearTrain.BELT_SHORT->"belt_short";case GearTrain.NO_WHEELS->"no_wheels";case GearTrain.NO_OUTPUT->"no_output";
         case GearTrain.INTERFERENCE->"interference";default->"locked";});}
     static @Nullable GearHead find(ServerLevel l,BlockPos pos){
         var shape=VoxelPlant.read(l,pos);var core=shape.core();

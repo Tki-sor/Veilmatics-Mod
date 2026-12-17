@@ -34,6 +34,84 @@
         "model": "veilmatics:block/ore_tippler",
         "y": 270
       }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ore_sample": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_iron"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ore_sample": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_iron",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ore_sample": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_iron",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ore_sample": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_iron",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ore_sample": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_copper"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ore_sample": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_copper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ore_sample": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_copper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ore_sample": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_sample_copper",
+        "y": 270
+      }
     }
   ]
 }

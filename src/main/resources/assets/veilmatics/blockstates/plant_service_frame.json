@@ -1,0 +1,146 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_steel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_top"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_up"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_sole"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_down"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_side"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_side",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_side",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_bolt_side",
+        "y": 90
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_down"
+      },
+      "when": {
+        "seam": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_up"
+      },
+      "when": {
+        "seam": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_side"
+      },
+      "when": {
+        "seam": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_side",
+        "y": 180
+      },
+      "when": {
+        "seam": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_side",
+        "y": 270
+      },
+      "when": {
+        "seam": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/plant_service_frame_seal_side",
+        "y": 90
+      },
+      "when": {
+        "seam": "east"
+      }
+    }
+  ]
+}

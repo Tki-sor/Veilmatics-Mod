@@ -136,6 +136,7 @@ public final class WorkshopItemTooltips {
                 about(WASH_GALLERY_ITEM, "reach", "height"),
                 about(WAREHOUSE_CONTROLLER_ITEM), about(WAREHOUSE_BAY_ITEM), about(WAREHOUSE_PORT_ITEM), about(WAREHOUSE_SHUTTLE_ITEM), about(WAREHOUSE_TRACK_ITEM),
                 about(RESERVOIR_GATE_ITEM),about(DAM_WALL_ITEM),about(DAM_CREST_ITEM),about(DAM_INTAKE_ITEM),
+                about(WELL_HEAD_ITEM), about(WELL_RECHARGE_ITEM), about(WELL_SCREEN_ITEM),
                 about(WATERWORKS_CORE_ITEM), about(VESSEL_CHAMBER_ITEM), about(VESSEL_GLASS_ITEM),
                 about(VESSEL_IMPELLER_ITEM), about(VESSEL_PORT_ITEM),
                 about(MAKEUP_VALVE_ITEM, "dial", "priority", "bypass"),
@@ -251,6 +252,9 @@ public final class WorkshopItemTooltips {
                 about(ARCANE_CHIP),
                 about(RESONANT_FLUX),
                 about(GEOLOGIC_SAMPLER, "sample", "chart"),
+                about(PIT_WINDER_ITEM), about(SHAFT_COLLAR_ITEM), about(SKIP_GUIDE_ITEM),
+                about(HEAD_SHEAVE_ITEM), about(ORE_TIPPLER_ITEM,"sample"),about(PIT_CAPSTAN_ITEM),
+                about(MINE_GALLERY_ITEM,"route"),about(ORE_DRAWBELL_ITEM,"survey"),
                 about(ARCANE_ASSEMBLER_ITEM, "lock", "quad"),
                 about(POWER_DISCONNECT_ITEM, "auto"),
                 about(FEEDER_GOVERNOR_ITEM, "setting", "shunt", "load"),
@@ -325,6 +329,7 @@ public final class WorkshopItemTooltips {
                 about(PROFILE_SPINDLE_ITEM, "form", "fit"),
                 about(TRAVERSE_WAY_ITEM, "mount", "travel"),
                 about(TRAVERSE_INDEX_ITEM,"mount","travel"),
+                about(SPINDLE_TURNOUT_ITEM,"mount","control"),
                 about(ROTARY_FIXTURE_ITEM, "cut", "fit"),
                 about(PIPE_VISE_ITEM,"bore","seal"),
                 about(BORING_SLIDE_ITEM, "dock", "rough"),
@@ -399,7 +404,7 @@ public final class WorkshopItemTooltips {
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey"),
                 about(SWITCHBOARD_ITEM,"fit","alternate"), about(INCOMING_FEEDER_ITEM,"fit"), about(STORAGE_BAY_ITEM,"fit"), about(BUS_WINDING_ITEM,"fit"), about(OUTGOING_FEEDER_ITEM,"fit"),
-                about(SAIL_BEARING_ITEM,"fit","balance"), about(CANVAS_VANE_ITEM,"fit"), about(COPPER_VANE_ITEM,"fit"), about(ROTOR_WEIGHT_ITEM,"fit"), about(INERTIA_SPINDLE_ITEM,"fit"), about(FLYWHEEL_AXLE_ITEM,"fit"), about(FLYWHEEL_SPOKE_ITEM,"fit"), about(FLYWHEEL_RIM_ITEM,"fit"), about(FLYWHEEL_CLUTCH_ITEM,"fit"), about(GEARBOX_INLET_ITEM,"fit"), about(GEARBOX_TAKEOFF_ITEM,"fit"), about(PINION_WHEEL_ITEM,"fit"), about(BULL_WHEEL_ITEM,"fit"), about(LINE_SHAFT_POST_ITEM,"fit"), about(WIND_MAST_ITEM, "fit"), about(WIND_FOOT_ITEM, "fit"),
+                about(SAIL_BEARING_ITEM,"fit","balance"), about(CANVAS_VANE_ITEM,"fit"), about(COPPER_VANE_ITEM,"fit"), about(ROTOR_WEIGHT_ITEM,"fit"), about(INERTIA_SPINDLE_ITEM,"fit"), about(FLYWHEEL_AXLE_ITEM,"fit"), about(FLYWHEEL_SPOKE_ITEM,"fit"), about(FLYWHEEL_RIM_ITEM,"fit"), about(FLYWHEEL_CLUTCH_ITEM,"fit"), about(GEARBOX_INLET_ITEM,"fit"), about(GEARBOX_TAKEOFF_ITEM,"fit"), about(GEARBOX_SELECTOR_ITEM,"fit"), about(LINE_PULLEY_ITEM,"fit"), about(BELT_TAKE_UP_ITEM,"fit"), about(PINION_WHEEL_ITEM,"fit"), about(BULL_WHEEL_ITEM,"fit"), about(LINE_SHAFT_POST_ITEM,"fit"), about(WIND_MAST_ITEM, "fit"), about(WIND_FOOT_ITEM, "fit"),
                 about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")
         );
     }

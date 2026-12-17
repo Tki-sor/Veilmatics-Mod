@@ -36,6 +36,10 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
         if(s.formed())for(var shaft:geometry(l,s).shafts())if(shaft.drives().contains(seat))return shaft;
         return null;
     }
+    static int haul(ServerLevel l,VoxelPlant.Snapshot shape,BlockPos bell){
+        int cost=Integer.MAX_VALUE;for(var shaft:geometry(l,shape).shafts())for(var f:shaft.faces())
+            if(f.bell().equals(bell))cost=Math.min(cost,f.steps());return cost==Integer.MAX_VALUE?-1:cost;
+    }
     private static final VoxelShape ENGINE=Shapes.or(box(1,0,1,15,2,15),box(1,2,10,15,7,15),box(1,2,3,15,10,9));
     private static final VoxelShape COLLAR=Shapes.or(box(0,0,0,16,3,4),box(0,0,12,16,3,16),box(0,0,4,4,3,12),box(12,0,4,16,3,12),box(2,2,7,4,16,9),box(12,2,7,14,16,9));
     private static final VoxelShape GUIDE=Shapes.or(box(2,0,2,4,16,4),box(2,0,12,4,16,14),box(12,0,2,14,16,4),box(12,0,12,14,16,14),box(2,0,7,4,16,9),box(12,0,7,14,16,9));
@@ -52,8 +56,25 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
             if(s.formed()&&b.pitLift!=null)for(var shaft:geometry(l,s).shafts())if(shaft.pit().equals(p)&&shaft.rise()==b.pitLift.rise())return;
             PitLift.remove(l,b);
         }
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,net.minecraft.world.level.Level world,BlockPos pos,
+                                                                                 net.minecraft.world.entity.player.Player player,net.minecraft.world.phys.BlockHitResult hit){
+            if(player.isSecondaryUseActive()&&MachineHints.handsEmpty(player)&&player instanceof net.minecraft.server.level.ServerPlayer actor
+                    &&world instanceof ServerLevel level&&MachinePorts.permitted(actor,level,pos)){
+                var b=ProcessBuffer.get(level,pos,false);
+                if(b!=null&&b.pitOreFace!=null&&b.joules()>0&&!reachable(level,VoxelPlant.read(level,pos),pos,b.pitOreFace)){
+                    b.pitOreFace=null;b.pitDestination=null;b.setChanged();actor.sendOverlayMessage(Component.translatable("status.veilmatics.drift.reassign",b.joules()));
+                    return net.minecraft.world.InteractionResult.SUCCESS;
+                }
+            }
+            return super.useWithoutItem(state,world,pos,player,hit);
+        }
         @Override public int tankCapacity(){return 0;}
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
+            var h=ProcessBuffer.get(l,p,false);var shape=VoxelPlant.read(l,p);
+            if(h!=null&&h.joules()>0&&h.pitOreFace!=null&&!reachable(l,shape,p,h.pitOreFace))
+                return Component.translatable("status.veilmatics.drift.severed",h.joules());
+            for(var sh:geometry(l,shape).shafts())if(sh.pit().equals(p)&&sh.drift())
+                return Component.translatable("status.veilmatics.drift.faces",sh.faces().size(),h==null?0:h.joules());
             var site=DeepLodeReserves.observe(l,p);
             return site==null||!site.lode().present()?Component.translatable("status.veilmatics.pit.empty"):
                 Component.translatable("status.veilmatics.pit.reserve",ore(site).getDefaultInstance().getHoverName(),site.lode().grade(),site.remaining());
@@ -78,11 +99,36 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     }
     public static final class Tippler extends VoxelPlantBlock{
         public static final EnumProperty<Direction> FACE=BlockStateProperties.HORIZONTAL_FACING;
+        /// A routing tag is a setting, not a held inventory or free resource.
+        public static final IntegerProperty ASSAY=IntegerProperty.create("ore_sample",0,2);
+        private static int sample(Item item){return item==Items.RAW_IRON?1:item==Items.RAW_COPPER?2:0;}
+        private static boolean admits(BlockState s,Item item){
+            if(!(s.getBlock() instanceof Tippler))return false;
+            int grade=s.getValue(ASSAY);return grade==0||grade==sample(item);
+        }
+        private static Component label(BlockState s){
+            return switch(s.getValue(ASSAY)){
+                case 1 -> Items.RAW_IRON.getDefaultInstance().getHoverName();
+                case 2 -> Items.RAW_COPPER.getDefaultInstance().getHoverName();
+                default -> Component.translatable("status.veilmatics.pit.any_ore");
+            };
+        }
+        @Override protected net.minecraft.world.InteractionResult useItemOn(ItemStack stack,BlockState s,net.minecraft.world.level.Level world,
+                BlockPos p,net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit){
+            int kind=sample(stack.getItem());
+            if(kind==0||player.isSecondaryUseActive())return super.useItemOn(stack,s,world,p,player,hand,hit);
+            if(world instanceof ServerLevel l&&player instanceof net.minecraft.server.level.ServerPlayer actor&&MachinePorts.permitted(actor,l,p)){
+                var set=s.setValue(ASSAY,s.getValue(ASSAY)==kind?0:kind);
+                l.setBlock(p,set,Block.UPDATE_CLIENTS);
+                actor.sendOverlayMessage(Component.translatable("status.veilmatics.pit.floor_sample",label(set)));
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
         private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(TIPPER);
         @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return SHAPES.get(s.getValue(FACE));}
-        public Tippler(Properties p){super(p,FAMILY,TIP,false);registerDefaultState(defaultBlockState().setValue(FACE,Direction.NORTH));}
+        public Tippler(Properties p){super(p,FAMILY,TIP,false);registerDefaultState(defaultBlockState().setValue(FACE,Direction.NORTH).setValue(ASSAY,0));}
         @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){return defaultBlockState().setValue(FACE,ctx.getHorizontalDirection().getOpposite());}
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){super.createBlockStateDefinition(b);b.add(FACE);}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){super.createBlockStateDefinition(b);b.add(FACE,ASSAY);}
         @Override protected BlockState rotate(BlockState s,Rotation r){return super.rotate(s,r).setValue(FACE,r.rotate(s.getValue(FACE)));}
         @Override protected BlockState mirror(BlockState s,Mirror m){return super.mirror(s,m).setValue(FACE,m.mirror(s.getValue(FACE)));}
         @Override protected boolean shapeChanged(BlockState a,BlockState b){return a.getValue(FACE)!=b.getValue(FACE);}
@@ -90,13 +136,14 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState state){
             var s=VoxelPlant.read(l,p);if(!s.formed())return s.message();
             for(var shaft:geometry(l,s).shafts())if(shaft.tips().contains(p))
-                return Component.translatable("status.veilmatics.pit.landing",shaft.travel(p),shaft.cost(p));
+                return state.getValue(ASSAY)==0?Component.translatable("status.veilmatics.pit.landing",shaft.travel(p),shaft.cost(p)):
+                    Component.translatable("status.veilmatics.pit.tagged_landing",label(state),shaft.travel(p),shaft.cost(p));
             return Component.translatable("status.veilmatics.pit.build");
         }
     }
     @Override public int tankCapacity(){return 0;}
     @Override public boolean acceptsPower(BlockState s,Direction face){return face==null||!joined(s,face);}
-    record Shaft(BlockPos pit,BlockPos crown,int rise,List<BlockPos> tips,List<BlockPos> drives){
+    record Shaft(BlockPos pit,BlockPos crown,int rise,List<BlockPos> tips,List<BlockPos> drives,boolean drift,List<MineDrifts.Face> faces){
         int travel(BlockPos tip){return tip.getY()-pit.getY();}
         int cost(BlockPos tip){return MineCycle.ENERGY_J+(travel(tip)-2)*500;}
         int joules(){return MineCycle.ENERGY_J+(rise-2)*500;}
@@ -105,7 +152,8 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     static List<Shaft> survey(VoxelPlant.Snapshot shape){
         var result=new ArrayList<Shaft>();
         for(var base:shape.parts().values()){
-            if(!base.role().equals(FOOT)||!base.exposed(Direction.DOWN))continue;
+            if(!base.role().equals(FOOT))continue;
+            boolean drift=MineDrifts.drift(shape,base.pos().below());if(!drift&&!base.exposed(Direction.DOWN))continue;
             var p=base.pos().above();int guides=0;var part=shape.parts().get(p);
             while(part!=null&&part.role().equals(TRACK)){guides++;p=p.above();part=shape.parts().get(p);}
             if(guides==0||part==null||!part.role().equals(WHEEL))continue;
@@ -124,7 +172,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
                     if(drive!=null&&drive.state().getBlock() instanceof PitCapstan&&drive.state().getValue(PitCapstan.FACE)==side
                             &&drive.exposed(side))drives.add(seat);
                 }
-                result.add(new Shaft(base.pos(),p,guides+1,List.copyOf(tips),List.copyOf(drives)));
+                result.add(new Shaft(base.pos(),p,guides+1,List.copyOf(tips),List.copyOf(drives),drift,drift?MineDrifts.faces(shape,base.pos()):List.of()));
             }
         }
         result.sort(Comparator.comparing(Shaft::pit));return List.copyOf(result);
@@ -135,17 +183,34 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState state){
         var shape=VoxelPlant.read(l,p);if(!shape.formed())return shape.message();
         var stations=geometry(l,shape).shafts();int online=0,stock=0;var sites=new HashSet<Long>();
-        for(var shaft:stations){var site=site(l,shaft);if(site==null)continue;
-            if(site.remaining()>0)online++;var layer=site.lode();if(sites.add(((long)layer.cellX()<<32)|Integer.toUnsignedLong(layer.cellZ())))stock+=site.remaining();}
+        for(var shaft:stations){
+            boolean usable=false;
+            int n=shaft.drift()?shaft.faces().size():1;
+            for(int i=0;i<n;i++){var supply=source(l,shaft,i);if(supply==null)continue;
+                var site=supply.site();if(site.remaining()>0)usable=true;var layer=site.lode();
+                if(sites.add(((long)layer.cellX()<<32)|Integer.toUnsignedLong(layer.cellZ())))stock+=site.remaining();}
+            if(usable)online++;
+        }
         return Component.translatable("status.veilmatics.pit.drive",online,stations.size(),stock);
     }
-    private static DeepLodeReserves.@Nullable Observation site(ServerLevel l,Shaft shaft){
-        var floor=shaft.pit().below();var b=PowerCableBlock.loaded(l,floor);
-        if(b==null||b.hasBlockEntity()||!(b.is(BlockTags.ORES)||GeologicSamplerItem.rock(b))
-                ||!b.isCollisionShapeFullBlock(l,floor)||!b.isFaceSturdy(l,floor,Direction.UP))return null;
-        var s=DeepLodeReserves.observe(l,shaft.pit());return s!=null&&s.lode().present()?s:null;
+    private record Supply(BlockPos bore,DeepLodeReserves.Observation site,int haul){}
+    private static @Nullable Supply source(ServerLevel l,Shaft shaft,int i){
+        if(!shaft.drift()){
+            if(!MineDrifts.wall(l,shaft.pit().below(),Direction.UP))return null;var o=DeepLodeReserves.observe(l,shaft.pit());
+            return o==null||!o.lode().present()?null:new Supply(shaft.pit(),o,0);
+        }
+        var f=shaft.faces().get(i);var lip=PowerCableBlock.loaded(l,f.bell());
+        if(lip==null||!(lip.getBlock() instanceof MineDrifts.Drawbell)||SignalLanes.held(l,f.bell())
+                ||!MineDrifts.wall(l,f.wall(),lip.getValue(MineDrifts.Drawbell.FACE).getOpposite()))return null;
+        var o=DeepLodeReserves.observe(l,f.wall());return o==null||!o.lode().present()?null:new Supply(f.wall(),o,f.work());
     }
-    private static Item ore(DeepLodeReserves.Observation s){return s.lode().material()==DeepLodes.Material.IRON?Items.RAW_IRON:Items.RAW_COPPER;}
+    private static boolean reachable(ServerLevel l,VoxelPlant.Snapshot shape,BlockPos collar,BlockPos wall){
+        for(var shaft:geometry(l,shape).shafts())if(shaft.pit().equals(collar)){
+            if(!shaft.drift())return shaft.pit().equals(wall);
+            for(var f:shaft.faces())if(f.wall().equals(wall))return true;
+        }return false;
+    }
+    static Item ore(DeepLodeReserves.Observation s){return s.lode().material()==DeepLodes.Material.IRON?Items.RAW_IRON:Items.RAW_COPPER;}
     /// The configured chute must face an actual exterior slot beside its sheave.
     /// In particular a decorative beam with the same silhouette cannot feed a belt.
     static boolean openTip(ServerLevel l,BlockPos tip,Direction face){
@@ -173,26 +238,45 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
         return (int)(units*lift/group-(units-1)*lift/group);
     }
 
-    private record Ticket(DeepLodeReserves.Observation site,BlockPos tip,BlockPos to,Direction face,
+    private record Ticket(DeepLodeReserves.Observation site,BlockPos bore,BlockPos tip,BlockPos to,Direction face,
                           ElectricWorkshopBlock.@Nullable Batch shipment,@Nullable TransportBlockEntity belt,int pieces,int cost){}
     private static @Nullable Ticket stage(ServerLevel l,VoxelPlant.Snapshot s,Shaft shaft,long turn){
-        if(SignalLanes.held(l,shaft.pit()))return null;var site=site(l,shaft);if(site==null||site.remaining()==0)return null;
+        if(SignalLanes.held(l,shaft.pit()))return null;
+        var holder=ProcessBuffer.get(l,shaft.pit(),false);if(holder==null)return null;
+        int n=shaft.drift()?shaft.faces().size():1;if(n==0)return null;
+        var pinned=holder.joules()>0?holder.pitOreFace:null;
+        if(pinned!=null&&DeepLodeReserves.remaining(l,pinned)==0)pinned=null;
+        // A part-paid trip stays with its geology, not merely the ore type.
+        // Temporarily disconnecting a branch must not move the reservation
+        // elsewhere or charge the next deposit. Exhausted sites cannot pay twice.
+        for(int m=0;m<n;m++){
+            int i=Math.floorMod(turn+m,n);
+            var bore=shaft.drift()?shaft.faces().get(i).wall():shaft.pit();
+            if(pinned!=null&&!pinned.equals(bore))continue;
+            var supply=source(l,shaft,i);if(supply==null||supply.site().remaining()==0)continue;
+            var ticket=stage(l,s,shaft,turn,supply,holder);if(ticket!=null)return ticket;
+        }return null;
+    }
+    private static @Nullable Ticket stage(ServerLevel l,VoxelPlant.Snapshot s,Shaft shaft,long turn,Supply supply,ProcessBuffer holder){
+        var site=supply.site();
         var raw=ore(site);int n=Math.min(site.remaining(),site.lode().grade());
+        // Tag changes are gameplay edits, not geometry changes. Read live block
+        // states: the cached snapshot intentionally does not rebuild for a swatch.
+        var pinned=holder.joules()>0?holder.pitDestination:null;
+        if(pinned!=null&&(!shaft.tips().contains(pinned)||!Tippler.admits(l.getBlockState(pinned),raw)))pinned=null;
         for(int i=0;i<shaft.tips().size();i++){
             var tip=shaft.tips().get(Math.floorMod(turn+i,shaft.tips().size()));var part=s.parts().get(tip);
-            var holder=ProcessBuffer.get(l,shaft.pit(),false);
-            if(holder==null)return null;
-            if(holder.pitDestination!=null&&holder.joules()>0&&shaft.tips().contains(holder.pitDestination)&&!tip.equals(holder.pitDestination))continue;
-            if(SignalLanes.held(l,tip))continue;
+            if(pinned!=null&&!tip.equals(pinned))continue;
+            if(!Tippler.admits(l.getBlockState(tip),raw)||SignalLanes.held(l,tip))continue;
             var direction=part.state().getValue(Tippler.FACE);var dest=tip.relative(direction);
             if(!ComparatorOutput.canNotify(l,dest))continue;
             if(TransportBlockEntity.present(l,dest) instanceof TransportBlockEntity belt
                     &&belt.receivePitOre(l,tip,direction,new ItemStack(raw),false)){
-                return new Ticket(site,tip,dest,direction,null,belt,1,beltShare(shaft.cost(tip),site));
+                return new Ticket(site,supply.bore(),tip,dest,direction,null,belt,1,beltShare(shaft.cost(tip)+supply.haul(),site));
             }
             var bin=MechanicalPressBlock.inventory(l,dest);if(bin==null)continue;
             var tx=new ElectricWorkshopBlock.Batch(l);
-            if(tx.sharedReserve(bin,dest,raw,n))return new Ticket(site,tip,dest,direction,tx,null,n,shaft.cost(tip));
+            if(tx.sharedReserve(bin,dest,raw,n))return new Ticket(site,supply.bore(),tip,dest,direction,tx,null,n,shaft.cost(tip)+supply.haul());
         }
         return null;
     }
@@ -235,11 +319,12 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
             int paid;
             if(shaft.drives().isEmpty()){paid=Math.min(source.joules(),Math.clamp(cost-credit,0,500));if(paid>0)source.store(source.joules()-paid);}
             else paid=PitCapstan.pull(l,shape,shaft,ticket.tip(),cost-credit,live);
-            if(paid>0){b.pitDestination=ticket.tip();b.store(credit+paid);live.add(shaft.crown());PitLift.set(l,b,shaft.rise(),shaft.travel(ticket.tip()),ticket.site().lode().material()==DeepLodes.Material.COPPER,cost,credit,paid);}
+            if(paid>0){b.pitOreFace=ticket.bore();b.pitDestination=ticket.tip();b.store(credit+paid);live.add(shaft.crown());PitLift.set(l,b,shaft.rise(),shaft.travel(ticket.tip()),ticket.site().lode().material()==DeepLodes.Material.COPPER,cost,credit,paid);}
             if(b.joules()<cost)continue;
-            boolean sent=DeepLodeReserves.extractObserved(l,shaft.pit(),ticket.site(),ticket.site().lode().material(),ticket.pieces(),()->{
+            boolean sent=DeepLodeReserves.extractObserved(l,ticket.bore(),ticket.site(),ticket.site().lode().material(),ticket.pieces(),()->{
                 if(b.isRemoved()||source.isRemoved()||VoxelPlant.read(l,p)!=shape||!ComparatorOutput.canNotify(l,ticket.to())||
-                        SignalLanes.held(l,shaft.pit())||SignalLanes.held(l,ticket.tip())||SignalLanes.held(l,p)||b.joules()<cost)return false;
+                        SignalLanes.held(l,shaft.pit())||SignalLanes.held(l,ticket.tip())||SignalLanes.held(l,p)||b.joules()<cost||
+                        !Tippler.admits(l.getBlockState(ticket.tip()),ore(ticket.site())))return false;
                 int work=b.joules();
                 var belt=ticket.belt();
                 if(belt!=null){
@@ -255,7 +340,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
                 var shipment=ticket.shipment();
                 if(shipment==null)return false;
                 b.store(work-cost);shipment.release();return true;});
-            if(sent){b.pitDestination=null;b.setChanged();live.add(shaft.crown());WorkshopMeter.observe(source,l.getGameTime(),ore(ticket.site()),ticket.pieces(),true);}
+            if(sent){b.pitOreFace=null;b.pitDestination=null;b.setChanged();live.add(shaft.crown());WorkshopMeter.observe(source,l.getGameTime(),ore(ticket.site()),ticket.pieces(),true);}
         }
     }
 }
