@@ -196,7 +196,7 @@ final class ModuleSession {
         if (ask.accept() > 0 && (held == null || !held.accepts(ask, now, actor)))
             return ModuleService.Quote.failure(ask, ModuleService.Result.CHANGED, origin);
         try {
-            var invoice = new ModuleWork(actor, origin, plan.sheet, ask).evaluate();
+            var invoice = new ModuleWork(actor,origin,plan.sheet,ask,plan.trial.plant()).evaluate();
             touched = now;
             if (invoice.result() == ModuleService.Result.READY) permit = new Permit(invoice, now);
             if (invoice.result() == ModuleService.Result.DONE) {
@@ -262,7 +262,7 @@ final class ModuleSession {
         if (plan == null || plan.ticket != ask.ticket() || plan.dimension != actor.level().dimension()
                 || now - touched < 0 || now - touched > SESSION) throw new Refused(EXPIRED, ask.pin());
         var first = plan.trial.origin();
-        if (first == null || plan.trial.hasPlacement()) throw new Refused(REFUSED, ask.pin());
+        if (first == null || plan.trial.plant()!=null || plan.trial.hasPlacement()) throw new Refused(REFUSED, ask.pin());
         var span = plan.sheet.span;
         var end = ask.corner();
         if (ask.pin().getX() != first.getX() || ask.pin().getZ() != first.getZ()
@@ -288,7 +288,9 @@ final class ModuleSession {
         if (!available(actor))
             return failure(ask, action, new Refused(PROTECTED, ask.pin()));
         try {
-            if (action == Action.CAPTURE) {
+            if (action.capture()) {
+                boolean whole=action==Action.CAPTURE_PLANT;
+                if(whole && (ask.ticket()!=0 || !ask.pin().equals(ask.corner())))return null;
                 boolean crop = ask.ticket() != 0;
                 if (now - lastCut >= 0 && now - lastCut < 5)
                     return crop ? failure(ask,action,new Refused(CHANGED,ask.pin())) : null;
@@ -300,8 +302,10 @@ final class ModuleSession {
                     dial.close();
                     live = null;
                 }
-                var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
-                var book = new ModuleLogbook(actor, ++ticket, ask.pin(), drawing);
+                var cut=whole?ModuleDrawing.capturePlant(actor,ask.pin()):null;
+                var origin=cut==null?ask.pin():cut.base();
+                var drawing=cut==null?ModuleDrawing.capture(actor,ask.pin(),ask.corner()):cut.drawing();
+                var book=new ModuleLogbook(actor,++ticket,origin,drawing,whole?ask.pin():null);
                 var fresh = Plan.survey(actor, ticket, drawing, book);
                 var result = report(ask, action, fresh, null, new ModuleStock(actor, drawing.bill));
                 if (crop) dial.close();
@@ -391,8 +395,9 @@ final class ModuleSession {
         }
         var need = stock.rows.stream().map(ModuleStock.Row::material).toList();
         var rates = sheet.rated.entrySet().stream().map(e -> new Capacity(e.getKey(), e.getValue())).toList();
-        return new Report(ask.sequence(), action, plan.ticket, ask.turns(), ask.pin(),
-                site == null ? ask.pin() : site.problem, site == null ? CLEAR : site.issue,
+        var pin=action==Action.CAPTURE_PLANT && plan.trial.origin()!=null?plan.trial.origin():ask.pin();
+        return new Report(ask.sequence(), action, plan.ticket, ask.turns(), pin,
+                site == null ? pin : site.problem, site == null ? CLEAR : site.issue,
                 sheet.span, List.copyOf(cells), need, rates, action.survey() ? plan.limits : List.of(),
                 sheet.drawWatts, sheet.supplyWatts, stock.infinite);
     }

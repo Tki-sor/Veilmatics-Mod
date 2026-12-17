@@ -14,6 +14,7 @@ public final class PrecisionWorksBlock extends VoxelPlantBlock implements Proces
     @Override public int tankCapacity() { return 0; }
     @Override public boolean acceptsPower(BlockState state, Direction side) { return true; }
     @Override protected Component layoutHint(VoxelPlant.Snapshot shape) {
+        if (shape.phase()!=VoxelPlant.Phase.INCOMPLETE) return null;
         if (shape.count("spindle")==0) return Component.translatable("status.veilmatics.precision_works.need_head");
         if (shape.count("fixture")==0) return Component.translatable("status.veilmatics.precision_works.need_bed");
         return shape.formed()?null:Component.translatable("status.veilmatics.precision_works.loose");
@@ -36,7 +37,7 @@ public final class PrecisionWorksBlock extends VoxelPlantBlock implements Proces
     }
     @Override public Component readStatus(ServerLevel level,BlockPos pos,BlockState state){
         var s=VoxelPlant.read(level,pos);
-        return s.formed()?Component.translatable("status.veilmatics.precision_works.formed",Math.min(s.count("spindle"),s.count("fixture")),s.parts().size())
+        return s.formed()?Component.translatable("status.veilmatics.precision_works.formed",FormedBoring.installed(level,pos,s),s.parts().size())
                 :Component.translatable("status.veilmatics.precision_works.loose");
     }
 }

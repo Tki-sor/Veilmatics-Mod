@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static net.minecraft.core.Direction.*;
+import java.util.List;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,11 +30,15 @@ public final class VesselWorksTest {
     private static Identifier id(String path){return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,path);}
     @SubscribeEvent public static void functions(RegisterEvent e){
         e.register(Registries.TEST_FUNCTION,r->r.register(TEST,VesselWorksTest::yard));
+        e.register(Registries.TEST_FUNCTION,r->r.register(id("waterworks_roof"),VesselWorksTest::roof));
     }
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event){
         var env=event.registerEnvironment(TEST);
         event.registerTest(TEST,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,TEST),
                 new TestData<>(env,id("workshop_test"),160,0,true)));
+        var roof=id("waterworks_roof");
+        event.registerTest(roof,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,roof),
+                new TestData<>(event.registerEnvironment(roof),net.minecraft.world.level.Level.OVERWORLD,id("workshop_test"),80,0,true,net.minecraft.world.level.block.Rotation.NONE,false,1,1,true,2)));
     }
     static int put(ServerLevel l,BlockPos port,Direction facing,int mb,boolean commit){
         var cap=l.getCapability(Capabilities.Fluid.BLOCK,port,facing);
@@ -48,6 +53,38 @@ public final class VesselWorksTest {
         var state=ELECTROLYSIS_CELL.get().defaultBlockState();
         l.setBlock(pos,state,Block.UPDATE_ALL);
         MachinePorts.resolve(l,pos,state).with(MachinePorts.Role.MEDIUM,intake).write(l,pos,state);
+    }
+    static void roof(GameTestHelper t){
+        var l=t.getLevel();var b=VesselYard.install(l,t.absolutePos(new BlockPos(3,2,4)),5);
+        var socket=b.highOutlet();
+        var port=l.getBlockState(socket).setValue(WaterworksBlock.Port.OUTLET,false).setValue(WaterworksBlock.Port.FACING,UP);
+        l.setBlock(socket,port,Block.UPDATE_ALL); VoxelPlant.refresh(l,b.core());
+        var roof=socket.above();
+        l.setBlock(roof,RAIN_CROWN.get().defaultBlockState(),Block.UPDATE_ALL);
+        var pan=RAIN_TROUGH.get().defaultBlockState().setValue(RainTroughBlock.FACING,SOUTH);
+        l.setBlock(roof.north(),pan,Block.UPDATE_ALL); l.setBlock(roof.north(2),pan,Block.UPDATE_ALL);
+        t.assertTrue(RainCrownBlock.roofOwner(l,roof)==l.getBlockEntity(b.core()),"roof construction settles on the one volumetric core");
+        var plains=l.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
+        net.minecraft.server.commands.FillBiomeCommand.fill(l,roof.offset(-12,-8,-12),roof.offset(12,12,12),plains);
+        float weather=l.getRainLevel(1); float storm=l.getThunderLevel(1);
+        boolean wasRain=l.getWeatherData().isRaining(),wasStorm=l.getWeatherData().isThundering();
+        l.getWeatherData().setRaining(true);l.getWeatherData().setThundering(false);l.setRainLevel(1);l.setThunderLevel(0);
+        try{
+            t.assertTrue(l.isRainingAt(roof.above()),"exposed trial roof receives actual rain (sky="+l.canSeeSky(roof.above())+", weather="+l.isRaining()+", precip="+l.precipitationAt(roof.above())+", roofY="+roof.getY()+", height="+l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,roof.getX(),roof.getZ())+")");
+            var crown=RAIN_CROWN.get();
+            crown.tick(l.getBlockState(roof),l,roof,l.getRandom());
+            int first=VesselYard.stock(l,b);
+            t.assertTrue(first==60,"three exposed rain cells deliver 60mB straight into the vessel; got "+first);
+            l.setBlock(roof.north().above(),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);
+            crown.tick(l.getBlockState(roof),l,roof,l.getRandom());
+            int shaded=VesselYard.stock(l,b);
+            t.assertTrue(shaded-first==40,"covered middle gutter still carries the remote cell's water");
+            l.setBlock(socket,port.setValue(WaterworksBlock.Port.OUTLET,true),Block.UPDATE_ALL);VoxelPlant.refresh(l,b.core());
+            crown.tick(l.getBlockState(roof),l,roof,l.getRandom());
+            t.assertTrue(VesselYard.stock(l,b)==shaded && RainCrownBlock.roofOwner(l,roof)==null,"reversing the valve disconnects the roof; it cannot add free stock");
+            System.out.println("WATERWORKS_ROOF_PASS full_roof_mB="+first+" shaded_mB="+(shaded-first)+" wrong_valve_mB=0; capacity="+b.capacity());
+        }finally{l.getWeatherData().setRaining(wasRain);l.getWeatherData().setThundering(wasStorm);l.setRainLevel(weather);l.setThunderLevel(storm);}
+        t.succeed();
     }
     static void yard(GameTestHelper t){
         var l=t.getLevel();
@@ -67,6 +104,26 @@ public final class VesselWorksTest {
         t.assertTrue(put(l,b.inlet(),EAST,84000,false)==84000 && large.volume()==0,"rollback leaves no water in the vessel");
         t.assertTrue(put(l,b.inlet(),WEST,1000,true)==0 && put(l,b.highOutlet(),EAST,1000,true)==0,"wrong face and output do not accept supply");
         t.assertTrue(put(l,b.inlet(),EAST,65000,true)==65000 && put(l,a.inlet(),EAST,100000,true)==57000,"real capabilities admit only the actual installed capacity");
+        var vpos=b.inlet();var vstate=l.getBlockState(vpos);
+        var old=l.getCapability(Capabilities.Fluid.BLOCK,vpos,EAST);
+        l.setBlock(vpos,vstate.setValue(WaterworksBlock.Port.OUTLET,true),Block.UPDATE_ALL);VoxelPlant.refresh(l,b.core());
+        try(var tx=Transaction.openRoot()){
+            t.assertTrue(old!=null && old.insert(0,FluidResource.of(Fluids.WATER),125,tx)==0,"cached inlet refuses supply when reversed");
+        }
+        l.setBlock(vpos,vstate,Block.UPDATE_ALL);VoxelPlant.refresh(l,b.core());
+        try(var tx=Transaction.openRoot()){
+            t.assertTrue(old.insert(0,FluidResource.of(Fluids.WATER),125,tx)==125,"cached inlet follows the reinstated port");
+        }
+        for(var glass:List.of(b.windows().getFirst(),b.windows().getLast())){
+            var at=glass.west();var fs=FLOAT_SWITCH.get().defaultBlockState().setValue(FloatSwitchBlock.FACING,EAST);
+            l.setBlock(at,fs,Block.UPDATE_ALL);
+            var meter=(FloatSwitch)l.getBlockEntity(at);meter.refresh(l,true);
+            var cal=large.rack.courses();
+            int y=glass.getY()*16,start=cal.below16(y),cap=cal.below16(y+16)-start;
+            t.assertTrue(meter.amount()==Math.clamp(65000-start,0,cap) && meter.capacity()==cap,
+                    "float reads only this storey's actual outline: "+meter.amount()+"/"+meter.capacity());
+            l.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
+        }
         // Empty/full changes never copy or erase fluid. A stale capability must be unable to insert while cut off.
         var extra=b.core().offset(3,1,0);
         l.setBlock(extra,VESSEL_CHAMBER.get().defaultBlockState(),Block.UPDATE_ALL);

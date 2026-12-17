@@ -136,6 +136,8 @@ import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.WaterworksBlock;
+import io.github.tki_sor.veilmatics.server.CondenserBody;
+import io.github.tki_sor.veilmatics.server.SteamCondenserBlock;
 import io.github.tki_sor.veilmatics.server.WaterworksEntity;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
@@ -605,10 +607,10 @@ public final class ContentRegistry {
             "hearth_winding", InductionHearth.Winding::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> HEARTH_WINDING_ITEM = ITEMS.registerSimpleBlockItem(HEARTH_WINDING);
     public static final DeferredBlock<VoxelPlantBlock> CHARGE_HATCH = BLOCKS.registerBlock(
-            "charge_hatch", p -> new VoxelPlantBlock(p,"foundry","feed",false), p -> machine(p).noOcclusion());
+            "charge_hatch", p -> new InductionHearth.Mouth(p,true), p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CHARGE_HATCH_ITEM = ITEMS.registerSimpleBlockItem(CHARGE_HATCH);
     public static final DeferredBlock<VoxelPlantBlock> CASTING_TAP = BLOCKS.registerBlock(
-            "casting_tap", p -> new VoxelPlantBlock(p,"foundry","tap",false), p -> machine(p).noOcclusion());
+            "casting_tap", p -> new InductionHearth.Mouth(p,false), p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CASTING_TAP_ITEM = ITEMS.registerSimpleBlockItem(CASTING_TAP);
     public static final DeferredBlock<BlastFoundryBlock> BLAST_FOUNDRY = BLOCKS.registerBlock(
             "blast_foundry", BlastFoundryBlock::new, p -> machine(p).noOcclusion());
@@ -670,6 +672,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<VoxelPlantBlock> BORING_SLIDE=BLOCKS.registerBlock(
             "boring_slide",p->new VoxelPlantBlock(p,"precision","spindle",false),p->machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BORING_SLIDE_ITEM=ITEMS.registerSimpleBlockItem(BORING_SLIDE);
+    public static final DeferredBlock<VoxelPlantBlock> MACHINING_PORT=BLOCKS.registerBlock(
+            "machining_port",p->new VoxelPlantBlock(p,"precision","stock_port",false),p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MACHINING_PORT_ITEM=ITEMS.registerSimpleBlockItem(MACHINING_PORT);
 
     public static final DeferredBlock<IndexingHeadBlock> INDEXING_HEAD = BLOCKS.registerBlock(
             "indexing_head", IndexingHeadBlock::new, p -> machine(p).noOcclusion());
@@ -1348,6 +1353,20 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> VESSEL_PORT_ITEM = ITEMS.registerSimpleBlockItem(VESSEL_PORT);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WaterworksEntity>> WATERWORKS_STORE =
             ENTITIES.register("waterworks_store", () -> new BlockEntityType<>(WaterworksEntity::new,WATERWORKS_CORE.get()));
+    public static final DeferredBlock<SteamCondenserBlock.Core> CONDENSER_CORE = BLOCKS.registerBlock(
+            "steam_condenser", SteamCondenserBlock.Core::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CONDENSER_CORE_ITEM = ITEMS.registerSimpleBlockItem(CONDENSER_CORE);
+    public static final DeferredBlock<SteamCondenserBlock.Receiver> CONDENSER_RECEIVER = BLOCKS.registerBlock(
+            "condenser_receiver", SteamCondenserBlock.Receiver::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CONDENSER_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem(CONDENSER_RECEIVER);
+    public static final DeferredBlock<SteamCondenserBlock.Radiator> CONDENSER_FINS = BLOCKS.registerBlock(
+            "condenser_fins", SteamCondenserBlock.Radiator::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CONDENSER_FINS_ITEM = ITEMS.registerSimpleBlockItem(CONDENSER_FINS);
+    public static final DeferredBlock<SteamCondenserBlock.Drain> CONDENSER_DRAIN = BLOCKS.registerBlock(
+            "condenser_drain", SteamCondenserBlock.Drain::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CONDENSER_DRAIN_ITEM = ITEMS.registerSimpleBlockItem(CONDENSER_DRAIN);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CondenserBody>> CONDENSER_BODY =
+            ENTITIES.register("condenser_body", () -> new BlockEntityType<>(CondenserBody::new,CONDENSER_CORE.get()));
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);
@@ -1357,7 +1376,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    CHARCOAL_KILN.get(), INDUCTION_HEARTH.get(), HEARTH_WINDING.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), CRUSHER_ROLL.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    CHARCOAL_KILN.get(), INDUCTION_HEARTH.get(), HEARTH_WINDING.get(), CHARGE_HATCH.get(), CASTING_TAP.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), CRUSHER_ROLL.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     OPTICAL_POLISHER.get(), OPTICAL_SPINDLE.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), PRECISION_WORKS.get(), WORKHOLDING_BED.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 

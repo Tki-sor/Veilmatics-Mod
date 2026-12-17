@@ -44,16 +44,22 @@ final class ModuleWork {
     private final ServerPlayer worker;
     private final ServerLevel world;
     private final BlockPos origin, corner;
+    private final @Nullable BlockPos plant;
     private final ModuleDrawing sheet;
     private final Ask ask;
     private final boolean recover;
     private int fitted;
     private List<ModuleNet.Material> invoice = List.of();
 
-    ModuleWork(ServerPlayer worker, BlockPos origin, ModuleDrawing sheet, Ask ask) {
+    ModuleWork(ServerPlayer worker,BlockPos origin,ModuleDrawing sheet,Ask ask) {
+        this(worker,origin,sheet,ask,null);
+    }
+
+    ModuleWork(ServerPlayer worker, BlockPos origin, ModuleDrawing sheet, Ask ask,@Nullable BlockPos plant) {
         this.worker = worker;
         this.world = worker.level();
         this.origin = origin;
+        this.plant = plant;
         this.sheet = sheet;
         this.ask = ask;
         this.recover = ask.job() == Job.RECOVER;
@@ -71,7 +77,9 @@ final class ModuleWork {
     }
 
     private void recheck() {
-        var fresh = ModuleDrawing.capture(worker, origin, corner);
+        var cut=plant==null?null:ModuleDrawing.capturePlant(worker,plant);
+        if(cut!=null&&!cut.base().equals(origin))throw new ModuleDrawing.Refused(ModuleIssue.CHANGED,origin);
+        var fresh=cut==null?ModuleDrawing.capture(worker,origin,corner):cut.drawing();
         if (!fresh.parts.equals(sheet.parts) || !fresh.bill.equals(sheet.bill))
             throw new ModuleDrawing.Refused(ModuleIssue.CHANGED, origin);
     }

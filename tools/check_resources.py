@@ -23,8 +23,8 @@ FOUNDRY_DESIGN = {
     'casting_tap': ('plant_socket', 'plant_viewport'),
 }
 CRAFTED_BLOCKS = (*FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "boring_slide", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "plant_frame", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff", "wind_mast", "wind_foot", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "boring_slide", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "plant_frame", "steam_condenser", "condenser_receiver", "condenser_fins", "condenser_drain", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff", "wind_mast", "wind_foot", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve", "waterworks_core", "vessel_chamber", "vessel_glass", "vessel_impeller", "vessel_port",
           "industrial_analyzer", "sample_carousel", "sample_track", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
@@ -819,11 +819,11 @@ def check_blockstates():
     plant_faces = ("down", "up", "north", "south", "west", "east")
     plant_axis = {"down": 0, "up": 0, "north": 1, "south": 1, "west": 2, "east": 2}
 
-    def plant_shell(formed, **neighbors):
+    def plant_shell(formed, port=False, **neighbors):
         if not formed:
-            return [rotation("plant_frame_open")]
+            return [rotation("machining_port_open" if port else "plant_frame_open")]
         outside = [d for d in plant_faces if not neighbors[d]]
-        result = [rotation("plant_panel_roof" if d == "up" else "plant_panel_floor" if d == "down" else "plant_panel", *bus_ports[d]) for d in outside]
+        result = [rotation("machining_port_face" if port else "plant_panel_roof" if d == "up" else "plant_panel_floor" if d == "down" else "plant_panel", *bus_ports[d]) for d in outside]
         for i, a in enumerate(outside):
             for j in range(i + 1, len(outside)):
                 b = outside[j]
@@ -836,6 +836,33 @@ def check_blockstates():
         return result
 
     compare("plant_frame", plant_shell, formed=boolean, **dict.fromkeys(plant_faces, boolean))
+    def condenser_shell(name, formed, facing="north", warm=False, **neighbors):
+        if not formed:
+            return [rotation(name)]
+        base=plant_shell(True, **neighbors)
+        for face in plant_faces:
+            if neighbors[face]:
+                continue
+            replacement=None
+            native="plant_panel_roof" if face=="up" else "plant_panel_floor" if face=="down" else "plant_panel"
+            if name=="steam_condenser" and face not in ("up","down"):
+                replacement="plant_service"
+            if name in ("condenser_receiver","condenser_drain") and face==facing:
+                replacement="plant_socket"
+            if name=="condenser_fins":
+                replacement="plant_vent"
+                if warm:
+                    base.append(rotation("condenser_warm",*bus_ports[face]))
+            if replacement:
+                base.remove(rotation(native,*bus_ports[face]))
+                base.append(rotation(replacement,*bus_ports[face]))
+        return base
+
+    for part,extra in (("steam_condenser",{}),("condenser_fins",{"warm":boolean}),
+                       ("condenser_receiver",{"facing":plant_faces}),("condenser_drain",{"facing":plant_faces})):
+        compare(part, lambda **n:condenser_shell(part,**n), formed=boolean,
+                **dict.fromkeys(plant_faces,boolean), **extra)
+
     def vessel_shell(name, formed, facing="north", outlet=False, wet_band=0, stroke=0, **neighbors):
         if not formed:
             return [rotation(name)]
@@ -863,6 +890,7 @@ def check_blockstates():
     for n,extra in [("waterworks_core",{}),("vessel_chamber",{}),("vessel_glass",{"wet_band":range(5)}),
                     ("vessel_impeller",{"stroke":range(4)}),("vessel_port",{"facing":plant_faces,"outlet":boolean})]:
         compare(n, lambda **state:vessel_shell(n,**state), formed=boolean, **dict.fromkeys(plant_faces,boolean), **extra)
+    compare("machining_port",lambda **v:plant_shell(port=True,**v),formed=boolean,**dict.fromkeys(plant_faces,boolean))
     horizontal("blast_foundry", lambda ore, gentle: [
         "blast_foundry", *(["blast_mark_iron"] if ore == 1 else ["blast_mark_copper"] if ore == 2 else []),
         *(["blast_bypass"] if gentle else [])
@@ -1662,6 +1690,10 @@ def check_recipes(client_files):
         "return_casing": ("veilmatics:return_casing", 4),
         "draft_stack": ("veilmatics:draft_stack", 4),
         "plant_frame": ("veilmatics:plant_frame", 8),
+        "steam_condenser": ("veilmatics:steam_condenser", 1),
+        "condenser_receiver": ("veilmatics:condenser_receiver", 2),
+        "condenser_fins": ("veilmatics:condenser_fins", 2),
+        "condenser_drain": ("veilmatics:condenser_drain", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "exhaust_duct": ("veilmatics:exhaust_duct", 4),
         "penstock": ("veilmatics:penstock", 2),
@@ -1801,6 +1833,7 @@ def check_recipes(client_files):
         "salvage_bench": Counter({"veilmatics:steel_gear": 2, "veilmatics:steel_plate": 2, "veilmatics:shaft": 1,
                                   "veilmatics:electric_motor": 1, "veilmatics:power_cable": 1}),
         "precision_works": Counter({"veilmatics:shaft":1,"veilmatics:steel_gear":1,"veilmatics:electric_motor":1,"veilmatics:power_cable":1,"veilmatics:machine_casing":1}),
+        "machining_port": Counter({"veilmatics:iron_plate":2,"veilmatics:steel_plate":2,"veilmatics:precision_bearing":1}),
         "workholding_bed": Counter({"veilmatics:iron_plate":2,"veilmatics:steel_plate":2,"veilmatics:precision_bearing":1}),
         "boring_slide": Counter({"veilmatics:shaft":1,"veilmatics:steel_plate":1,"veilmatics:precision_bearing":1,"veilmatics:steel_gear":1}),
         "gear_lathe": Counter({"veilmatics:precision_bearing": 2, "veilmatics:shaft": 1, "veilmatics:steel_plate": 2,
@@ -1836,6 +1869,10 @@ def check_recipes(client_files):
         "return_casing": Counter({"veilmatics:steel_plate": 2, "veilmatics:steam_duct": 2, "veilmatics:copper_strip": 2}),
         "draft_stack": Counter({"veilmatics:steel_plate": 4, "veilmatics:steam_duct": 1, "veilmatics:copper_strip": 2}),
         "plant_frame": Counter({"veilmatics:steel_plate": 4, "veilmatics:machine_casing": 1}),
+        "steam_condenser": Counter({"veilmatics:plant_frame":2, "veilmatics:copper_strip":2, "veilmatics:steam_drum":1}),
+        "condenser_receiver": Counter({"veilmatics:plant_frame":2, "veilmatics:copper_strip":2, "veilmatics:steam_duct":1}),
+        "condenser_fins": Counter({"veilmatics:plant_frame":2, "veilmatics:copper_strip":2, "minecraft:iron_trapdoor":1}),
+        "condenser_drain": Counter({"veilmatics:plant_frame":2, "veilmatics:copper_strip":2, "veilmatics:fluid_pipe":1}),
         "penstock": Counter({"veilmatics:fluid_pipe": 2, "minecraft:copper_ingot": 2, "veilmatics:iron_plate": 1}),
         "saddle_pipe": Counter({"veilmatics:fluid_pipe": 3, "minecraft:copper_ingot": 1, "veilmatics:iron_plate": 1}),
         "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,

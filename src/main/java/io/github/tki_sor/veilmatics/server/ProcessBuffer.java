@@ -338,8 +338,11 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public static void capabilities(RegisterCapabilitiesEvent registry) {
+        registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
+                level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
-                world instanceof ServerLevel server ? WaterworksEntity.tap(server,pos,side) : null,
+                world instanceof ServerLevel server && (side==null || state.getValue(WaterworksBlock.Port.FACING)==side)
+                        ?new WaterworksEntity.WallHandle(server,pos.immutable(),side):null,
                 ContentRegistry.VESSEL_PORT.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) -> {
             if (!(world instanceof ServerLevel server)) return null;

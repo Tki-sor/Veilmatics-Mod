@@ -202,6 +202,43 @@ final class ModuleDrawing {
         return collect(level, pin, span, regions);
     }
 
+    record PlantCut(BlockPos base,ModuleDrawing drawing) {}
+
+    /// From a visible real machine fitting, cut only the authoritative component.
+    /// The outside corners encode addresses; they are never used to select blocks.
+    static PlantCut capturePlant(ServerPlayer actor,BlockPos hit){
+        var level=actor.level();
+        if(!actor.isAlive() || !actor.mayBuild() || actor.isSpectator() || actor.isSleeping())
+            throw new Refused(ModuleIssue.PROTECTED,hit);
+        if(!nearby(actor,hit))throw new Refused(ModuleIssue.RANGE,hit);
+        if(!accessible(actor,hit))
+            throw new Refused(level.hasChunkAt(hit)?ModuleIssue.PROTECTED:ModuleIssue.UNLOADED,hit);
+        if(!MachinePorts.permitted(actor,level,hit) || !PortReadout.allowedSight(actor,hit))
+            throw new Refused(ModuleIssue.RANGE,hit);
+        var plant=VoxelPlant.read(level,hit);
+        if(!plant.formed())throw new Refused(switch(plant.phase()){
+            case OFFLINE -> ModuleIssue.UNLOADED;
+            case TOO_LARGE -> ModuleIssue.SIZE;
+            default -> ModuleIssue.SPLIT;
+        },hit);
+        var lo=plant.bounds().min();
+        var hi=plant.bounds().max();
+        var size=hi.subtract(lo);
+        if(plant.parts().size()>ModuleSpan.CELLS || !ModuleSpan.allowed(size.getX(),size.getY(),size.getZ()))
+            throw new Refused(ModuleIssue.SIZE,hit);
+        var regions=new LinkedHashMap<BlockPos,ModuleRule>();
+        for(var pos:new java.util.TreeSet<>(plant.parts().keySet())){
+            if(!nearby(actor,pos))throw new Refused(ModuleIssue.RANGE,pos);
+            if(!accessible(actor,pos))
+                throw new Refused(level.hasChunkAt(pos)?ModuleIssue.PROTECTED:ModuleIssue.UNLOADED,pos);
+            var live=level.getBlockState(pos);
+            var element=rule(live);
+            if(element==null || !(live.getBlock() instanceof VoxelPlantBlock))throw new Refused(ModuleIssue.CHANGED,pos);
+            regions.put(pos,element);
+        }
+        return new PlantCut(lo,collect(level,lo,new ModuleSpan(size.getX(),size.getY(),size.getZ()),regions));
+    }
+
     private static ModuleDrawing collect(ServerLevel level, BlockPos pin, ModuleSpan span, Map<BlockPos, ModuleRule> regions) {
         var cells = new ArrayList<Part>();
         for (var pair : regions.entrySet()) {

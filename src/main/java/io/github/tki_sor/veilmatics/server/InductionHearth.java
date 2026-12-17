@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.*;
@@ -8,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -45,10 +47,97 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         int n=receipt>>>20;
         return n>0 && n<=6 ? Direction.from3DDataValue(n-1) : null;
     }
+    public static final class Mouth extends VoxelPlantBlock implements ProcessBuffer.Host {
+        private static final int DRAIN_INTERVAL = 4;
+        private final boolean inlet;
+        public Mouth(BlockBehaviour.Properties p,boolean inlet) {
+            super(p,FAMILY,inlet?FEED:TAP,false);
+            this.inlet=inlet;
+        }
+
+        @Override public int tankCapacity(){return 0;}
+
+        static VoxelPlant.Part exposed(ServerLevel level,BlockPos pos,Direction face,boolean inlet){
+            if(!TransportBlockEntity.available(level,pos)||!(level.getBlockState(pos).getBlock() instanceof Mouth mouth)
+                    ||mouth.inlet!=inlet)return null;
+            var s=VoxelPlant.read(level,pos);
+            var part=s.formed()?s.parts().get(pos):null;
+            return part!=null&&part.exposed(face)?part:null;
+        }
+
+        WorkshopHatch.Admission admit(ServerLevel level,ProcessBuffer owner,Direction face,ItemStack stock,boolean commit){
+            if(!inlet || exposed(level,owner.getBlockPos(),face,true)==null)return WorkshopHatch.Admission.WRONG_FACE;
+            if(stock.is(Items.COAL)||stock.is(Items.CHARCOAL))
+                return WorkshopHatch.collect(owner,Role.FUEL,stock,1,commit);
+            var recipe=heat(stock.getItem());
+            return recipe==null?WorkshopHatch.Admission.WRONG_RECIPE
+                    :WorkshopHatch.collect(owner,Role.FEED,stock,recipe.bill().size(),commit);
+        }
+
+        @Override protected void plantChanged(ServerLevel level,BlockPos p,VoxelPlant.Snapshot shape){
+            if(!inlet&&shape.formed()&&product(level,p)!=null)level.scheduleTick(p,this,1);
+        }
+
+        private static WorkshopHatch.Tray product(ServerLevel level,BlockPos p){
+            var buffer=ProcessBuffer.get(level,p,false);
+            return buffer==null||buffer.hatch==null?null:buffer.hatch.tray(Role.PRODUCT);
+        }
+
+        @Override protected void tick(BlockState state,ServerLevel level,BlockPos p,RandomSource src){
+            super.tick(state,level,p,src);
+            if(inlet||!level.getBlockState(p).is(this))return;
+            var tray=product(level,p);
+            if(tray==null||tray.isEmpty())return;
+            var shape=VoxelPlant.read(level,p);
+            var cell=shape.formed()?shape.parts().get(p):null;
+            if(cell==null) return; // Resume on re-formation, never leak through an internal face.
+            if(!SignalLanes.held(level,p)){
+                var one=tray.getItem(0).copyWithCount(1);
+                for(var d:Direction.values()){
+                    if(!cell.exposed(d))continue;
+                    var target=p.relative(d);
+                    if(TransportBlockEntity.present(level,target) instanceof TransportBlockEntity line
+                            && line.receiveMelt(level,p,d,one,false)){
+                        var sent=tray.removeItem(0,1);
+                        if(!line.receiveMelt(level,p,d,sent,true))
+                            tray.setItem(0,one.copyWithCount(tray.getItem(0).getCount()+1));
+                        break;
+                    }
+                }
+            }
+            if(!tray.isEmpty()&&level.getBlockState(p).is(this))level.scheduleTick(p,this,DRAIN_INTERVAL);
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level world,BlockPos pos,
+                                                                Player player,BlockHitResult hit){
+            if(player.isShiftKeyDown()&&MachineHints.handsEmpty(player)){
+                if(world instanceof ServerLevel level&&player instanceof ServerPlayer actor
+                        && MachinePorts.permitted(actor,level,pos)){
+                    var buffer=ProcessBuffer.get(level,pos,false);
+                    if(buffer!=null&&buffer.hatch!=null)buffer.hatch.collect(player);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            return super.useWithoutItem(state,world,pos,player,hit);
+        }
+
+        @Override public Component readStatus(ServerLevel level,BlockPos pos,BlockState state){
+            var shape=VoxelPlant.read(level,pos);
+            if(!shape.formed())return shape.message();
+            var buffer=ProcessBuffer.get(level,pos,false);
+            var h=buffer==null?null:buffer.hatch;
+            if(inlet)return Component.translatable("status.veilmatics.charge_hatch.staged",
+                    h==null?0:h.tray(Role.FEED).getItem(0).getCount(),h==null?0:h.tray(Role.FUEL).getItem(0).getCount());
+            return Component.translatable("status.veilmatics.casting_tap.staged",h==null?0:h.tray(Role.PRODUCT).getItem(0).getCount());
+        }
+    }
+
     record Cell(BlockPos pot,BlockPos coil){}
-    record Layout(VoxelPlant.Snapshot shape,List<Cell> cells,List<BlockPos> intakes,List<BlockPos> outlets){}
+    record Layout(VoxelPlant.Snapshot shape,List<Cell> cells,List<BlockPos> intakes,List<BlockPos> outlets,
+                  List<BlockPos> feeds,List<BlockPos> taps){}
     private record Job(Cell cell,Heat heat){}
     private record Stock(BlockPos pos,Container box){}
+    private record Outlet(BlockPos pos,Container box,List<Direction> ribbons){}
     private record Heat(Item input,Item output,HotBlast.Load bill){}
     private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat){}
 
@@ -75,11 +164,17 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     static Layout layout(VoxelPlant.Snapshot s) {
         var pots=new TreeSet<BlockPos>(); var coils=new HashSet<BlockPos>();
         var inputs=new TreeSet<BlockPos>();var outputs=new TreeSet<BlockPos>();
+        var feeds=new TreeSet<BlockPos>();var taps=new TreeSet<BlockPos>();
         for(var p:s.parts().values()) switch(p.role()){
             case POT -> pots.add(p.pos());
             case WINDING -> coils.add(p.pos());
-            case FEED,TAP -> {var ends=p.role().equals(FEED)?inputs:outputs;
-                for(var d:Direction.values()) if(p.exposed(d))ends.add(p.pos().relative(d));}
+            case FEED,TAP -> {
+                boolean inlet=p.role().equals(FEED);
+                for(var d:Direction.values())if(p.exposed(d)){
+                    (inlet?inputs:outputs).add(p.pos().relative(d));
+                    (inlet?feeds:taps).add(p.pos());
+                }
+            }
         }
         var owner=new HashMap<BlockPos,BlockPos>();
         var pair=new HashMap<BlockPos,BlockPos>();
@@ -103,7 +198,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         }
         var cells=new ArrayList<Cell>(pair.size());
         for(var p:pots){var c=pair.get(p);if(c!=null)cells.add(new Cell(p,c));}
-        return new Layout(s,List.copyOf(cells),List.copyOf(inputs),List.copyOf(outputs));
+        return new Layout(s,List.copyOf(cells),List.copyOf(inputs),List.copyOf(outputs),List.copyOf(feeds),List.copyOf(taps));
     }
 
     @Override protected void plantChanged(ServerLevel level,BlockPos p,VoxelPlant.Snapshot shape) {
@@ -120,7 +215,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         var plan=CACHE.get(core);
         if(plan==null||plan.shape()!=s){plan=layout(s);CACHE.put(core,plan);}
         if(!SignalLanes.held(level,p) && !plan.cells().isEmpty()){
-            var in=stocks(level,plan.intakes());var out=stocks(level,plan.outlets());
+            var in=inputs(level,plan);var out=outputs(level,plan);
             if(!in.isEmpty() && !out.isEmpty()){
                 // Do not let two coils prepay the same one batch of ore, carbon,
                 // coolant or remaining output space. This is planning, not a debit.
@@ -189,7 +284,53 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         return r;
     }
 
-    private static Dispatch reserve(ServerLevel level,List<Stock> in,List<Stock> out,
+    private static List<Stock> inputs(ServerLevel level,Layout plan){
+        // Empty hatches don't become inventories just because a furnace polls.
+        var in=new ArrayList<Stock>();
+        for(var p:plan.feeds()){
+            if(SignalLanes.held(level,p))continue;
+            var b=ProcessBuffer.get(level,p,false);
+            if(b==null || b.hatch==null)continue;
+            for(var role:List.of(Role.FEED,Role.FUEL)){
+                var tray=b.hatch.tray(role);
+                if(!tray.isEmpty())in.add(new Stock(p,tray));
+            }
+        }
+        in.addAll(stocks(level,plan.intakes()));
+        return in;
+    }
+
+    private static List<Outlet> outputs(ServerLevel level,Layout plan){
+        var out=new ArrayList<Outlet>();
+        for(var store:stocks(level,plan.outlets()))out.add(new Outlet(store.pos(),store.box(),List.of()));
+        for(var p:plan.taps()){
+            if(SignalLanes.held(level,p))continue;
+            var part=plan.shape().parts().get(p);
+            var ribbons=new ArrayList<Direction>();
+            for(var d:Direction.values()){
+                if(d!=Direction.UP && part.exposed(d)
+                        && TransportBlockEntity.present(level,p.relative(d)) instanceof TransportBlockEntity)ribbons.add(d);
+            }
+            if(!ribbons.isEmpty()){
+                var b=ProcessBuffer.get(level,p,true);
+                if(b!=null)out.add(new Outlet(p,b.workshop().tray(Role.PRODUCT),ribbons));
+            }
+        }
+        return out;
+    }
+
+    private static boolean ready(ServerLevel level,Outlet dest,Item output,ElectricWorkshopBlock.Batch staged){
+        if(dest.ribbons().isEmpty())return true; // Ordinary crates keep their former behavior.
+        if(!dest.box().isEmpty() || staged.changes().stream().anyMatch(c->c.box()==dest.box()))return false;
+        var one=output.getDefaultInstance();
+        for(var d:dest.ribbons()){
+            if(TransportBlockEntity.present(level,dest.pos().relative(d)) instanceof TransportBlockEntity line
+                    && line.receiveMelt(level,dest.pos(),d,one,false))return true;
+        }
+        return false;
+    }
+
+    private static Dispatch reserve(ServerLevel level,List<Stock> in,List<Outlet> out,
                                     ElectricWorkshopBlock.Batch staged,int water,Heat wanted) {
         // A shared chest may be seen through more than one mouth; sharedReserve
         // canonicalises the two halves of double chests and previous slot edits.
@@ -199,6 +340,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             var heat=heat(stack.getItem());
             if(heat==null || heat.bill().waterMb()>water || wanted!=null && !heat.equals(wanted))continue;
             for(var dest:out){
+                if(!ready(level,dest,heat.output(),staged))continue;
                 var batch=new ElectricWorkshopBlock.Batch(level,new ArrayList<>(staged.changes()));
                 if(!acquire(batch,in,heat.input(),heat.bill().size()))continue;
                 int coal=heat.bill().coal(0);
@@ -253,13 +395,18 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         if(core.isRemoved() || winding.isRemoved() || SignalLanes.held(level,pivot))return false;
         var now=VoxelPlant.read(level,pivot);
         if(!now.formed()||!pivot.equals(now.core()) || now!=plan.shape() && !now.parts().equals(plan.shape().parts()))return false;
-        var live=reserve(level,stocks(level,plan.intakes()),stocks(level,plan.outlets()),new ElectricWorkshopBlock.Batch(level),core.waterMb(),heat);
+        var live=reserve(level,inputs(level,plan),outputs(level,plan),new ElectricWorkshopBlock.Batch(level),core.waterMb(),heat);
         if(live==null)return true;
         try(var water=ProcessBuffer.reserveWater(level,pivot,bill.waterMb())){
             if(water==null)return true;
             winding.store(winding.joules()-bill.workJ());
             live.batch().release();
             water.commit();
+            for(var tap:plan.taps()){
+                var tray=Mouth.product(level,tap);
+                if(tray!=null&&!tray.isEmpty()&&level.getBlockState(tap).getBlock() instanceof Mouth mouth)
+                    level.scheduleTick(tap,mouth,1);
+            }
         }
         if(!core.isRemoved()) WorkshopMeter.observe(core,level.getGameTime(),live.heat().output(),bill.output(),true);
         return !core.isRemoved() && !winding.isRemoved();

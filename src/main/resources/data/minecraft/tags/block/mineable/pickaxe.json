@@ -3,6 +3,10 @@
   "values": [
     "veilmatics:shaft",
     "veilmatics:plant_frame",
+    "veilmatics:steam_condenser",
+    "veilmatics:condenser_receiver",
+    "veilmatics:condenser_fins",
+    "veilmatics:condenser_drain",
     "veilmatics:mechanical_press",
     "veilmatics:belt",
     "veilmatics:splitter",
@@ -148,6 +152,7 @@
     "veilmatics:precision_works",
     "veilmatics:boring_slide",
     "veilmatics:workholding_bed",
+    "veilmatics:machining_port",
     "veilmatics:indexing_head",
     "veilmatics:wire_mill",
     "veilmatics:magnetic_separator",

@@ -27,8 +27,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class ModuleNet {
     private ModuleNet() {}
     public enum Action {
-        CAPTURE, REVIEW, BUILD, RELEASE, REFLECT;
-        public boolean survey() { return this == CAPTURE || this == REFLECT; }
+        CAPTURE, REVIEW, BUILD, RELEASE, REFLECT, CAPTURE_PLANT;
+        public boolean survey() { return capture() || this == REFLECT; }
+        public boolean capture() { return this == CAPTURE || this == CAPTURE_PLANT; }
     }
 
     public record Request(int sequence, int action, long ticket, int quote, int turns,

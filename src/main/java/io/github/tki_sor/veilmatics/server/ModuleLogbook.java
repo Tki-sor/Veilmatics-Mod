@@ -33,15 +33,21 @@ final class ModuleLogbook {
     final long ticket;
     final ResourceKey<Level> dimension;
     private final @Nullable BlockPos origin;
+    private final @Nullable BlockPos plant;
     private @Nullable Copy baseline;
     private final List<Tag> tags;
     private final List<Copy> copies = new ArrayList<>();
     private int count, lastBuild;
 
     ModuleLogbook(ServerPlayer actor, long ticket, @Nullable BlockPos origin, ModuleDrawing drawing) {
+        this(actor,ticket,origin,drawing,null);
+    }
+
+    ModuleLogbook(ServerPlayer actor,long ticket,@Nullable BlockPos origin,ModuleDrawing drawing,@Nullable BlockPos plant) {
         this.ticket = ticket;
         this.dimension = actor.level().dimension();
         this.origin = origin == null ? null : origin.immutable();
+        this.plant = plant == null ? null : plant.immutable();
         var ground = new ModuleDatum(actor);
         var tags = new ArrayList<Tag>();
         for (var part : drawing.parts) {
@@ -63,6 +69,7 @@ final class ModuleLogbook {
     }
 
     @Nullable BlockPos origin() { return origin; }
+    @Nullable BlockPos plant() { return plant; }
     boolean hasPlacement() { return count > 0; }
 
     /// Freeze the same pair as the visible page. A completed run is never

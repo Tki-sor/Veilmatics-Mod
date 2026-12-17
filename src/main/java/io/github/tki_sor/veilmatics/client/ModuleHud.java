@@ -207,7 +207,8 @@ final class ModuleHud {
         }
         Component line = null;
         if (m.busy()) line = text("working");
-        else if (m.source == null) line = WorkshopDock.label(m.origin == null ? "corner" : "opposite");
+        else if (m.source == null) line = m.plantUnderPointer() ? text("pick_plant")
+                : WorkshopDock.label(m.origin == null ? "corner" : "opposite");
         else if (m.pegged() != null) {
             var part = m.source.cells().get(m.peg()).shape().getBlock();
             line = text("atlas.peg",part.getName(),m.pegged().toShortString());

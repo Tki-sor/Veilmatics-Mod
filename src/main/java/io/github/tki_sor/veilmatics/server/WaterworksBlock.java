@@ -66,6 +66,11 @@ public class WaterworksBlock extends VoxelPlantBlock implements PowerProbeItem.L
         public static final BooleanProperty OUTLET=BooleanProperty.create("outlet");
         public Port(Properties p){super(p,"water_port",false);registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(OUTLET,false));}
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(FACING,OUTLET);}
+        @Override protected void onPlace(BlockState s,Level level,BlockPos p,BlockState old,boolean moved){
+            super.onPlace(s,level,p,old,moved);
+            if(level instanceof ServerLevel l && (!old.is(this) || s.getValue(FACING)!=old.getValue(FACING)))
+                l.invalidateCapabilities(p);
+        }
         @Override public @Nullable BlockState getStateForPlacement(BlockPlaceContext c){
             var state=super.getStateForPlacement(c);
             return state==null?null:state.setValue(FACING,c.getClickedFace());

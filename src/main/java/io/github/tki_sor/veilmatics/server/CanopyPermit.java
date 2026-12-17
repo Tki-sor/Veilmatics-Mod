@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -115,7 +116,7 @@ public final class CanopyPermit {
         return new Surface(fitted, low, high, occupied);
     }
 
-    private record Quote(long key, int issued, int slot, WeakReference<ProcessBuffer> owner,
+    private record Quote(long key, int issued, int slot, WeakReference<BlockEntity> owner,
                          BlockPos hub, Plan plan, int shade) {}
 
     static Reply process(ServerPlayer worker, Ask ask) {
@@ -146,7 +147,7 @@ public final class CanopyPermit {
         if (!floor.permitted(hub)) throw new Refused(PROTECTED, hub);
         var site = survey(level, hub);
         if (site == null || !site.equals(ask.seen)) throw new Refused(CHANGED, hub);
-        var owner = RainCrownBlock.footing(level, hub);
+        var owner = RainCrownBlock.roofOwner(level, hub);
         if (owner == null || owner.isRemoved()) throw new Refused(SUPPORT, hub);
         var plan = RainLayout.route(site, cut);
         int shade = check(level, hub, plan, floor);
@@ -184,7 +185,7 @@ public final class CanopyPermit {
         return shade;
     }
 
-    private record Roof(ServerPlayer worker, ProcessBuffer owner, BlockPos hub, Plan plan, int shade,
+    private record Roof(ServerPlayer worker, BlockEntity owner, BlockPos hub, Plan plan, int shade,
                         int slot) implements ModuleRule {
         @Override public boolean matches(BlockState state) { return state.is(RAIN_TROUGH.get()); }
         @Override public BlockState shell(BlockState state) { return state; }
@@ -197,7 +198,7 @@ public final class CanopyPermit {
             var level = site.level();
             return worker.level() == level && ModuleSession.available(worker)
                     && slot == worker.getInventory().getSelectedSlot() && holds(worker.getMainHandItem())
-                    && !owner.isRemoved() && RainCrownBlock.footing(level, hub) == owner
+                    && !owner.isRemoved() && RainCrownBlock.roofOwner(level, hub) == owner
                     && plan.result().equals(survey(level, hub))
                     && check(level, hub, plan, new ModuleDatum(worker)) == shade;
         }

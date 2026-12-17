@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#case",
+    "case": "veilmatics:block/plant_shell_enamel",
+    "trim": "veilmatics:block/steam_condenser_cell",
+    "warm": "veilmatics:block/steam_sink_inlet"
+  },
+  "elements": [
+    {"from":[4.05,5.98,0.15],"to":[11.95,6.25,0.3],"faces":{"down":{"texture":"#warm"},"up":{"texture":"#warm"},"north":{"texture":"#warm"},"south":{"texture":"#warm"},"west":{"texture":"#warm"},"east":{"texture":"#warm"}}},
+    {"from":[4.05,7.86,0.15],"to":[11.95,8.13,0.3],"faces":{"down":{"texture":"#warm"},"up":{"texture":"#warm"},"north":{"texture":"#warm"},"south":{"texture":"#warm"},"west":{"texture":"#warm"},"east":{"texture":"#warm"}}},
+    {"from":[4.05,9.72,0.15],"to":[11.95,9.99,0.3],"faces":{"down":{"texture":"#warm"},"up":{"texture":"#warm"},"north":{"texture":"#warm"},"south":{"texture":"#warm"},"west":{"texture":"#warm"},"east":{"texture":"#warm"}}}
+  ]
+}

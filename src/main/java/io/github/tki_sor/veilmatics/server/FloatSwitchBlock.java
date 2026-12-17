@@ -58,7 +58,8 @@ public final class FloatSwitchBlock extends Block implements EntityBlock, PowerP
     }
 
     public static boolean accepts(BlockState state) {
-        return state.getBlock() instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
+        return state.getBlock() instanceof WaterworksBlock.Core || state.getBlock() instanceof WaterworksBlock.Glass
+                || state.getBlock() instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {

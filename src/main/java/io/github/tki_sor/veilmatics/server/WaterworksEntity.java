@@ -56,6 +56,25 @@ public final class WaterworksEntity extends BlockEntity {
         return store.rack.courses().capacity()>0 ? new Tap(l,pos.immutable(),neck,store,s.getValue(WaterworksBlock.Port.OUTLET)):null;
     }
 
+    /// Another mod can cache the same NeoForge wall handle across a closed gate,
+    /// a rebuild, or a reversed manifold. It never owns stock or pins a controller.
+    record WallHandle(ServerLevel level,BlockPos pos,@Nullable Direction side) implements ResourceHandler<FluidResource>{
+        private @Nullable Tap live(int slot){return slot==0?tap(level,pos,side):null;}
+        @Override public int size(){return 1;}
+        @Override public FluidResource getResource(int slot){var t=live(slot);return t==null?FluidResource.EMPTY:t.getResource(slot);}
+        @Override public long getAmountAsLong(int slot){var t=live(slot);return t==null?0:t.getAmountAsLong(slot);}
+        @Override public long getCapacityAsLong(int slot,FluidResource f){var t=live(slot);return t==null?0:t.getCapacityAsLong(slot,f);}
+        @Override public boolean isValid(int slot,FluidResource f){var t=live(slot);return t!=null&&t.isValid(slot,f);}
+        @Override public int insert(int slot,FluidResource f,int n,TransactionContext tx){
+            TransferPreconditions.checkNonEmptyNonNegative(f,n);
+            var t=live(slot);return t==null?0:t.insert(slot,f,n,tx);
+        }
+        @Override public int extract(int slot,FluidResource f,int n,TransactionContext tx){
+            TransferPreconditions.checkNonEmptyNonNegative(f,n);
+            var t=live(slot);return t==null?0:t.extract(slot,f,n,tx);
+        }
+    }
+
     private final class Liquid extends SnapshotJournal<Integer> {
         @Override protected Integer createSnapshot(){return water;}
         @Override protected void revertToSnapshot(Integer n){water=n;}
@@ -103,7 +122,9 @@ public final class WaterworksEntity extends BlockEntity {
         if(!shape.formed() || rack==WaterworksRack.EMPTY || !worldPosition.equals(shape.core()))return;
         if(glassDirty){
             glassDirty=false;
+            FloatSwitch.wake(l,worldPosition);
             for(var p:rack.windows()){
+                FloatSwitch.wake(l,p);
                 var s=PowerCableBlock.loaded(l,p);
                 if(s!=null && s.getBlock() instanceof WaterworksBlock.Glass) {
                     int band=Math.ceilDiv(rack.courses().wet16(p.getY(),water),4);

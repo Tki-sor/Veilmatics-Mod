@@ -20,12 +20,15 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid=Veilmatics.MOD_ID)
 public final class PrecisionBodyGameTests {
     static final Identifier ID=Identifier.fromNamespaceAndPath("veilmatics","precision_body");
+    static final Identifier HATCH=Identifier.fromNamespaceAndPath("veilmatics","precision_hatch");
     @SubscribeEvent public static void functions(RegisterEvent e){
-        e.register(Registries.TEST_FUNCTION,r->r.register(ID,PrecisionBodyGameTests::cycle));
+        e.register(Registries.TEST_FUNCTION,r->{r.register(ID,PrecisionBodyGameTests::cycle);r.register(HATCH,PrecisionBodyGameTests::stockroom);});
     }
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e){
         e.registerTest(ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,ID),
             new TestData<>(e.registerEnvironment(ID),Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),650,0,true)));
+        e.registerTest(HATCH,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,HATCH),
+            new TestData<>(e.registerEnvironment(HATCH),Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),540,0,true)));
     }
     private static void part(ServerLevel l,BlockPos p,Block b){l.setBlockAndUpdate(p,b.defaultBlockState());}
     private static Container stock(ServerLevel l,BlockPos p){
@@ -35,6 +38,58 @@ public final class PrecisionBodyGameTests {
         l.setBlockAndUpdate(p,STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING,EAST).setValue(SteamGeneratorBlock.CHARGE,7));
     }
     private static int energy(ServerLevel l,BlockPos p){return EnergyBuffer.storedJ(l,p,l.getBlockState(p));}
+    /// No workpiece is supplied at either buried fixture or spindle. One
+    /// player-placed shell port is the only material route into and out of both bays.
+    private static void stockroom(GameTestHelper t){
+        var level=t.getLevel();var p=t.absolutePos(new BlockPos(3,2,3));
+        var core=p.offset(0,1,1);var wire=core.west();var source=wire.west();
+        var a=p.offset(1,1,1);var b=p.offset(1,1,3);var hatch=p.offset(2,1,4);
+        for(var bed:new BlockPos[]{a,b}){
+            part(level,bed,WORKHOLDING_BED.get());part(level,bed.east(),BORING_SLIDE.get());
+            for(var q:new BlockPos[]{bed,bed.east()}){
+                for(var d:net.minecraft.core.Direction.values()){
+                    var pos=q.relative(d);
+                    if(!pos.equals(bed)&&!pos.equals(bed.east()))part(level,pos,PLANT_FRAME.get());
+                }
+            }
+        }
+        part(level,core,PRECISION_WORKS.get());
+        part(level,hatch,MACHINING_PORT.get());var bin=stock(level,hatch.south());
+        var shape=VoxelPlant.refresh(level,core);
+        t.assertTrue(shape.formed() && shape.parts().get(a).exposedMask()==0 && shape.parts().get(b).exposedMask()==0,
+            "Both work beds enclosed by the actual machine, not simply inside its bounding box");
+        t.assertTrue(FormedBoring.installed(level,core,shape)==2,"One actual shell port serves two fully buried beds");
+        bin.setItem(0,new ItemStack(IRON_BLANK.get()));bin.setItem(1,new ItemStack(COPPER_STRIP.get()));bin.setChanged();
+        charge(level,source);level.setBlockAndUpdate(wire,PowerCableBlock.connections(level,wire,POWER_CABLE.get().defaultBlockState(),Set.of()));
+        int[] stage={0};long[] at={0};int[] paid={0};
+        t.succeedWhen(()->{
+            long now=level.getGameTime();
+            int balance=energy(level,source),work=energy(level,a)+energy(level,b);
+            if(stage[0]==0 && work>=4000){
+                t.assertTrue(balance+work==28000 && (energy(level,a)==0 || energy(level,b)==0),
+                        "A single shared blank funds just one spindle, not two");
+                part(level,hatch,PLANT_FRAME.get());var closed=VoxelPlant.refresh(level,core);
+                t.assertTrue(closed.formed() && FormedBoring.installed(level,core,closed)==0,"Blank panel is not a stock port");
+                stage[0]=1;at[0]=now;paid[0]=work;
+            }
+            if(stage[0]==1 && now-at[0]>=25){
+                t.assertTrue(work==paid[0] && balance==28000-work && bin.countItem(IRON_BLANK.get())==1,
+                    "Closing the only material route stops energy and preserves the waiting work");
+                part(level,hatch,MACHINING_PORT.get());VoxelPlant.refresh(level,core);stage[0]=2;
+            }
+            if(stage[0]==2 && bin.countItem(PRECISION_BEARING.get())==1){
+                t.assertTrue(work==0 && balance==16000 && bin.countItem(IRON_BLANK.get())==0 && bin.countItem(COPPER_STRIP.get())==0,
+                    "One hatch returns one finished bearing, pays once, other spindle owes nothing");
+                bin.setItem(2,new ItemStack(IRON_BLANK.get(),2));bin.setItem(3,new ItemStack(COPPER_STRIP.get(),2));bin.setChanged();
+                level.removeBlock(source,false);charge(level,source);stage[0]=3;at[0]=now;
+            }
+            if(stage[0]==3 && bin.countItem(PRECISION_BEARING.get())==3){
+                t.assertTrue(work==0 && balance==4000 && bin.countItem(IRON_BLANK.get())==0 && bin.countItem(COPPER_STRIP.get())==0,
+                    "Second shared shipment paid for both jobs with exactly 24 kJ and four real parts");
+                t.assertTrue(now-at[0]<155,"Two fully internal bays deliver through one port in one production cycle");
+            }else t.assertTrue(false,"Waiting for port-served real work (state="+stage[0]+", paid="+work+", source="+balance+")");
+        });
+    }
     private static void cycle(GameTestHelper t){
         var l=t.getLevel();var origin=t.absolutePos(new BlockPos(4,2,4));
         var fixture=origin.east();var head=origin.east(2);var wire=origin.west();var source=wire.west();

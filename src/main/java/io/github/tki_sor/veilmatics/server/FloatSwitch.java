@@ -107,8 +107,28 @@ public final class FloatSwitch extends BlockEntity {
         capacity = amount = 0;
         twin = false;
         if (state == null) return; // keep the mechanical latch for when the same neighbour reloads
-        if (!server.getWorldBorder().isWithinBounds(at)
-                || !(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) {
+        if (!server.getWorldBorder().isWithinBounds(at)) { latch=FloatContact.INITIAL; return; }
+        if (state.getBlock() instanceof WaterworksBlock.Core || state.getBlock() instanceof WaterworksBlock.Glass) {
+            var view=VoxelPlant.read(server,at);
+            var station=view.formed()?WaterworksEntity.at(server,view):null;
+            if(station==null || dogs.hot()){latch=FloatContact.INITIAL; return;}
+            station.refresh(view);
+            var courses=station.rack.courses();
+            if(state.getBlock() instanceof WaterworksBlock.Glass){
+                // One floor may have a different footprint to the storey above. Sense
+                // actual water in that horizontal course, not a share of the bounding box.
+                int floor=at.getY()*16, base=courses.below16(floor);
+                capacity=courses.below16(floor+16)-base;
+                amount=Math.clamp(station.volume()-base,0,capacity);
+            } else {
+                capacity=courses.capacity();
+                amount=Math.min(station.volume(),capacity);
+            }
+            if(capacity>0)latch=dogs.latch(latch,amount,capacity);
+            else latch=FloatContact.INITIAL;
+            return;
+        }
+        if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) {
             latch = FloatContact.INITIAL;
             return;
         }

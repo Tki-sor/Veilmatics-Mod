@@ -79,9 +79,11 @@ final class ResearchScene {
     private final BenchStand stand;
     private final BenchRenderer.Models models = new BenchRenderer.Models();
     private final FoundrySpecimen foundry;
+    private final CondenserExhibit condenser;
     private final AnalyzerPreview analyzer;
     private final ReservoirPreview reservoir;
     private final WindFarmPreview ridge;
+    private final WaterworksExhibit waterworks;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
@@ -95,7 +97,7 @@ final class ResearchScene {
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
             case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
-            case "boring_slide", "workholding_bed" -> "precision_works";
+            case "boring_slide", "workholding_bed", "machining_port" -> "precision_works";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "rotor_bed", "field_coil", "rotor_takeoff" -> "shaft_alternator";
@@ -117,6 +119,10 @@ final class ResearchScene {
             case "wind_foot", "wind_mast" -> new WindFarmPreview(name.equals("wind_foot"));
             default -> null;
         };
+        waterworks = switch(name){
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> new WaterworksExhibit(name);
+            default -> null;
+        };
         reservoir = switch (name) {
             case "cistern", "cistern_valve" -> new ReservoirPreview(name.equals("cistern_valve"));
             default -> null;
@@ -125,12 +131,17 @@ final class ResearchScene {
             case "induction_hearth", "charge_hatch", "casting_tap", "melt_crucible", "hearth_winding" -> new FoundrySpecimen(name.equals("melt_crucible") || name.equals("hearth_winding"));
             default -> null;
         };
+        condenser = switch (name) {
+            case "steam_condenser", "condenser_fins" -> new CondenserExhibit(true);
+            case "condenser_receiver", "condenser_drain" -> new CondenserExhibit(false);
+            default -> null;
+        };
         analyzer = switch (name) {
             case "industrial_analyzer" -> AnalyzerPreview.starter(icons);
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = foundry != null ? foundry.layout() : switch (name) {
+        layout = condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
             case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
@@ -163,6 +174,7 @@ final class ResearchScene {
             case "recovery_sluice" -> new Layout(33, 34, 2, 2, 2, .45f);
             case "optical_spindle" -> new Layout(-22, 42, 2, 1.12f, 2, .08f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.layout();
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
             case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
@@ -178,7 +190,7 @@ final class ResearchScene {
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "continuous_caster", "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
-            case "precision_works", "boring_slide", "workholding_bed" -> new Layout(-28,28,3,3,3,.0f);
+            case "precision_works", "boring_slide", "workholding_bed", "machining_port" -> new Layout(-28,28,3,3,3,.0f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
@@ -217,7 +229,7 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "wind_foot" -> new BenchStand(5,5,-2.5);
             case "wind_mast" -> new BenchStand(3,3,-1.5);
             case "precision_works" -> new BenchStand(3,3,-1.5);
@@ -226,6 +238,7 @@ final class ResearchScene {
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> name.equals("strip_payoff") ? new BenchStand(3, 1, -.50) : new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.stand();
             case "cistern" -> new BenchStand(2, 2, -1);
             case "cistern_valve" -> new BenchStand(3, 3, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
@@ -322,11 +335,16 @@ final class ResearchScene {
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if (condenser != null) {
+            condenser.draw(canvas,tick);
+            return;
+        }
         if (ridge != null) { ridge.draw(canvas,tick); return; }
         if (foundry != null) {
             foundry.draw(canvas);
             return;
         }
+        if (waterworks != null){waterworks.draw(canvas,tick);return;}
         if (reservoir != null) {
             reservoir.draw(canvas, tick);
             return;

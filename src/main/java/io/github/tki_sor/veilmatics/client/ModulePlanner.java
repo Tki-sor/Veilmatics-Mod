@@ -12,6 +12,7 @@ import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
 import io.github.tki_sor.veilmatics.server.ModuleShelf;
 import io.github.tki_sor.veilmatics.server.ModuleTrial;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleRow;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
@@ -122,7 +123,7 @@ public final class ModulePlanner {
         }
         m.age++;
         if (m.waiting != null && (m.waiting.action() == Action.CAPTURE.ordinal()
-                || m.waiting.action() == Action.REFLECT.ordinal()) && m.age-m.sent > 160) {
+                || m.waiting.action() == Action.CAPTURE_PLANT.ordinal() || m.waiting.action() == Action.REFLECT.ordinal()) && m.age-m.sent > 160) {
             // A lost replacement receipt makes both tickets ambiguous.
             m.restart();
             m.notice = ModuleIssue.EXPIRED;
@@ -203,7 +204,7 @@ public final class ModulePlanner {
     }
 
     boolean mayNarrow(Report cut) {
-        return serviceable(cut) && built == 0 && cut.span().height() > 1;
+        return serviceable(cut) && cut.action()!=Action.CAPTURE_PLANT && built == 0 && cut.span().height() > 1;
     }
 
     /// Resurvey selected floors at the original site. It is not possible
@@ -324,7 +325,8 @@ public final class ModulePlanner {
 
     @Nullable BlockPos anchor() {
         if (pinned != null) return pinned;
-        if (source == null && waiting != null && waiting.action() == Action.CAPTURE.ordinal())
+        if (source == null && waiting != null && (waiting.action() == Action.CAPTURE.ordinal()
+                || waiting.action() == Action.CAPTURE_PLANT.ordinal()))
             return waiting.corner();
         return pointer == null || pivot < 0 ? pointer : pointer.subtract(pivotOffset());
     }
@@ -390,7 +392,7 @@ public final class ModulePlanner {
     private void request(Action action, BlockPos p, BlockPos q) {
         boolean placement = action == Action.REVIEW || action == Action.BUILD;
         var req = new Request(next(), action.ordinal(), source == null ? 0L : source.ticket(),
-                action == Action.BUILD ? review.sequence() : 0, action == Action.CAPTURE ? 0 : turns, p, q,
+                action == Action.BUILD ? review.sequence() : 0, action.capture() ? 0 : turns, p, q,
                 kits && placement, placement ? row() : ModuleRow.SINGLE);
         waiting = req;
         sent = age;
@@ -400,7 +402,8 @@ public final class ModulePlanner {
     private void receive(Report report) {
         var req = waiting;
         if (req == null || report.sequence() != req.sequence() || req.action() != report.action().ordinal()
-                || !req.pin().equals(report.pin()) || req.turns() != report.turns()) return;
+                || report.action()!=Action.CAPTURE_PLANT && !req.pin().equals(report.pin())
+                || req.turns() != report.turns()) return;
         waiting = null;
         if (report.action() == Action.REFLECT) {
             if (source == null || req.ticket() != source.ticket()) return;
@@ -419,14 +422,24 @@ public final class ModulePlanner {
             invalidate();
             return;
         }
-        if (report.action() == Action.CAPTURE) {
+        if (report.action().capture()) {
             if (report.issue() == ModuleIssue.CLEAR && !report.cells().isEmpty()) {
                 highlight = null;
                 peg = -1;
                 pivot = req.ticket() == 0 ? -1 : retainedPivot(report);
                 if (req.ticket() == 0 || origin == null) pinned = null;
                 else if (pinned != null) pinned = pinned.offset(0,req.pin().getY()-origin.getY(),0);
-                origin = req.pin();
+                origin = report.pin();
+                if(report.action()==Action.CAPTURE_PLANT){
+                    // The selected fitting remains the handle even when the
+                    // minimum corner is empty or lies behind the machine.
+                    var local=req.pin().subtract(origin);
+                    if(report.span().contains(local.getX(),local.getY(),local.getZ())){
+                        int code=report.span().pack(local.getX(),local.getY(),local.getZ());
+                        for(int i=0;i<report.cells().size();++i)
+                            if(report.cells().get(i).key()==code){pivot=i;break;}
+                    }
+                }
                 source = report;
                 deckContacts = report.deckContacts();
                 kits = false;
@@ -571,8 +584,22 @@ public final class ModulePlanner {
         else close();
     }
 
+    boolean plantUnderPointer(){
+        if(source!=null || origin!=null || pointer==null)return false;
+        var state=level.getBlockState(pointer);
+        return state.getBlock() instanceof VoxelPlantBlock && state.getValue(VoxelPlantBlock.FORMED);
+    }
+
+    private boolean grabPlant(){
+        if(!plantUnderPointer() || !(InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)))return false;
+        dragging=false;
+        request(Action.CAPTURE_PLANT,pointer,pointer);
+        return true;
+    }
+
     void pin() {
-        if (busy() || pointer == null) return;
+        if (busy() || pointer == null || grabPlant()) return;
         if (source != null) {
             last = null;
             var corner = pointer.subtract(pivotOffset());

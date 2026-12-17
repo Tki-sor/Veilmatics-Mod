@@ -144,8 +144,11 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         bank.warm(level);
         // Only the portion accepted by the recovery wheel has condensed.
         // Neither a second outlet nor a second head can claim it again.
-        if (wet && !wheel.isRemoved() && PowerCableBlock.loaded(level,hub) == state)
-            RefluxStillBlock.collect(level, hub, condensateMb(gain));
+        if (wet && !wheel.isRemoved() && PowerCableBlock.loaded(level,hub) == state) {
+            int available = condensateMb(gain);
+            int captured = CondenserBody.collect(level,hub,available);
+            if (available>captured) RefluxStillBlock.collect(level,hub,available-captured);
+        }
         if (gauge(before) != gauge(before + gain)) ComparatorOutput.update(level, hub, state.getBlock());
     }
 

@@ -50,8 +50,10 @@ final class WorkshopHatch {
         boolean alloy = machine instanceof AlloyFurnaceBlock;
         boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
                 || machine instanceof ContinuousCasterBlock;
-        reagent = foundry ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
-        trays = foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
+        boolean mouth=machine instanceof InductionHearth.Mouth;
+        reagent = foundry || mouth ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
+        trays = mouth ? owner.getBlockState().is(ContentRegistry.CHARGE_HATCH.get()) ? new Tray[]{feed, reagent} : new Tray[]{main}
+                : foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
                 : new Tray[]{feed, reagent, cell, main, side};
     }
 
@@ -185,7 +187,7 @@ final class WorkshopHatch {
         return true;
     }
 
-    private Tray tray(Role role) {
+    Tray tray(Role role) {
         return switch (role) {
             case FEED -> feed;
             case REAGENT, FUEL -> reagent;
@@ -246,6 +248,8 @@ final class WorkshopHatch {
         if (SignalLanes.held(level, pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
+        if(state.getBlock() instanceof InductionHearth.Mouth mouth)
+            return mouth.admit(level,target,face,stack,commit);
         return routed(target, MachinePorts.resolve(level, pos, state), face, stack, commit);
     }
 
@@ -433,7 +437,7 @@ final class WorkshopHatch {
         return justFirebox && FurnaceFuelPort.ordinary(head) ? first : -1;
     }
 
-    private static Admission collect(ProcessBuffer target, Role role, ItemStack stack, int limit, boolean commit) {
+    static Admission collect(ProcessBuffer target, Role role, ItemStack stack, int limit, boolean commit) {
         if (!commit && target.hatch == null) return Admission.OPEN;
         var pocket = target.workshop().tray(role);
         var staged = pocket.getItem(0);
@@ -747,7 +751,8 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof WireMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
-                && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
+                && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)
+                && !(owner.getBlockState().getBlock() instanceof InductionHearth.Mouth)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;
         for (var tray : hatch.trays) for (int i = 0; i < tray.getContainerSize(); ++i) {

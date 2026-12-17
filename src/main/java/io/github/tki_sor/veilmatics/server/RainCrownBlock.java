@@ -18,6 +18,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -62,7 +64,10 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
         for (int n = 0; n <= TowerHead.COURSES; n++) {
             at = at.below();
             if (level.isOutsideBuildHeight(at)) break;
-            var below = level.getBlockState(at).getBlock();
+            var live=level.getBlockState(at);
+            if(n==0 && live.getBlock() instanceof WaterworksBlock.Port && live.getValue(WaterworksBlock.Port.FACING)==Direction.UP
+                    && !live.getValue(WaterworksBlock.Port.OUTLET))return defaultBlockState();
+            var below = live.getBlock();
             if (below instanceof SurgeTankBlock) return defaultBlockState();
             if (!(below instanceof RiserGlassBlock)) break;
         }
@@ -75,6 +80,27 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
         if (state == null) return null;
         if (state.getBlock() instanceof RiserGlassBlock) return RiserGlassBlock.base(level, at);
         if (state.getBlock() instanceof SurgeTankBlock) return ProcessBuffer.get(level, at, false);
+        return null;
+    }
+
+    /// The canopy is supported by the physical controller it drains into, even
+    /// while a waterworks inlet is temporarily held closed by redstone.
+    static @Nullable BlockEntity roofOwner(ServerLevel level,BlockPos crown){
+        var below=crown.below(); var state=PowerCableBlock.loaded(level,below);
+        if(state!=null && state.getBlock() instanceof WaterworksBlock.Port){
+            if(state.getValue(WaterworksBlock.Port.FACING)!=Direction.UP || state.getValue(WaterworksBlock.Port.OUTLET))return null;
+            var shape=VoxelPlant.read(level,below); var role=shape.parts().get(below);
+            return shape.formed() && role!=null && role.exposed(Direction.UP)? WaterworksEntity.at(level,shape):null;
+        }
+        return footing(level,crown);
+    }
+    private static @Nullable ResourceHandler<FluidResource> drain(ServerLevel l,BlockPos crown){
+        var owner=roofOwner(l,crown);
+        if(owner instanceof ProcessBuffer tank)return tank.handler(null,false);
+        if(owner instanceof WaterworksEntity vessel){
+            var tap=WaterworksEntity.tap(l,crown.below(),Direction.UP);
+            if(tap!=null && !tap.out() && tap.owner()==vessel)return tap;
+        }
         return null;
     }
 
@@ -125,10 +151,8 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
     static boolean held(ServerLevel level, BlockPos pos) {
         return !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos);
     }
-    private static int feed(@Nullable ProcessBuffer tank, int available) {
-        if (tank == null || available <= 0 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return 0;
-        var inlet = tank.handler(null, false);
-        if (inlet == null) return 0;
+    private static int feed(@Nullable ResourceHandler<FluidResource> inlet, int available) {
+        if (inlet == null || available <= 0 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return 0;
         try (var tx = Transaction.openRoot()) {
             int received = inlet.insert(0, FluidResource.of(Fluids.WATER), available, tx);
             if (received > 0) tx.commit();
@@ -159,11 +183,11 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
             return;
         }
         var roof = Survey.sample(level, pos);
-        var tank = footing(level, pos);
-        int received = feed(tank, roof.offer());
+        var inlet = drain(level, pos);
+        int received = feed(inlet, roof.offer());
         if (received > 0 || prior == Phase.RAIN) roof.show(level, pos, received);
         Phase phase = received > 0 ? Phase.RAIN : roof.rain == 0 && roof.frost != 0 ? Phase.FROST
-                : roof.rain != 0 && tank != null ? Phase.FULL : Phase.DRY;
+                : roof.rain != 0 && inlet != null ? Phase.FULL : Phase.DRY;
         indicate(level, pos, state, phase, received);
     }
 
@@ -189,15 +213,14 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        var tank = footing(level, pos);
-        if (tank == null) return Component.translatable(KEY + "detached");
+        if (roofOwner(level, pos) == null) return Component.translatable(KEY + "detached");
         if (state.getValue(PHASE) == Phase.SHUT) return Component.translatable(KEY + "shut");
         if (held(level, pos)) return Component.translatable(KEY + "pause");
         var roof = Survey.sample(level, pos);
         int connected = Integer.bitCount(roof.connected);
         if (roof.exposed == 0) return Component.translatable(KEY + "covered", connected);
-        var inlet = tank.handler(null, false);
-        if (inlet == null) return Component.translatable(KEY + "detached");
+        var inlet = drain(level,pos);
+        if (inlet == null) return Component.translatable(KEY + "pause");
         long room = inlet.getCapacityAsLong(0, FluidResource.of(Fluids.WATER)) - inlet.getAmountAsLong(0);
         if (room <= 0) return Component.translatable(KEY + "full", connected);
         if (roof.rain == 0) {

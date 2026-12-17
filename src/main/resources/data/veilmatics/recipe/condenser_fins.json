@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "B": "minecraft:iron_trapdoor",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    " C ",
+    "FBF",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:condenser_fins",
+    "count": 2
+  }
+}

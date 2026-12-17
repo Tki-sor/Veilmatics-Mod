@@ -368,7 +368,11 @@
       "unlocks": [
         "exhaust_turbine",
         "return_casing",
-        "draft_stack"
+        "draft_stack",
+        "steam_condenser",
+        "condenser_receiver",
+        "condenser_fins",
+        "condenser_drain"
       ]
     },
     {
@@ -745,7 +749,8 @@
         "steel_gear",
         "precision_works",
         "boring_slide",
-        "workholding_bed"
+        "workholding_bed",
+        "machining_port"
       ]
     },
     {

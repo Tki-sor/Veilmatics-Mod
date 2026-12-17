@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "P": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    " C ",
+    "FPF",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:condenser_drain",
+    "count": 2
+  }
+}
