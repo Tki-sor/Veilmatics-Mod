@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/warehouse_guide_alloy",
+    "alloy": "veilmatics:block/warehouse_guide_alloy"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[2.85,10.16,0.03],"to":[13.15,12.89,0.55],"faces":{"down":{"texture":"#alloy","uv":[4,4,8,8]},"up":{"texture":"#alloy","uv":[4,0,8,4]},"north":{"texture":"#alloy","uv":[4,0,8,4]},"south":{"texture":"#alloy","uv":[4,4,8,8]},"west":{"texture":"#alloy","uv":[4,4,8,8]},"east":{"texture":"#alloy","uv":[4,4,8,8]}}},
+    {"from":[3.35,10.23,0.012],"to":[5.27,13.17,1.19],"faces":{"down":{"texture":"#alloy","uv":[4,4,8,8]},"up":{"texture":"#alloy","uv":[12,0,16,4]},"north":{"texture":"#alloy","uv":[12,0,16,4]},"south":{"texture":"#alloy","uv":[4,4,8,8]},"west":{"texture":"#alloy","uv":[4,4,8,8]},"east":{"texture":"#alloy","uv":[4,4,8,8]}}},
+    {"from":[10.73,10.23,0.012],"to":[12.65,13.17,1.19],"faces":{"down":{"texture":"#alloy","uv":[4,4,8,8]},"up":{"texture":"#alloy","uv":[12,0,16,4]},"north":{"texture":"#alloy","uv":[12,0,16,4]},"south":{"texture":"#alloy","uv":[4,4,8,8]},"west":{"texture":"#alloy","uv":[4,4,8,8]},"east":{"texture":"#alloy","uv":[4,4,8,8]}}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CG ",
+    " HF",
+    " M "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "H": "minecraft:hopper",
+    "M": "veilmatics:moon_steel",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "veilmatics:lunar_discharge",
+    "count": 1
+  }
+}

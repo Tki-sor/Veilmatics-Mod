@@ -7,6 +7,8 @@ import io.github.tki_sor.veilmatics.simulation.PairIndex;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import java.util.List;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.block.Blocks;
@@ -248,8 +250,14 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
-        if (source.live().getBlock() instanceof VoxelPlantBlock)
-            return VoxelPlant.read(source.level(),source.pos()).formed() ? Note.of(1) : Note.EMPTY;
+        if(source.live().getBlock() instanceof VoxelPlantBlock){
+            var body=VoxelPlant.read(source.level(),source.pos()).formed()?List.of(1):List.<Integer>of();
+            if(source.live().getBlock() instanceof WarehouseBlock.Port
+                    &&TransportBlockEntity.present(source.level(),source.pos()) instanceof WarehouseGate gate
+                    &&gate.sample()!=Items.AIR)
+                return new Note(body,List.of(BuiltInRegistries.ITEM.getKey(gate.sample())));
+            return body.isEmpty()?Note.EMPTY:new Note(body,List.of());
+        }
 
         if (source.live().getBlock() instanceof SalvageBenchBlock) {
             int order = SalvageBenchBlock.selection(source.level(), source.pos());
@@ -435,6 +443,11 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
+        if(site.state().getBlock() instanceof WarehouseBlock.Port){
+            var note=site.note();
+            return note.numbers().size()<=1 && (note.number(0)==0||note.number(0)==1) && note.ids().size()<=1
+                    && (note.ids().isEmpty()||BuiltInRegistries.ITEM.getOptional(note.ids().getFirst()).orElse(Items.AIR)!=Items.AIR);
+        }
         if (site.state().getBlock() instanceof SalvageBenchBlock)
             return site.note().ids().isEmpty() && site.note().numbers().size() <= 1
                     && SalvageBenchBlock.valid(site.note().number(0));
@@ -536,6 +549,12 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean install(Site site) {
+        if(site.state().getBlock() instanceof WarehouseBlock.Port){
+            var note=site.note();
+            if(!valid(site)||!(TransportBlockEntity.present(site.level(),site.pos()) instanceof WarehouseGate gate)||!gate.empty())return false;
+            if(!note.ids().isEmpty())gate.sample(BuiltInRegistries.ITEM.getOptional(note.ids().getFirst()).orElseThrow());
+            return true;
+        }
         if (site.state().getBlock() instanceof SalvageBenchBlock) {
             int order = site.note().number(0);
             return order == 0 || SalvageBenchBlock.change(site.level(), site.pos(), order);

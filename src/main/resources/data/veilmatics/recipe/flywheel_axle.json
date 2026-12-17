@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "B",
+    "S"
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:flywheel_axle",
+    "count": 1
+  }
+}

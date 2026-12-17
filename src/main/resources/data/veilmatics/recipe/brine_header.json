@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "IHI"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:brine_header",
+    "count": 1
+  }
+}

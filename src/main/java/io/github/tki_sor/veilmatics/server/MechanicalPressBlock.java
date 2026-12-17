@@ -614,33 +614,39 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
         Shaft(Drive water) { this(water, null, null, null); }
 
+        boolean flywheel(){return motorState!=null&&motorState.getBlock() instanceof InertiaBlock.Clutch;}
+
         boolean steam() { return motorState != null && motorState.getBlock() instanceof SteamEngineBlock; }
 
         boolean charged(ServerLevel level, int cost) {
+            if(flywheel())return InertiaBlock.Clutch.charged(level,motor,cost);
             if (steam()) return EnergyBuffer.storedJ(level, motor, motorState) >=
                     cost * io.github.tki_sor.veilmatics.simulation.CrankTravel.TOOTH_J;
             return motorState != null && motorState.getValue(ElectricMotorBlock.WORK) >= cost;
         }
 
         private boolean fits(ServerLevel level) {
+            if(flywheel())return motorState.getValue(InertiaBlock.Clutch.FACING)==towardLoad;
             return steam() ? SteamEngineBlock.output(level, motor, motorState) == towardLoad
                     : motorState != null && motorState.getValue(ElectricMotorBlock.FACING) == towardLoad;
         }
 
         boolean preferStored(ServerLevel level, Shaft other, boolean upgraded) {
-            if (!steam() && !other.steam()) return ElectricMotorBlock.preferStored(
+            if (!steam() && !other.steam() && !flywheel() && !other.flywheel()) return ElectricMotorBlock.preferStored(
                     motorState, towardLoad, other.motorState, other.towardLoad, upgraded);
             int cost = upgraded ? 1 : 2;
             return fits(level) && other.fits(level) && charged(level, cost) && !other.charged(level, cost);
         }
 
         Drive lift(ServerLevel level, BlockPos source, DriveIntent intent) {
+            if(flywheel())return InertiaBlock.Clutch.turn(level,motor,towardLoad,1,intent);
             return steam() ? steamTurn(level,1,intent)
                     : ElectricMotorBlock.lift(level, motor, towardLoad, source, intent);
         }
 
         Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
                      @Nullable SlotChange plate, DriveIntent intent) {
+            if(flywheel())return InertiaBlock.Clutch.turn(level,motor,towardLoad,upgraded?1:2,intent);
             if (steam()) return steamTurn(level,upgraded?1:2,intent);
             return motor == null ? Drive.NO_SHAFT
                     : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
@@ -654,7 +660,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             if (state == null || !PowerCableBlock.activePosition(level, cursor)) return Shaft.NONE;
             if (state.getBlock() instanceof RotorTakeoffBlock)
                 return Shaft.takeoff(level,cursor,state,side.getOpposite());
-            if (state.getBlock() instanceof SteamEngineBlock)
+            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch)
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (!state.is(ContentRegistry.SHAFT.get()) || state.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y)
                 return Shaft.NONE;
@@ -694,7 +700,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             }
             if (state.getBlock() instanceof RotorTakeoffBlock)
                 return Shaft.takeoff(level,cursor,state,side.getOpposite());
-            if (state.getBlock() instanceof SteamEngineBlock)
+            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch)
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))
                 return !fork && distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "metal": "veilmatics:block/inertia_wheel",
+    "particle": "veilmatics:block/inertia_wheel",
+    "base": "veilmatics:block/plant_shell_base",
+    "panel": "veilmatics:block/plant_shell_enamel"
+  },
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[6.38,6.73,0.87],"to":[9.62,9.26,5.17],"faces":{"down":{"texture":"#metal","uv":[8,4,12,8]},"up":{"texture":"#metal","uv":[12,0,16,4]},"north":{"texture":"#metal","uv":[12,0,16,4]},"south":{"texture":"#metal","uv":[8,4,12,8]},"west":{"texture":"#metal","uv":[8,4,12,8]},"east":{"texture":"#metal","uv":[8,4,12,8]}}},
+    {"from":[5.51,6.07,2.39],"to":[10.49,9.97,3.61],"faces":{"down":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[0,0,4,4]},"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]}}}
+  ]
+}

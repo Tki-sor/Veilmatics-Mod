@@ -51,8 +51,9 @@ final class WorkshopHatch {
         boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
                 || machine instanceof ContinuousCasterBlock;
         boolean mouth=machine instanceof InductionHearth.Mouth;
-        reagent = foundry || mouth ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
-        trays = mouth ? owner.getBlockState().is(ContentRegistry.CHARGE_HATCH.get()) ? new Tray[]{feed, reagent} : new Tray[]{main}
+        reagent = foundry || mouth ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", machine instanceof MachiningPortBlock ? 7 : 4);
+        trays = machine instanceof LunariumPart.Socket socket ? socket.inlet ? new Tray[]{feed} : new Tray[]{main}
+                : machine instanceof FoundryRegenerator ? new Tray[]{reagent} : mouth ? owner.getBlockState().is(ContentRegistry.CHARGE_HATCH.get()) ? new Tray[]{feed, reagent} : new Tray[]{main}
                 : foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
                 : new Tray[]{feed, reagent, cell, main, side};
     }
@@ -83,6 +84,8 @@ final class WorkshopHatch {
                 level.blockEntityChanged(owner.getBlockPos());
                 if(owner.getBlockState().getBlock() instanceof MachiningPortBlock port)
                     level.scheduleTick(owner.getBlockPos(),port,1);
+                else if(owner.getBlockState().getBlock() instanceof LunariumPart.Socket socket && !socket.inlet)
+                    level.scheduleTick(owner.getBlockPos(),socket,1);
             }
         }
 
@@ -95,7 +98,8 @@ final class WorkshopHatch {
         @Override public int getMaxStackSize() {
             // One finished part can wait in a physical outfeed. A backed-up
             // belt must stop machining rather than turn the hatch into a silo.
-            return this==main && owner.getBlockState().getBlock() instanceof MachiningPortBlock ? 1 : super.getMaxStackSize();
+            return this==main && (owner.getBlockState().getBlock() instanceof MachiningPortBlock
+                    || owner.getBlockState().getBlock() instanceof LunariumPart.Socket) ? 1 : super.getMaxStackSize();
         }
 
         int inlet(ItemStack item, int cap) {
@@ -259,6 +263,9 @@ final class WorkshopHatch {
         if (SignalLanes.held(level, pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
+        if(state.getBlock() instanceof FoundryRegenerator)
+            return FoundryRegenerator.admit(level,target,face,stack,commit);
+        if(state.getBlock() instanceof LunariumPart.Socket socket)return socket.admit(level,target,face,stack,commit);
         if(state.getBlock() instanceof InductionHearth.Mouth mouth)
             return mouth.admit(level,target,face,stack,commit);
         return routed(target, MachinePorts.resolve(level, pos, state), face, stack, commit);
@@ -272,9 +279,12 @@ final class WorkshopHatch {
         if (state.getBlock() instanceof MachiningPortBlock) {
             if (!MachiningPortBlock.open(state,face)) return Admission.WRONG_FACE;
             if (stack.is(ContentRegistry.IRON_BLANK.get())) return collect(target,FEED,stack,4,commit);
-            if (stack.is(ContentRegistry.COPPER_STRIP.get())) return collect(target,REAGENT,stack,4,commit);
+            // Every admitted material has a reserved physical pocket, including the copper strip.
             // Separate throats keep the original copper slot intact in old saves.
-            int slot=stack.is(ContentRegistry.STEEL_PLATE.get())?1:stack.is(ContentRegistry.IRON_PLATE.get())?2:stack.is(ContentRegistry.SHAFT_ITEM.get())?3:-1;
+            int slot=stack.is(ContentRegistry.COPPER_STRIP.get())?0:stack.is(ContentRegistry.STEEL_PLATE.get())?1:
+                    stack.is(ContentRegistry.IRON_PLATE.get())?2:stack.is(ContentRegistry.SHAFT_ITEM.get())?3:
+                    stack.is(Items.COPPER_INGOT)?4:stack.is(ContentRegistry.FLUID_PIPE_ITEM.get())?5:
+                    stack.is(ContentRegistry.CONTROL_CIRCUIT.get())?6:-1;
             if(slot>=0){
                 if(!commit && target.hatch==null)return Admission.OPEN;
                 var pocket=target.workshop().reagent;var stored=pocket.getItem(slot);
@@ -791,6 +801,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)
+                && !(owner.getBlockState().getBlock() instanceof FoundryRegenerator)
                 && !(owner.getBlockState().getBlock() instanceof InductionHearth.Mouth)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;

@@ -189,9 +189,15 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         static final Reading UNREADABLE = new Reading(UNREADABLE_BARREL, false);
     }
 
-    private static Reading count(ServerLevel level, BlockPos input, boolean smart, ItemStack sample, int enough) {
+    private static Reading count(ServerLevel level, BlockPos input, Direction face, boolean smart, ItemStack sample, int enough) {
         if (!TransportBlockEntity.available(level, input)) return Reading.WAITING;
         var state = level.getBlockState(input);
+        if(smart && state.getBlock() instanceof WarehouseBlock){
+            var stock=WarehouseDispatch.measure(level,input,face,sample.getItem());
+            if(!stock.available())return Reading.WAITING;
+            // An attached warehouse is a group, including for the 32-bucket setting.
+            return stock.formed()?new Reading(stock.amount(),true):Reading.MISSING;
+        }
         boolean paired = smart && TransportBlockEntity.paired(state);
         if (!paired && !WorksCrateBlock.dock(state)) return Reading.MISSING;
         Container box = MechanicalPressBlock.inventoryAtActivePort(level, input, state);
@@ -222,7 +228,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         /// 库存未就绪不等于空仓。换了读数配置，旧信号就不再代表这次采样。
         boolean wasPowered = config == old && old.getValue(POWERED);
         int trigger = wasPowered && threshold == Threshold.BUFFER ? Threshold.SIXTEEN.count : threshold.count;
-        var reading = count(level, pos.relative(front), config.getValue(SMART), sample,
+        var reading = count(level, pos.relative(front), front.getOpposite(), config.getValue(SMART), sample,
                 player == null ? trigger : Integer.MAX_VALUE);
         int amount = reading.amount;
         if (config.getValue(MATERIAL).filledBucket()) {
@@ -249,8 +255,12 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         ItemStack sample = state.getValue(MATERIAL).item().getDefaultInstance();
-        var reading = count(level, pos.relative(state.getValue(FACING)), state.getValue(SMART), sample, Integer.MAX_VALUE);
-        return report(state, sample, reading.amount);
+        var front=state.getValue(FACING);
+        var at=pos.relative(front);
+        var reading = count(level, at, front.getOpposite(), state.getValue(SMART), sample, Integer.MAX_VALUE);
+        var reply=report(state,sample,reading.amount);
+        return state.getValue(SMART)&&level.hasChunkAt(at)&&level.getBlockState(at).getBlock() instanceof WarehouseBlock
+                &&reading.amount>=0?Component.translatable(STATUS+"warehouse",reply):reply;
     }
 
     /// 仅在查看暂停的工位时标出一个直连信号。读取探头的设定，不查后面的库存。

@@ -1,0 +1,145 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/brine_works_enamel",
+    "enamel": "veilmatics:block/brine_works_enamel"
+  },
+  "elements": [
+    {
+      "from": [
+        2.3,
+        2.15,
+        1.62
+      ],
+      "to": [
+        13.7,
+        10.82,
+        1.91
+      ],
+      "faces": {
+        "down": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#enamel",
+          "uv": [
+            0,
+            8,
+            4,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        2.3,
+        10.530000000000001,
+        1.5
+      ],
+      "to": [
+        13.7,
+        10.82,
+        1.86
+      ],
+      "faces": {
+        "down": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#enamel",
+          "uv": [
+            12,
+            8,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

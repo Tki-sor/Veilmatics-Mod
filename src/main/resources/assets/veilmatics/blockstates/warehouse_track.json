@@ -1,0 +1,125 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_laid",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_mast"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_laid"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_continuous",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "x",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_overhead",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "x",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_overhead",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_through"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "y",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_riser"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "y",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_riser",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_continuous"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "z",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_overhead",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "axis": "z",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/warehouse_track_stop_overhead",
+        "y": 180
+      }
+    }
+  ]
+}

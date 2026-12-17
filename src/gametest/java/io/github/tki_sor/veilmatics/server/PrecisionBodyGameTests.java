@@ -72,7 +72,7 @@ public final class PrecisionBodyGameTests {
                 phase[0]=1;since[0]=l.getGameTime();
             }
             if(phase[0]==1&&l.getGameTime()-since[0]>25){
-                t.assertTrue(paid==8000&&left==20000&&b.millingJob&&out.isEmpty(),"Without a drive shaft the job halts at 8 kJ, not a fictional completed die");
+                t.assertTrue(paid==8000&&left==20000&&b.machiningJob==FormedBoring.DIE&&out.isEmpty(),"Without a drive shaft the job halts at 8 kJ, not a fictional completed die");
                 part(l,head,BORING_SLIDE.get());VoxelPlant.refresh(l,core);phase[0]=2;since[0]=l.getGameTime();
             }
             if(phase[0]==2&&l.getGameTime()-since[0]>25){

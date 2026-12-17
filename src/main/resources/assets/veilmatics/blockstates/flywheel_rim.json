@@ -1,0 +1,12 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_rim_unfitted"
+      }
+    }
+  ]
+}

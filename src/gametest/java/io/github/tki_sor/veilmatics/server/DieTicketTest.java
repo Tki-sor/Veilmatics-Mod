@@ -69,6 +69,7 @@ public final class DieTicketTest {
     private static final Identifier WOOD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_timber_stock");
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
+    private static final Identifier THERMAL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_thermal_parts");
 
     private static final Identifier STRIP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_folded_orders");
     private static final Identifier RACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_order_rack");
@@ -88,6 +89,7 @@ public final class DieTicketTest {
             registry.register(SAG, t -> supply(t, SAG));
             registry.register(COPY, DieTicketTest::copyStock);
             registry.register(TRACK, DieTicketTest::railway);
+            registry.register(THERMAL, DieTicketTest::thermalEquipment);
             registry.register(CART, DieTicketTest::carriage);
             registry.register(WOOD, DieTicketTest::timber);
             registry.register(EXTRA, DieTicketTest::extra);
@@ -99,7 +101,7 @@ public final class DieTicketTest {
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT, RACK, STRIP)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, THERMAL, CART, WOOD, EXTRA, SIGN, REFIT, RACK, STRIP)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -821,6 +823,50 @@ public final class DieTicketTest {
                         && SiteCaseItem.filled(box) == 1 - i, "No cart lost, duplicated or merged");
             }
         }).thenSucceed();
+    }
+
+    private static void thermalEquipment(GameTestHelper t) {
+        var level=t.getLevel();
+        var station=shop(t);
+        var drum=t.getBlockEntity(station.head(),DieDrumEntity.class);
+        var stock=station.store();
+        var orders=KitOrder.forEquipment(Map.of(STEAM_HEADER_ITEM.get(),1,CONDENSER_DRAIN_ITEM.get(),2));
+        t.assertValueEqual(orders.size(),2,"thermal plates belong to the order book");
+        t.assertTrue(orders.stream().allMatch(o->JigPattern.find(level,o.item(),null)!=null),"both real layouts are available");
+        stock.setItem(0,new ItemStack(PLANT_FRAME_ITEM.get(),4));
+        stock.setItem(1,new ItemStack(COPPER_STRIP.get(),2));
+        stock.setItem(2,new ItemStack(STEEL_PLATE.get(),2));
+        stock.setItem(3,new ItemStack(STEAM_DUCT_ITEM.get()));
+        // Commission the factory after its licensed technology; this
+        // fixture supplies the research receipts, not the product or its cuts.
+        var book=ResearchLedger.get(level);
+        if(!ResearchLedger.has(level,"recovery")){
+            t.assertTrue(book.select(book.snapshot(level).revision(),ResearchNetwork.Action.PLAN,"recovery"),"actual research route");
+            int safety=0;
+            while(!ResearchLedger.has(level,"recovery") && safety++<2000){
+                var sample=book.request();
+                t.assertTrue(sample!=null && book.complete(level,sample),"accepted research fixture receipt");
+            }
+        }
+        t.assertTrue(ResearchLedger.has(level,"recovery"),"licensed thermal module manufacturing");
+        station.energize(t);
+        var worker=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"steamworks-restock"));
+        drum.restock(level,worker,new KitDocketItem.Bill(orders));
+        t.assertTrue(drum.restocking(),"real output barrel is the stock floor");
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(station.out().countItem(STEAM_HEADER_ITEM.get()),1,"steel manifold is actually manufactured"))
+                .thenExecute(()->{
+                    t.assertTrue(station.out().countItem(CONDENSER_DRAIN_ITEM.get())==0
+                            && stock.countItem(PLANT_FRAME_ITEM.get())==2 && stock.countItem(COPPER_STRIP.get())==2,
+                            "no pipe so a second job cannot charge the remaining parts");
+                    stock.setItem(4,new ItemStack(FLUID_PIPE_ITEM.get()));
+                }).thenWaitUntil(()->t.assertValueEqual(station.out().countItem(CONDENSER_DRAIN_ITEM.get()),2,"real condenser drain recipe makes two"))
+                .thenExecute(()->{
+                    t.assertTrue(stock.isEmpty(),"exact parts paid, not template copies");
+                    int rest=EnergyBuffer.storedJ(level,t.absolutePos(station.power()),t.getBlockState(station.power()));
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY-rest,
+                            2*JigTableEntity.WORK_J,"no paid staging without manufacturing");
+                    System.out.println("FACTORY_MAKES_OWN_PARTS one steam manifold and two coolant drains from physical workshop stock");
+                }).thenSucceed();
     }
 
     private static void railway(GameTestHelper t) {

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -25,14 +27,35 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.util.TriState;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jspecify.annotations.Nullable;
 
 /// A physical stock system: the core owns paid motion, the bays own the inventory,
 /// and each independently mounted gate owns only its one parcel in transit.
+@EventBusSubscriber(modid=Veilmatics.MOD_ID)
 public class WarehouseBlock extends VoxelPlantBlock {
-    static final String FAMILY="warehouse", CORE="dispatcher", STORAGE="storage", GATE="gate", DRIVE="shuttle";
+    static final String FAMILY="warehouse", CORE="dispatcher", STORAGE="storage", GATE="gate", DRIVE="shuttle", TRACK="track";
     static final String STATUS="status.veilmatics.warehouse.";
     public WarehouseBlock(Properties p,String role,boolean core){super(p,FAMILY,role,core);}
+
+    /// Only allow the crouching sample gesture on a real warehouse gate.
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void sampleGate(PlayerInteractEvent.RightClickBlock event){
+        var who=event.getEntity();var sample=event.getItemStack();
+        if(event.getHand()!=InteractionHand.MAIN_HAND||sample.isEmpty()||sample.is(ContentRegistry.POWER_PROBE.get())
+                ||!who.isSecondaryUseActive()||!who.mayBuild()||who.isSpectator()
+                ||!who.isWithinBlockInteractionRange(event.getPos(),0)
+                ||!event.getUseBlock().isDefault()||event.getUseItem().isFalse())return;
+        var state=PowerCableBlock.loaded(event.getLevel(),event.getPos());
+        if(state!=null&&state.getBlock() instanceof Port)event.setUseBlock(TriState.TRUE);
+    }
 
     public static final class Controller extends WarehouseBlock implements EnergyBuffer.Host,PowerInlet {
         public static final BooleanProperty ACTIVE=BlockStateProperties.LIT;
@@ -82,6 +105,31 @@ public class WarehouseBlock extends VoxelPlantBlock {
         }
     }
 
+    /// Double rails run along the selected axis. Stackers connect orthogonal routes.
+    public static final class Track extends WarehouseBlock {
+        public static final EnumProperty<Direction.Axis> AXIS=BlockStateProperties.AXIS;
+        private static final VoxelShape X=Shapes.or(box(0,10.6,3.32,16,12.7,5.3),
+                box(0,10.6,10.7,16,12.7,12.68),box(5.6,10.38,2.6,9.4,13.15,13.4));
+        private static final VoxelShape Y=Shapes.or(box(3.32,0,3.9,5.3,16,5.95),
+                box(10.7,0,3.9,12.68,16,5.95),box(2.6,5.4,3.25,13.4,9.2,6.6));
+        private static final VoxelShape Z=Shapes.or(box(3.32,10.6,0,5.3,12.7,16),
+                box(10.7,10.6,0,12.68,12.7,16),box(2.6,10.38,6.6,13.4,13.15,10.4));
+        public Track(Properties p){super(p,TRACK,false);registerDefaultState(defaultBlockState().setValue(AXIS,Direction.Axis.Z));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(AXIS);}
+        @Override public @Nullable BlockState getStateForPlacement(BlockPlaceContext c){
+            var s=super.getStateForPlacement(c);
+            return s==null?null:s.setValue(AXIS,c.getClickedFace().getAxis());
+        }
+        @Override protected BlockState rotate(BlockState s,Rotation r){
+            var axis=r.rotate(Direction.get(Direction.AxisDirection.POSITIVE,s.getValue(AXIS))).getAxis();
+            return super.rotate(s,r).setValue(AXIS,axis);
+        }
+        @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext context){
+            return switch(s.getValue(AXIS)){case X->X;case Y->Y;case Z->Z;};
+        }
+        @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){return WarehouseDispatch.status(l,p);}
+    }
+
     public static final class Port extends WarehouseBlock implements net.minecraft.world.level.block.EntityBlock {
         public static final EnumProperty<Direction> FACING=BlockStateProperties.FACING;
         public static final BooleanProperty OUTLET=BooleanProperty.create("outlet");
@@ -127,6 +175,10 @@ public class WarehouseBlock extends VoxelPlantBlock {
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
             var tab=TransportBlockEntity.present(l,p) instanceof WarehouseGate gate?gate:null;
             var sample=tab==null||tab.sample()==Items.AIR?Component.translatable(STATUS+"any"):tab.sample().getDefaultInstance().getHoverName();
+            if(tab!=null&&tab.journey()!=null){
+                var tip=tab.advertised()?"in_transit":"paused_transit";
+                return Component.translatable(STATUS+tip,tab.offer().getHoverName());
+            }
             var phase=s.getValue(OUTLET)?"output":"input";
             if(!s.getValue(FORMED)||joined(s,s.getValue(FACING)))phase="buried";
             return Component.translatable(STATUS+phase,sample,tab==null||tab.empty()?Component.translatable(STATUS+"empty"):tab.offer().getHoverName());

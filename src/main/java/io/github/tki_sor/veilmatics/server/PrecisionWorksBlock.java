@@ -16,11 +16,11 @@ public final class PrecisionWorksBlock extends VoxelPlantBlock implements Proces
     @Override protected Component layoutHint(VoxelPlant.Snapshot shape) {
         if (shape.phase()!=VoxelPlant.Phase.INCOMPLETE) return null;
         if (shape.count("spindle")+shape.count("profile_spindle")==0) return Component.translatable("status.veilmatics.precision_works.need_head");
-        if (shape.count("fixture")==0) return Component.translatable("status.veilmatics.precision_works.need_bed");
+        if ((shape.count("fixture")+shape.count("rotary_fixture"))==0) return Component.translatable("status.veilmatics.precision_works.need_bed");
         return shape.formed()?null:Component.translatable("status.veilmatics.precision_works.loose");
     }
     @Override protected boolean accepts(VoxelPlant.Snapshot body) {
-        if (body.count("spindle")+body.count("profile_spindle")==0 || body.count("fixture")==0) return false;
+        if (body.count("spindle")+body.count("profile_spindle")==0 || (body.count("fixture")+body.count("rotary_fixture"))==0) return false;
         // An assembly on the floor is not a machining centre. No dimension is
         // prescribed; an elbow, a stepped gantry and a pierced shell all qualify.
         var b=body.bounds(); return b.x()>1 && b.y()>1 && b.z()>1;

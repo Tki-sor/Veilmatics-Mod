@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CGC",
+    "OFO",
+    "CGC"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "G": "minecraft:glass",
+    "O": "minecraft:amethyst_shard",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:lunar_aperture",
+    "count": 1
+  }
+}

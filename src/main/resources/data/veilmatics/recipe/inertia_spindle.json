@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SMS",
+    "IHI"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:steel_plate",
+    "M": "veilmatics:electric_motor",
+    "I": "minecraft:iron_ingot",
+    "H": "veilmatics:machine_casing"
+  },
+  "result": {
+    "id": "veilmatics:inertia_spindle",
+    "count": 1
+  }
+}

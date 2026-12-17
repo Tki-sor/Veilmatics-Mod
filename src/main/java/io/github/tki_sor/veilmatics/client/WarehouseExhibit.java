@@ -19,7 +19,9 @@ final class WarehouseExhibit {
     private final int n;
     private final List<Skin> visible;
     WarehouseExhibit(boolean expanded){
-        var sample=WarehouseLayouts.example(expanded?5:3);
+        this(WarehouseLayouts.example(expanded?5:3));
+    }
+    WarehouseExhibit(WarehouseLayouts.Example sample){
         n=sample.width();
         var cells=sample.cells();
         var skins=new ArrayList<Skin>();

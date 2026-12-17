@@ -1,0 +1,998 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bone": "veilmatics:block/plant_shell_metal",
+    "teal": "veilmatics:block/riffle_frame",
+    "rim": "veilmatics:block/induction_winding",
+    "pole": "veilmatics:block/magnet_pole",
+    "mesh": "veilmatics:block/riffle_tray",
+    "steel": "veilmatics:block/induction_frame",
+    "gauge": "veilmatics:block/induction_index",
+    "water": "veilmatics:block/recovery_sluice_water",
+    "brick": "veilmatics:block/kiln_brick",
+    "hot": "veilmatics:block/kiln_rim",
+    "particle": "#teal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        220,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Skid",
+      "from": [
+        1.1,
+        0.7,
+        1.1
+      ],
+      "to": [
+        14.9,
+        2.35,
+        14.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "down": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "north": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "south": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "east": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "west": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        }
+      }
+    },
+    {
+      "name": "Checker hearth",
+      "from": [
+        2.5,
+        2.4,
+        2.6
+      ],
+      "to": [
+        13.5,
+        4.05,
+        13.4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.5,
+            2.6,
+            13.5,
+            13.4
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            2.5,
+            2.6,
+            13.5,
+            13.4
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            2.5,
+            11.95,
+            13.5,
+            13.6
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            2.5,
+            11.95,
+            13.5,
+            13.6
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            2.6,
+            11.95,
+            13.4,
+            13.6
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            2.6,
+            11.95,
+            13.4,
+            13.6
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Grate ledge",
+      "from": [
+        2.4,
+        4.1,
+        1.38
+      ],
+      "to": [
+        13.6,
+        4.95,
+        5.3
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.4,
+            1.38,
+            13.6,
+            5.3
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2.4,
+            1.38,
+            13.6,
+            5.3
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            2.4,
+            11.05,
+            13.6,
+            11.9
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2.4,
+            11.05,
+            13.6,
+            11.9
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            1.38,
+            11.05,
+            5.3,
+            11.9
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            1.38,
+            11.05,
+            5.3,
+            11.9
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "Crown",
+      "from": [
+        2.1,
+        10.3,
+        2.1
+      ],
+      "to": [
+        13.9,
+        11.4,
+        13.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.1,
+            2.1,
+            13.9,
+            13.9
+          ],
+          "texture": "#bone"
+        },
+        "down": {
+          "uv": [
+            2.1,
+            2.1,
+            13.9,
+            13.9
+          ],
+          "texture": "#bone"
+        },
+        "north": {
+          "uv": [
+            2.1,
+            4.6,
+            13.9,
+            5.7
+          ],
+          "texture": "#bone"
+        },
+        "south": {
+          "uv": [
+            2.1,
+            4.6,
+            13.9,
+            5.7
+          ],
+          "texture": "#bone"
+        },
+        "east": {
+          "uv": [
+            2.1,
+            4.6,
+            13.9,
+            5.7
+          ],
+          "texture": "#bone"
+        },
+        "west": {
+          "uv": [
+            2.1,
+            4.6,
+            13.9,
+            5.7
+          ],
+          "texture": "#bone"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        2.65,
+        4.1,
+        4.8
+      ],
+      "to": [
+        3.5999999999999996,
+        10.2,
+        6.949999999999999
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.65,
+            4.8,
+            3.6,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            2.65,
+            4.8,
+            3.6,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            2.65,
+            5.8,
+            3.6,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            2.65,
+            5.8,
+            3.6,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        2.65,
+        4.1,
+        8.9
+      ],
+      "to": [
+        3.5999999999999996,
+        10.2,
+        11.05
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.65,
+            8.9,
+            3.6,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            2.65,
+            8.9,
+            3.6,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            2.65,
+            5.8,
+            3.6,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            2.65,
+            5.8,
+            3.6,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        5.85,
+        4.1,
+        4.8
+      ],
+      "to": [
+        6.8,
+        10.2,
+        6.949999999999999
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.85,
+            4.8,
+            6.8,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            5.85,
+            4.8,
+            6.8,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            5.85,
+            5.8,
+            6.8,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            5.85,
+            5.8,
+            6.8,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        5.85,
+        4.1,
+        8.9
+      ],
+      "to": [
+        6.8,
+        10.2,
+        11.05
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.85,
+            8.9,
+            6.8,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            5.85,
+            8.9,
+            6.8,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            5.85,
+            5.8,
+            6.8,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            5.85,
+            5.8,
+            6.8,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        9.05,
+        4.1,
+        4.8
+      ],
+      "to": [
+        10.0,
+        10.2,
+        6.949999999999999
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            9.05,
+            4.8,
+            10.0,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            9.05,
+            4.8,
+            10.0,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            9.05,
+            5.8,
+            10.0,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            9.05,
+            5.8,
+            10.0,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        9.05,
+        4.1,
+        8.9
+      ],
+      "to": [
+        10.0,
+        10.2,
+        11.05
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            9.05,
+            8.9,
+            10.0,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            9.05,
+            8.9,
+            10.0,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            9.05,
+            5.8,
+            10.0,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            9.05,
+            5.8,
+            10.0,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        12.25,
+        4.1,
+        4.8
+      ],
+      "to": [
+        13.2,
+        10.2,
+        6.949999999999999
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.25,
+            4.8,
+            13.2,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            12.25,
+            4.8,
+            13.2,
+            6.95
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            12.25,
+            5.8,
+            13.2,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            12.25,
+            5.8,
+            13.2,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            4.8,
+            5.8,
+            6.95,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Standing refractory duct",
+      "from": [
+        12.25,
+        4.1,
+        8.9
+      ],
+      "to": [
+        13.2,
+        10.2,
+        11.05
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.25,
+            8.9,
+            13.2,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "down": {
+          "uv": [
+            12.25,
+            8.9,
+            13.2,
+            11.05
+          ],
+          "texture": "#brick"
+        },
+        "north": {
+          "uv": [
+            12.25,
+            5.8,
+            13.2,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "south": {
+          "uv": [
+            12.25,
+            5.8,
+            13.2,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "east": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        },
+        "west": {
+          "uv": [
+            8.9,
+            5.8,
+            11.05,
+            11.9
+          ],
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "name": "Copper brace",
+      "from": [
+        2.04,
+        2.4,
+        2.1
+      ],
+      "to": [
+        2.54,
+        11.6,
+        13.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.04,
+            2.1,
+            2.54,
+            13.9
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            2.04,
+            2.1,
+            2.54,
+            13.9
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            2.04,
+            4.4,
+            2.54,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            2.04,
+            4.4,
+            2.54,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            2.1,
+            4.4,
+            13.9,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            2.1,
+            4.4,
+            13.9,
+            13.6
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Copper brace",
+      "from": [
+        13.46,
+        2.4,
+        2.1
+      ],
+      "to": [
+        13.96,
+        11.6,
+        13.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            13.46,
+            2.1,
+            13.96,
+            13.9
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            13.46,
+            2.1,
+            13.96,
+            13.9
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            13.46,
+            4.4,
+            13.96,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            13.46,
+            4.4,
+            13.96,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            2.1,
+            4.4,
+            13.9,
+            13.6
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            2.1,
+            4.4,
+            13.9,
+            13.6
+          ],
+          "texture": "#rim"
+        }
+      }
+    }
+  ]
+}

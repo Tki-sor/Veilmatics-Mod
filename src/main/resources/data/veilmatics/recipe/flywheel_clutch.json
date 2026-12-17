@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "ASC",
+    " I "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "A": "veilmatics:shaft",
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "veilmatics:flywheel_clutch",
+    "count": 1
+  }
+}

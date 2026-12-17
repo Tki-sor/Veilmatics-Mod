@@ -20,6 +20,10 @@ final class PortCargo {
                 if(strip==2)solid(eye,pose,v,l,8.55f,5.95f,9.4f,12.4f,6.57f,10.8f,0xffcb9566,0xffa46b48,0xff754834);
             }
             if((s.recipe&32)!=0)solid(eye,pose,v,l,7.6f,5.4f,8.0f,12.0f,6.5f,10.2f,0xffa9bac1,0xff728999,0xff4c626e);
+            if((s.recipe&128)!=0){
+                solid(eye,pose,v,l,5.75f,5.4f,4.0f,10.65f,7.25f,7.4f,0xff8ba7aa,0xff506e76,0xff364c57);
+                solid(eye,pose,v,l,9.85f,6.1f,5.2f,11.35f,7.45f,6.5f,0xffbd9063,0xff936546,0xff694e3c);
+            }
             if((s.recipe&64)!=0){
                 solid(eye,pose,v,l,5.7f,5.4f,4.0f,10.4f,6.3f,7.2f,0xffaababc,0xff5f7983,0xff425763);
                 solid(eye,pose,v,l,5.7f,6.3f,4.0f,6.4f,7.55f,7.2f,0xffb8c4c5,0xff79939b,0xff4c636f);

@@ -139,7 +139,18 @@ public final class CrystalPanBlock extends Block implements PowerInlet, ProcessB
             tank.setChanged();
             level.scheduleTick(site, pan, PowerWindow.TICKS);
             count -= take;
-            if (count == 0) break;
+            if (count == 0) return;
+        }
+        // Existing pans keep their intake priority. Only the real remainder of
+        // this paid, depleted-shaft lift is available to the larger plant.
+        for (var side : FACES) {
+            var site=hoist.relative(side);var state=PowerCableBlock.loaded(level,site);
+            if(state==null || !(state.getBlock() instanceof BrineWorksBlock.Port)
+                    || state.getValue(BrineWorksBlock.Port.MODE)!=0 || state.getValue(BrineWorksBlock.Port.FACING)!=side.getOpposite()
+                    || !PowerCableBlock.activePosition(level,site))continue;
+            if(!checked){if(condition(level,hoist.relative(ports.side(SHAFT)),kind)!=WAITING)return;checked=true;}
+            count-=BrineWorksEntity.admit(level,site,side.getOpposite(),kind,count);
+            if(count==0)return;
         }
     }
 

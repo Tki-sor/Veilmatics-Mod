@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    " T "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:steel_gear",
+    "T": "veilmatics:workholding_bed"
+  },
+  "result": {
+    "id": "veilmatics:rotary_fixture",
+    "count": 1
+  }
+}

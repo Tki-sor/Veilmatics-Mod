@@ -185,7 +185,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         }
     }
 
-    record Cell(BlockPos pot,BlockPos coil){}
+    record Cell(BlockPos pot,BlockPos coil,BlockPos burner){}
     record Layout(VoxelPlant.Snapshot shape,List<Cell> cells,List<BlockPos> intakes,List<BlockPos> outlets,
                   List<BlockPos> feeds,List<BlockPos> taps){}
     private record Job(Cell cell,Heat heat){}
@@ -194,7 +194,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         Outlet(BlockPos pos,Container box,List<Direction> ribbons,int mask){this(pos,box,ribbons,null,null,mask);}
     }
     private record Heat(Item input,Item output,HotBlast.Load bill){}
-    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat,Outlet destination){}
+    private record Dispatch(ElectricWorkshopBlock.Batch batch,Heat heat,Outlet destination,FoundryRegenerator.Charge fire){}
 
     private enum Fit { READY, NEED_VESSEL, NEED_WINDING, NEED_TOUCH, NEED_FEED, COVERED_FEED, NEED_TAP, COVERED_TAP }
     private static Fit inspectShape(VoxelPlant.Snapshot s) {
@@ -224,12 +224,13 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
     /// vessel with two possible coils beside a vessel with only one. Both must
     /// work if there is a valid coupling. Iterative to avoid deep recursion.
     static Layout layout(VoxelPlant.Snapshot s) {
-        var pots=new TreeSet<BlockPos>(); var coils=new HashSet<BlockPos>();
+        var pots=new TreeSet<BlockPos>(); var coils=new HashSet<BlockPos>();var stoves=new HashSet<BlockPos>();
         var inputs=new TreeSet<BlockPos>();var outputs=new TreeSet<BlockPos>();
         var feeds=new TreeSet<BlockPos>();var taps=new TreeSet<BlockPos>();
         for(var p:s.parts().values()) switch(p.role()){
             case POT -> pots.add(p.pos());
             case WINDING -> coils.add(p.pos());
+            case FoundryRegenerator.ROLE -> stoves.add(p.pos());
             case FEED,TAP -> {
                 boolean inlet=p.role().equals(FEED);
                 for(var d:Direction.values())if(p.exposed(d)){
@@ -238,9 +239,19 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
                 }
             }
         }
+        var pair=match(pots,coils);
+        var heaters=stoves.isEmpty()?Map.<BlockPos,BlockPos>of():match(new TreeSet<>(pair.keySet()),stoves);
+        var cells=new ArrayList<Cell>(pair.size());
+        for(var p:pots){var c=pair.get(p);if(c!=null)cells.add(new Cell(p,c,heaters.get(p)));}
+        return new Layout(s,List.copyOf(cells),List.copyOf(inputs),List.copyOf(outputs),List.copyOf(feeds),List.copyOf(taps));
+    }
+
+    /// A stove services only one physically adjacent, already wound bath.
+    /// Re-use the same matching for both attachments so elbows and folds work.
+    private static Map<BlockPos,BlockPos> match(Set<BlockPos> work,Set<BlockPos> available){
         var owner=new HashMap<BlockPos,BlockPos>();
         var pair=new HashMap<BlockPos,BlockPos>();
-        for(var start:pots){
+        for(var start:work){
             var prior=new HashMap<BlockPos,BlockPos>();
             var seenPots=new HashSet<BlockPos>();
             var q=new ArrayDeque<BlockPos>(); q.add(start); seenPots.add(start);
@@ -248,7 +259,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
             while(!q.isEmpty()&&free==null){
                 var p=q.remove();
                 for(var d:Direction.values()){
-                    var c=p.relative(d); if(!coils.contains(c)||prior.putIfAbsent(c,p)!=null)continue;
+                    var c=p.relative(d); if(!available.contains(c)||prior.putIfAbsent(c,p)!=null)continue;
                     var taken=owner.get(c);
                     if(taken==null){free=c;break;}
                     if(seenPots.add(taken))q.add(taken);
@@ -258,9 +269,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
                 var p=prior.get(free);owner.put(free,p);free=pair.put(p,free);
             }
         }
-        var cells=new ArrayList<Cell>(pair.size());
-        for(var p:pots){var c=pair.get(p);if(c!=null)cells.add(new Cell(p,c));}
-        return new Layout(s,List.copyOf(cells),List.copyOf(inputs),List.copyOf(outputs),List.copyOf(feeds),List.copyOf(taps));
+        return pair;
     }
 
     @Override protected void plantChanged(ServerLevel level,BlockPos p,VoxelPlant.Snapshot shape) {
@@ -294,7 +303,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
                 int water=core.waterMb();
                 for(var cell:queue){
                     if(!paid.containsKey(cell.coil()))continue;
-                    var staged=reserve(level,in,out,shadow,water,null);
+                    var staged=reserve(level,plan,cell,in,out,shadow,water,null);
                     if(staged==null)break;
                     jobs.add(new Job(cell,staged.heat()));
                     shadow=staged.batch();water-=staged.heat().bill().waterMb();
@@ -422,7 +431,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         return false;
     }
 
-    private static Dispatch reserve(ServerLevel level,List<Stock> in,List<Outlet> out,
+    private static Dispatch reserve(ServerLevel level,Layout layout,Cell cell,List<Stock> in,List<Outlet> out,
                                     ElectricWorkshopBlock.Batch staged,int water,Heat wanted) {
         // A shared chest may be seen through more than one mouth; sharedReserve
         // canonicalises the two halves of double chests and previous slot edits.
@@ -430,7 +439,7 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         for(var src:in) for(int j=0;j<src.box().getContainerSize();j++){
             var stack=src.box().getItem(j); if(stack.isEmpty() || !Mouth.allows(src.mask(),stack.getItem()) || !tried.add(stack.getItem()))continue;
             var heat=heat(stack.getItem());
-            if(heat==null || heat.bill().waterMb()>water || wanted!=null && !heat.equals(wanted))continue;
+            if(heat==null || heat.bill().waterMb()>water || wanted!=null && heat.input()!=wanted.input())continue;
             for(var dest:out){
                 if(!Mouth.allows(dest.mask(),heat.output()) || !ready(level,dest,heat.output(),staged) || dest.cold()!=null
                         && !dest.cold().divert(level,heat.output(),heat.bill().output(),staged) || dest.hot()!=null
@@ -439,7 +448,10 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
                 if(!acquire(batch,in,heat.input(),heat.bill().size()))continue;
                 int coal=heat.bill().coal(0);
                 if(coal>0 && !acquireFuel(batch,in,coal))continue;
-                if(batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))return new Dispatch(batch,heat,dest);
+                if(!batch.sharedReserve(dest.box(),dest.pos(),heat.output(),heat.bill().output()))continue;
+                var fire=FoundryRegenerator.reserve(level,layout.shape(),cell.burner(),heat.bill(),batch);
+                var effective=fire==null?heat:new Heat(heat.input(),heat.output(),fire.effective(heat.bill()));
+                if(wanted==null||effective.equals(wanted))return new Dispatch(batch,effective,dest,fire);
             }
         }
         return null;
@@ -490,13 +502,16 @@ public final class InductionHearth extends VoxelPlantBlock implements ProcessBuf
         if(core.isRemoved() || winding.isRemoved() || SignalLanes.held(level,pivot))return false;
         var now=VoxelPlant.read(level,pivot);
         if(!now.formed()||!pivot.equals(now.core()) || now!=plan.shape() && !now.parts().equals(plan.shape().parts()))return false;
-        var live=reserve(level,inputs(level,plan),outputs(level,plan),new ElectricWorkshopBlock.Batch(level),core.waterMb(),heat);
+        var live=reserve(level,plan,c,inputs(level,plan),outputs(level,plan),new ElectricWorkshopBlock.Batch(level),core.waterMb(),heat);
         if(live==null)return true;
         try(var water=ProcessBuffer.reserveWater(level,pivot,bill.waterMb())){
             if(water==null)return true;
+            if(live.fire()!=null&&!live.fire().ready(level))return true;
             winding.store(winding.joules()-bill.workJ());
+            if(live.fire()!=null)live.fire().seal();
             live.batch().release();
             water.commit();
+            if(live.fire()!=null)live.fire().display(level);
             var destination=live.destination();
             if(destination.hot()!=null)destination.hot().poured(level,heat.output(),bill.output());
             else if(destination.cold()!=null)destination.cold().poured(level,destination.box(),heat.output(),bill.output());

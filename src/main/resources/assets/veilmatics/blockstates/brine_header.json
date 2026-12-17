@@ -1,0 +1,821 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "0",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "1",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "2",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "mode": "3",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "down",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "down",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "down",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "down",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "up|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "up",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "up",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "up",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "up",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "down|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_roof",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "north",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "north",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "north",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "north",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "down|up|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "south",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "south",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "south",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "south",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "down|up|north|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "west",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "west",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "west",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "west",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "down|up|north|south|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "east",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "east",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "east",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "east",
+        "mode": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/brine_header_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "down|up|north|south|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_east"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I",
+    "S",
+    "I"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "veilmatics:flywheel_spoke",
+    "count": 1
+  }
+}

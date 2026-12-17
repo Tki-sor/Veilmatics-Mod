@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "FPF",
+    " C "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "P": "veilmatics:crystal_pan"
+  },
+  "result": {
+    "id": "veilmatics:brine_works",
+    "count": 1
+  }
+}

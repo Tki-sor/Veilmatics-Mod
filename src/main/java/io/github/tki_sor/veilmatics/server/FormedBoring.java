@@ -17,12 +17,15 @@ import net.minecraft.world.item.Item;
 public final class FormedBoring {
     public static final int WORK_J=12000, CYCLE=120, RATE_J=WORK_J*PowerWindow.TICKS/CYCLE, BORE_J=8000;
     public static final int MILL_J=16_000,MILL_TICKS=160,ROUGH_J=8_000;
+    public static final int PUMP_J=20_000,PUMP_TICKS=200;
+    static final int BEARING=0,DIE=1,PUMP=2;
+    static int cost(int job){return job==PUMP?PUMP_J:job==DIE?MILL_J:WORK_J;}
     private static final int NO_LINING=-12;
     private record Dock(BlockPos pos,Container box,Item only) {}
-    private record Pair(BlockPos seat,BlockPos drive,List<BlockPos> inlet,List<BlockPos> outlet,boolean milling) {
-        int budget(){return milling?MILL_J:WORK_J;}
-        int firstCut(){return milling?ROUGH_J:BORE_J;}
-        Item product(){return milling?FORMING_DIE_ITEM.get():PRECISION_BEARING.get();}
+    private record Pair(BlockPos seat,BlockPos drive,List<BlockPos> inlet,List<BlockPos> outlet,int job,ToolTraverse guide) {
+        int budget(){return cost(job);}
+        int firstCut(){return job==PUMP?PUMP_J/2:job==DIE?ROUGH_J:BORE_J;}
+        Item product(){return job==PUMP?VESSEL_IMPELLER_ITEM.get():job==DIE?FORMING_DIE_ITEM.get():PRECISION_BEARING.get();}
     }
     private static final class Line {
         final VoxelPlant.Snapshot shape;
@@ -31,7 +34,7 @@ public final class FormedBoring {
         final List<BlockPos> hatches;
         final Map<BlockPos,Integer> loads;
         int next;
-        Line(VoxelPlant.Snapshot s){
+        Line(ServerLevel level,VoxelPlant.Snapshot s){
             shape=s;
             var stock=new ArrayList<BlockPos>();
             var tools=new ArrayList<BlockPos>();
@@ -44,7 +47,7 @@ public final class FormedBoring {
             shellDocks=List.copyOf(access);
             for(var q:s.parts().values()){
                 if(access.isEmpty() && ports(q).isEmpty()) continue;
-                if(q.role().equals("fixture")) stock.add(q.pos());
+                if(q.role().equals("fixture") || q.role().equals("rotary_fixture")) stock.add(q.pos());
                 if(q.role().equals("spindle") || q.role().equals("profile_spindle")) tools.add(q.pos());
             }
             stock.sort(BlockPos::compareTo); tools.sort(BlockPos::compareTo);
@@ -53,15 +56,63 @@ public final class FormedBoring {
             var territory=territory(s);
             var areas=new HashMap<BlockPos,Integer>();
             var plan=new ArrayList<Pair>();
-            for(var bed:stock){
-                if(tools.isEmpty())break;
-                // Deterministic nearest matching; no particular side, layer or template required.
-                var nearest=tools.stream().min(Comparator.comparingInt(bed::distManhattan)).orElseThrow();
-                tools.remove(nearest);
-                var drivenBy=territory.get(bed);areas.merge(drivenBy,1,Integer::sum);
-                plan.add(new Pair(bed,drivenBy,ports(s.parts().get(bed)),ports(s.parts().get(nearest)),s.parts().get(nearest).role().equals("profile_spindle")));
+            var sharedGuides=ToolTraverse.build(s,stock,tools);var guides=new HashMap<BlockPos,ToolTraverse>();
+            var parked=new HashSet<BlockPos>();var addresses=new TreeMap<BlockPos,BlockPos>();
+            if(s.count("traverse")>0)for(var q:s.parts().values())if(q.role().equals("traverse")){
+                var old=ProcessBuffer.get(level,q.pos(),false);
+                if(old!=null && old.toolCar!=null)addresses.merge(old.toolCar,q.pos(),(a,b)->a.compareTo(b)<=0?a:b);
             }
+            for(var guide:sharedGuides){
+                var current=addresses.get(guide.tool);
+                if(current!=null && !guide.rails.contains(current)){
+                    // The carriage is still physically parked beyond a broken
+                    // section. Neither side may rematerialize a second cutter.
+                    parked.add(current);continue;
+                }
+                guide.restore(level);parked.add(guide.rails.get(guide.car));
+                for(var seat:guide.docks.keySet())guides.put(seat,guide);
+            }
+            for(var saved:addresses.entrySet())if(s.parts().containsKey(saved.getKey())
+                    &&ToolTraverse.touchesWay(s,saved.getKey())&&tools.contains(saved.getKey()))
+                parked.add(saved.getValue());
+            if(!addresses.isEmpty())for(var q:s.parts().values())if(q.role().equals("traverse")&&!parked.contains(q.pos())){
+                var orphan=ProcessBuffer.get(level,q.pos(),false);
+                if(orphan!=null && orphan.toolCar!=null)ToolTraverse.park(level,q.pos(),null,0);
+            }
+            tools.removeIf(tool->ToolTraverse.touchesWay(s,tool));
+            var reg=new HashMap<BlockPos,Set<BlockPos>>();
+            for(var bed:stock){
+                var traverse=guides.get(bed);
+                if(traverse==null && (tools.isEmpty()||ToolTraverse.touchesWay(s,bed)))continue;
+                // Deterministic nearest matching; no particular side, layer or template required.
+                var nearest=traverse==null?nextTool(s,bed,tools):traverse.tool;
+                tools.remove(nearest);
+                var drivenBy=territory.get(bed);reg.computeIfAbsent(drivenBy,k->new HashSet<>()).add(nearest);
+                boolean profiled=s.parts().get(nearest).role().equals("profile_spindle");
+                int process=profiled?(s.parts().get(bed).role().equals("rotary_fixture")?PUMP:DIE):BEARING;
+                plan.add(new Pair(bed,drivenBy,ports(s.parts().get(bed)),ports(s.parts().get(nearest)),process,traverse));
+            }
+            reg.forEach((zone,spindles)->areas.put(zone,spindles.size()));
             pairs=List.copyOf(plan);loads=Map.copyOf(areas);
+        }
+        // Find the nearest connected tool through occupied steel, never through
+        // a courtyard or maintenance aisle. Only evaluated when the shell changes.
+        static BlockPos nextTool(VoxelPlant.Snapshot s,BlockPos bed,List<BlockPos> tools){
+            var wanted=new HashSet<>(tools);var seen=new HashSet<BlockPos>();
+            var next=new ArrayDeque<BlockPos>(); next.add(bed);seen.add(bed);
+            while(!next.isEmpty()){
+                BlockPos found=null;int size=next.size();
+                for(int i=0;i<size;i++){
+                    var pos=next.removeFirst();
+                    if(wanted.contains(pos) && (found==null||pos.compareTo(found)<0))found=pos;
+                    for(var d:Direction.values()){
+                        var peer=pos.relative(d);
+                        if(!s.parts().get(pos).exposed(d)&&s.parts().containsKey(peer)&&seen.add(peer))next.addLast(peer);
+                    }
+                }
+                if(found!=null)return found;
+            }
+            throw new IllegalStateException("Detached tool in one formed snapshot");
         }
         static Map<BlockPos,BlockPos> territory(VoxelPlant.Snapshot s){
             var origins=new TreeSet<BlockPos>(); // equally distant: the central drive first, then coordinate order
@@ -73,7 +124,7 @@ public final class FormedBoring {
                 var cell=next.removeFirst();var source=visited.get(cell);
                 for(var d:Direction.values()){
                     var n=cell.relative(d);
-                    if(s.parts().containsKey(n)&&visited.putIfAbsent(n,source)==null)next.addLast(n);
+                    if(!s.parts().get(cell).exposed(d)&&s.parts().containsKey(n)&&visited.putIfAbsent(n,source)==null)next.addLast(n);
                 }
             }
             return visited;
@@ -99,10 +150,11 @@ public final class FormedBoring {
                 var h=part.workshop();
                 if(!h.machiningTray(FEED).isEmpty())live.add(new Dock(p,h.machiningTray(FEED),IRON_BLANK.get()));
                 if(!h.machiningTray(REAGENT).isEmpty())
-                    for(var i:new Item[]{COPPER_STRIP.get(),STEEL_PLATE.get(),IRON_PLATE.get(),SHAFT_ITEM.get()})live.add(new Dock(p,h.machiningTray(REAGENT),i));
+                    for(var i:new Item[]{COPPER_STRIP.get(),STEEL_PLATE.get(),IRON_PLATE.get(),SHAFT_ITEM.get(),net.minecraft.world.item.Items.COPPER_INGOT,FLUID_PIPE_ITEM.get(),CONTROL_CIRCUIT.get()})live.add(new Dock(p,h.machiningTray(REAGENT),i));
                 if(outgoing){
                     live.add(new Dock(p,h.machiningTray(PRODUCT),PRECISION_BEARING.get()));
                     live.add(new Dock(p,h.machiningTray(PRODUCT),FORMING_DIE_ITEM.get()));
+                    live.add(new Dock(p,h.machiningTray(PRODUCT),VESSEL_IMPELLER_ITEM.get()));
                 }
             }
             return live;
@@ -117,7 +169,7 @@ public final class FormedBoring {
     private static final Map<ProcessBuffer,Line> LINES=new WeakHashMap<>();
     private static Line line(ProcessBuffer core,VoxelPlant.Snapshot s){
         var result=LINES.get(core);
-        if(result==null||result.shape!=s){result=new Line(s);LINES.put(core,result);}
+        if(result==null||result.shape!=s){result=new Line((ServerLevel)core.getLevel(),s);LINES.put(core,result);}
         return result;
     }
     static int installed(ServerLevel level,BlockPos core,VoxelPlant.Snapshot s){
@@ -137,21 +189,42 @@ public final class FormedBoring {
     }
     private static boolean move(Batch bill,List<BlockPos> local,List<Dock> shared,Item item,int n){
         // A dedicated external stock chest still has priority over the shared hatch.
+        // A batch requiring two plates can span two separate one-plate bins. Try
+        // each debit on a private bill: a missing last piece must leave every bin intact.
+        boolean sorted=n>0 && shared.stream().anyMatch(d->d.only==item);
+        if(n==1||n==-1){
+            for(var p:local){
+                var box=MechanicalPressBlock.inventory(bill.level(),p);
+                if(box!=null&&ComparatorOutput.canMarkChanged(bill.level(),p,box)&&book(bill,p,box,item,n))return true;
+            }
+            for(var d:shared)if((d.only==item||!sorted&&d.only==null)&&book(bill,d.pos,d.box,item,n))return true;
+            return false;
+        }
+        var probe=new Batch(bill.level(),new ArrayList<>(bill.changes()));
+        var source=new ArrayList<Dock>();
         for(var p:local){
             var box=MechanicalPressBlock.inventory(bill.level(),p);
-            if(box!=null && ComparatorOutput.canMarkChanged(bill.level(),p,box) && book(bill,p,box,item,n))return true;
+            if(box!=null && ComparatorOutput.canMarkChanged(bill.level(),p,box))source.add(new Dock(p,box,item));
         }
-        // An outward belt is a deliberate discharge route. Don't silently
-        // mix finished bearings into a neighbouring raw-stock bin merely
-        // because that belt is blocked. Dedicated local product bins still win.
-        boolean sorted=n>0 && shared.stream().anyMatch(d->d.only==item);
-        for(var dock:shared) if((dock.only==item || !sorted && dock.only==null)
-                && book(bill,dock.pos,dock.box,item,n))return true;
+        for(var dock:shared)if(dock.only==item || !sorted && dock.only==null)source.add(dock);
+        int left=Math.abs(n),sign=Integer.signum(n);
+        for(var dock:source){
+            // In this works the largest multi-piece charge is two. Staging
+            // against the same canonical slot prevents duplicate routes or a
+            // double chest from promising the same physical input twice.
+            while(left>0 && book(probe,dock.pos,dock.box,item,sign))left--;
+            if(left==0){bill.changes().clear();bill.changes().addAll(probe.changes());return true;}
+        }
         return false;
     }
     private static int bill(Batch draft,Pair pair,List<Dock> shared,boolean lining){
         var probe=new Batch(draft.level(),new ArrayList<>(draft.changes()));
-        if(pair.milling){
+        if(pair.job==PUMP){
+            if(!move(probe,pair.inlet,shared,net.minecraft.world.item.Items.COPPER_INGOT,-2)
+                    || !move(probe,pair.inlet,shared,SHAFT_ITEM.get(),-1))return NO_STOCK;
+            if(lining && (!move(probe,pair.inlet,shared,FLUID_PIPE_ITEM.get(),-1)
+                    || !move(probe,pair.inlet,shared,CONTROL_CIRCUIT.get(),-1)))return NO_LINING;
+        }else if(pair.job==DIE){
             if(!move(probe,pair.inlet,shared,STEEL_PLATE.get(),-1))return NO_STOCK;
             if(lining && (!move(probe,pair.inlet,shared,IRON_PLATE.get(),-2) || !move(probe,pair.inlet,shared,SHAFT_ITEM.get(),-1)))return NO_LINING;
         }else{
@@ -164,7 +237,7 @@ public final class FormedBoring {
     }
     private static void feedback(ServerLevel l,Pair pair,int mode,int paid,int stage){
         var why=switch(mode){case NO_STOCK->FEED;case NO_LINING->REAGENT;case JAMMED->PRODUCT;case UNPOWERED->POWER;default->null;};
-        ProcessBuffer.signal(l,pair.seat,mode==NO_LINING?NO_STOCK:mode,stage+(pair.milling?4:0),false,0,paid*100/pair.budget(),why);
+        ProcessBuffer.signal(l,pair.seat,mode==NO_LINING?NO_STOCK:mode,stage+pair.job*4,false,0,paid*100/pair.budget(),why);
     }
     static void stroke(ServerLevel l,BlockPos core,VoxelPlant.Snapshot s){
         var controller=ProcessBuffer.get(l,core,false);
@@ -182,19 +255,29 @@ public final class FormedBoring {
         // blank. Reserve admission from the live stock before drawing power.
         // Give paid bores priority; within each priority keep round-robin order.
         var admissions=new Batch(l);var ready=new ArrayList<Pair>();
-        for(int pass=0;pass<2;pass++)for(int i=0;i<n;i++){
+        var allocated=new HashSet<ToolTraverse>();
+        for(int pass=0;pass<4;pass++)for(int i=0;i<n;i++){
             var pair=line.pairs.get((first+i)%n);var bed=ProcessBuffer.get(l,pair.seat,false);
-            if(bed==null || (bed.joules()>0)!=(pass==0))continue;
+            if(bed==null)continue;
+            var guide=pair.guide;
+            int priority=bed.joules()>0?0:guide==null?2:pair.seat.equals(guide.target)?1:pair.seat.equals(guide.lastFinished)?3:2;
+            if(priority!=pass || (guide!=null&&allocated.contains(guide)))continue;
             int paid=bed.joules(),stage=paid>=pair.firstCut()?2:1;
-            if(paid>0 && bed.millingJob!=pair.milling){
+            if(paid>0 && bed.machiningJob!=pair.job){
                 // Leave this specific paid work on its fixture until the original
                 // spindle type is refitted; never turn a partly bored bearing into a die.
-                ProcessBuffer.signal(l,pair.seat,PAUSED,bed.millingJob?8:4,false,0,
-                    paid*100/(bed.millingJob?MILL_J:WORK_J));continue;
+                ProcessBuffer.signal(l,pair.seat,PAUSED,(bed.machiningJob+1)*4,false,0,
+                    paid*100/cost(bed.machiningJob));continue;
             }
             if(stopped){feedback(l,pair,PAUSED,paid,stage);continue;}
             int admitted=bill(admissions,pair,shared,stage==2);
-            if(admitted==RUNNING)ready.add(pair);else feedback(l,pair,admitted,paid,stage);
+            if(admitted==RUNNING){
+                ready.add(pair);
+                if(guide!=null){allocated.add(guide);guide.target=pair.seat;}
+            }else{
+                feedback(l,pair,admitted,paid,stage);
+                if(guide!=null && pair.seat.equals(guide.target))guide.target=null;
+            }
         }
         var delivered=new HashMap<BlockPos,Integer>();
         for(var pair:ready){
@@ -205,20 +288,27 @@ public final class FormedBoring {
             // Never add simulated watts or presell a shared conductor. Each physical
             // drive is an independently metered consumer on whichever line reaches it.
             int nameplate=Math.min(PowerWindow.LINE_J,line.loads.get(pair.drive)*RATE_J);
+            if(pair.guide!=null && !pair.guide.docked(pair.seat)){
+                int moved=pair.guide.advance(l,pair.drive,pair.seat,nameplate,s);
+                if(!pair.drive.equals(core) && moved>0)delivered.merge(pair.drive,moved,Integer::sum);
+                if(controller.isRemoved()||VoxelPlant.read(l,core)!=s)return;
+                feedback(l,pair,moved>0?IDLE:UNPOWERED,paid,stage);continue;
+            }
             int add=due<=0?0:PowerCableBlock.transfer(l,pair.drive,null,due,nameplate,true);
             if(bed.isRemoved())return;
-            if(add>0){bed.millingJob=pair.milling;paid+=add;bed.store(paid); if(!pair.drive.equals(core))delivered.merge(pair.drive,add,Integer::sum);}
+            if(add>0){bed.machiningJob=pair.job;paid+=add;bed.store(paid); if(!pair.drive.equals(core))delivered.merge(pair.drive,add,Integer::sum);}
             // Energy delivery can synchronously change the shape, ports, or pause signal.
             if(controller.isRemoved()||VoxelPlant.read(l,core)!=s||l.hasNeighborSignal(core))return;
             if(paid<pair.budget()){feedback(l,pair,add>0?RUNNING:UNPOWERED,paid,stage);continue;}
             var actual=new Batch(l);int answer=bill(actual,pair,line.stockrooms(l),true);
             if(answer!=RUNNING){feedback(l,pair,answer,paid,stage);continue;}
-            bed.store(paid-pair.budget());bed.millingJob=false;
+            bed.store(paid-pair.budget());bed.machiningJob=BEARING;
+            if(pair.guide!=null){pair.guide.lastFinished=pair.seat;pair.guide.target=null;}
             actual.release();
             if(!bed.isRemoved()){
                 WorkshopMeter.observe(bed,l.getGameTime(),pair.product(),1,true);
                 feedback(l,pair,RUNNING,pair.budget(),3);
-                if(!pair.milling)PlantMilestone.BEARING.earn(l);
+                if(pair.job==BEARING)PlantMilestone.BEARING.earn(l);
             }
         }
         for(var bank:line.loads.entrySet()) if(!bank.getKey().equals(core))

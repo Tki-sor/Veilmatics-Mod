@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import java.util.*;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -19,7 +20,8 @@ final class WarehouseDispatch {
     static final int PERIOD=10, WORK=240;
     private static final int MAX_SHUTTLES=8;
     private static final Map<EnergyBuffer,Run> PLANTS=new WeakHashMap<>();
-    private record Summary(Set<Item> items,boolean vacancy,int occupied){}
+    private record Stamp(List<BlockPos> route,WarehouseRails.@Nullable Aisle aisle){}
+    private record Summary(Set<Item> items,Map<Item,Integer> plain,boolean vacancy,int occupied){}
     private record Slot(Container bin,int index) {
         ItemStack contents(){return bin.getItem(index);}
         void change(ItemStack next){bin.setItem(index,next);}
@@ -32,7 +34,10 @@ final class WarehouseDispatch {
         final Set<BlockPos> open=new LinkedHashSet<>();
         final Map<BlockPos,Summary> summary=new HashMap<>();
         final Map<Item,LinkedHashSet<BlockPos>> classes=new HashMap<>();
+        final Map<Item,Integer> balances=new HashMap<>();
         final int workers;
+        final WarehouseRails rails;
+        final Map<BlockPos,Stamp> checked=new HashMap<>();
         int occupied,cursor;
         long ran=Long.MIN_VALUE;
         Run(ServerLevel l,VoxelPlant.Snapshot shape){
@@ -50,20 +55,35 @@ final class WarehouseDispatch {
                 }
             }
             workers=Math.min(MAX_SHUTTLES,shuttles);
+            rails=new WarehouseRails(shape);
             for(var p:bays)if(TransportBlockEntity.present(l,p) instanceof WarehouseStock rack)index(rack);
+        }
+        WarehouseRails.@Nullable Aisle confirmed(BlockPos gate,List<BlockPos> path){
+            // Topology is immutable for this Run; only new trips or a rebuilt
+            // body need to walk their route again.
+            var previous=checked.get(gate);
+            if(previous!=null&&previous.route()==path)return previous.aisle();
+            var next=rails.aisle(path);
+            checked.put(gate,new Stamp(path,next));
+            return next;
         }
         void index(WarehouseStock rack){
             var p=rack.getBlockPos();
             if(!bays.contains(p))return;
             var categories=new HashSet<Item>();
+            var plain=new HashMap<Item,Integer>();
             int used=0;
             for(int i=0;i<rack.getContainerSize();i++){
                 var stack=rack.getItem(i);
-                if(!stack.isEmpty()){categories.add(stack.getItem());used++;}
+                if(stack.isEmpty())continue;
+                categories.add(stack.getItem());used++;
+                if(stack.isComponentsPatchEmpty())plain.merge(stack.getItem(),stack.getCount(),Integer::sum);
             }
-            var next=new Summary(categories,used<rack.getContainerSize(),used);
+            var next=new Summary(categories,plain,used<rack.getContainerSize(),used);
             var old=summary.put(p,next);
             if(next.equals(old))return;
+            if(old!=null)old.plain().forEach((item,count)->balances.computeIfPresent(item,(id,total)->total<=count?null:total-count));
+            for(var line:plain.entrySet())balances.merge(line.getKey(),line.getValue(),Integer::sum);
             occupied+=used-(old==null?0:old.occupied());
             if(next.vacancy())open.add(p);else open.remove(p);
             if(used>0)nonempty.add(p);else nonempty.remove(p);
@@ -73,20 +93,22 @@ final class WarehouseDispatch {
             }
             for(var item:categories)classes.computeIfAbsent(item,i->new LinkedHashSet<>()).add(p);
         }
-        @Nullable Slot stock(ServerLevel l,Item item){
+        @Nullable Slot stock(ServerLevel l,Item item){return stock(l,item,p->true);}
+        @Nullable Slot stock(ServerLevel l,Item item,Predicate<BlockPos> reach){
             var candidates=item==Items.AIR?nonempty:classes.get(item);
             if(candidates==null)return null;
-            for(var p:candidates)if(TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
+            for(var p:candidates)if(reach.test(p)&&TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
                 var read=take(rack,item);if(read!=null)return read;
             }
             return null;
         }
-        @Nullable Slot room(ServerLevel l,ItemStack one){
+        @Nullable Slot room(ServerLevel l,ItemStack one){return room(l,one,p->true);}
+        @Nullable Slot room(ServerLevel l,ItemStack one,Predicate<BlockPos> reach){
             var group=classes.get(one.getItem());
-            if(group!=null)for(var p:group) if(TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
+            if(group!=null)for(var p:group) if(reach.test(p)&&TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
                 var write=fit(rack,one,false);if(write!=null)return write;
             }
-            for(var p:open)if(TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
+            for(var p:open)if(reach.test(p)&&TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
                 var write=fit(rack,one,true);if(write!=null)return write;
             }
             return null;
@@ -158,7 +180,7 @@ final class WarehouseDispatch {
     }
 
     private static boolean eject(ServerLevel l,WarehouseGate port,Direction side){
-        if(port.empty()||!port.allows(port.offer()))return false;
+        if(port.empty()||port.journey()!=null||!port.allows(port.offer()))return false;
         var p=port.getBlockPos();var dest=p.relative(side);var one=port.offer();
         var entity=TransportBlockEntity.present(l,dest);
         if(entity instanceof TransportBlockEntity line&&line.receiveWarehouse(l,port,side,one,false)){
@@ -177,6 +199,7 @@ final class WarehouseDispatch {
     }
 
     private static @Nullable Slot ready(ServerLevel l,Run r,WarehouseGate gate,boolean output){
+        if(gate.journey()!=null)return null;
         return output?(gate.empty()?r.stock(l,gate.sample()):null)
                 : !gate.empty()&&gate.allows(gate.offer())?r.room(l,gate.offer()):null;
     }
@@ -198,6 +221,8 @@ final class WarehouseDispatch {
         // energy/throughput window during the same scheduling interval.
         if(r.ran!=Long.MIN_VALUE && now-r.ran<PERIOD){l.scheduleTick(p,block,PERIOD-(int)(now-r.ran));return;}
         r.ran=now;
+        if(r.rails.installed){runRails(l,p,block,core,r,now);return;}
+        for(var at:r.gates)if(TransportBlockEntity.present(l,at) instanceof WarehouseGate gate&&gate.journey()!=null)gate.hide();
         boolean stopped=SignalLanes.held(l,p);
         boolean live=false;
         var dispatch=new ArrayList<Visit>();
@@ -252,13 +277,123 @@ final class WarehouseDispatch {
         }
     }
 
+    private record RailMove(WarehouseGate gate,Direction side,boolean output,int index,Slot slot,
+                            BlockPos shelf,WarehouseRails.Route route){}
+    private static @Nullable WarehouseStock shelf(ServerLevel level,Run r,BlockPos at){
+        return r.bays.contains(at)&&TransportBlockEntity.available(level,at)
+                &&TransportBlockEntity.present(level,at) instanceof WarehouseStock node?node:null;
+    }
+
+    private static void runRails(ServerLevel l,BlockPos p,WarehouseBlock.Controller block,EnergyBuffer core,Run r,long now){
+        var reserved=new HashSet<WarehouseRails.Aisle>();
+        boolean live=false,recheck=false;
+        // A signal blocks new jobs; already-paid parcels are settled normally.
+        for(var gatePos:r.gates){
+            if(!(TransportBlockEntity.present(l,gatePos) instanceof WarehouseGate gate))continue;
+            var trip=gate.journey();
+            if(trip==null)continue;
+            var side=gate.getBlockState().getValue(WarehouseBlock.Port.FACING);
+            var rack=shelf(l,r,trip.shelf());
+            if(rack==null||mouth(l,gate,side,trip.output())==null){gate.hide();continue;}
+            var lane=r.confirmed(gatePos,trip.path());
+            if(lane==null||!gate.advertised()||reserved.contains(lane)){
+                var reopened=r.rails.route(gatePos,trip.shelf(),reserved);
+                if(reopened==null){gate.hide();continue;}
+                // Resume the physical movement of the one paid parcel, without buying it twice.
+                gate.launch(trip.shelf(),reopened,trip.output(),now);
+                reserved.add(reopened.aisle());live=true;
+                continue;
+            }
+            reserved.add(lane);
+            if(now<trip.arrival()){live=true;continue;}
+            if(trip.output()){
+                gate.land();
+                eject(l,gate,side);
+                reserved.remove(lane);
+            }else{
+                var one=gate.offer();
+                var slot=fit(rack,one,true);
+                if(slot!=null){
+                    slot.change(one.copyWithCount(slot.contents().getCount()+1));
+                    gate.park(ItemStack.EMPTY);
+                    reserved.remove(lane);
+                }else recheck=true;
+            }
+        }
+
+        if(!SignalLanes.held(l,p)){
+            int n=r.gates.size(), start=r.cursor;
+            var planned=new ArrayList<RailMove>();
+            for(int i=0;i<n&&planned.size()<MAX_SHUTTLES;i++){
+                int index=Math.floorMod(start+i,n);
+                var gatePos=r.gates.get(index);
+                if(!(TransportBlockEntity.present(l,gatePos) instanceof WarehouseGate gate)||gate.journey()!=null)continue;
+                var s=gate.getBlockState();var side=s.getValue(WarehouseBlock.Port.FACING);var out=s.getValue(WarehouseBlock.Port.OUTLET);
+                if(mouth(l,gate,side,out)==null)continue;
+                if(out)eject(l,gate,side);else pull(l,gate,side);
+                Predicate<BlockPos> reachable=b->r.rails.reachable(gatePos,b,reserved);
+                var slot=out?(gate.empty()?r.stock(l,gate.sample(),reachable):null)
+                        :(!gate.empty()&&gate.allows(gate.offer())?r.room(l,gate.offer(),reachable):null);
+                if(slot==null||!(slot.bin() instanceof WarehouseStock rack))continue;
+                var route=r.rails.route(gatePos,rack.getBlockPos(),reserved);
+                if(route==null)continue;
+                reserved.add(route.aisle());
+                planned.add(new RailMove(gate,side,out,index,slot,rack.getBlockPos(),route));
+            }
+            // The actual power network meters the core as one device. Bid once
+            // for the scheduled simultaneous jobs; do not draw at full rating per cart.
+            int target=planned.size()*WORK;
+            if(target>core.joules()){
+                int supply=PowerCableBlock.transfer(l,p,null,target-core.joules(),target,true);
+                if(core.isRemoved())return;
+                core.store(core.joules()+supply);
+            }
+            recheck|=!planned.isEmpty();
+            for(var move:planned){
+                if(core.joules()<WORK||VoxelPlant.read(l,p)!=r.shape||SignalLanes.held(l,p)||core.isRemoved())break;
+                var gate=move.gate();var out=move.output();var slot=move.slot();
+                if(gate.journey()!=null||mouth(l,gate,move.side(),out)==null||shelf(l,r,move.shelf())!=slot.bin())continue;
+                var current=slot.contents();
+                if(out&&(current.isEmpty()||!gate.empty()||!gate.allows(current)))continue;
+                if(!out&&(gate.empty()||!gate.allows(gate.offer())||fit(slot.bin(),gate.offer(),true)==null))continue;
+                core.store(core.joules()-WORK);
+                if(out)gate.park(current.copyWithCount(1));
+                gate.launch(move.shelf(),move.route(),out,now);
+                if(out)slot.change(current.copyWithCount(current.getCount()-1));
+                r.cursor=move.index()+1;live=true;
+            }
+        }
+        var state=l.getBlockState(p);
+        if(state.is(block)){
+            if(state.getValue(WarehouseBlock.Controller.ACTIVE)!=live)
+                l.setBlock(p,state.setValue(WarehouseBlock.Controller.ACTIVE,live),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
+            l.scheduleTick(p,block,live||recheck?PERIOD:PERIOD*2);
+        }
+    }
+
     private static boolean owns(VoxelPlant.Snapshot s){return WarehouseBlock.FAMILY.equals(s.family());}
+
+    record StockReading(int amount,boolean available,boolean formed){}
+    static StockReading measure(ServerLevel l,BlockPos p,Direction out,Item item){
+        var structure=VoxelPlant.read(l,p);
+        var face=structure.parts().get(p);
+        if(structure.phase()==VoxelPlant.Phase.OFFLINE)return new StockReading(0,false,false);
+        if(!structure.formed()||!owns(structure)||face==null||!face.exposed(out)||structure.core()==null)
+            return new StockReading(0,true,false);
+        if(!TransportBlockEntity.available(l,structure.core())
+                ||!(TransportBlockEntity.present(l,structure.core()) instanceof EnergyBuffer core))
+            return new StockReading(0,false,true);
+        var r=cached(l,core,structure);
+        // An unloaded rack is unknown, not a zero that restarts a supply line.
+        return new StockReading(r.balances.getOrDefault(item,0),r.summary.size()==r.bays.size(),true);
+    }
 
     static Component status(ServerLevel l,BlockPos p){
         var shape=VoxelPlant.read(l,p);
         if(!shape.formed()||!owns(shape)||shape.core()==null
                 ||!(TransportBlockEntity.present(l,shape.core()) instanceof EnergyBuffer core))return shape.message();
         var r=cached(l,core,shape);
-        return Component.translatable(WarehouseBlock.STATUS+"stock",r.occupied,r.bays.size()*WarehouseStock.SLOTS,r.workers);
+        return r.rails.installed?Component.translatable(WarehouseBlock.STATUS+"aisles",r.occupied,r.bays.size()*WarehouseStock.SLOTS,r.rails.count)
+                :Component.translatable(WarehouseBlock.STATUS+"stock",r.occupied,r.bays.size()*WarehouseStock.SLOTS,r.workers);
     }
 }

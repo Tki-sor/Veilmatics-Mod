@@ -16,9 +16,18 @@
     "lunar"
   ],
   "sources": {
-    "etched_crystal": ["electrolysis_cell", "plating_bath"],
-    "copper_strip": ["roll_stand", "casting_trough", "forming_die"],
-    "silica_plate": ["crystal_retort"]
+    "etched_crystal": [
+      "electrolysis_cell",
+      "plating_bath"
+    ],
+    "copper_strip": [
+      "roll_stand",
+      "casting_trough",
+      "forming_die"
+    ],
+    "silica_plate": [
+      "crystal_retort"
+    ]
   },
   "nodes": [
     {
@@ -421,7 +430,11 @@
         "hoist_frame",
         "return_tray",
         "hoist_balance",
-        "crystal_pan"
+        "crystal_pan",
+        "brine_works",
+        "brine_vat",
+        "growth_rack",
+        "brine_header"
       ],
       "milestone": "HOIST"
     },
@@ -634,20 +647,48 @@
       "field": "power",
       "lane": "power",
       "column": 4,
-      "needs": ["wire_drawing", "bearings"],
-      "cost": {"motor_coil": 1, "precision_bearing": 1},
+      "needs": [
+        "wire_drawing",
+        "bearings"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "precision_bearing": 1
+      },
       "cycles": 3,
-      "unlocks": ["shaft_alternator", "rotor_bed", "field_coil"]
+      "unlocks": [
+        "shaft_alternator",
+        "rotor_bed",
+        "field_coil",
+        "inertia_spindle",
+        "flywheel_axle",
+        "flywheel_spoke",
+        "flywheel_rim",
+        "flywheel_clutch"
+      ]
     },
     {
       "id": "windworks",
       "field": "power",
       "column": 5,
-      "needs": ["wire_drawing", "smelting"],
-      "cost": {"motor_coil": 1, "steel_plate": 1},
+      "needs": [
+        "wire_drawing",
+        "smelting"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "steel_plate": 1
+      },
       "cycles": 3,
       "preview": "wind_foot",
-      "unlocks": ["wind_foot", "wind_mast", "sail_bearing", "canvas_vane", "copper_vane", "rotor_weight"]
+      "unlocks": [
+        "wind_foot",
+        "wind_mast",
+        "sail_bearing",
+        "canvas_vane",
+        "copper_vane",
+        "rotor_weight"
+      ]
     },
     {
       "id": "capacitor_storage",
@@ -759,9 +800,20 @@
         "boring_slide",
         "profile_spindle",
         "workholding_bed",
+        "traverse_way",
         "machining_port",
         "machining_drive"
       ]
+    },
+    {
+      "id": "hydraulic_tooling",
+      "field": "precision",
+      "lane": "mechanics",
+      "column": 7,
+      "needs": ["gear_hobbing", "plating"],
+      "cost": {"vessel_impeller": 1, "precision_bearing": 2, "steel_gear": 1},
+      "cycles": 1,
+      "unlocks": ["rotary_fixture"]
     },
     {
       "id": "lab_array",
@@ -804,7 +856,8 @@
         "hearth_winding",
         "charge_hatch",
         "casting_tap",
-        "foundry_tuyere"
+        "foundry_tuyere",
+        "charge_regenerator"
       ]
     },
     {
@@ -844,6 +897,7 @@
         "warehouse_bay",
         "warehouse_port",
         "warehouse_shuttle",
+        "warehouse_track",
         "restock_gauge",
         "wayside_loader",
         "empty_canister",
@@ -960,6 +1014,50 @@
         "bus_winding",
         "incoming_feeder",
         "outgoing_feeder"
+      ]
+    },
+    {
+      "id": "lunar_concentration",
+      "field": "lunar",
+      "lane": "lunar",
+      "column": 5,
+      "rank": 1,
+      "needs": [
+        "lunar_motion",
+        "bearings"
+      ],
+      "cost": {
+        "moon_steel": 1,
+        "moon_lens": 1
+      },
+      "cycles": 5,
+      "unlocks": [
+        "lunarium",
+        "lunar_aperture",
+        "lunar_feed",
+        "lunar_discharge"
+      ]
+    },
+    {
+      "id": "gravity_washing",
+      "field": "materials",
+      "lane": "power",
+      "column": 6,
+      "needs": [
+        "magnetic_separation",
+        "bearings"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "precision_bearing": 1,
+        "minecraft:sand": 4
+      },
+      "cycles": 3,
+      "unlocks": [
+        "wash_headworks",
+        "wash_flume",
+        "gravity_screen",
+        "magnetic_drum"
       ]
     }
   ]

@@ -65,7 +65,8 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Nullable WorkshopHatch hatch;
     int salvageOrder;
-    boolean millingJob; // A partly cut die cannot be cashed out through a different tool.
+    @Nullable BlockPos toolCar; // Only a real charging traverse way stores its spindle address.
+    int machiningJob; // The fixture retains the actual paid operation until the right head returns.
     @Nullable KilnCharge kiln;
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
@@ -352,7 +353,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (!(world instanceof ServerLevel server)) return null;
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
-        }, ContentRegistry.GLASSWORKS_MOUTH.get(), ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
+        }, ContentRegistry.WASH_HEADWORKS.get(), ContentRegistry.GLASSWORKS_MOUTH.get(), ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.INDUCTION_HEARTH.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
                 ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.CONTINUOUS_CASTER.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
@@ -889,7 +890,10 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
-        millingJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock && input.getBooleanOr("profile_job",false);
+        toolCar=getBlockState().getBlock() instanceof TraverseWayBlock && input.getBooleanOr("has_tool_car",false)
+                ?BlockPos.of(input.getLongOr("tool_car",0L)):null;
+        machiningJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock
+                ? Math.clamp(input.getIntOr("machining_job",input.getBooleanOr("profile_job",false)?1:0),0,FormedBoring.PUMP) : 0;
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
                 ? Math.max(0L, input.getLongOr("cast_bank", 0L))
@@ -898,7 +902,7 @@ public final class ProcessBuffer extends EnergyBuffer {
                 ? CrystalPanBlock.restore(input.getIntOr("pan_brine", 0)) : 0;
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
                 ? Math.clamp(input.getIntOr("lathe_width", 0), 0, IndexingHeadBlock.MAX) : 0;
-        blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
+        blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
         wetSteam = highSteam && input.getBooleanOr("steam_open", false);
@@ -940,7 +944,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
-        if (millingJob && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putBoolean("profile_job",true);
+        if (toolCar!=null && getBlockState().getBlock() instanceof TraverseWayBlock){
+            output.putBoolean("has_tool_car",true);output.putLong("tool_car",toolCar.asLong());
+        }
+        if (machiningJob!=0 && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putInt("machining_job",machiningJob);
         if (casting != 0 && getBlockState().getBlock() instanceof ContinuousCasterBlock)
             output.putLong("cast_bank", casting);
         if(casting>0 && casting<=6 && getBlockState().is(ContentRegistry.CASTING_TAP.get()) && hatch!=null
@@ -949,7 +956,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             output.putInt("pan_brine", brine);
         if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)
             output.putInt("lathe_width", latheWidth);
-        if (blastCredit > 0 && getBlockState().getBlock() instanceof BlastFoundryBlock)
+        if (blastCredit > 0 && (getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator))
             output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {
             if (pressure.strokes()>0) output.putInt("steam_bank",pressure.packed());
@@ -1016,6 +1023,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (boosted) tag.putBoolean("boost", true);
         if (assemblyTicks > 0 && (visible == RUNNING || visible == JAMMED))
             tag.putByte("assembly_t", (byte) assemblyTicks);
+        if (visible==IDLE && getBlockState().getBlock() instanceof TraverseWayBlock && (program==2||program==3))
+            tag.putLong("sample_tick",sampleTick);
         if (visible == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
             if (pressureAt==sampleTick && pressurePath!=0) tag.putLong("pressure_path",pressurePath);

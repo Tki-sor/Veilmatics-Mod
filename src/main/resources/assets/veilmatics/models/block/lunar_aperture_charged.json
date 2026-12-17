@@ -1,0 +1,140 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cage": "veilmatics:block/plant_shell_enamel",
+    "gold": "veilmatics:block/moon_brass",
+    "glass": "veilmatics:block/moon_optic",
+    "lit": "veilmatics:block/moon_lit",
+    "particle": "#cage"
+  },
+  "elements": [
+    {
+      "from": [
+        4.25,
+        14.05,
+        6
+      ],
+      "to": [
+        6,
+        14.3,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#lit"
+        },
+        "up": {
+          "texture": "#lit"
+        },
+        "north": {
+          "texture": "#lit"
+        },
+        "south": {
+          "texture": "#lit"
+        },
+        "west": {
+          "texture": "#lit"
+        },
+        "east": {
+          "texture": "#lit"
+        }
+      }
+    },
+    {
+      "from": [
+        10,
+        14.05,
+        6
+      ],
+      "to": [
+        11.75,
+        14.3,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#lit"
+        },
+        "up": {
+          "texture": "#lit"
+        },
+        "north": {
+          "texture": "#lit"
+        },
+        "south": {
+          "texture": "#lit"
+        },
+        "west": {
+          "texture": "#lit"
+        },
+        "east": {
+          "texture": "#lit"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        14.05,
+        4.25
+      ],
+      "to": [
+        10,
+        14.3,
+        6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#lit"
+        },
+        "up": {
+          "texture": "#lit"
+        },
+        "north": {
+          "texture": "#lit"
+        },
+        "south": {
+          "texture": "#lit"
+        },
+        "west": {
+          "texture": "#lit"
+        },
+        "east": {
+          "texture": "#lit"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        14.05,
+        10
+      ],
+      "to": [
+        10,
+        14.3,
+        11.75
+      ],
+      "faces": {
+        "down": {
+          "texture": "#lit"
+        },
+        "up": {
+          "texture": "#lit"
+        },
+        "north": {
+          "texture": "#lit"
+        },
+        "south": {
+          "texture": "#lit"
+        },
+        "west": {
+          "texture": "#lit"
+        },
+        "east": {
+          "texture": "#lit"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    " S ",
+    "BCB"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:blast_stove"
+  },
+  "result": {
+    "id": "veilmatics:charge_regenerator",
+    "count": 1
+  }
+}

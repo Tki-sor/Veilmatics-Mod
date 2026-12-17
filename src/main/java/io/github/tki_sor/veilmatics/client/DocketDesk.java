@@ -25,12 +25,12 @@ import static io.github.tki_sor.veilmatics.client.WorkshopHud.text;
 /// then explicitly requests stock or stamps a paper copy.
 final class DocketDesk extends Screen implements WorkshopSurface {
     private static final int W = 308, H = 187;
-    private static final int LOOKUP = 0x550;
-    // Up to twelve legacy items and 256 additional catalogue items fit
-    // below TABS. Only six section tabs ever sit beside the paper hinge.
-    private static final int TABS = 0x180, LINE = 0x200, VISIBLE = 6;
-    private static final int PREVIOUS = 0x551, NEXT = PREVIOUS + 1;
-    private static final int BACK = 0x400, RESTORE = BACK + 1, CLEAR = BACK + 2, USE = BACK + 3;
+    private static final int LOOKUP = 0xb50;
+    // Allow every one of the 524 catalogue choices and editable lines.
+    // Do not reuse button IDs from tabs, navigation, or the request field.
+    private static final int TABS = 0x240, LINE = 0x800, VISIBLE = 6;
+    private static final int PREVIOUS = 0xb51, NEXT = PREVIOUS + 1;
+    private static final int BACK = 0xb00, RESTORE = BACK + 1, CLEAR = BACK + 2, USE = BACK + 3;
     private static final int LESS = BACK + 4, MORE = BACK + 5, FIELD = BACK + 6;
     private static final int PER_PAGE = 12, ESTIMATE = 0x500, STUDY = 0x502;
     private static final int DRAWING = 0x503;

@@ -21,7 +21,8 @@ final class FoundrySpecimen {
     record Tile(BlockPos pos, BlockState state){}
     private final int span;
     private final List<Tile> tiles;
-    FoundrySpecimen(boolean expanded){
+    FoundrySpecimen(boolean expanded){this(expanded,false);}
+    FoundrySpecimen(boolean expanded,boolean preheated){
         span=expanded?5:3;
         var blocks=new LinkedHashMap<BlockPos,Block>();
         for(int x=0;x<3;x++)for(int y=0;y<3;y++)for(int z=0;z<3;z++)
@@ -31,6 +32,7 @@ final class FoundrySpecimen {
         blocks.put(new BlockPos(2,1,0),CASTING_TAP.get());
         blocks.put(new BlockPos(1,0,0),HEARTH_WINDING.get());
         blocks.put(new BlockPos(1,1,0),MELT_CRUCIBLE.get());
+        if(preheated)blocks.put(new BlockPos(1,2,0),CHARGE_REGENERATOR.get());
         if(expanded){
             blocks.put(new BlockPos(3,0,2),PLANT_FRAME.get());
             for(int y=0;y<=4;y++)blocks.put(new BlockPos(4,y,2),PLANT_FRAME.get());

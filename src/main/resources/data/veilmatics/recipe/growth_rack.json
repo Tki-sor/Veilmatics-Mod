@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SIS",
+    " A ",
+    " IS"
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "I": "minecraft:copper_ingot",
+    "A": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:growth_rack",
+    "count": 1
+  }
+}

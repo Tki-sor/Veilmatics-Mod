@@ -49,6 +49,14 @@ public final class KitOrdinalTest {
             t.assertTrue(line.catalogIndex()>=230,"new parts do not displace legacy slots");
             t.assertValueEqual(KitOrder.parse(line.button()),line,"new parts carry a valid registered ticket id");
         }
+        t.assertValueEqual(KitOrder.quantityWord(267,1),0x5ff00001,"last device on the original page");
+        t.assertValueEqual(KitOrder.quantityWord(268,33),0x70000021,"next page preserves full quantity");
+        t.assertValueEqual(KitOrder.quantityWord(523,KitOrder.AMOUNT),0x7fffffff,"last valid device keeps full quantity");
+        t.assertValueEqual(KitOrder.quantityWord(524,1),-1,"reject rather than alias a full page");
+        for(int i=0;i<KitOrder.capacity();i++){
+            var row=new KitOrder(KitOrder.catalog(i),KitOrder.AMOUNT);
+            t.assertTrue(row.equals(KitOrder.parse(row.button())),"factory catalogue must round trip all real rows");
+        }
         System.out.println("KIT_ORDINAL_PASS first, boundary and last legacy slots resolve; the 7 new rows append");
         t.succeed();
     }

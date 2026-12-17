@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SIS",
+    " C "
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "minecraft:iron_ingot",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:flywheel_rim",
+    "count": 1
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bone": "veilmatics:block/plant_shell_metal",
+    "teal": "veilmatics:block/riffle_frame",
+    "rim": "veilmatics:block/induction_winding",
+    "pole": "veilmatics:block/magnet_pole",
+    "mesh": "veilmatics:block/riffle_tray",
+    "steel": "veilmatics:block/induction_frame",
+    "gauge": "veilmatics:block/induction_index",
+    "water": "veilmatics:block/recovery_sluice_water",
+    "brick": "veilmatics:block/kiln_brick",
+    "hot": "veilmatics:block/kiln_rim",
+    "particle": "#teal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        220,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Open vertical throat",
+      "from": [
+        3.6,
+        0.6,
+        3.4
+      ],
+      "to": [
+        5,
+        13.4,
+        12.8
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.6,
+            3.4,
+            5,
+            12.8
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            3.6,
+            3.4,
+            5,
+            12.8
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            3.6,
+            2.6,
+            5,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            3.6,
+            2.6,
+            5,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            3.4,
+            2.6,
+            12.8,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            3.4,
+            2.6,
+            12.8,
+            15.4
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Opposite wall",
+      "from": [
+        11,
+        0.6,
+        3.4
+      ],
+      "to": [
+        12.4,
+        13.4,
+        12.8
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            11,
+            3.4,
+            12.4,
+            12.8
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            11,
+            3.4,
+            12.4,
+            12.8
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            11,
+            2.6,
+            12.4,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            11,
+            2.6,
+            12.4,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            3.4,
+            2.6,
+            12.8,
+            15.4
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            3.4,
+            2.6,
+            12.8,
+            15.4
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Feed ledge",
+      "from": [
+        5,
+        6.6,
+        11.1
+      ],
+      "to": [
+        11,
+        8.2,
+        15
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5,
+            11.1,
+            11,
+            15
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            5,
+            11.1,
+            11,
+            15
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            5,
+            7.8,
+            11,
+            9.4
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            5,
+            7.8,
+            11,
+            9.4
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            11.1,
+            7.8,
+            15,
+            9.4
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            11.1,
+            7.8,
+            15,
+            9.4
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Downstream lip",
+      "from": [
+        5,
+        1.1,
+        0.75
+      ],
+      "to": [
+        11,
+        2.4,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5,
+            0.75,
+            11,
+            6
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            5,
+            0.75,
+            11,
+            6
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            5,
+            13.6,
+            11,
+            14.9
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            5,
+            13.6,
+            11,
+            14.9
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0.75,
+            13.6,
+            6,
+            14.9
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0.75,
+            13.6,
+            6,
+            14.9
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "Catch slope",
+      "from": [
+        5,
+        4,
+        7.2
+      ],
+      "to": [
+        11,
+        5.4,
+        9.8
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5,
+            7.2,
+            11,
+            9.8
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            5,
+            7.2,
+            11,
+            9.8
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            5,
+            10.6,
+            11,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            5,
+            10.6,
+            11,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            7.2,
+            10.6,
+            9.8,
+            12
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            7.2,
+            10.6,
+            9.8,
+            12
+          ],
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

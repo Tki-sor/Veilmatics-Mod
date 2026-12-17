@@ -1,0 +1,52 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
+import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
+import io.github.tki_sor.veilmatics.server.LunariumLayouts;
+import io.github.tki_sor.veilmatics.server.LunariumPart;
+import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+
+/// A rotating view of two actual legal collector arrangements.
+final class LunariumExhibit {
+    private static final BooleanProperty[] SIDES={BlockStateProperties.DOWN,BlockStateProperties.UP,
+            BlockStateProperties.NORTH,BlockStateProperties.SOUTH,BlockStateProperties.WEST,BlockStateProperties.EAST};
+    private record Piece(BlockPos pos,BlockState block) {}
+    private final List<Piece> shapes;
+    private final boolean high;
+
+    LunariumExhibit(boolean high) {
+        this.high=high;
+        var cells=LunariumLayouts.cells(high);
+        var view=new ArrayList<Piece>();
+        cells.forEach((p,state)-> {
+            var body=state.setValue(VoxelPlantBlock.FORMED,true);
+            for (var dir : Direction.values())
+                body=body.setValue(SIDES[dir.get3DDataValue()],cells.containsKey(p.relative(dir)));
+            view.add(new Piece(p,body));
+        });
+        shapes=List.copyOf(view);
+    }
+
+    ResearchScene.Layout layout() { return high ? new ResearchScene.Layout(-35,30,5,5,5)
+            : new ResearchScene.Layout(-31,33,3,3,3); }
+
+    BenchStand stand() { return new BenchStand(high?5:3,high?5:3,high?-2.5:-1.5); }
+
+    void draw(BenchRenderer.Canvas canvas,float tick) {
+        float y=high?-2.5f:-1.5f;
+        float x=high?-1.5f:-.5f;
+        for (var p : shapes) {
+            var state=p.block;
+            if (state.getBlock() instanceof LunariumPart.Aperture)
+                state=state.setValue(LunariumPart.Aperture.EXPOSED,(tick%90)<60);
+            canvas.block(state,p.pos.getX()+x,p.pos.getY()+y+.5,p.pos.getZ()-(high?1.5:.5),1);
+        }
+    }
+}

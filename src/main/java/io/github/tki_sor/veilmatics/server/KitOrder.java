@@ -43,6 +43,8 @@ public record KitOrder(Item item, int target, int tool) {
     // eight-bit device offset and the same twenty-bit quantity. The row
     // limit now constrains a single docket or case, not the whole catalogue.
     private static final int EXTENDED = 0x50000000;
+    private static final int SECOND_PAGE = 0x70000000;
+    private static final int PAGE_SIZE = 256;
     private static final int ORIGINAL = 12;
     public static final int LINES = 12;
     // Persisted device numbers: append only. Drawings describe plain items,
@@ -127,7 +129,18 @@ public record KitOrder(Item item, int target, int tool) {
             SWITCHBOARD_ITEM, INCOMING_FEEDER_ITEM, STORAGE_BAY_ITEM,
             BUS_WINDING_ITEM, OUTGOING_FEEDER_ITEM, MACHINING_DRIVE_ITEM,
             FOUNDRY_TUYERE_ITEM,
-            SAIL_BEARING_ITEM, CANVAS_VANE_ITEM, COPPER_VANE_ITEM, ROTOR_WEIGHT_ITEM);
+            SAIL_BEARING_ITEM, CANVAS_VANE_ITEM, COPPER_VANE_ITEM, ROTOR_WEIGHT_ITEM,
+            BRINE_WORKS_ITEM, BRINE_VAT_ITEM, GROWTH_RACK_ITEM, BRINE_HEADER_ITEM,
+            CHARGE_REGENERATOR_ITEM, WASH_HEADWORKS_ITEM, WASH_FLUME_ITEM, GRAVITY_SCREEN_ITEM,
+            MAGNETIC_DRUM_ITEM, INERTIA_SPINDLE_ITEM, FLYWHEEL_AXLE_ITEM, FLYWHEEL_SPOKE_ITEM,
+            FLYWHEEL_RIM_ITEM, FLYWHEEL_CLUTCH_ITEM, PROFILE_SPINDLE_ITEM, ROTARY_FIXTURE_ITEM,
+            TRAVERSE_WAY_ITEM, PLANT_FRAME_ITEM, CONDENSER_CORE_ITEM,
+            CONDENSER_RECEIVER_ITEM, CONDENSER_FINS_ITEM, CONDENSER_DRAIN_ITEM, STEAM_RESERVOIR_ITEM,
+            STEAM_VESSEL_ITEM, STEAM_RECEIVER_ITEM, STEAM_HEADER_ITEM, ISOLATION_FRAME_ITEM,
+            WAREHOUSE_CONTROLLER_ITEM, WAREHOUSE_BAY_ITEM, WAREHOUSE_PORT_ITEM, WAREHOUSE_SHUTTLE_ITEM,
+            WATERWORKS_CORE_ITEM, VESSEL_CHAMBER_ITEM, VESSEL_GLASS_ITEM, VESSEL_IMPELLER_ITEM,
+            VESSEL_PORT_ITEM, GLASSWORKS_CORE_ITEM, GLASSWORKS_BATH_ITEM, GLASSWORKS_ELECTRODE_ITEM,
+            GLASSWORKS_MOUTH_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to
@@ -163,7 +176,7 @@ public record KitOrder(Item item, int target, int tool) {
         private static java.util.Map<Item, Integer> index() {
             var map = new java.util.IdentityHashMap<Item, Integer>();
             for (int i = 0; i < PRODUCTS.size(); i++) {
-                if (i >= ORIGINAL + 256 || map.put(catalog(i), i) != null)
+                if (i >= ORIGINAL + PAGE_SIZE * 2 || map.put(catalog(i), i) != null)
                     throw new IllegalStateException("Invalid construction catalogue entry: " + i);
             }
             return map;
@@ -203,20 +216,29 @@ public record KitOrder(Item item, int target, int tool) {
         int id = catalogIndex();
         if (target <= 0 || target > AMOUNT || id < 0) return -1;
         if (tool != 0) return MARKED | tool << 20 | target;
-        int tag = id < ORIGINAL ? TOKEN | (id << 20) : EXTENDED | ((id - ORIGINAL) << 20);
-        return tag | target;
+        return quantityWord(id,target);
+    }
+
+    static int quantityWord(int id,int quantity) {
+        if(id<0 || id>=ORIGINAL+PAGE_SIZE*2 || quantity<1 || quantity>AMOUNT)return -1;
+        if(id<ORIGINAL)return TOKEN | (id<<20) | quantity;
+        int offset=id-ORIGINAL;
+        return (offset<PAGE_SIZE?EXTENDED:SECOND_PAGE) | ((offset & 255)<<20) | quantity;
+    }
+
+    private static int quantityIndex(int word) {
+        if((word & 0xFF000000)==TOKEN){
+            int id=word>>>20 & 15;
+            return id<ORIGINAL?id:-1;
+        }
+        int group=word & 0xF0000000;
+        if(group!=EXTENDED && group!=SECOND_PAGE)return -1;
+        return ORIGINAL+(group==SECOND_PAGE?PAGE_SIZE:0)+(word>>>20 & 255);
     }
 
     static @Nullable KitOrder parse(int packet) {
-        int id;
-        if ((packet & 0xF0000000) == MARKED) return DieMark.decode(packet >>> 20 & 255, packet & AMOUNT);
-        if ((packet & 0xFF000000) == TOKEN) {
-            id = packet >>> 20 & 15;
-            if (id >= ORIGINAL) return null;
-        } else if ((packet & 0xF0000000) == EXTENDED) {
-            id = ORIGINAL + (packet >>> 20 & 255);
-        } else return null;
-        int goal = packet & AMOUNT;
-        return id >= capacity() || goal == 0 ? null : new KitOrder(catalog(id), goal);
+        if ((packet & 0xF0000000) == MARKED)return DieMark.decode(packet >>> 20 & 255, packet & AMOUNT);
+        int id=quantityIndex(packet), goal=packet & AMOUNT;
+        return id<0 || id>=capacity() || goal==0?null:new KitOrder(catalog(id),goal);
     }
 }

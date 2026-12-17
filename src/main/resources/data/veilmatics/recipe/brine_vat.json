@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GBG",
+    "IPI",
+    "B I"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "B": "minecraft:brick",
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:brine_vat",
+    "count": 1
+  }
+}

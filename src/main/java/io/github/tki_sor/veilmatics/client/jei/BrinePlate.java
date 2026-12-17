@@ -32,7 +32,7 @@ final class BrinePlate extends ProcessPlate {
         return card(Machine.MINING, "pan_" + ore, "brine." + ore, List.of(),
                 List.of(stack(REAR, ContentRegistry.POWERED_MINE_ITEM.get(), 1),
                         stack(BOTTOM, ContentRegistry.HYDRO_HOIST_ITEM.get(), 1),
-                        stack(TOP, ContentRegistry.CRYSTAL_PAN_ITEM.get(), 1)),
+                        new MachineRecipe.Stack(TOP, List.of(ContentRegistry.CRYSTAL_PAN_ITEM.get(), ContentRegistry.BRINE_WORKS_ITEM.get()), 1)),
                 List.of(stack(FRONT, copper ? Items.AMETHYST_SHARD : Items.QUARTZ, yieldSize(kind))),
                 new ProcessStats(ProcessStats.Power.GRID_IN, COST, CYCLE, 0),
                 text("brine.mine"), text("brine.charge"), text("brine.separate"));

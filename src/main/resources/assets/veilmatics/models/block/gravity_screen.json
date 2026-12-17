@@ -1,0 +1,722 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bone": "veilmatics:block/plant_shell_metal",
+    "teal": "veilmatics:block/riffle_frame",
+    "rim": "veilmatics:block/induction_winding",
+    "pole": "veilmatics:block/magnet_pole",
+    "mesh": "veilmatics:block/riffle_tray",
+    "steel": "veilmatics:block/induction_frame",
+    "gauge": "veilmatics:block/induction_index",
+    "water": "veilmatics:block/recovery_sluice_water",
+    "brick": "veilmatics:block/kiln_brick",
+    "hot": "veilmatics:block/kiln_rim",
+    "particle": "#teal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        220,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Skid",
+      "from": [
+        1.1,
+        0.7,
+        1.1
+      ],
+      "to": [
+        14.9,
+        2.35,
+        14.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "down": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "north": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "south": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "east": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "west": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        }
+      }
+    },
+    {
+      "name": "Left cheek",
+      "from": [
+        1.15,
+        2.3,
+        1.9
+      ],
+      "to": [
+        3.1,
+        8.8,
+        14.25
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1.15,
+            1.9,
+            3.1,
+            14.25
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            1.15,
+            1.9,
+            3.1,
+            14.25
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            1.15,
+            7.2,
+            3.1,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            1.15,
+            7.2,
+            3.1,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            1.9,
+            7.2,
+            14.25,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            1.9,
+            7.2,
+            14.25,
+            13.7
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Right cheek",
+      "from": [
+        12.9,
+        2.3,
+        1.9
+      ],
+      "to": [
+        14.85,
+        8.8,
+        14.25
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.9,
+            1.9,
+            14.85,
+            14.25
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            12.9,
+            1.9,
+            14.85,
+            14.25
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            12.9,
+            7.2,
+            14.85,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            12.9,
+            7.2,
+            14.85,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            1.9,
+            7.2,
+            14.25,
+            13.7
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            1.9,
+            7.2,
+            14.25,
+            13.7
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Delivery lip",
+      "from": [
+        4.25,
+        3.55,
+        0.5
+      ],
+      "to": [
+        11.75,
+        4.75,
+        4.25
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.25,
+            0.5,
+            11.75,
+            4.25
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            4.25,
+            0.5,
+            11.75,
+            4.25
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            4.25,
+            11.25,
+            11.75,
+            12.45
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            4.25,
+            11.25,
+            11.75,
+            12.45
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            11.25,
+            4.25,
+            12.45
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            11.25,
+            4.25,
+            12.45
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "Pulsed perforated deck",
+      "from": [
+        3.15,
+        4.85,
+        2.85
+      ],
+      "to": [
+        12.8,
+        5.9,
+        13.25
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.15,
+            2.85,
+            12.8,
+            13.25
+          ],
+          "texture": "#mesh"
+        },
+        "down": {
+          "uv": [
+            3.15,
+            2.85,
+            12.8,
+            13.25
+          ],
+          "texture": "#mesh"
+        },
+        "north": {
+          "uv": [
+            3.15,
+            10.1,
+            12.8,
+            11.15
+          ],
+          "texture": "#mesh"
+        },
+        "south": {
+          "uv": [
+            3.15,
+            10.1,
+            12.8,
+            11.15
+          ],
+          "texture": "#mesh"
+        },
+        "east": {
+          "uv": [
+            2.85,
+            10.1,
+            13.25,
+            11.15
+          ],
+          "texture": "#mesh"
+        },
+        "west": {
+          "uv": [
+            2.85,
+            10.1,
+            13.25,
+            11.15
+          ],
+          "texture": "#mesh"
+        }
+      }
+    },
+    {
+      "name": "Back rail",
+      "from": [
+        3.1,
+        6.1,
+        12.8
+      ],
+      "to": [
+        12.9,
+        8.65,
+        14.2
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.1,
+            12.8,
+            12.9,
+            14.2
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            3.1,
+            12.8,
+            12.9,
+            14.2
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            3.1,
+            7.35,
+            12.9,
+            9.9
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            3.1,
+            7.35,
+            12.9,
+            9.9
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            12.8,
+            7.35,
+            14.2,
+            9.9
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            12.8,
+            7.35,
+            14.2,
+            9.9
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "Riffle retaining lip",
+      "from": [
+        3.2,
+        5.9,
+        4.65
+      ],
+      "to": [
+        12.75,
+        6.57,
+        5.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.2,
+            4.65,
+            12.75,
+            5.0
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            3.2,
+            4.65,
+            12.75,
+            5.0
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            4.65,
+            9.43,
+            5.0,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            4.65,
+            9.43,
+            5.0,
+            10.1
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Riffle retaining lip",
+      "from": [
+        3.2,
+        5.9,
+        6.75
+      ],
+      "to": [
+        12.75,
+        6.57,
+        7.1
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.2,
+            6.75,
+            12.75,
+            7.1
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            3.2,
+            6.75,
+            12.75,
+            7.1
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            6.75,
+            9.43,
+            7.1,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            6.75,
+            9.43,
+            7.1,
+            10.1
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Riffle retaining lip",
+      "from": [
+        3.2,
+        5.9,
+        8.850000000000001
+      ],
+      "to": [
+        12.75,
+        6.57,
+        9.2
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.2,
+            8.85,
+            12.75,
+            9.2
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            3.2,
+            8.85,
+            12.75,
+            9.2
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            8.85,
+            9.43,
+            9.2,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            8.85,
+            9.43,
+            9.2,
+            10.1
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Riffle retaining lip",
+      "from": [
+        3.2,
+        5.9,
+        10.950000000000001
+      ],
+      "to": [
+        12.75,
+        6.57,
+        11.3
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.2,
+            10.95,
+            12.75,
+            11.3
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            3.2,
+            10.95,
+            12.75,
+            11.3
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            3.2,
+            9.43,
+            12.75,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            10.95,
+            9.43,
+            11.3,
+            10.1
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            10.95,
+            9.43,
+            11.3,
+            10.1
+          ],
+          "texture": "#rim"
+        }
+      }
+    }
+  ]
+}

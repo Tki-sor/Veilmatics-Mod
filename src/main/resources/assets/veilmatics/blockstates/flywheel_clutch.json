@@ -1,0 +1,317 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body"
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_body",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_seat",
+        "y": 180
+      }
+    }
+  ]
+}

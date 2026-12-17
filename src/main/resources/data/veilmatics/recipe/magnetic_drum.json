@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "WFW",
+    " A "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "W": "veilmatics:motor_coil",
+    "F": "veilmatics:plant_frame",
+    "A": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:magnetic_drum",
+    "count": 1
+  }
+}

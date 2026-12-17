@@ -63,6 +63,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     CASTING(CastingPlate::paint, CastingPlate::slots, CastingPlate::new),
+    ROTARY(RotaryPlate::background,RotaryPlate::slots,RotaryPlate::new),
     PROFILE(ProfilePlate::background,ProfilePlate::slots,ProfilePlate::new),
     BORING(BoringPlate::background,BoringPlate::slots,BoringPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
@@ -77,6 +78,7 @@ enum ProcessLayout {
     BRINE(BrinePlate::paint, BrinePlate::slots, BrinePlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
     MAGNETIC(MagnetPlate::paint, MagnetPlate::slots, MagnetPlate::new),
+    CASCADE_WASH(WashFloorPlate::paint,WashFloorPlate::slots,WashFloorPlate::new),
     RECOVERY_SLUICE(SluicePocketPlate::paint, SluicePocketPlate::slots, SluicePocketPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     FORMING_DIE(FormingPlate::paint, FormingPlate::slots, FormingPlate::new),
@@ -217,6 +219,7 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "gearwork/bore_liner" -> BORING;
+            case "gearwork/pump_rotor" -> ROTARY;
             case "gearwork/mill_die" -> PROFILE;
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
@@ -229,6 +232,8 @@ enum ProcessLayout {
             case "mining/pan_iron", "mining/pan_copper" -> BRINE;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
             case "mining/sluice_iron", "mining/sluice_copper" -> RECOVERY_SLUICE;
+            case "mining/floor_iron","mining/floor_copper","mining/floor_crushed_iron","mining/floor_crushed_copper",
+                    "mining/floor_magnetic","mining/floor_cascade" -> CASCADE_WASH;
             case "mining/magnet" -> MAGNETIC;
             case "mining/riffle_iron", "mining/riffle_copper",
                     "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
@@ -249,7 +254,8 @@ enum ProcessLayout {
             case "warehousing/casing_press" -> REFIT;
             case "warehousing/district_freight" -> DISTRICT;
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
-            case "blast/volume_iron","blast/volume_copper","blast/volume_crushed_iron","blast/volume_crushed_copper","blast/volume_steel" -> VOLUME_MELT;
+            case "blast/volume_iron","blast/volume_copper","blast/volume_crushed_iron","blast/volume_crushed_copper","blast/volume_steel",
+                    "blast/volume_warm_iron","blast/volume_warm_copper","blast/volume_warm_crushed_iron","blast/volume_warm_crushed_copper" -> VOLUME_MELT;
             case "mining/survey" -> SURVEY;
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;

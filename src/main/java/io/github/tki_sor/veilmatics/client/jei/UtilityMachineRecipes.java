@@ -180,6 +180,8 @@ final class UtilityMachineRecipes {
                 CrusherPlate.recipe(Feed.IRON), CrusherPlate.recipe(Feed.COPPER),
                 CrusherPlate.recipe(Feed.STONE), CrusherPlate.recipe(Feed.GRAVEL),
                 MagnetPlate.recipe(),
+                WashFloorPlate.screen(true,false),WashFloorPlate.screen(false,false),WashFloorPlate.screen(true,true),
+                WashFloorPlate.screen(false,true),WashFloorPlate.magnetic(),WashFloorPlate.cascade(),
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
                 SluicePocketPlate.recipe(true), SluicePocketPlate.recipe(false),

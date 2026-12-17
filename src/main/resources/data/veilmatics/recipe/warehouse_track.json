@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "P P",
+    "ISI",
+    "P P"
+  ],
+  "result": {
+    "id": "veilmatics:warehouse_track",
+    "count": 4
+  }
+}

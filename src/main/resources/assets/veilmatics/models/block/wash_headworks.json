@@ -1,0 +1,515 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bone": "veilmatics:block/plant_shell_metal",
+    "teal": "veilmatics:block/riffle_frame",
+    "rim": "veilmatics:block/induction_winding",
+    "pole": "veilmatics:block/magnet_pole",
+    "mesh": "veilmatics:block/riffle_tray",
+    "steel": "veilmatics:block/induction_frame",
+    "gauge": "veilmatics:block/induction_index",
+    "water": "veilmatics:block/recovery_sluice_water",
+    "brick": "veilmatics:block/kiln_brick",
+    "hot": "veilmatics:block/kiln_rim",
+    "particle": "#teal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        220,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Skid",
+      "from": [
+        1.1,
+        0.7,
+        1.1
+      ],
+      "to": [
+        14.9,
+        2.35,
+        14.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "down": {
+          "uv": [
+            1.1,
+            1.1,
+            14.9,
+            14.9
+          ],
+          "texture": "#bone"
+        },
+        "north": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "south": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "east": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        },
+        "west": {
+          "uv": [
+            1.1,
+            13.65,
+            14.9,
+            15.3
+          ],
+          "texture": "#bone"
+        }
+      }
+    },
+    {
+      "name": "Motor foot",
+      "from": [
+        2.6,
+        2.5,
+        3.4
+      ],
+      "to": [
+        13.45,
+        4.4,
+        13.35
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2.6,
+            3.4,
+            13.45,
+            13.35
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            2.6,
+            3.4,
+            13.45,
+            13.35
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            2.6,
+            11.6,
+            13.45,
+            13.5
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            2.6,
+            11.6,
+            13.45,
+            13.5
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            3.4,
+            11.6,
+            13.35,
+            13.5
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            3.4,
+            11.6,
+            13.35,
+            13.5
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Pump motor",
+      "from": [
+        3.1,
+        4.45,
+        6.8
+      ],
+      "to": [
+        10.75,
+        10.5,
+        13.1
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.1,
+            6.8,
+            10.75,
+            13.1
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            3.1,
+            6.8,
+            10.75,
+            13.1
+          ],
+          "texture": "#steel"
+        },
+        "north": {
+          "uv": [
+            3.1,
+            5.5,
+            10.75,
+            11.55
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            3.1,
+            5.5,
+            10.75,
+            11.55
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            6.8,
+            5.5,
+            13.1,
+            11.55
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            6.8,
+            5.5,
+            13.1,
+            11.55
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "Pump volute",
+      "from": [
+        4.2,
+        3.8,
+        2.5
+      ],
+      "to": [
+        11.8,
+        10.8,
+        6.7
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.2,
+            2.5,
+            11.8,
+            6.7
+          ],
+          "texture": "#teal"
+        },
+        "down": {
+          "uv": [
+            4.2,
+            2.5,
+            11.8,
+            6.7
+          ],
+          "texture": "#teal"
+        },
+        "north": {
+          "uv": [
+            4.2,
+            5.2,
+            11.8,
+            12.2
+          ],
+          "texture": "#teal"
+        },
+        "south": {
+          "uv": [
+            4.2,
+            5.2,
+            11.8,
+            12.2
+          ],
+          "texture": "#teal"
+        },
+        "east": {
+          "uv": [
+            2.5,
+            5.2,
+            6.7,
+            12.2
+          ],
+          "texture": "#teal"
+        },
+        "west": {
+          "uv": [
+            2.5,
+            5.2,
+            6.7,
+            12.2
+          ],
+          "texture": "#teal"
+        }
+      }
+    },
+    {
+      "name": "Drive coupling",
+      "from": [
+        5.7,
+        6.4,
+        6.65
+      ],
+      "to": [
+        8.7,
+        8.6,
+        7.25
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.7,
+            6.65,
+            8.7,
+            7.25
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            5.7,
+            6.65,
+            8.7,
+            7.25
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            5.7,
+            7.4,
+            8.7,
+            9.6
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            5.7,
+            7.4,
+            8.7,
+            9.6
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            6.65,
+            7.4,
+            7.25,
+            9.6
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            6.65,
+            7.4,
+            7.25,
+            9.6
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Feed header",
+      "from": [
+        5.95,
+        9.7,
+        0.3
+      ],
+      "to": [
+        10.05,
+        12.2,
+        5.4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.95,
+            0.3,
+            10.05,
+            5.4
+          ],
+          "texture": "#rim"
+        },
+        "down": {
+          "uv": [
+            5.95,
+            0.3,
+            10.05,
+            5.4
+          ],
+          "texture": "#rim"
+        },
+        "north": {
+          "uv": [
+            5.95,
+            3.8,
+            10.05,
+            6.3
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            5.95,
+            3.8,
+            10.05,
+            6.3
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            0.3,
+            3.8,
+            5.4,
+            6.3
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            0.3,
+            3.8,
+            5.4,
+            6.3
+          ],
+          "texture": "#rim"
+        }
+      }
+    },
+    {
+      "name": "Pressure index",
+      "from": [
+        10.65,
+        7.6,
+        7.7
+      ],
+      "to": [
+        13.6,
+        10.25,
+        10.5
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            10.65,
+            7.7,
+            13.6,
+            10.5
+          ],
+          "texture": "#gauge"
+        },
+        "down": {
+          "uv": [
+            10.65,
+            7.7,
+            13.6,
+            10.5
+          ],
+          "texture": "#gauge"
+        },
+        "north": {
+          "uv": [
+            10.65,
+            5.75,
+            13.6,
+            8.4
+          ],
+          "texture": "#gauge"
+        },
+        "south": {
+          "uv": [
+            10.65,
+            5.75,
+            13.6,
+            8.4
+          ],
+          "texture": "#gauge"
+        },
+        "east": {
+          "uv": [
+            7.7,
+            5.75,
+            10.5,
+            8.4
+          ],
+          "texture": "#gauge"
+        },
+        "west": {
+          "uv": [
+            7.7,
+            5.75,
+            10.5,
+            8.4
+          ],
+          "texture": "#gauge"
+        }
+      }
+    }
+  ]
+}

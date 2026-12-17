@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SIS",
+    " B "
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "minecraft:iron_ingot",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:traverse_way",
+    "count": 2
+  }
+}

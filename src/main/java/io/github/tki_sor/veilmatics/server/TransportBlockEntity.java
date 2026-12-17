@@ -738,6 +738,18 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
 
     /// Every parcel must come out of the mouth of this formed plant, never
     /// from an internal face or a neighbouring appearance-only frame.
+    boolean receiveLunarCell(ServerLevel level,BlockPos port,Direction output,ItemStack one,boolean commit){
+        if(!port.relative(output).equals(worldPosition)||one.getCount()!=1
+                || !one.is(ContentRegistry.CHARGED_MOON_CELL.get())
+                || !LunariumPart.Socket.outletTo(level,port,output))return false;
+        if(output.getAxis().isHorizontal())return receivePick(level,port,output,one,commit);
+        if(output!=Direction.DOWN || !flatBelt() || !cargo.isEmpty() || getLevel()!=level
+                || !available(level,worldPosition)||present(level,worldPosition)!=this
+                || loadStatus(level)!=Handoff.ACCEPTED || !ComparatorOutput.canNotify(level,worldPosition))return false;
+        if(commit){cargo=one;entrySide=Direction.UP;publish(level);}
+        return true;
+    }
+
     boolean receiveMelt(ServerLevel level,BlockPos tap,Direction output,ItemStack one,boolean commit){
         if(!tap.relative(output).equals(worldPosition) || one.getCount()!=1
                 || InductionHearth.Mouth.exposed(level,tap,output,false)==null)return false;
@@ -941,11 +953,13 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                 || tank.getBlockState().getBlock() instanceof CharcoalKilnBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof InductionHearth.Mouth
+                || tank.getBlockState().getBlock() instanceof FoundryRegenerator
+                || tank.getBlockState().getBlock() instanceof LunariumPart.Socket
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
-            return tank.getBlockState().getBlock() instanceof InductionHearth.Mouth && sealedCargo()
+            return (tank.getBlockState().getBlock() instanceof InductionHearth.Mouth || tank.getBlockState().getBlock() instanceof FoundryRegenerator) && sealedCargo()
                     ? WorkshopHatch.Admission.CUSTOM.phase
                     : WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if(endpoint instanceof WarehouseGate gate)
@@ -1745,7 +1759,9 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (endpoint instanceof ProcessBuffer buffer) {
             if (descending || cargo.getCount() != 1
                     || sealedCargo() && (buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth
-                            || buffer.getBlockState().getBlock() instanceof MachiningPortBlock)
+                            || buffer.getBlockState().getBlock() instanceof FoundryRegenerator
+                            || buffer.getBlockState().getBlock() instanceof MachiningPortBlock
+                            || buffer.getBlockState().getBlock() instanceof LunariumPart.Socket)
                     || !WorkshopHatch.accepts(server, buffer, output.getOpposite(), cargo, true))
                 return Handoff.REJECTED;
             cargo = ItemStack.EMPTY;

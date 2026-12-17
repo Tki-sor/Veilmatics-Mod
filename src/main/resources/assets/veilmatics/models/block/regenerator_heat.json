@@ -1,0 +1,101 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bone": "veilmatics:block/plant_shell_metal",
+    "teal": "veilmatics:block/riffle_frame",
+    "rim": "veilmatics:block/induction_winding",
+    "pole": "veilmatics:block/magnet_pole",
+    "mesh": "veilmatics:block/riffle_tray",
+    "steel": "veilmatics:block/induction_frame",
+    "gauge": "veilmatics:block/induction_index",
+    "water": "veilmatics:block/recovery_sluice_water",
+    "brick": "veilmatics:block/kiln_brick",
+    "hot": "veilmatics:block/kiln_rim",
+    "particle": "#teal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        220,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Retained heat behind the channels",
+      "from": [
+        4.25,
+        4.6,
+        4.55
+      ],
+      "to": [
+        11.75,
+        5.34,
+        10.75
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.25,
+            4.55,
+            11.75,
+            10.75
+          ],
+          "texture": "#hot"
+        },
+        "down": {
+          "uv": [
+            4.25,
+            4.55,
+            11.75,
+            10.75
+          ],
+          "texture": "#hot"
+        },
+        "north": {
+          "uv": [
+            4.25,
+            10.66,
+            11.75,
+            11.4
+          ],
+          "texture": "#hot"
+        },
+        "south": {
+          "uv": [
+            4.25,
+            10.66,
+            11.75,
+            11.4
+          ],
+          "texture": "#hot"
+        },
+        "east": {
+          "uv": [
+            4.55,
+            10.66,
+            10.75,
+            11.4
+          ],
+          "texture": "#hot"
+        },
+        "west": {
+          "uv": [
+            4.55,
+            10.66,
+            10.75,
+            11.4
+          ],
+          "texture": "#hot"
+        }
+      }
+    }
+  ]
+}

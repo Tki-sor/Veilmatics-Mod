@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "FCF",
+    " M "
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "F": "veilmatics:plant_frame",
+    "C": "veilmatics:machine_casing",
+    "M": "veilmatics:electric_motor"
+  },
+  "result": {
+    "id": "veilmatics:wash_headworks",
+    "count": 1
+  }
+}
