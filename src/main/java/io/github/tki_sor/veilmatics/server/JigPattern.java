@@ -116,6 +116,12 @@ final class JigPattern {
         return sheet.read(server, pos, null, ports, this, reach);
     }
 
+    /// Reserve exactly the same ingredients quoted by the automatic tooling.
+    /// The main die remains free to choose among legal tag alternatives.
+    JigPattern fixed() {
+        return exact ? this : new JigPattern(sheet, authority, models);
+    }
+
     boolean current(ServerLevel level) {
         return level.recipeAccess().byKey(authority.id()).orElse(null) == authority;
     }

@@ -181,7 +181,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
             default -> machine.blockItem().asItem() == main ? 80 : 50;

@@ -412,6 +412,7 @@
         "assembly_gantry",
         "kitting_rail",
         "stock_grip",
+        "preassembly_head",
         "locator_table",
         "jig_table",
         "die_drum",
@@ -478,6 +479,45 @@
       "unlocks": [
         "phase_lens",
         "cell_rack"
+      ]
+    },
+    {
+      "id": "coppice",
+      "rank": 1,
+      "field": "materials",
+      "lane": "power",
+      "column": 4,
+      "needs": [
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "copper_strip": 2,
+        "iron_plate": 2
+      },
+      "cycles": 2,
+      "unlocks": [
+        "coppice_mill",
+        "coppice_bed"
+      ]
+    },
+    {
+      "id": "sample_routing",
+      "rank": 2,
+      "field": "logistics",
+      "column": 5,
+      "needs": [
+        "handling",
+        "circuits"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "iron_plate": 2,
+        "power_cable": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "sample_sorter"
       ]
     }
   ]

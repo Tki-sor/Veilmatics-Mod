@@ -127,25 +127,27 @@ public final class JigTableEntity extends AssemblyBed {
         if (blank() || pieces > Byte.MAX_VALUE) return;
         if (receipts == null) receipts = new MachineOutput();
         receipts.observe(server.getGameTime(), Item.getId(product), pieces, true);
-        if (pieces > 0) {
-            ModuleChronometer.receipt(server, worldPosition, product, pieces);
-            if (product == ContentRegistry.BELT_ITEM.get()) PlantMilestone.BELTS.earn(server);
-            else if (product == ContentRegistry.POWER_CABLE_ITEM.get()) PlantMilestone.CABLE.earn(server);
-            else if (product == ContentRegistry.FLUID_PIPE_ITEM.get()) PlantMilestone.PIPE.earn(server);
-            else if (product == ContentRegistry.PRECISION_BEARING.get()) PlantMilestone.BEARING.earn(server);
-            else if (product == ContentRegistry.CONTROL_CIRCUIT.get()) PlantMilestone.CIRCUIT.earn(server);
-            else if (product == ContentRegistry.MACHINE_CASING.get()) PlantMilestone.CASING.earn(server);
-            else if (product == ContentRegistry.MECHANICAL_PRESS_ITEM.get()
-                    || product == ContentRegistry.ELECTRIC_MOTOR_ITEM.get()
-                    || product == ContentRegistry.PICKER_ARM_ITEM.get()
-                    || product == ContentRegistry.LOCATOR_TABLE_ITEM.get()
-                    || product == ContentRegistry.JIG_TABLE_ITEM.get()
-                    || product == ContentRegistry.ROLL_STAND_ITEM.get()
-                    || product == ContentRegistry.ASSEMBLY_GANTRY_ITEM.get()
-                    || product == ContentRegistry.ELECTROLYSIS_CELL_ITEM.get()
-                    || product == ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())
-                PlantMilestone.MACHINERY.earn(server);
-        }
+        if (pieces > 0) recordBatch(server, worldPosition, product, pieces);
+    }
+
+    static void recordBatch(ServerLevel server, BlockPos table, Item product, int pieces) {
+        ModuleChronometer.receipt(server, table, product, pieces);
+        if (product == ContentRegistry.BELT_ITEM.get()) PlantMilestone.BELTS.earn(server);
+        else if (product == ContentRegistry.POWER_CABLE_ITEM.get()) PlantMilestone.CABLE.earn(server);
+        else if (product == ContentRegistry.FLUID_PIPE_ITEM.get()) PlantMilestone.PIPE.earn(server);
+        else if (product == ContentRegistry.PRECISION_BEARING.get()) PlantMilestone.BEARING.earn(server);
+        else if (product == ContentRegistry.CONTROL_CIRCUIT.get()) PlantMilestone.CIRCUIT.earn(server);
+        else if (product == ContentRegistry.MACHINE_CASING.get()) PlantMilestone.CASING.earn(server);
+        else if (product == ContentRegistry.MECHANICAL_PRESS_ITEM.get()
+                || product == ContentRegistry.ELECTRIC_MOTOR_ITEM.get()
+                || product == ContentRegistry.PICKER_ARM_ITEM.get()
+                || product == ContentRegistry.LOCATOR_TABLE_ITEM.get()
+                || product == ContentRegistry.JIG_TABLE_ITEM.get()
+                || product == ContentRegistry.ROLL_STAND_ITEM.get()
+                || product == ContentRegistry.ASSEMBLY_GANTRY_ITEM.get()
+                || product == ContentRegistry.ELECTROLYSIS_CELL_ITEM.get()
+                || product == ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())
+            PlantMilestone.MACHINERY.earn(server);
     }
 
     private void continuous() {

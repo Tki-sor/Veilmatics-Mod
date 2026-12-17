@@ -169,6 +169,8 @@ import io.github.tki_sor.veilmatics.server.DieDrumBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.KitTrussBlock;
+import io.github.tki_sor.veilmatics.server.PreassemblyHeadBlock;
+import io.github.tki_sor.veilmatics.server.PreassemblyHeadEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
@@ -193,6 +195,8 @@ import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
+import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
+import io.github.tki_sor.veilmatics.server.CoppiceBedBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -669,8 +673,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<SpurArmBlock> SPUR_ARM = BLOCKS.registerBlock(
             "spur_arm", SpurArmBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SPUR_ARM_ITEM = ITEMS.registerSimpleBlockItem(SPUR_ARM);
+    public static final DeferredBlock<SpurArmBlock> SAMPLE_SORTER = BLOCKS.registerBlock(
+            "sample_sorter", p -> new SpurArmBlock(p, true), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SAMPLE_SORTER_ITEM = ITEMS.registerSimpleBlockItem(SAMPLE_SORTER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpurArmEntity>> SPUR_ARM_ENTITY =
-            ENTITIES.register("spur_arm", () -> new BlockEntityType<>(SpurArmEntity::new, SPUR_ARM.get()));
+            ENTITIES.register("spur_arm", () -> new BlockEntityType<>(SpurArmEntity::new, SPUR_ARM.get(), SAMPLE_SORTER.get()));
     public static final DeferredBlock<CraneIndexerBlock> CRANE_INDEXER = BLOCKS.registerBlock(
             "crane_indexer", CraneIndexerBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_INDEXER_ITEM = ITEMS.registerSimpleBlockItem(CRANE_INDEXER);
@@ -817,6 +824,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<CrystalRetortBlock> CRYSTAL_RETORT = BLOCKS.registerBlock(
             "crystal_retort", CrystalRetortBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_RETORT_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_RETORT);
+    public static final DeferredBlock<CoppiceMillBlock> COPPICE_MILL = BLOCKS.registerBlock(
+            "coppice_mill", CoppiceMillBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> COPPICE_MILL_ITEM = ITEMS.registerSimpleBlockItem(COPPICE_MILL);
+    public static final DeferredBlock<CoppiceBedBlock> COPPICE_BED = BLOCKS.registerBlock(
+            "coppice_bed", CoppiceBedBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> COPPICE_BED_ITEM = ITEMS.registerSimpleBlockItem(COPPICE_BED);
     public static final DeferredBlock<PlatingBathBlock> PLATING_BATH = BLOCKS.registerBlock(
             "plating_bath", PlatingBathBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PLATING_BATH_ITEM = ITEMS.registerSimpleBlockItem(PLATING_BATH);
@@ -914,6 +927,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<KitTrussBlock> STOCK_GRIP = BLOCKS.registerBlock(
             "stock_grip", p -> new KitTrussBlock(p, true), properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> STOCK_GRIP_ITEM = ITEMS.registerSimpleBlockItem(STOCK_GRIP);
+    public static final DeferredBlock<PreassemblyHeadBlock> PREASSEMBLY_HEAD = BLOCKS.registerBlock(
+            "preassembly_head", PreassemblyHeadBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> PREASSEMBLY_HEAD_ITEM = ITEMS.registerSimpleBlockItem(PREASSEMBLY_HEAD);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PreassemblyHeadEntity>> PREASSEMBLY_RAM =
+            ENTITIES.register("preassembly_ram", () -> new BlockEntityType<>(PreassemblyHeadEntity::new, PREASSEMBLY_HEAD.get()));
     public static final DeferredBlock<LocatorTableBlock> LOCATOR_TABLE = BLOCKS.registerBlock(
             "locator_table", LocatorTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(
@@ -1023,7 +1041,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    CRYSTAL_RETORT.get(), PLATING_BATH.get(),
+                    CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "enamel": "veilmatics:block/works_enamel",
+    "metal": "veilmatics:block/steel_plate",
+    "dark": "veilmatics:block/apron_fold",
+    "brass": "veilmatics:block/kit_brass",
+    "bark": "veilmatics:block/coppice_bark",
+    "leaf": "veilmatics:block/coppice_crown",
+    "particle": "veilmatics:block/steel_plate"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        31,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.66,
+        0.66,
+        0.66
+      ]
+    }
+  },
+  "elements": [
+    {"from":[6.1,4.51,0],"to":[9.9,5.6,1],"faces":{"up":{"texture":"#dark","uv":[6.1,7.5,9.9,8.5]},"down":{"texture":"#dark","uv":[6.1,7.5,9.9,8.5]},"north":{"texture":"#dark","uv":[6.1,7.455,9.9,8.545]},"south":{"texture":"#dark","uv":[6.1,7.455,9.9,8.545]},"east":{"texture":"#dark","uv":[7.5,7.455,8.5,8.545]},"west":{"texture":"#dark","uv":[7.5,7.455,8.5,8.545]}}},
+    {"from":[6.65,4.51,1],"to":[9.35,5.6,5.7],"faces":{"up":{"texture":"#brass","uv":[6.65,5.65,9.35,10.35]},"down":{"texture":"#brass","uv":[6.65,5.65,9.35,10.35]},"north":{"texture":"#brass","uv":[6.65,7.455,9.35,8.545]},"south":{"texture":"#brass","uv":[6.65,7.455,9.35,8.545]},"east":{"texture":"#brass","uv":[5.65,7.455,10.35,8.545]},"west":{"texture":"#brass","uv":[5.65,7.455,10.35,8.545]}}}
+  ]
+}

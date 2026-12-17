@@ -219,7 +219,9 @@ public final class LocatorTableEntity extends AssemblyBed {
         var ticket = die.collect(server, worldPosition, ports, reach);
         if (ticket.missing() != 0) {
             issue = shortSlot = Integer.numberOfTrailingZeros(ticket.missing());
-            retryStock = now + 2L * JigTableEntity.STEP;
+            boolean cutting = reach != null && !reach.tools().isEmpty()
+                    && PreassemblyHeadEntity.advance(server, this, jig, ports, reach, die, ticket);
+            retryStock = now + (cutting ? 1L : 2L) * JigTableEntity.STEP;
             return Phase.PARTS;
         }
         shortSlot = -1;

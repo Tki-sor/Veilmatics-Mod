@@ -44,9 +44,15 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
     private static final String KEY = "status.veilmatics.spur_arm.";
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
             box(1, 0, 9, 15, 6, 16), box(5, 0, 2, 11, 5, 9), box(1, 2, 0, 15, 4, 3)));
+    private static final Map<Direction, VoxelShape> READERS = Shapes.rotateHorizontal(Shapes.or(
+            SHAPES.get(Direction.NORTH), box(.8, 6, 9, 5.2, 7.3, 14.6), box(10.8, 6, 9, 15.2, 7.3, 14.6)));
 
-    public SpurArmBlock(Properties properties) {
+    private final boolean sampling;
+    public SpurArmBlock(Properties properties) { this(properties, false); }
+
+    public SpurArmBlock(Properties properties, boolean sampling) {
         super(properties);
+        this.sampling = sampling;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(CAM, 0));
     }
 
@@ -59,7 +65,11 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        return (sampling ? READERS : SHAPES).get(state.getValue(FACING));
+    }
+
+    public static boolean sampling(BlockState head) {
+        return head.getBlock() instanceof SpurArmBlock block && block.sampling;
     }
 
     static boolean fits(BlockState head, @Nullable BlockState belt) {
@@ -136,6 +146,10 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
             if (!TransportBlockEntity.available(server, pos)
                     || !(TransportBlockEntity.present(server, pos) instanceof SpurArmEntity arm)
                     || arm.getBlockState() != state) return InteractionResult.FAIL;
+            if (sampling && !player.isSecondaryUseActive()) {
+                player.sendOverlayMessage(readStatus(server, pos, state));
+                return InteractionResult.SUCCESS;
+            }
             var next = player.isSecondaryUseActive()
                     ? state.setValue(FACING, state.getValue(FACING).getOpposite()) : state.cycle(CAM);
             if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
@@ -155,12 +169,32 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var side = state.getValue(FACING);
-        var ratio = Component.translatable(KEY + "cam" + state.getValue(CAM));
         var direction = Component.translatable("machine_ports.veilmatics.world." + side.getSerializedName());
         if (!level.isAreaLoaded(pos, 1) || !(TransportBlockEntity.present(level, pos) instanceof SpurArmEntity arm))
             return Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (sampling) return sampleStatus(level, pos, side, direction);
+        var ratio = Component.translatable(KEY + "cam" + state.getValue(CAM));
         String status = bypass(level, pos) ? "locked" : !connected(level, pos, side) ? "absent"
                 : arm.branchDue() ? "branch" : "through";
         return Component.translatable(KEY + "reading", direction, ratio, Component.translatable(KEY + status));
+    }
+
+    private static Component sampleStatus(ServerLevel level, BlockPos pos, Direction side, Component direction) {
+        String key = "status.veilmatics.sample_sorter.";
+        if (bypass(level, pos)) return Component.translatable(key + "bypass", direction);
+        if (!connected(level, pos, side)) return Component.translatable(key + "start", direction);
+        var line = SupplyLine.follow(level, pos.below(), side);
+        if (!(line.endpoint() instanceof SampleIntake lab)) return Component.translatable(key + "route", direction);
+        var book = ResearchLedger.get(level);
+        if (book.tech() == null) return Component.translatable(key + "idle", direction);
+        if (book.paused()) return Component.translatable(key + "paused", direction);
+        if (level.hasNeighborSignal(lab.getBlockPos()) || lab.room(level) <= line.traffic().size())
+            return Component.translatable(key + "full", direction);
+        for (var part : book.requirements()) {
+            int left = book.dispatch.uncovered(part, book.requested(part));
+            if (left > 0 && lab.deficit(level, part) > line.count(part))
+                return Component.translatable(key + "needed", direction, part.getDefaultInstance().getHoverName(), left);
+        }
+        return Component.translatable(key + "covered", direction);
     }
 }

@@ -193,6 +193,11 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     }
 
     record Ticket(Item[] icons, int missing, boolean valid, List<Stock> kinds, List<ItemStack> stacks) {
+        int spare(Item part) {
+            for (var kind : kinds) if (kind.sample.is(part)) return kind.units - kind.due;
+            return 0;
+        }
+
         /// Resolve one path per accepted pocket. This uses the same order as
         /// the debit below. A shared bay may supply several identical pieces.
         @Nullable long[] routes(BlockPos origin, KitReach reach) {

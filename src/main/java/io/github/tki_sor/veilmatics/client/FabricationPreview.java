@@ -72,7 +72,7 @@ final class FabricationPreview {
         c.block(KITTING_RAIL.get().defaultBlockState().setValue(NORTH, true).setValue(EAST, true)
                 .setValue(WEST, true), 0, BED + 1, -.5F, 1);
         for (int x = -1; x <= 1; x += 2) {
-            c.block(STOCK_GRIP.get().defaultBlockState().setValue(DOWN, true)
+            c.block((x == -1 ? STOCK_GRIP.get() : PREASSEMBLY_HEAD.get()).defaultBlockState().setValue(DOWN, true)
                     .setValue(x == -1 ? EAST : WEST, true), -x, BED + 1, -.5F, 1);
             c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP),
                     -x, BED, -.5F, 1);

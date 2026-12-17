@@ -56,11 +56,10 @@ final class LodePlate extends ProcessPlate {
     private boolean held() { return preview().setting(0, 0) != 0; }
     private boolean rear(double tick) { return upgraded() && !held() && tick >= RELAY; }
 
-    private int signal(double tick) {
-        if (tick < HAUL) return LodeGaugeBlock.strength(1, MAIN.initialUnits());
+    private int remaining(double tick) {
+        if (tick < HAUL) return 1;
         if (!rear(tick)) return 0;
-        int left = BACK.initialUnits() - (tick >= RELAY + HAUL ? BACK.grade() : 0);
-        return LodeGaugeBlock.strength(left, BACK.initialUnits());
+        return BACK.initialUnits() - (tick >= RELAY + HAUL ? BACK.grade() : 0);
     }
 
     @Override int keyAt(double x, double y) {
@@ -73,8 +72,6 @@ final class LodePlate extends ProcessPlate {
         double tick = phase * LOOP;
         return say(tick < HAUL ? "last" : rear(tick) ? "back" : "dry");
     }
-
-    @Override Component inspectionLabel(double phase) { return Component.literal(signal(phase * LOOP) + "/15"); }
 
     @Override void describeMode(ITooltipBuilder tip, boolean fast, Ratings ratings) {
         tip.add(say(fast ? "arm" : "meter"));
@@ -150,14 +147,16 @@ final class LodePlate extends ProcessPlate {
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         double tick = LOOP * frame.phase();
         boolean back = rear(tick), last = tick < HAUL;
-        int read = signal(tick), ink = read == 0 ? RED : MINT;
+        int ore = remaining(tick);
+        int read = LodeGaugeBlock.strength(ore, (back ? BACK : MAIN).initialUnits());
+        int ink = read == 0 ? RED : MINT;
         column(g, MAIN_X, false, last, last && tick < HAUL * .5, tick / HAUL);
         column(g, REAR_X, true, back && tick < RELAY + HAUL, true, (tick - RELAY) / HAUL);
         text(g, say("main"), MAIN_X, 93, 35, !back ? PAPER : SILVER);
         text(g, say("back"), REAR_X, 93, 35, back ? MINT : SILVER);
         if (back) g.fill(REAR_X, 36, 67, 38, MINT);
         if (upgraded() && !back) g.fill(109, 44, 112, 47, held() ? RED : GOLD);
-        text(g, say(last ? "last" : back ? "back" : "dry"), 175, 31, 47, ink);
+        text(g, MachineRecipe.text("mine.remaining", ore), 175, 31, 47, ink);
         int x = 134 + read * 4;
         g.fill(134, 58, x + 1, 61, ink);
         g.fill(x - 1, 55, x + 2, 63, GOLD);

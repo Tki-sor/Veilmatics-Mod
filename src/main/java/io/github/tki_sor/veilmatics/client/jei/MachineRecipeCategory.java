@@ -48,7 +48,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
     ProcessDesk desk() {
         return switch (machine) {
             case ELECTROLYSIS, ASSEMBLY, INTERLOCK, POWER_GRID, ANALYSIS -> ProcessDesk.CURRENT;
-            case WASHING, PUMPING, CRYSTALLIZING, PLATING, CONDENSING -> ProcessDesk.WATER;
+            case WASHING, PUMPING, CRYSTALLIZING, FORESTRY, PLATING, CONDENSING -> ProcessDesk.WATER;
             case ALLOYING, BLAST, LAVA_BUCKETING, STEAM_POWER, THERMAL -> ProcessDesk.FORGE;
             case PRESS, ROLLING, MINING, CONVEYING, KITTING, WAREHOUSING -> ProcessDesk.MILL;
             case INFUSION, RESONANCE, CELL_POWER, LUNAR -> ProcessDesk.MOON;

@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
+import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
@@ -83,10 +84,11 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
+            case "coppice_bed" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "hoist_frame", "return_tray" -> "hydro_hoist";
             case "blast_section", "blast_stove" -> "blast_foundry";
-            case "kitting_rail", "stock_grip", "locator_table", "jig_table" -> "assembly_gantry";
+            case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
             case "rope_loader" -> "ropeway_station";
             case "freight_gallery", "freight_gate" -> "freight_hub";
             default -> name;
@@ -94,7 +96,7 @@ final class ResearchScene {
         reservoir = name.equals("cistern") ? new ReservoirPreview() : null;
         analyzer = switch (name) {
             case "industrial_analyzer" -> AnalyzerPreview.starter(icons);
-            case "phase_lens" -> AnalyzerPreview.optics(icons, techId);
+            case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
         layout = switch (name) {
@@ -107,6 +109,7 @@ final class ResearchScene {
             case "rope_loader" -> new Layout(-27, 21, 5, 2, 1, .05f);
             case "freight_gallery" -> new Layout(28, 49, 3, .62f, 3, -.18f);
             case "freight_gate" -> new Layout(61, 28, 3, .62f, 3, -.18f);
+            case "sample_sorter" -> new Layout(-24, 42, 3, 1.82f, 3, -.34f);
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
@@ -124,6 +127,7 @@ final class ResearchScene {
             case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
+            case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
@@ -134,6 +138,8 @@ final class ResearchScene {
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
+            case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
+            case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
             case "plating_bath" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "phase_lens" -> new Layout(-22, 24, 2, 2.03f, 1, -.45f);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
@@ -187,7 +193,9 @@ final class ResearchScene {
             case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
             case "phase_lens" -> 9;
+            case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
+            case "cell_rack" -> BankPreview.HANDOFF + 2;
             case "industrial_analyzer" -> 5;
             case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
             case "electric_motor", "mechanical_press", "steam_engine" -> 46;
@@ -216,6 +224,7 @@ final class ResearchScene {
         if (analyzer != null) {
             if (name.equals("phase_lens") && item.getItem() instanceof BlockItem lens)
                 analyzer.dual(canvas, tick, lens.getBlock().defaultBlockState());
+            else if (name.equals("cell_rack")) BankPreview.draw(canvas, tick, analyzer);
             else analyzer.draw(canvas, tick);
             return;
         }
@@ -244,6 +253,7 @@ final class ResearchScene {
         }
         var state = block.getBlock().defaultBlockState();
         switch (exhibit) {
+            case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
             case "ropeway_station" -> new FreightPreview(canvas, icons).crossing(tick);
@@ -277,16 +287,19 @@ final class ResearchScene {
                 machine(canvas, state, 0, -.5f, 0, tick);
             }
             case "blast_foundry" -> furnace(canvas, tick);
-            case "crystal_retort" -> {
+            case "crystal_retort", "coppice_mill" -> {
+                boolean grove = exhibit.equals("coppice_mill");
+                var tray = grove ? ContentRegistry.COPPICE_BED.get() : ContentRegistry.CRYSTAL_BED.get();
+                var core = grove ? ContentRegistry.COPPICE_MILL.get() : ContentRegistry.CRYSTAL_RETORT.get();
                 for (var pos : GARDEN) {
-                    var bed = ContentRegistry.CRYSTAL_BED.get().defaultBlockState();
+                    var bed = tray.defaultBlockState();
                     for (var join : PROPERTY_BY_DIRECTION.entrySet()) {
                         var adjacent = pos.relative(join.getKey());
                         bed = bed.setValue(join.getValue(), adjacent.equals(BlockPos.ZERO) || GARDEN.contains(adjacent));
                     }
                     canvas.block(bed, .5f - pos.getX(), 0, .5f - pos.getZ(), 1);
                 }
-                machine(canvas, ContentRegistry.CRYSTAL_RETORT.get().defaultBlockState(), -.5f, 0, -.5f, tick);
+                machine(canvas, core.defaultBlockState(), -.5f, 0, -.5f, tick);
             }
             default -> machine(canvas, state, 0, 0, 0, tick);
         }
@@ -427,6 +440,15 @@ final class ResearchScene {
                 s.recipe = column.pack(4, HotBlast.IRON, s.ejecting, false) | s.stoveCaps << HotBlast.BANK_SHIFT;
                 s.crownLight = s.lightCoords;
                 BlastWorks.submit(s, poses, out, camera);
+            }
+            case "coppice_mill" -> {
+                int cycle = Coppice.cycle(GARDEN.size());
+                float turn = tick % cycle;
+                s.recipe = Coppice.pack(GARDEN.size(), GARDEN.size(), Coppice.CLEAR);
+                s.phase = turn / cycle;
+                s.ejecting = turn >= cycle - 10;
+                s.time = turn % 10;
+                CoppiceWorks.submit(s, poses, out, camera);
             }
             case "plating_bath" -> {
                 s.recipe = PlatingBathBlock.FILM;

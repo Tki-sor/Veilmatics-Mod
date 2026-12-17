@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GCG",
+    " S "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:spur_arm"
+  },
+  "result": {
+    "id": "veilmatics:sample_sorter",
+    "count": 1
+  }
+}

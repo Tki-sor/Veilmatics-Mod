@@ -686,13 +686,15 @@ public final class TransportBlockEntity extends BlockEntity {
         var state = endpoint.getBlockState();
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
                 || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
+                || state.getBlock() instanceof CoppiceMillBlock
                 || state.getBlock() instanceof BlastFoundryBlock
                 || state.getBlock() instanceof ElectricWorkshopBlock
                 || state.getBlock() instanceof CrystalRetortBlock
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
-                    && (state.getBlock() instanceof HydroHoistBlock || faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite())) return "port";
+                    && (state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof CoppiceMillBlock
+                        || faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite())) return "port";
             return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
                     ? "filtered" : "machine";
         }
@@ -895,6 +897,7 @@ public final class TransportBlockEntity extends BlockEntity {
             arm.denied(level, 0);
             return push(level, through);
         }
+        if (SpurArmBlock.sampling(arm.getBlockState())) return sampleBranch(level, arm, through, side);
         boolean branch = arm.branchDue();
         var result = offer(level, branch ? side : through);
         boolean retry = result == Handoff.REJECTED && arm.permitsOverflow();
@@ -909,6 +912,38 @@ public final class TransportBlockEntity extends BlockEntity {
             return false;
         }
         if (!arm.isRemoved()) arm.delivered(level, branch);
+        return true;
+    }
+
+    /// Only the piece under the reader can leave the bus. A covered bill,
+    /// a reserved specimen or a blocked spur all keep their original route.
+    private boolean sampleBranch(ServerLevel level, SpurArmEntity arm, Direction through, Direction side) {
+        var part = plainCargo();
+        int stops = SpurArmEntity.MAIN_STOP;
+        if (sampleTrip == null && part != null) {
+            var project = ResearchLedger.get(level).tech();
+            if (project != null && present(level, worldPosition.relative(side)) instanceof TransportBlockEntity next
+                    && !next.hasCargo()) {
+                var lab = StudyFeed.quote(level, worldPosition, side, project.id(), part).endpoint();
+                if (lab != null) {
+                    ItemStack held = cargo;
+                    var handoff = offer(level, side);
+                    if (handoff == Handoff.ACCEPTED) {
+                        if (next.cargo == held) next.sampleSent(level, lab);
+                        if (!arm.isRemoved()) arm.delivered(level, true);
+                        return true;
+                    }
+                    if (handoff != Handoff.REJECTED) return false;
+                    stops |= SpurArmEntity.SIDE_STOP;
+                }
+            }
+        }
+        var handoff = offer(level, through);
+        if (handoff != Handoff.ACCEPTED) {
+            arm.denied(level, handoff == Handoff.REJECTED ? stops : 0);
+            return false;
+        }
+        if (!arm.isRemoved()) arm.delivered(level, false);
         return true;
     }
 

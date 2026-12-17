@@ -14,6 +14,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
+import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
+import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -65,7 +67,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -218,6 +220,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.ejecting = state.active && (state.recipe & RiffleBlock.PAID) != 0;
             if (!state.ejecting && (state.recipe & RiffleBlock.PAID) != 0) state.recipe = 0;
             state.phase = Math.clamp((float) entity.joules() / RiffleBlock.WORK_J, 0f, 1f);
+            return;
+        }
+        if (block.is(ContentRegistry.COPPICE_MILL.get())) {
+            if (state.blockPos.distToCenterSqr(camera) > 46 * 46) return;
+            state.kind = State.COPPICE;
+            state.facing = block.getValue(CoppiceMillBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            state.recipe = entity.recipe();
+            state.ejecting = state.active && (state.recipe & Coppice.CUT) != 0;
+            state.phase = CoppiceWorks.phase(entity, state);
             return;
         }
         if (block.is(ContentRegistry.PLATING_BATH.get())) {
@@ -432,6 +445,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.CRUSHER) {
             CrusherWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.COPPICE) {
+            CoppiceWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.PLATING) {

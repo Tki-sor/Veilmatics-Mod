@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/coppice_mill"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/coppice_mill",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/coppice_mill",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/coppice_mill",
+      "y": 270
+    }
+  }
+}

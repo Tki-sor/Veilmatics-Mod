@@ -30,6 +30,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
                 || b instanceof CrystalRetortBlock || b instanceof CrystalBedBlock
+                || b instanceof CoppiceMillBlock || b instanceof CoppiceBedBlock
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
@@ -70,7 +71,8 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof CellRackBlock || b instanceof MoonCarouselBlock) return b.defaultBlockState();
         if (b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
-        if (b instanceof CrystalBedBlock) return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
+        if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock)
+            return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
         if (live.is(Blocks.BARREL)) return keep(live, BlockStateProperties.FACING);
         return keep(live, HORIZONTAL_FACING);
@@ -87,8 +89,11 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source source) {
-        if (source.live().getBlock() instanceof CrystalRetortBlock || source.live().getBlock() instanceof CrystalBedBlock) {
-            var garden = CrystalBedBlock.GARDEN.read(source.level(), source.pos());
+        var element = source.live().getBlock();
+        boolean orchard = element instanceof CoppiceMillBlock || element instanceof CoppiceBedBlock;
+        if (orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
+            var shape = orchard ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
+            var garden = shape.read(source.level(), source.pos());
             if (garden.status() == PlantShape.Status.EMPTY) return true;
             if (!garden.active() || garden.owner() == null || !source.inside(garden.owner())) return false;
             return !garden.owner().equals(source.pos()) || garden.parts().stream().allMatch(source::inside);
@@ -190,8 +195,11 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
-        if (source.live().getBlock() instanceof CrystalRetortBlock) {
-            int beds = CrystalBedBlock.GARDEN.read(source.level(), source.pos()).parts().size();
+        if (source.live().getBlock() instanceof CrystalRetortBlock || source.live().getBlock() instanceof CoppiceMillBlock) {
+            var shape = source.live().getBlock() instanceof CoppiceMillBlock ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
+            var grove = shape.read(source.level(), source.pos());
+            int beds = source.live().getBlock() instanceof CoppiceMillBlock
+                    ? CoppiceMillBlock.canopies(grove) : grove.parts().size();
             return beds == 0 ? Note.EMPTY : Note.of(beds);
         }
         var live = source.live();
@@ -297,15 +305,19 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public int conflict(Site site) {
-        boolean rack = site.state().getBlock() instanceof CrystalBedBlock;
-        if (rack || site.state().getBlock() instanceof CrystalRetortBlock) {
+        var block = site.state().getBlock();
+        boolean orchard = block instanceof CoppiceMillBlock || block instanceof CoppiceBedBlock;
+        boolean rack = block instanceof CrystalBedBlock || block instanceof CoppiceBedBlock;
+        if (orchard || rack || block instanceof CrystalRetortBlock) {
             int joins = 0;
             for (var side : Direction.values()) {
                 var next = site.pos().relative(side);
                 if (site.inside(next) || !site.level().isInWorldBounds(next)) continue;
                 var old = PowerCableBlock.loaded(site.level(), next);
-                if (old == null || old.getBlock() instanceof CrystalBedBlock
-                        || rack && old.getBlock() instanceof CrystalRetortBlock) joins |= bit(side);
+                if (old == null || (orchard
+                        ? old.getBlock() instanceof CoppiceBedBlock || rack && old.getBlock() instanceof CoppiceMillBlock
+                        : old.getBlock() instanceof CrystalBedBlock || rack && old.getBlock() instanceof CrystalRetortBlock))
+                    joins |= bit(side);
             }
             return joins;
         }
@@ -349,6 +361,8 @@ final class FactoryModules implements ModuleRule {
         var state = server.getBlockState(p);
         if (state.getBlock() instanceof CrystalBedBlock || state.getBlock() instanceof CrystalRetortBlock)
             CrystalBedBlock.GARDEN.changed(server, p);
+        if (state.getBlock() instanceof CoppiceBedBlock || state.getBlock() instanceof CoppiceMillBlock)
+            CoppiceBedBlock.ORCHARD.changed(server, p);
         if (site.ports() == null) return;
         PowerCableBlock.refreshMachinePorts(server, p, state);
         FluidPipeBlock.refreshMachinePorts(server, p, state);

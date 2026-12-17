@@ -9,9 +9,11 @@ import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity.SplitGuide;
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
@@ -25,6 +27,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
@@ -122,6 +125,41 @@ final class FreightPreview {
         if (period - t <= 6) stock(IRON_PLATE.get(), .75f + (period - t) / 8, floor, 0, 0);
         float released = t - (twin ? 0 : half);
         if (released >= 0 && released <= 6) stock(IRON_PLATE.get(), -.75f - released / 8, floor, 0, 0);
+    }
+
+    /// A mixed trunk above a bench. One induction sample per three loads is
+    /// needed by the experiment; copper ingots stay on the through route.
+    /// Both exits start at the centre of the ratchet, never at the seam.
+    void samples(float tick, BlockState arm) {
+        int step = BeltTransfer.STANDARD_TICKS;
+        int pitch = 2 * step;
+        int period = 3 * pitch;
+        float age = tick + step * .32f;
+        float time = age % period;
+        int load = (int) time / pitch;
+        float stroke = time % pitch;
+        boolean divert = load == 0;
+        var sample = INDUCTION_SPECIMEN.get();
+
+        for (int x=-1; x<=1; x++) belt(x, 0, 1, WEST);
+        belt(0, 0, 0, NORTH);
+        c.block(arm.setValue(SpurArmBlock.FACING, NORTH), 0, 1, -1, 1);
+        start(0, 1, 1);
+        float duration = divert ? step : Math.min(5, step);
+        SpurArmRenderer.sample(c.pose(), c.out(), LIGHT, NORTH, Math.min(stroke / duration, 1), divert);
+        c.pose().popPose();
+
+        float floor = ConveyorMotion.DECK - .495f;
+        float t = stroke / step;
+        float approach = t < 1 ? 1.5f - t : .5f - ConveyorMotion.position(t - 1, false, true);
+        stock(load == 2 ? sample : Items.COPPER_INGOT, approach, floor, 1, -WEST.toYRot());
+        if (t < 1) {
+            float r = .5f + ConveyorMotion.position(t, true, false);
+            if (divert) stock(sample, 0, floor, 1-r,
+                    BeltContact.bearing(EAST, NORTH, ConveyorMotion.squareUp(t), true, false));
+            else stock(Items.COPPER_INGOT, -r, floor, 1, -WEST.toYRot());
+        }
+        AnalyzerPreview.receiver(c, icons, sample, time - step, (int) (age / period));
     }
 
     void splitter(float tick) {

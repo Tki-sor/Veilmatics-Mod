@@ -304,6 +304,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     || state.getBlock() instanceof SteamGeneratorBlock
                     || state.getBlock() instanceof SwageBlock
                     || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
+                || state.getBlock() instanceof CoppiceMillBlock
                     || state.getBlock() instanceof BlastFoundryBlock
                     || state.getBlock() instanceof CrystalRetortBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
@@ -387,6 +388,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
             if (state.getBlock() instanceof HydroHoistBlock)
                 data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
+            if (state.getBlock() instanceof CoppiceMillBlock)
+                data.set(PROGRAM, CoppiceMillBlock.exposure(level, site));
             if (state.getBlock() instanceof RiffleBlock)
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof CrystalRetortBlock) {

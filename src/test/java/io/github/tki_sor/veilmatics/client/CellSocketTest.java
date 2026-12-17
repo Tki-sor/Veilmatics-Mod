@@ -87,11 +87,14 @@ public final class CellSocketTest {
         int views = 0;
         for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
             var pieces = SeatCasting.pieces(mill, port);
-            boolean flush = port == Port.DOWN || mill == SeatCasting.Mill.SOLAR && port.x == 0
+            boolean flush = port == Port.DOWN || mill == SeatCasting.Mill.ANALYZER
+                    || mill == SeatCasting.Mill.SOLAR && port.x == 0
                     || mill == SeatCasting.Mill.THROTTLE && port == Port.REAR
                     || mill == SeatCasting.Mill.DRUM && port == Port.UP;
             require(pieces.isEmpty() == flush, "inset contact: " + mill + "/" + port);
             var terminal = SeatCasting.terminal(mill, port);
+            if (mill == SeatCasting.Mill.ANALYZER)
+                require(terminal.isEmpty() == (port == Port.UP || port == Port.DOWN), "analyzer cheek " + port);
             for (var casting : java.util.List.of(pieces, terminal)) for (var p : casting) {
                 // Rotated AABBs remain in the host and return exactly to their original pose.
                 var q = p;
@@ -129,6 +132,15 @@ public final class CellSocketTest {
                     }
                     require(!intersects(p,2.47f,7.26f,4.2f,10.29f,5.72f,1.27f), "trapped yoke " + port);
                     require(!intersects(p,10.67f,3.87f,6.59f,2.87f,9.95f,2.82f), "blocked ram " + port);
+                }
+                if (mill == SeatCasting.Mill.RETORT) {
+                    require(!intersects(p,5.59f,6.66f,3.46f,4.82f,6.81f,10.08f), "drilled sight glass " + port);
+                    require(!intersects(p,5.24f,3.66f,.58f,5.52f,.87f,3.58f), "blocked retort discharge");
+                }
+                if (mill == SeatCasting.Mill.PLATING) {
+                    require(!intersects(p,2.59f,7.57f,7.91f,10.82f,6.15f,1.86f), "blocks dipping yoke");
+                    require(!intersects(p,1.55f,7.90f,3.72f,1.54f,.22f,2.12f), "hides bath pilot");
+                    require(!intersects(p,7.52f,15.04f,11.14f,.96f,.34f,.96f), "hides top outlet");
                 }
                 if (mill == SeatCasting.Mill.RIFFLE) {
                     require(!intersects(p,2.63f,4.2f,2.48f,10.74f,6.2f,9.25f), "hits wash tray");

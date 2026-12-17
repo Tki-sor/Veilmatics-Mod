@@ -23,7 +23,7 @@ final class AssemblyRecovery {
         var pos = source.pos();
         var state = source.live();
         if (!level.hasChunkAt(pos) || level.getBlockState(pos) != state) return false;
-        if (state.getBlock() instanceof KitTrussBlock) return true;
+        if (state.getBlock() instanceof KitTrussBlock && !(state.getBlock() instanceof PreassemblyHeadBlock)) return true;
         if (state.getBlock() instanceof AssemblyGantryBlock) return source.inside(pos.below());
         if (state.getBlock() instanceof LocatorTableBlock && !source.inside(pos.above())
                 && level.getBlockState(pos.above()).getBlock() instanceof AssemblyGantryBlock) return false;
@@ -34,6 +34,7 @@ final class AssemblyRecovery {
         if (be == null || be.isRemoved() || be.getBlockState() != state || !be.components().isEmpty()) return false;
         long now = level.getGameTime();
         return switch (be) {
+            case PreassemblyHeadEntity head -> head.stowed(now);
             case JigTableEntity table -> empty(table) && table.stowed(now)
                     && mate(source, false) && apron(source, false) && noOutsideDrum(source, table);
             case LocatorTableEntity bed -> empty(bed) && bed.stowed(now) && mate(source, true);

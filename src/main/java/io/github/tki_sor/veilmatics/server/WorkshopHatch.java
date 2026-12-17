@@ -483,6 +483,7 @@ final class WorkshopHatch {
                 || tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof HydroHoistBlock
+                || tank.getBlockState().getBlock() instanceof CoppiceMillBlock
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
@@ -559,6 +560,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
                 && !(owner.getBlockState().getBlock() instanceof MineralMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof HydroHoistBlock)
+                && !(owner.getBlockState().getBlock() instanceof CoppiceMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof BlastFoundryBlock)
                 && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)

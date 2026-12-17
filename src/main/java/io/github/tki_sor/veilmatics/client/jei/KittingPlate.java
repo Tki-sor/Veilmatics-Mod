@@ -38,7 +38,8 @@ final class KittingPlate extends ProcessPlate {
     static List<MachineRecipe> recipes() {
         var stations = List.of(new Stack(LEFT, LOCATOR_TABLE_ITEM.get(), 1),
                 new Stack(RIGHT, JIG_TABLE_ITEM.get(), 1), new Stack(TOP, ASSEMBLY_GANTRY_ITEM.get(), 1),
-                new Stack(REAR, KITTING_RAIL_ITEM.get(), 1), new Stack(BOTTOM, STOCK_GRIP_ITEM.get(), 1));
+                new Stack(REAR, KITTING_RAIL_ITEM.get(), 1), new Stack(BOTTOM,
+                        List.of(STOCK_GRIP_ITEM.get(), PREASSEMBLY_HEAD_ITEM.get()), 1));
         var clock = new ProcessStats(ProcessStats.Power.GRID_IN, BATCH_J, BASE, BASE + pickupTicks(DEFAULT));
         return AssemblyProgram.drawings(Internal.getClientSyncedRecipes()).stream().map(bill -> {
             var key = BuiltInRegistries.ITEM.getKey(bill.product());

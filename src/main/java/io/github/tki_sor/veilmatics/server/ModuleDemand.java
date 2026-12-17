@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.Coppice;
+
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -38,6 +40,11 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof CoppiceMillBlock) {
+            int beds = Math.clamp(note.number(0), 0, Coppice.LIMIT);
+            return beds == 0 ? power(0) : batch(Coppice.watts(beds),
+                    net.minecraft.world.item.Items.OAK_LOG, 1, Coppice.cycle(beds));
+        }
         if (block instanceof PlatingBathBlock)
             return batch(PlatingBathBlock.WATTS, ContentRegistry.ETCHED_CRYSTAL.get(), 1, PlatingBathBlock.CYCLE);
         if (block instanceof CrystalRetortBlock) {

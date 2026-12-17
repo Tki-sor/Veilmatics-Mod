@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -13,14 +14,17 @@ import org.jspecify.annotations.Nullable;
 
 /// Only geometry is cached. Stock, locks, redstone and the die are read again
 /// for each stroke. A shorter path wins; ties follow the six fixed directions.
-record KitReach(PlantShape.View view, Map<BlockPos, Long> paths) {
+record KitReach(PlantShape.View view, Map<BlockPos, Long> paths, List<BlockPos> tools) {
     private static final String STATUS = "status.veilmatics.kitting_rail.";
 
     static @Nullable KitReach read(ServerLevel level, BlockPos head, @Nullable KitReach previous) {
         var view = KitTrussBlock.SHAPE.read(level, head);
         if (!view.active() || !head.equals(view.owner())) return null;
         if (previous != null && previous.view == view) return previous;
-        return new KitReach(view, trace(level, head, view));
+        var paths = trace(level, head, view);
+        var tools = paths.keySet().stream().map(BlockPos::above)
+                .filter(p -> level.getBlockState(p).getBlock() instanceof PreassemblyHeadBlock).toList();
+        return new KitReach(view, paths, tools);
     }
 
     private static Map<BlockPos, Long> trace(ServerLevel level, BlockPos head, PlantShape.View view) {

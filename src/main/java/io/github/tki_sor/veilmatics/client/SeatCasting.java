@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR, THROTTLE, DRUM, ANALYZER }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR, THROTTLE, DRUM, ANALYZER, RETORT, PLATING }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -49,6 +49,7 @@ final class SeatCasting {
         if (mill == Mill.CELL) return CellSocket.pieces(face);
         if (mill == Mill.THROTTLE || mill == Mill.DRUM) return pressure(mill,face);
         if (mill == Mill.RIFFLE) return riffle(face);
+        if (mill == Mill.RETORT || mill == Mill.PLATING) return wetBench(mill,face);
         if (mill == Mill.SOLAR) return solar(face);
         var cast = new ArrayList<Piece>();
         if (mill == Mill.BOILER) boiler(cast, face);
@@ -109,6 +110,31 @@ final class SeatCasting {
         // Pumps and thermal columns share the fixed mounting plate, never
         // a water spout or a turquoise fill mark.
         return pieces(mill, face).stream().filter(p -> p.finish != TEAL).toList();
+    }
+
+    /// Feed the retort below its glazed drum and the bath through the fixed
+    /// rim, not the moving clamp. A top supply bridges to the rear manifold.
+    private static List<Piece> wetBench(Mill mill, Port face) {
+        if (face == Port.UP) {
+            var sleeve = new Piece(6.04f,15.33f,6.04f,3.92f,.63f,3.92f,BLACK,false);
+            if (mill == Mill.RETORT) return List.of(sleeve,
+                    new Piece(6.71f,14.27f,6.71f,2.58f,1.06f,2.58f,IRON,false),
+                    new Piece(7.05f,14.27f,9.29f,1.90f,.95f,2.82f,BRASS,false));
+            return List.of(sleeve,
+                    new Piece(6.77f,14.35f,6.77f,2.46f,.98f,2.46f,IRON,false),
+                    new Piece(7.18f,14.35f,9.23f,1.64f,.72f,1.79f,BRASS,false));
+        }
+        float reach = mill == Mill.PLATING ? (face == Port.REAR ? 1.36f : 1.12f)
+                : face == Port.FRONT ? 2.91f : .85f;
+        var gland = new Piece(6.05f,6.04f,.04f,3.90f,3.92f,.72f,BLACK,false);
+        var neck = new Piece(6.61f,6.09f,.76f,2.78f,3.30f,reach-.76f,IRON,false);
+        var stripe = new Piece(7.05f,9.96f,.20f,1.90f,.17f,.40f,TEAL,true);
+        for (int i=0; i<face.ordinal(); ++i) {
+            gland = gland.turn();
+            neck = neck.turn();
+            stripe = stripe.turn();
+        }
+        return List.of(gland, neck, stripe);
     }
 
     /// A high feed hangs from the fixed wash header, between the two trip tabs.

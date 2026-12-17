@@ -63,7 +63,8 @@ public enum PortStencil {
     CRUSHER("ore_crusher", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST), port(POWER,DOWN)),
     HOIST("hydro_hoist", port(SHAFT,SOUTH), port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN)),
     PLATING("plating_bath", port(FEED,SOUTH), port(REAGENT,EAST), port(PRODUCT,NORTH),
-            port(WATER,WEST), port(POWER,DOWN));
+            port(WATER,WEST), port(POWER,DOWN)),
+    COPPICE("coppice_mill", port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

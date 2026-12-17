@@ -175,6 +175,7 @@ registerMainTest('hoistChainTest', 'HoistChainTest', files(sourceSets.main.outpu
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('coppiceTest', 'CoppiceTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellSocketTest', 'client.CellSocketTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('assemblyMotionTest', 'AssemblyMotionTest', files(sourceSets.main.output, sourceSets.test.output), ['GripperMotionTest', 'FittingMotionTest', 'TrayRunTest'])
 registerMainTest('alloyStrokeTest', 'AlloyStrokeTest', files(sourceSets.main.output, sourceSets.test.output))

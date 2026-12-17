@@ -53,6 +53,8 @@ public final class MachineSeats {
                 (state, model) -> FittedHousing.shelf(model, seats));
         seats.attach(event, ContentRegistry.INDUSTRIAL_ANALYZER.get(), Mill.ANALYZER);
         seats.attach(event, ContentRegistry.RIFFLE_TABLE.get(), Mill.RIFFLE);
+        seats.attach(event, ContentRegistry.CRYSTAL_RETORT.get(), Mill.RETORT);
+        seats.attach(event, ContentRegistry.PLATING_BATH.get(), Mill.PLATING);
         seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);
         seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);
         seats.attach(event, ContentRegistry.RELAY_PUMP.get(), Mill.RELAY);

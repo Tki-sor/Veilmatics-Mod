@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Rails turn and branch in three dimensions. Only a pickup has a jaw
 /// underneath it. Crossing the top of a store is not permission to empty it.
-public final class KitTrussBlock extends PipeBlock implements PowerProbeItem.LocalReadout {
+public class KitTrussBlock extends PipeBlock implements PowerProbeItem.LocalReadout {
     static final Direction[] SIDES = Direction.values();
     static final PlantShape SHAPE = new PlantShape(20, 8,
             s -> s.getBlock() instanceof AssemblyGantryBlock,

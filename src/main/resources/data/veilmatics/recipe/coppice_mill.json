@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "ABA",
+    "CSC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:coppice_mill",
+    "count": 1
+  }
+}

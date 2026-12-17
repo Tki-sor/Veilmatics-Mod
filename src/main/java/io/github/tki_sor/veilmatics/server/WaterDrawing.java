@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.Coppice;
+
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleDrawing.Part;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -121,6 +123,10 @@ final class WaterDrawing {
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;
+            case CoppiceMillBlock cutter -> {
+                int beds = Math.clamp(part.note().number(0), 0, Coppice.LIMIT);
+                yield beds == 0 ? 0 : Coppice.WATER_MB * WaterSketch.MINUTE / Coppice.cycle(beds);
+            }
             case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));

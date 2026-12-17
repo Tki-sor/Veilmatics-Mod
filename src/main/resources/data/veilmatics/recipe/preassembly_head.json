@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "BGB",
+    " M "
+  ],
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:stock_grip",
+    "M": "veilmatics:machine_casing"
+  },
+  "result": {
+    "id": "veilmatics:preassembly_head",
+    "count": 1
+  }
+}

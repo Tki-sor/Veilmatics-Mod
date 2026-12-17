@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.Item;
@@ -77,11 +78,19 @@ final class AnalyzerPreview {
     /// A compact, preloaded lab. Each power window takes half from the copper
     /// bus and half from a cartridge. No fuel container obscures the objective.
     void dual(Canvas c, float tick, BlockState lens) {
+        dual(c, tick, lens, ResearchScene.observer(c));
+    }
+
+    int duration() { return SCAN / 2 * samples.length; }
+
+    /// Before the changeover both the shutter and the generator are at rest.
+    void dual(Canvas c, float tick, BlockState lens, CameraRenderState camera) {
         int scan = SCAN / 2;
-        float t = tick % (scan * samples.length);
+        boolean live = tick >= 0;
+        float t = live ? tick % duration() : 0;
         int debit = AnalyzerEntity.RATED_W * PowerWindow.TICKS / Electrical.TICKS_PER_SECOND;
-        int used = (1 + (int) (t / PowerWindow.TICKS)) * debit;
-        float tail = debit * (1 - t % PowerWindow.TICKS / PowerWindow.TICKS);
+        int used = live ? (1 + (int) (t / PowerWindow.TICKS)) * debit : 0;
+        float tail = live ? debit * (1 - t % PowerWindow.TICKS / PowerWindow.TICKS) : 0;
         int stored = (Electrical.ACCUMULATOR_J - used) / Electrical.STORAGE_STEP_J;
 
         c.block(lab, .5, 0, 0, 1);
@@ -89,26 +98,60 @@ final class AnalyzerPreview {
         c.block(POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, WEST)
                 .setValue(PowerAccumulatorBlock.CHARGE, stored), -.5, 0, 0, 1);
 
-        var camera = ResearchScene.observer(c);
         var p = c.pose();
         p.pushPose();
         p.translate(.5f, 1, 0);
-        DrivePreview.armature(c, camera.pos.subtract(0, 1.5, .5), WEST, Electrical.CELL_BATCH_J - used, tail);
+        DrivePreview.armature(c, camera.pos.subtract(0, 1.5, .5), WEST, live ? Electrical.CELL_BATCH_J - used : 0, tail);
         p.popPose();
         var stage = new AnalyzerRenderer.State();
         stage.blockPos = BlockPos.ZERO;
         stage.lightCoords = LIGHT;
         stage.facing = NORTH;
-        stage.lamp = RunLight.WORK.still();
+        stage.lamp = (live ? RunLight.WORK : RunLight.IDLE).still();
         stage.phase = t % scan / scan;
-        stage.optical = 1;
-        stage.sample = icons.icon(samples[(int) t / scan], Minecraft.getInstance().level);
+        stage.optical = live ? 1 : 0;
+        if (live) stage.sample = icons.icon(samples[(int) t / scan], Minecraft.getInstance().level);
         p.pushPose();
         p.rotateDegrees(Axis.YP, 180);
         p.translate(-1, -.5f, -.5f);
         camera.pos = camera.pos.add(.5, 0, 0);
         AnalyzerRenderer.draw(stage, p, c.out(), camera);
         p.popPose();
+    }
+
+    /// Single-bench branch at the end of the sample spur. The accumulator
+    /// discharges only while that parcel is being analyzed.
+    static void receiver(Canvas c, DeckIcons icons, Item sample, float work, int scanned) {
+        var camera = ResearchScene.observer(c);
+        var scope = stage(icons, sample, work);
+        int spent = Math.floorMod(scanned, Electrical.ACCUMULATOR_J / ResearchView.SAMPLE_J);
+        int stored = Electrical.ACCUMULATOR_J - (spent + (work < 0 ? 0 : 1)) * ResearchView.SAMPLE_J;
+        var battery = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, WEST)
+                .setValue(PowerAccumulatorBlock.CHARGE, stored / Electrical.STORAGE_STEP_J);
+        c.block(battery, -1, 0, 1, 1);
+        c.block(INDUSTRIAL_ANALYZER.get().defaultBlockState().setValue(IndustrialAnalyzerBlock.FACING, NORTH),
+                0, 0, 1, 1);
+        var p = c.pose();
+        p.pushPose();
+        p.rotateDegrees(Axis.YP, 180);
+        p.translate(-.5f, -.5f, -1.5f);
+        camera.pos = camera.pos.add(0, 0, 1);
+        AnalyzerRenderer.draw(scope, p, c.out(), camera);
+        p.popPose();
+    }
+
+    private static AnalyzerRenderer.State stage(DeckIcons icons, Item sample, float work) {
+        var scope = new AnalyzerRenderer.State();
+        scope.blockPos = BlockPos.ZERO;
+        scope.lightCoords = LIGHT;
+        scope.facing = NORTH;
+        boolean running = work >= 0 && work < SCAN;
+        scope.lamp = (running ? RunLight.WORK : RunLight.IDLE).still();
+        if (running) {
+            scope.phase = work / SCAN;
+            scope.sample = icons.icon(sample, Minecraft.getInstance().level);
+        }
+        return scope;
     }
 
     void draw(Canvas c, float tick) {
@@ -142,15 +185,8 @@ final class AnalyzerPreview {
             p.popPose();
         }
 
-        var scope = new AnalyzerRenderer.State();
-        scope.blockPos = BlockPos.ZERO;
-        scope.lightCoords = LIGHT;
-        scope.facing = NORTH;
-        scope.lamp = (work < 0 ? RunLight.IDLE : RunLight.WORK).still();
-        if (work >= 0) {
-            scope.phase = work % SCAN / SCAN;
-            scope.sample = icons.icon(samples[(int) work / SCAN], world);
-        }
+        int index = work < 0 ? 0 : (int) work / SCAN;
+        var scope = stage(icons, samples[index], work < 0 ? -1 : work % SCAN);
         p.translate(-1, -.5f, -.5f);
         AnalyzerRenderer.draw(scope, p, c.out(), camera);
 

@@ -1,0 +1,12 @@
+{
+  "multipart": [
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/spur_yoke"}},
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/sample_reader"}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/spur_yoke","y":90}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/sample_reader","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/spur_yoke","y":180}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/sample_reader","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/spur_yoke","y":270}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/sample_reader","y":270}}
+  ]
+}

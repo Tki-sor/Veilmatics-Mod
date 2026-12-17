@@ -51,7 +51,7 @@ public final class SpurArmEntity extends BlockEntity {
 
     void delivered(ServerLevel level, boolean side) {
         refused = stops = 0;
-        int next = SpurRatchet.after(cam(), teeth, side);
+        int next = SpurArmBlock.sampling(getBlockState()) ? 0 : SpurRatchet.after(cam(), teeth, side);
         if (teeth != next) {
             teeth = next;
             level.blockEntityChanged(worldPosition);

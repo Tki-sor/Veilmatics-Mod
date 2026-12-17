@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "minecraft:oak_sapling",
+    "D": "minecraft:dirt",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    " L ",
+    "CDC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:coppice_bed",
+    "count": 1
+  }
+}

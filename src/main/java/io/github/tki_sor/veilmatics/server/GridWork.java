@@ -11,7 +11,12 @@ enum GridWork {
     READY, RUNNING, LIMITED;
 
     static GridWork advance(ServerLevel level, BlockPos pos, BlockState state, int costJ, int cycleTicks) {
-        int stepJ = costJ * PowerWindow.TICKS / cycleTicks;
+        return pulse(level, pos, state, costJ, costJ * PowerWindow.TICKS / cycleTicks);
+    }
+
+    /// A variable-width line invoices one window at its actual current width.
+    /// The last window never prepays work on a second, possibly blocked, batch.
+    static GridWork pulse(ServerLevel level, BlockPos pos, BlockState state, int costJ, int stepJ) {
         int stored = EnergyBuffer.storedJ(level, pos, state);
         if (stored >= costJ) return READY;
         if (level.getBlockState(pos) != state || !(level.getBlockEntity(pos) instanceof EnergyBuffer work)
