@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -82,14 +83,16 @@ public final class ShuttleDockBlock extends BaseEntityBlock implements PowerInle
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) return InteractionResult.PASS;
+        boolean toggle = stack.is(Items.POWERED_RAIL) && !player.isSecondaryUseActive();
+        if (hand != InteractionHand.MAIN_HAND || !toggle && !stack.isEmpty()) return InteractionResult.PASS;
         boolean sampling = player.isSecondaryUseActive();
         if (!TransportBlock.canUseTransport(level, pos, player, true) || !hit.getBlockPos().equals(pos))
             return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             if (!(TransportBlockEntity.present(server, pos) instanceof ShuttleDockEntity dock)
                     || dock.getBlockState() != state) return InteractionResult.FAIL;
-            player.sendOverlayMessage(dock.set(server, sampling, player.getOffhandItem()));
+            player.sendOverlayMessage(toggle ? dock.toggleReturn(server)
+                    : dock.set(server, sampling, player.getOffhandItem()));
         }
         return InteractionResult.SUCCESS;
     }

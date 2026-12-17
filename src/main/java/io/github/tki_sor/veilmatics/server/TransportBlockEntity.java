@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.FuelPriority;
 import io.github.tki_sor.veilmatics.simulation.LandingDispatch;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
@@ -635,8 +636,18 @@ public final class TransportBlockEntity extends BlockEntity {
         Billet(String phase) { this.phase = phase; }
     }
 
-    private boolean reservedByRoller(ServerLevel level) {
-        return flatBelt() && rollingStock(level.getBlockState(worldPosition.above())) != null;
+    private boolean reservedByTool(ServerLevel level) {
+        if (!flatBelt()) return false;
+        var head = level.getBlockState(worldPosition.above());
+        return rollingStock(head) != null || matchingDie(level, head) != null;
+    }
+
+    /// Do not rework freight already promised to another bay. A plain piece
+    /// may change form only while it still belongs to this belt.
+    private @Nullable CasingDie matchingDie(ServerLevel level, BlockState head) {
+        return head.getBlock() instanceof CasingPressBlock && sampleTrip == null && stockOrder == null
+                && present(level, worldPosition.above()) instanceof CasingDie die
+                && die.source() != Items.AIR && plainCargo() == die.source() ? die : null;
     }
 
     @Nullable Item rollingStock(BlockState head) {
@@ -653,7 +664,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!cargo.is(Items.IRON_INGOT)) return Billet.MISMATCH;
         if (cargo.getCount() != 1 || !ItemStack.isSameItemSameComponents(cargo, Items.IRON_INGOT.getDefaultInstance()))
             return Billet.CUSTOM;
-        if (reservedByRoller(server)) return Billet.WAITING;
+        if (reservedByTool(server)) return Billet.WAITING;
         if (!ComparatorOutput.canNotify(server, worldPosition)) return Billet.UNLOADED;
         return waitingForOutput(server.getGameTime()) ? Billet.READY : Billet.WAITING;
     }
@@ -667,7 +678,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || !outlet(TransportBlock.output(getBlockState())).equals(arm)
                 || !clear(level) || !waitingForOutput(level.getGameTime()) || cargo.getCount() != 1
                 || !ComparatorOutput.canNotify(level, worldPosition)) return ItemStack.EMPTY;
-        if (reservedByRoller(level)) return ItemStack.EMPTY;
+        if (reservedByTool(level)) return ItemStack.EMPTY;
         if (required == null) return cargo.copy();
         if (!ItemStack.isSameItemSameComponents(required, cargo)) return ItemStack.EMPTY;
         ItemStack taken = cargo;
@@ -942,7 +953,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return;
         }
         if (output == Direction.DOWN && chuteHold(server) != null) return;
-        // Both retrofits share this single upper-cell query. The belt remains
+        // All retrofits share this single upper-cell query. The belt remains
         // the sole owner throughout. A formed product no longer matches the
         // die, even if it spends many ticks waiting for a free exit.
         var crown = flatBelt() ? server.getBlockState(worldPosition.above()) : null;
@@ -956,6 +967,18 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = formed.getDefaultInstance();
             server.blockEntityChanged(worldPosition);
             spindle.worked(server, formed);
+        } else if (crown != null && crown.getBlock() instanceof CasingPressBlock) {
+            var die = matchingDie(server, crown);
+            if (die != null) {
+                var before = cargo;
+                var bed = getBlockState();
+                formed = die.result();
+                if (!die.index(server, bed, crown) || isRemoved() || getBlockState() != bed
+                        || cargo != before || die != matchingDie(server, crown) || die.result() != formed) return;
+                cargo = formed.getDefaultInstance();
+                server.blockEntityChanged(worldPosition);
+                die.worked(server);
+            }
         }
         Item dispatched = cargo.getItem();
         boolean moved;
@@ -1046,7 +1069,9 @@ public final class TransportBlockEntity extends BlockEntity {
     private boolean split(ServerLevel server, Direction front, @Nullable Item sample) {
         if (sample != null) return splitMatch(cargo, sample) ? push(server, front) : rotate(server, front, true);
         return switch (splitMode(server)) {
-            case ROUND_ROBIN -> rotate(server, front, false);
+            case ROUND_ROBIN -> FurnaceFuelPort.ordinary(cargo)
+                    && server.getBlockState(worldPosition.above()).is(ContentRegistry.FUEL_BALANCER.get())
+                    ? stoke(server, front) : rotate(server, front, false);
             case INDEXED -> {
                 int before = selector, due = duePort();
                 boolean accepted = push(server, SplitIndex.side(front, due));
@@ -1060,6 +1085,37 @@ public final class TransportBlockEntity extends BlockEntity {
             };
             case WAITING -> false;
         };
+    }
+
+    private FuelBalancerBlock.@Nullable Stroke fuelStroke;
+
+    public FuelBalancerBlock.@Nullable Stroke fuelStroke() { return fuelStroke; }
+
+    /// Only the real accepting branch gets an indicator stroke. A rejected
+    /// handoff can try another open branch, a deferred handoff must wait.
+    private boolean stoke(ServerLevel server, Direction front) {
+        long now = server.getGameTime();
+        if (fuelStroke != null && fuelStroke.side() == null && now < fuelStroke.at()) return false;
+        int[] reserve = new int[3];
+        for (int i = 0; i < 3; ++i)
+            reserve[i] = FuelBalancerBlock.reserve(server, worldPosition, SplitIndex.side(front, i), cargo);
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            int port = FuelPriority.choose(reserve, selector);
+            if (port < 0) break;
+            Direction exit = SplitIndex.side(front, port);
+            switch (offer(server, exit)) {
+                case ACCEPTED -> {
+                    if (indexMask() == 0) selector = (port + 1) % 3;
+                    fuelStroke = new FuelBalancerBlock.Stroke(exit, now);
+                    return true;
+                }
+                case DEFERRED -> { return false; }
+                case REJECTED -> reserve[port] = FuelPriority.CLOSED;
+            }
+        }
+        // An idle fork does not re-walk up to three lanes every tick.
+        fuelStroke = new FuelBalancerBlock.Stroke(null, now + 4);
+        return false;
     }
 
     /// 只有轮转送货成功才移动游标，优先直行不打断两侧交替。
@@ -1823,6 +1879,12 @@ public final class TransportBlockEntity extends BlockEntity {
         readyAt = input.getLongOr("ready_at", 0);
         travelTicks = Math.clamp(input.getIntOr("travel_ticks", TransportBlock.INTERVAL), 1, TransportBlock.Lift.TRAVEL_TICKS);
         entrySide = input.read("entry", Direction.CODEC).orElse(Direction.UP);
+        fuelStroke = null;
+        if (getBlockState().is(ContentRegistry.SPLITTER.get()) && level != null && level.isClientSide()) {
+            int key = input.getIntOr("stoker_exit", -1);
+            if (key >= 2 && key < 6) fuelStroke = new FuelBalancerBlock.Stroke(
+                    Direction.from3DDataValue(key), input.getLongOr("stoker_tick", 0));
+        }
     }
 
     @Override
@@ -1864,6 +1926,10 @@ public final class TransportBlockEntity extends BlockEntity {
         DispatchSlip.stamp(tag, sampleTrip != null && sampleTrip.cargo() == cargo,
                 stockOrder != null && stockOrder.carries(cargo));
         if (liftBlocked()) tag.putBoolean("lift_blocked", true);
+        if (fuelStroke != null && fuelStroke.side() != null && level != null && level.getGameTime() - fuelStroke.at() < 8) {
+            tag.putInt("stoker_exit", fuelStroke.side().get3DDataValue());
+            tag.putLong("stoker_tick", fuelStroke.at());
+        }
         return tag;
     }
 }

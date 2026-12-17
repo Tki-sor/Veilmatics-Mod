@@ -97,7 +97,7 @@ final class ResearchScene {
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
-            case "hoist_frame", "return_tray" -> "hydro_hoist";
+            case "hoist_frame", "return_tray", "hoist_balance" -> "hydro_hoist";
             case "blast_section", "blast_stove" -> "blast_foundry";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
             case "rope_loader" -> "ropeway_station";
@@ -124,6 +124,7 @@ final class ResearchScene {
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
             case "restock_gauge" -> new Layout(-15, 30, 5, 1.62f, 1.1f, .15f);
+            case "casing_press" -> new Layout(-45, 31, 3, 1.76f, 1, .16f);
             case "loading_yoke" -> new Layout(-38, 29, 5, 3, 5, -.1f);
             case "wayside_loader" -> new Layout(-20, 33, 5, 1.75f, 3, -.12f);
             case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
@@ -158,7 +159,7 @@ final class ResearchScene {
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
             case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
             case "hoist_frame" -> new Layout(35, 14, 3, 2, 1);
-            case "return_tray" -> new Layout(-157, 39, 3, 2, 1);
+            case "return_tray", "hoist_balance" -> new Layout(-157, 39, 3, 2, 1);
             case "blast_section" -> new Layout(39, 18, 1, 3, 1);
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
@@ -195,6 +196,7 @@ final class ResearchScene {
             case "water_train" -> new BenchStand(7, 2, -.5);
             case "bucket_dock" -> new BenchStand(5, 3, -.5);
             case "restock_gauge" -> new BenchStand(5, 1, -1);
+            case "casing_press" -> new BenchStand(3, 1, -1);
             case "loading_yoke" -> new BenchStand(5, 5, -1);
             case "wayside_loader" -> new BenchStand(5, 3, -1);
             case "freight_dispatcher" -> new BenchStand(7, 2, -1);
@@ -240,6 +242,7 @@ final class ResearchScene {
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "restock_gauge" -> 20;
+            case "casing_press" -> 2;
             case "water_train" -> FreightPreview.railFrame();
             case "bucket_dock" -> FreightPreview.waterFrame();
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
@@ -324,6 +327,7 @@ final class ResearchScene {
         var state = block.getBlock().defaultBlockState();
         switch (exhibit) {
             case "restock_gauge" -> new FreightPreview(canvas, icons).restock(tick, state);
+            case "casing_press" -> new FreightPreview(canvas, icons).refit(tick, state);
             case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
@@ -379,7 +383,8 @@ final class ResearchScene {
                 canvas.block(ContentRegistry.HOIST_FRAME.get().defaultBlockState(), 0, .5, 0, 1);
                 for (var tray : TRAYS) {
                     var side = tray.getX() > 0 ? Direction.EAST : Direction.WEST;
-                    var frame = ContentRegistry.RETURN_TRAY.get().defaultBlockState()
+                    var frame = (side == Direction.EAST ? ContentRegistry.HOIST_BALANCE.get() : ContentRegistry.RETURN_TRAY.get())
+                            .defaultBlockState()
                             .setValue(HoistFrameBlock.Tray.FACING, side);
                     canvas.block(frame, -tray.getX(), .5, 0, 1);
                 }
@@ -450,7 +455,7 @@ final class ResearchScene {
     }
 
     private static final List<BlockPos> TRAYS = List.of(BlockPos.ZERO.above().east(), BlockPos.ZERO.above().west());
-    private static final HydraulicLift LIFT = new HydraulicLift(1, TRAYS.size());
+    private static final HydraulicLift LIFT = new HydraulicLift(1, 1, 1);
     private static final List<BlockPos> GARDEN = List.of(BlockPos.ZERO.east(), BlockPos.ZERO.south(), BlockPos.ZERO.east().south());
 
     private void furnace(BenchRenderer.Canvas c, float tick) {
@@ -560,9 +565,10 @@ final class ResearchScene {
                 s.towerLinks = LIFT.tiers();
                 s.crownLight = s.lightCoords;
                 s.beds = TRAYS;
+                s.hoistWeights = 1L;
                 s.phase = tick % 64 / 64;
                 s.ejecting = s.phase >= .86f;
-                s.recipe = LIFT.pack() << 3 | HydroHoistBlock.IRON;
+                s.recipe = HydroHoistBlock.program(LIFT, HydroHoistBlock.IRON);
                 HoistWorks.submit(s, poses, out, camera);
             }
             case "electrolysis_cell" -> {

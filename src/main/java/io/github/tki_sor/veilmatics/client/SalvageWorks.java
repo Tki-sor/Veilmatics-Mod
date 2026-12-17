@@ -50,6 +50,9 @@ final class SalvageWorks {
         float grip = CellMotion.eased(stroke, .22f, .44f) - CellMotion.eased(stroke, .79f, .98f);
         float pull = CellMotion.eased(stroke, .56f, .8f) - CellMotion.eased(stroke, .83f, .98f);
         float gap = 3.75f - 1.6f * grip + .43f * pull;
+        // Raise the platen only after the infeed has put the machine over both shoes.
+        // Keep this phase tied to paid work, including a partially powered stop.
+        float platen = 1.55f * (CellMotion.eased(stroke, .23f, .4f) - CellMotion.eased(stroke, .67f, .81f));
         int light = s.lightCoords;
         stack.pushPose();
         stack.translate(.5f, 0, .5f);
@@ -60,7 +63,7 @@ final class SalvageWorks {
             default -> 0f;
         });
         stack.scale(.0625f, .0625f, .0625f);
-        stack.translate(-8, 0, -8);
+        stack.translate(-8, 3.5f, -8);
         out.submitCustomGeometry(stack, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             solid(eye, pose, sink, light, 1.49f, 7.01f, 2.03f, 3.01f, 7.25f, 4.35f, s.pilot);
             if (s.mode == ProcessBuffer.JAMMED) {
@@ -69,6 +72,12 @@ final class SalvageWorks {
                 float z = blocked.z > 0 ? 14.65f : blocked.z < 0 ? 1.35f : 3;
                 float y = blocked.x < 0 ? 7.25f : blocked.z > 0 ? 6.05f : 5.8f;
                 solid(eye, pose, sink, light, x - 1, y, z - .7f, x + 1, y + .39f, z + .7f, s.pilot);
+            }
+            if (platen > .035f) {
+                solid(eye, pose, sink, light, 6, 6, 5.75f, 10, 6 + platen, 10.25f,
+                        0xff617e87, 0xff335360, 0xff152a31);
+                solid(eye, pose, sink, light, 6.05f, Math.max(6.01f, 5.77f + platen), 5.7f, 9.95f, 6 + platen, 10.3f,
+                        0xffe1a667, 0xffa66844, 0xff593929);
             }
             for (int sign = -1; sign <= 1; sign += 2) {
                 float x = 8 + sign * (gap + .5f);
@@ -88,7 +97,7 @@ final class SalvageWorks {
         var job = SalvageBenchBlock.Job.read(s.recipe);
         if (job != null && s.retired != null) {
             float feed = CellMotion.eased(stroke, .02f, .24f);
-            part(job.machine(), s.retired, stack, out, light, 8, 6.02f, 12.6f - feed * 4.6f, 4.2f);
+            part(job.machine(), s.retired, stack, out, light, 8, 6.02f + platen, 12.6f - feed * 4.6f, 4.2f);
         } else if (job != null && s.ejecting) {
             float slide = CellMotion.eased(stroke, .83f, 1);
             release(job.main(), s.reclaimed, stack, out, light, Port.product(s.outlets), slide, -.9f);
@@ -109,7 +118,7 @@ final class SalvageWorks {
             z -= CellMotion.eased(motion, 0, .44f) * 4.52f;
             x += CellMotion.eased(motion, .24f, 1) * 6.2f;
         } else if (exit == Port.REAR) z += motion * 6.3f;
-        else if (exit == Port.UP) y += motion * 6.3f;
+        else if (exit == Port.UP) y += motion * 3.8f;
         else y -= motion * 3;
         part(item, icon, stack, out, light, x, y, z, 2.4f);
     }

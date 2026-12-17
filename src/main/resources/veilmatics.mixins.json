@@ -4,6 +4,7 @@
   "package": "io.github.tki_sor.veilmatics.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "WagonCradleMixin",
     "DistrictPaletteMixin",
     "FrontierDelayMixin",
     "FrontierDistanceMixin",

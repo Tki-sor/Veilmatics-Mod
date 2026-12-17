@@ -67,6 +67,7 @@ enum ProcessLayout {
     WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
     RESAW(TimberPlate::paint, TimberPlate::slots, TimberPlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
+    STOKER(StokerPlate::paint, StokerPlate::slots, StokerPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
     BRINE(BrinePlate::paint, BrinePlate::slots, BrinePlate::new),
@@ -91,6 +92,7 @@ enum ProcessLayout {
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
     RESTOCK(RestockPlate::paint, RestockPlate::slots, RestockPlate::new),
+    REFIT(CasingPlate::paint, CasingPlate::slots, CasingPlate::new),
     DISTRICT(DistrictPlate::paint, DistrictPlate::slots, DistrictPlate::new),
     SAMPLE_ROUTE(SampleRoutePlate::paint, SampleRoutePlate::slots, SampleRoutePlate::new),
     SAMPLE_SORTER(SampleSorterPlate::paint, SampleSorterPlate::slots, SampleSorterPlate::new),
@@ -104,6 +106,7 @@ enum ProcessLayout {
     PAIRED_DIE("paired_die", PairedDiePlate::slots, PairedDiePlate::new),
     OUTFEED("outfeed", OutfeedPlate::slots, OutfeedPlate::new),
     FOLLOWER("die_follower", FollowerPlate::slots, FollowerPlate::new),
+    ORDERS(OrderRackPlate::paint, OrderRackPlate::slots, OrderRackPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
@@ -206,6 +209,7 @@ enum ProcessLayout {
         return switch (path) {
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
+            case "carbonization/stoker" -> STOKER;
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
@@ -227,6 +231,7 @@ enum ProcessLayout {
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
             case "warehousing/restock" -> RESTOCK;
+            case "warehousing/casing_press" -> REFIT;
             case "warehousing/district_freight" -> DISTRICT;
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
             case "mining/survey" -> SURVEY;
@@ -243,6 +248,7 @@ enum ProcessLayout {
             case "warehousing/paired_die" -> PAIRED_DIE;
             case "warehousing/outfeed" -> OUTFEED;
             case "warehousing/die_follower" -> FOLLOWER;
+            case "warehousing/order_rack" -> ORDERS;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
@@ -291,6 +297,7 @@ enum ProcessLayout {
         var slots = extras.getRecipeSlots().getSlots();
         if (plate instanceof StowagePlate bench) bench.focus(focuses);
         if (plate instanceof BandingPlate line) line.focus(focuses);
+        if (plate instanceof CasingPlate tool) tool.focus(focuses);
         if (plate instanceof WitnessPlate relay) relay.focus(focuses);
         if (plate instanceof LotPlate lot) lot.focus(focuses);
         if (plate instanceof TimberPlate saw) saw.focus(focuses);

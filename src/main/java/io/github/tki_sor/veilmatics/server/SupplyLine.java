@@ -47,14 +47,35 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
     /// A gripper removed after dispatch stops future requests, but its
     /// intact bin can still receive a parcel already on the way.
     static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow, @Nullable BlockPos booked) {
+        return follow(level, source, flow, booked, false);
+    }
+
+    /// Use exactly the same turns and slope checks as automatic picking.
+    /// A normal barrel is only a fuel stop after its firebox is verified.
+    static SupplyLine fuel(ServerLevel level, BlockPos source, Direction flow) {
+        return follow(level, source, flow, null, true);
+    }
+
+    private static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow,
+                                     @Nullable BlockPos booked, boolean fuel) {
         BlockPos pos = source.relative(flow);
         List<TransportBlockEntity> traffic = List.of();
-        boolean descending = false, processing = false, flat = false;
+        // The splitter may discharge straight onto the high lip of a
+        // downhill belt. This must follow the same entrance as offer().
+        boolean descending = fuel && flow.getAxis().isHorizontal()
+                && TransportBlockEntity.available(level, pos) && level.isEmptyBlock(pos);
+        if (descending) pos = pos.below();
+        boolean processing = false, flat = false;
         for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
             boolean rising = flow == Direction.UP;
-            if (!descending && (!rising && node instanceof AssemblyBed || node instanceof SampleIntake
+            if (!descending && (fuel ? node != null && (node.getBlockState().getBlock() instanceof SteamGeneratorBlock
+                    || node.getBlockState().getBlock() instanceof CharcoalKilnBlock
+                    || node.getBlockState().is(ContentRegistry.SPLITTER.get())
+                        && ConveyorGeometry.admits(node.getBlockState(), flow, false, rising)
+                    || WorksCrateBlock.accepts(node.getBlockState()))
+                    : !rising && node instanceof AssemblyBed || node instanceof SampleIntake
                     || flat && node instanceof FreightHubEntity || AssemblyCall.sink(level, node)
                     || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity

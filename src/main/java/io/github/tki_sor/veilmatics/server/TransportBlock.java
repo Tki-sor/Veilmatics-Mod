@@ -689,7 +689,11 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                         Component.translatable(STATUS + "exit." + node.duePort()));
             }
             String prefix = compact ? "probe." : "";
-            String mode = switch (node.splitMode(server)) {
+            var choice = node.splitMode(server);
+            if (choice == TransportBlockEntity.SplitMode.ROUND_ROBIN
+                    && server.getBlockState(node.getBlockPos().above()).is(ContentRegistry.FUEL_BALANCER.get()))
+                return FuelBalancerBlock.gauge(server, node);
+            String mode = switch (choice) {
                 case ROUND_ROBIN -> prefix + "round_robin";
                 case FRONT_FIRST -> prefix + "priority";
                 case INDEXED, WAITING -> "unloaded";

@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/hoist_steel"
+  },
+  "elements": [
+    {"name":"Cantilever","from":[1,0,3],"to":[15,1.5,16],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,0,8,4]},"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]}}},
+    {"name":"Guide shoe","from":[4,1.5,4],"to":[12,2,12],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,12,4,16]},"north":{"texture":"#metal","uv":[0,12,4,16]},"south":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Top bridge","from":[1,12,4],"to":[15,13.5,16],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,4,8,8]},"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]}}},
+    {"name":"Sliding slot","from":[5,13.5,5],"to":[11,14,16],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,12,4,16]},"north":{"texture":"#metal","uv":[0,12,4,16]},"south":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Return pulley","from":[6.5,14,4.5],"to":[9.5,16,11.5],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[8,0,12,4]},"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[4,8,8,12]},"west":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Cross pin","from":[4,14,7],"to":[12,15.5,9],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,8,4,12]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]}}},
+    {"name":"Rope guard","from":[7.5,14,11.5],"to":[8.5,15.5,16],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,8,8,12]},"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[4,8,8,12]},"west":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Side guide","from":[1.25,1.5,5],"to":[3.75,12,11],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,0,8,4]},"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"east":{"texture":"#metal","uv":[0,4,4,8]},"west":{"texture":"#metal","uv":[0,4,4,8]}}},
+    {"name":"Bearing strap","from":[1.25,11.5,4],"to":[3.75,14,12],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[8,0,12,4]},"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[4,8,8,12]},"west":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Guide rail","from":[1.9,2,4.5],"to":[3.1,11.5,5],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,0,8,4]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]}}},
+    {"name":"Side guide","from":[12.25,1.5,5],"to":[14.75,12,11],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,0,8,4]},"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"east":{"texture":"#metal","uv":[0,4,4,8]},"west":{"texture":"#metal","uv":[0,4,4,8]}}},
+    {"name":"Bearing strap","from":[12.25,11.5,4],"to":[14.75,14,12],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[8,0,12,4]},"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[4,8,8,12]},"west":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Guide rail","from":[12.9,2,4.5],"to":[14.1,11.5,5],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,0,8,4]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]}}}
+  ]
+}

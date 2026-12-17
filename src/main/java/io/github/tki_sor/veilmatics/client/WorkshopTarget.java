@@ -96,7 +96,8 @@ public final class WorkshopTarget {
                 || block instanceof FluidPipeBlock || block == ContentRegistry.SADDLE_PIPE.get()
                 || block == ContentRegistry.PENSTOCK.get()
                 || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state) || ConveyorRoute.overhead(state)
-                || block == ContentRegistry.DEMAND_FEEDER.get() || block == ContentRegistry.DIE_DRUM.get())
+                || block == ContentRegistry.DEMAND_FEEDER.get() || block == ContentRegistry.DIE_DRUM.get()
+                || block == ContentRegistry.ORDER_RACK.get())
                 && mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get());
     }
 

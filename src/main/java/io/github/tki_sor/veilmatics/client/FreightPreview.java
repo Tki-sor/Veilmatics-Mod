@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
+import io.github.tki_sor.veilmatics.server.CasingPressBlock;
+import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
@@ -89,7 +91,8 @@ final class FreightPreview {
         p.rotateDegrees(Axis.YP, 180);
         p.translate(x, y, z);
         p.rotateDegrees(Axis.YP, yaw);
-        CarriedPart.rest(icon, p, c.out(), LIGHT, .42f, .13f);
+        boolean upright = CarriedPart.upright(item, icon);
+        CarriedPart.bed(icon, p, c.out(), LIGHT, .42f, upright ? .42f : .13f, upright);
         p.popPose();
     }
 
@@ -209,6 +212,39 @@ final class FreightPreview {
         start(-2, .5f, 0);
         RestockGaugeRenderer.sample(c.pose(), c.out(), LIGHT, DOWN, icon, arrived * .25f, moving * .25f);
         c.pose().popPose();
+    }
+
+
+    /// The same two paid indexes as the live machine. One barrel travels
+    /// with the belt; the crate above the jaws is the fixed pattern.
+    void refit(float tick, BlockState head) {
+        float step = BeltTransfer.STANDARD_TICKS;
+        float cycle = step + RollPass.ticks(false);
+        float time = tick % cycle;
+        float phase = Math.clamp((time - step * .5f) / RollPass.ticks(false), 0, 1);
+        var result = WORKS_CRATE_ITEM.get();
+        for (int x = -1; x <= 1; x++) belt(x, -.5f, 0, WEST);
+        c.block(head.setValue(CasingPressBlock.FACING, WEST), 0, .5f, 0, 1);
+        start(0, .5f, 0);
+        CasingPressRenderer.draw(c.pose(), c.out(), LIGHT, WEST,
+                icons.icon(result, Minecraft.getInstance().level), phase,
+                (phase > 0 && phase < 1 ? RunLight.WORK : RunLight.OFF).still(), true);
+        c.pose().popPose();
+        float deck = ConveyorMotion.DECK - .995f;
+        for (int offset = -1; offset <= 1; offset++) {
+            float transit = time / step + 3 * offset;
+            if (transit < -3 || transit >= 4) continue;
+            // The incoming belt can already be loaded while the jaws close.
+            // Brake short of the work and take off again at seam velocity.
+            float approach = Math.max(0, -2 - transit);
+            float release = Math.max(0, transit + .5f);
+            float x = transit < 0 ? .75f + .75f * approach * approach - release * release
+                    : transit < 1 ? .5f - ConveyorMotion.position(transit, false, true)
+                    : transit < 2 ? 0
+                    : transit < 3 ? -.5f * (transit - 2) * (transit - 2)
+                    : 2.5f - transit;
+            stock(transit < 1.5f ? Items.BARREL : result, x, deck, 0, -WEST.toYRot());
+        }
     }
 
     void splitter(float tick) {

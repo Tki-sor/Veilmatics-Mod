@@ -49,6 +49,8 @@ public class HoistFrameBlock extends Block implements PowerProbeItem.LocalReadou
     private static boolean joint(BlockState a, Direction side, BlockState b) {
         if (a.getBlock() instanceof HydroHoistBlock) return side == Direction.UP && mast(b);
         if (side.getAxis().isVertical()) return mast(a) && mast(b);
+        if (a.getBlock() instanceof Balance) return mast(b) && a.getValue(Tray.FACING) == side.getOpposite();
+        if (b.getBlock() instanceof Balance) return mast(a) && b.getValue(Tray.FACING) == side;
         if (mast(a)) return Tray.follows(b, side);
         if (mast(b)) return Tray.follows(a, side.getOpposite());
         var face = a.getValue(Tray.FACING);
@@ -112,7 +114,35 @@ public class HoistFrameBlock extends Block implements PowerProbeItem.LocalReadou
         return Component.translatable(HydroHoistBlock.KEY + "support");
     }
 
-    public static final class Tray extends HoistFrameBlock {
+    /// A guided weight hangs directly from one tier. Never cantilever it on a return tray.
+    public static final class Balance extends Tray {
+        private static final VoxelShape RAIL = box(1, 0, 1, 15, 16, 15);
+
+        public Balance(Properties properties) { super(properties); }
+
+        @Override public @Nullable BlockState preview(Level level, BlockPos pos, Direction preferred) {
+            if (preferred.getAxis().isHorizontal() && mast(PowerCableBlock.loaded(level, pos.relative(preferred.getOpposite()))))
+                return defaultBlockState().setValue(FACING, preferred);
+            Direction chosen = null;
+            for (var side : Direction.Plane.HORIZONTAL) {
+                if (!mast(PowerCableBlock.loaded(level, pos.relative(side.getOpposite())))) continue;
+                if (chosen != null) return null;
+                chosen = side;
+            }
+            return chosen == null ? null : defaultBlockState().setValue(FACING, chosen);
+        }
+
+        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return RAIL;
+        }
+
+        @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
+                BlockPos pos, Direction side, BlockPos otherPos, BlockState other, RandomSource random) {
+            return side == state.getValue(FACING).getOpposite() && !mast(other) ? Blocks.AIR.defaultBlockState() : state;
+        }
+    }
+
+    public static class Tray extends HoistFrameBlock {
         public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
         private static final VoxelShape LONG = box(2, 2, 0, 14, 13, 16);
         private static final VoxelShape WIDE = box(0, 2, 2, 16, 13, 14);
@@ -131,7 +161,8 @@ public class HoistFrameBlock extends Block implements PowerProbeItem.LocalReadou
         }
 
         static boolean follows(@Nullable BlockState state, Direction face) {
-            return state != null && state.getBlock() instanceof Tray && state.getValue(FACING) == face;
+            return state != null && state.getBlock() instanceof Tray && !(state.getBlock() instanceof Balance)
+                    && state.getValue(FACING) == face;
         }
 
         private static boolean supported(Level level, BlockPos pos, Direction side) {

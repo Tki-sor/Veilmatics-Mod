@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle":"veilmatics:block/roll_steel","case":"veilmatics:block/roll_steel","edge":"veilmatics:block/spur_rail","cu":"veilmatics:block/spur_brass","die":"veilmatics:block/roll_trunnion","ink":"veilmatics:block/spur_enamel"},
+  "elements": [
+    {"from":[2.72,-8.57,5.04],"to":[4.24,-4.99,10.96],"faces":{"north":{"uv":[2,3,3.52,6.58],"texture":"#die"},"south":{"uv":[2,3,3.52,6.58],"texture":"#die"},"west":{"uv":[2,3,7.92,6.58],"texture":"#die"},"east":{"uv":[2,3,7.92,6.58],"texture":"#die"},"up":{"uv":[2,3,3.52,8.92],"texture":"#die"},"down":{"uv":[2,3,3.52,8.92],"texture":"#die"}}},
+    {"from":[2.9,-4.99,6.55],"to":[3.79,3.66,9.45],"faces":{"north":{"uv":[4,1,4.89,9.65],"texture":"#cu"},"south":{"uv":[4,1,4.89,9.65],"texture":"#cu"},"west":{"uv":[4,1,6.9,9.65],"texture":"#cu"},"east":{"uv":[4,1,6.9,9.65],"texture":"#cu"},"up":{"uv":[4,1,4.89,3.9],"texture":"#cu"},"down":{"uv":[4,1,4.89,3.9],"texture":"#cu"}}},
+    {"from":[11.76,-8.57,5.04],"to":[13.28,-4.99,10.96],"faces":{"north":{"uv":[2,3,3.52,6.58],"texture":"#die"},"south":{"uv":[2,3,3.52,6.58],"texture":"#die"},"west":{"uv":[2,3,7.92,6.58],"texture":"#die"},"east":{"uv":[2,3,7.92,6.58],"texture":"#die"},"up":{"uv":[2,3,3.52,8.92],"texture":"#die"},"down":{"uv":[2,3,3.52,8.92],"texture":"#die"}}},
+    {"from":[11.94,-4.99,6.55],"to":[12.83,3.66,9.45],"faces":{"north":{"uv":[4,1,4.89,9.65],"texture":"#cu"},"south":{"uv":[4,1,4.89,9.65],"texture":"#cu"},"west":{"uv":[4,1,6.9,9.65],"texture":"#cu"},"east":{"uv":[4,1,6.9,9.65],"texture":"#cu"},"up":{"uv":[4,1,4.89,3.9],"texture":"#cu"},"down":{"uv":[4,1,4.89,3.9],"texture":"#cu"}}},
+    {"from":[3.12,1.06,5.84],"to":[12.88,2.59,7.66],"faces":{"north":{"uv":[1,0,10.76,1.53],"texture":"#edge"},"south":{"uv":[1,0,10.76,1.53],"texture":"#edge"},"west":{"uv":[1,0,2.82,1.53],"texture":"#edge"},"east":{"uv":[1,0,2.82,1.53],"texture":"#edge"},"up":{"uv":[1,0,10.76,1.82],"texture":"#edge"},"down":{"uv":[1,0,10.76,1.82],"texture":"#edge"}}},
+    {"from":[6.77,2.6,5.47],"to":[9.23,4.58,7.98],"faces":{"north":{"uv":[4,2,6.46,3.98],"texture":"#cu"},"south":{"uv":[4,2,6.46,3.98],"texture":"#cu"},"west":{"uv":[4,2,6.51,3.98],"texture":"#cu"},"east":{"uv":[4,2,6.51,3.98],"texture":"#cu"},"up":{"uv":[4,2,6.46,4.51],"texture":"#cu"},"down":{"uv":[4,2,6.46,4.51],"texture":"#cu"}}}
+  ]
+}

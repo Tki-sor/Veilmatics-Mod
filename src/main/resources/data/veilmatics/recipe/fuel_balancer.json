@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "C": "minecraft:copper_ingot",
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    "CB",
+    "SI"
+  ],
+  "result": {
+    "id": "veilmatics:fuel_balancer",
+    "count": 1
+  }
+}

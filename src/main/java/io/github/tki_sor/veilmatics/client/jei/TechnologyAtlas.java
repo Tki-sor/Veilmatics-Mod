@@ -162,19 +162,19 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "power_grid/capacitor" -> "capacitor_storage";
             case "resonance/surplus_cell" -> "surplus_charging";
-            case "warehousing/wayside_loader", "warehousing/loading_yoke" -> "plant_restock";
+            case "warehousing/wayside_loader", "warehousing/loading_yoke", "warehousing/casing_press" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
             case "casting/steel", "casting/iron", "casting/copper" -> "casting";
             case "gearwork/steel" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
-            case "carbonization/heat", "carbonization/fuel" -> "thermal_recovery";
+            case "carbonization/heat", "carbonization/fuel", "carbonization/stoker" -> "thermal_recovery";
             case "mining/magnet" -> "magnetic_separation";
             case "mining/hoist_iron", "mining/hoist_copper", "mining/pan_iron", "mining/pan_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
             case "steam_power/expansion" -> "steam_bank";
             case "steam_power/header" -> "steamworks";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
-            case "warehousing/die_table", "warehousing/paired_die" -> "assembly";
+            case "warehousing/die_table", "warehousing/paired_die", "warehousing/order_rack" -> "assembly";
             default -> "";
         };
         if (!chapter.isEmpty() && TechTree.find(chapter) != null) return TechTree.find(chapter);
@@ -203,7 +203,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/loading_yoke", "warehousing/wayside_loader", "warehousing/restock", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/loading_yoke", "warehousing/wayside_loader", "warehousing/restock", "warehousing/casing_press", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span",
                     "power_grid/capacitor", "resonance/surplus_cell" -> 100;

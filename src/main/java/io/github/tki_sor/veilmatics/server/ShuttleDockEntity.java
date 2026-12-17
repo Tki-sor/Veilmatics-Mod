@@ -33,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 /// Feed the real inventory of a vanilla chest minecart at a dead-end track.
 /// There is deliberately no second inventory, chunk ticket or remote destination.
 public final class ShuttleDockEntity extends BlockEntity {
-    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE, FILTERS }
+    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE, FILTERS, PARTIAL }
     private static final String KEY = "status.veilmatics.shuttle_dock.";
     private ItemStack sample = ItemStack.EMPTY;
     private int dial = RailBill.DEFAULT;
@@ -43,6 +43,7 @@ public final class ShuttleDockEntity extends BlockEntity {
     private State state = State.RAIL;
     private long moved = -1;
     private boolean outward;
+    private boolean flexible;
     private ItemStack badge = ItemStack.EMPTY;
     // The receiving dock cannot launch an empty visitor until it has unloaded
     // something from that particular wagon. This also bounds two empty docks.
@@ -54,6 +55,7 @@ public final class ShuttleDockEntity extends BlockEntity {
     }
 
     public State state() { return state; }
+    public boolean flexible() { return flexible; }
     public int signal() { return signal; }
     public int progress() { return progress; }
     public int limit() { return RailBill.target(dial); }
@@ -69,7 +71,20 @@ public final class ShuttleDockEntity extends BlockEntity {
         var mode = limit() == 0 ? Component.translatable(KEY + "unload")
                 : Component.translatable(KEY + "load", limit());
         var kind = sample.isEmpty() ? Component.translatable(KEY + "all") : sample.getHoverName();
+        if (flexible && !armPresent()) mode = Component.translatable(KEY + "flexible", mode);
         return Component.translatable(KEY + "reading", mode, kind, progress, action);
+    }
+
+    private boolean armPresent() {
+        return getLevel() != null && getLevel().getBlockState(worldPosition.above()).getBlock()
+                instanceof WaysideLoaderBlock;
+    }
+
+    Component toggleReturn(ServerLevel server) {
+        if (armPresent()) return Component.translatable(KEY + "terminal");
+        flexible = !flexible;
+        publish(server, false);
+        return Component.translatable(KEY + (flexible ? "flow" : "hold"));
     }
 
     Component set(ServerLevel server, boolean inspect, ItemStack held) {
@@ -235,6 +250,8 @@ public final class ShuttleDockEntity extends BlockEntity {
         }
         cart.setChanged();
         bay.setChanged();
+        if (load) WagonLoad.aboard(server, worldPosition, cart, shift.to(), delivery.getItem());
+        else WagonLoad.taken(server, cart);
     }
 
     /// The raised loader uses the detector's edge instead of polling an
@@ -455,6 +472,42 @@ public final class ShuttleDockEntity extends BlockEntity {
     }
 
 
+    /// The default waits for a full order. Mixed trains may explicitly
+    /// return short, but only at an intact terminal. A broken/unloaded bay,
+    /// a paid water stroke or an obstructed exit is not a short order.
+    private void launch(ServerLevel server, MinecartChest cart, Direction facing, BlockPos rail,
+                        int n, int meter, boolean partial, BooleanSupplier stillBlocked) {
+        if (!exitClear(server, rail, facing, cart)) {
+            show(server, State.JAM, n, meter, false);
+            return;
+        }
+        int setting = dial;
+        var article = ticket();
+        if (!charge(server)) {
+            show(server, State.LOW, n, meter, false);
+            return;
+        }
+        if (!live(server) || facing != face() || ticket() != article || !berth(server, rail, facing)
+                || dial != setting || !roomAbove(server, rail)
+                || server.hasNeighborSignal(worldPosition) || !aligned(cart, rail, facing)
+                || !exitClear(server, rail, facing, cart) || count(cart) != n
+                || partial && (!flexible || !stillBlocked.getAsBoolean())) return;
+        received = null;
+        wallet = 0;
+        moved = server.getGameTime();
+        badge = ItemStack.EMPTY;
+        cart.setDeltaMovement(.39 * facing.getStepX(), 0, .39 * facing.getStepZ());
+        cart.needsSync = true;
+        show(server, partial ? State.PARTIAL : State.DEPART, n, partial ? meter : 15, true);
+    }
+
+    private boolean hasFreight(MinecartChest cart) {
+        for (int i = 0; i < cart.getContainerSize(); ++i) {
+            if (CraneManifest.article(cart.getItem(i)) != null) return true;
+        }
+        return false;
+    }
+
     void advance(ServerLevel server) {
         var head = PowerCableBlock.loaded(server, worldPosition.above());
         if (head != null && head.getBlock() instanceof WaysideLoaderBlock) {
@@ -495,35 +548,28 @@ public final class ShuttleDockEntity extends BlockEntity {
             return;
         }
         if (complete) {
-            if (!exitClear(server, rail, facing, cart)) {
-                show(server, State.JAM, n, meter, false);
-                return;
-            }
-            int setting = dial;
-            if (!charge(server)) {
-                show(server, State.LOW, n, meter, false);
-                return;
-            }
-            if (!live(server) || facing != face() || !berth(server, rail, facing)
-                    || dial != setting || !roomAbove(server, rail)
-                    || server.hasNeighborSignal(worldPosition) || !aligned(cart, rail, facing)
-                    || !exitClear(server, rail, facing, cart) || count(cart) != n) return;
-            received = null;
-            wallet = 0;
-            moved = server.getGameTime();
-            badge = ItemStack.EMPTY;
-            cart.setDeltaMovement(.39 * facing.getStepX(), 0, .39 * facing.getStepZ());
-            cart.needsSync = true;
-            show(server, State.DEPART, n, 15, true);
-            return;
-        }
-        if (!load && n == 0) {
-            show(server, cart.isEmpty() ? State.WAIT : State.WRONG, n, meter, false);
+            launch(server, cart, facing, rail, n, meter, false, () -> true);
             return;
         }
         var rear = worldPosition.relative(facing.getOpposite());
         var rearState = PowerCableBlock.loaded(server, rear);
         var article = ticket();
+        if (!load && n == 0) {
+            // A filling stop can send back its still empty shell when dry.
+            // It is the only valid substitute at a water stop. A new empty
+            // or unnamed cart never starts a shuttle on its own.
+            if (flexible && article != null && rearState != null) {
+                BooleanSupplier visiting = () -> rearState.getBlock() instanceof Service
+                        ? RailWater.hasReturn(server, rear, rearState, article, cart)
+                        : FreightBay.find(server, rear) != null && hasFreight(cart);
+                if (visiting.getAsBoolean()) {
+                    launch(server, cart, facing, rail, n, meter, true, visiting);
+                    return;
+                }
+            }
+            show(server, cart.isEmpty() ? State.WAIT : State.WRONG, n, meter, false);
+            return;
+        }
         if (article != null && rearState != null && rearState.getBlock() instanceof Service service) {
             int order = dial;
             var result = service.exchange(server, rear, rearState, facing, cart, article, load,
@@ -543,7 +589,13 @@ public final class ShuttleDockEntity extends BlockEntity {
                     int after = count(cart);
                     show(server, result, after, RailBill.indication(after, limit(),
                             load ? after >= limit() : after == 0), true);
-                } else if (live(server)) show(server, result, n, meter, false);
+                } else if (live(server)) {
+                    if (flexible && result == State.WAIT
+                            && RailWater.atCapacity(server, rear, rearState, load, article)) {
+                        launch(server, cart, facing, rail, n, meter, true,
+                                () -> RailWater.atCapacity(server, rear, rearState, load, article));
+                    } else show(server, result, n, meter, false);
+                }
                 return;
             }
         }
@@ -556,7 +608,11 @@ public final class ShuttleDockEntity extends BlockEntity {
         var dest = load ? cart : bay;
         int room = load ? limit() - n : n;
         if (plan(source, dest, room) == null) {
-            show(server, load && count(source) == 0 ? State.STOCK : State.FULL, n, meter, false);
+            if (flexible && (n > 0 || article != null && hasFreight(cart))) {
+                launch(server, cart, facing, rail, n, meter, true,
+                        () -> FreightBay.find(server, rear) == bay && plan(source, dest, room) == null
+                                && (n > 0 || hasFreight(cart)));
+            } else show(server, load && count(source) == 0 ? State.STOCK : State.FULL, n, meter, false);
             return;
         }
         int setting = dial;
@@ -603,6 +659,7 @@ public final class ShuttleDockEntity extends BlockEntity {
         out.putInt("signal", signal);
         out.putString("state", state.name());
         out.putBoolean("forward", outward);
+        if (flexible) out.putBoolean("short_return", true);
         out.putLong("moved", moved);
         out.store("stamp", ItemStack.OPTIONAL_CODEC, badge);
         if (received != null) {
@@ -620,6 +677,7 @@ public final class ShuttleDockEntity extends BlockEntity {
         progress = Math.clamp(in.getIntOr("freight", 0), 0, 1728);
         signal = Math.clamp(in.getIntOr("signal", 0), 0, 15);
         outward = in.getBooleanOr("forward", false);
+        flexible = in.getBooleanOr("short_return", false);
         moved = in.getLongOr("moved", -1);
         badge = in.read("stamp", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         try {

@@ -6,6 +6,7 @@ import static io.github.tki_sor.veilmatics.simulation.CellMotion.eased;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -19,7 +20,7 @@ final class BucketWorks {
     static void read(ProcessBuffer tank, VesselRenderer.State s) {
         s.recipe = tank.recipe();
         s.ejecting = (s.recipe & PAID) != 0;
-        if (!s.active && (s.ejecting || (s.recipe & ON_RAIL) != 0)) s.recipe = 0;
+        if (!s.active && (s.ejecting || (s.recipe & ON_RAIL) != 0)) s.recipe &= ON_RAIL;
         float end = s.ejecting ? 1 : Math.min(1, (float)tank.joules() / workJ(s.recipe));
         float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
         s.phase = s.active && !WorkshopMotion.reduced() ? start + (end - start) * s.time / PowerWindow.TICKS : end;
@@ -36,7 +37,18 @@ final class BucketWorks {
         boolean loaded = (s.recipe & (FILL | POUR)) != 0;
         float t = s.phase;
         float seat = fill ? 8 : 5.6f;
-        float z = 13.8f + (seat - 13.8f) * eased(t, 0, .25f) + (2.2f - seat) * eased(t, .78f, 1);
+        // A rail head both takes and returns its vessel through the stop it
+        // faces. A side-mounted head crosses the low lip, not the filling mast.
+        var exit = Port.product(s.outlets);
+        boolean rail = (s.recipe & ON_RAIL) != 0;
+        boolean lateral = rail && exit.x != 0;
+        float throat = rail && exit == Port.REAR ? 13.8f : 2.2f;
+        float in = rail ? throat : 13.8f;
+        float slide = lateral ? 1 - eased(t, 0, .11f) + eased(t, .89f, 1) : 0;
+        float z = in + (seat - in) * eased(t, lateral ? .09f : 0, .25f)
+                + (throat - seat) * eased(t, .78f, lateral ? .91f : 1);
+        float x = 8.5f + (exit.x < 0 ? -6.13f : 5.13f) * slide;
+        float y = 10.55f + (lateral ? .85f * (1 - eased(z, 4.65f, 5.55f)) : 0);
         float tilt = fill ? 0 : -90 * (eased(t, .26f, .59f) - eased(t, .61f, .77f));
         float level = fill ? eased(t, .31f, .71f) : 1 - eased(t, .3f, .59f);
         // No water suspended midair after a power cut or a failed reservation.
@@ -53,6 +65,11 @@ final class BucketWorks {
         p.translate(-8, 0, -8);
         out.submitCustomGeometry(p, RenderTypes.entitySolid(SPRITE), (pose, sink) -> {
             solid(eye, pose, sink, light, 12.45f,11.78f,7.24f,14.55f,12.4f,8.76f, s.pilot);
+            if (lateral && near) {
+                float start = exit.x < 0 ? .22f : 6, stop = exit.x < 0 ? 10.7f : 15.78f;
+                solid(eye,pose,sink,light,start,7.22f,.74f,stop,7.69f,1.42f,0xffb98757,0xff845634,0xff563826);
+                solid(eye,pose,sink,light,start,7.22f,2.68f,stop,7.69f,3.31f,0xffb98757,0xff845634,0xff563826);
+            }
             if (!loaded) return;
             if (near) {
                 // Twin bronze journals follow the sliding axle.
@@ -68,9 +85,9 @@ final class BucketWorks {
         });
         if (loaded) {
             float lip = z - 1.8f;
-            p.translate(8.5f,10.55f,lip);
+            p.translate(x,y,lip);
             p.rotateDegrees(Axis.XP, tilt);
-            var local = eye.relativeTo(8.5,10.55,lip).pitched(tilt);
+            var local = eye.relativeTo(x,y,lip).pitched(tilt);
             out.submitCustomGeometry(p, RenderTypes.entitySolid(SPRITE), (pose, sink) -> {
                 if (bulk) {
                     solid(local,pose,sink,light,-2.17f,-3.54f,-.09f,2.17f,-.25f,3.69f,0xff4e7480,0xff284350,0xff203341);

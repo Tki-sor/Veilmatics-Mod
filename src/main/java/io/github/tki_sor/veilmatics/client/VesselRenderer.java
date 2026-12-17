@@ -87,6 +87,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         List<BlockPos> beds = List.of();
         int kind;
         int towerLinks;
+        long hoistWeights;
         int blastCourses, crownLight, stoveCaps;
         public float level, mark, phase, time, shaftAngle;
         float firing, flicker;

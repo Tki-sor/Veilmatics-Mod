@@ -83,6 +83,10 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof PhaseLensBlock) return power(PhaseLensBlock.WATTS);
         if (block instanceof IndustrialAnalyzerBlock) return power(AnalyzerEntity.RATED_W);
         if (block instanceof FreightHubBlock) return power(FreightHubEntity.RATED_W);
+        if (block instanceof CasingPressBlock) {
+            var product = CasingModules.target(note);
+            return product == net.minecraft.world.item.Items.AIR ? NONE : roll(note, product);
+        }
         if (block instanceof RollStandBlock) {
             return shell.getValue(RollStandBlock.FINISH)
                     ? roll(note, ContentRegistry.IRON_PLATE.get()) : power(RollPass.ratedW(note.number(0) == 1));

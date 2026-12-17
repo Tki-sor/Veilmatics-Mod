@@ -45,7 +45,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         final ItemStackRenderState item = new ItemStackRenderState();
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
-        boolean active, loading, stroke, wayside, paired;
+        boolean active, loading, stroke, wayside, paired, flexible;
         int flag, signal;
     }
 
@@ -67,6 +67,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.active = true;
         s.yaw = -station.face().toYRot();
         s.signal = station.signal();
+        s.flexible = station.flexible();
         s.loading = station.limit() != 0;
         s.wayside = level.getBlockState(station.getBlockPos().above()).getBlock()
                 instanceof io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
@@ -75,12 +76,12 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.flag = switch (station.state()) {
             case FREE, WAIT, ARRIVAL -> 0xFF547284;
             case STROKE, DEPART, THROUGH -> 0xFF60DAC3;
-            case HELD, LOW, STOCK, BRAKE -> 0xFFF0B856;
+            case HELD, LOW, STOCK, BRAKE, PARTIAL -> 0xFFF0B856;
             default -> 0xFFCB5535;
         };
         float time = station.stroke(level.getGameTime(), sub);
         if (time >= 1) return;
-        if (station.state() == ShuttleDockEntity.State.DEPART) {
+        if (station.state() == ShuttleDockEntity.State.DEPART || station.state() == ShuttleDockEntity.State.PARTIAL) {
             s.latch = 1.75f * (float)Math.sin(Math.PI * Math.min(time * 1.5, 1));
             return;
         }
@@ -154,6 +155,13 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
             float nose = s.loading ? 1.05F : -5.25F;
             box(p,mesh,light, 4.45F, 16.05F, -4, 5.55F, 16.45F, 1, key, 0xFF345364);
             box(p,mesh,light, 3.55F, 16.05F, nose, 6.45F, 16.45F, nose+1.1F, key, 0xFF345364);
+            if (s.flexible) {
+                // A second return hook across the top, distinct from the
+                // direction key and from the live fill gauge at the nose.
+                box(p,mesh,light, -1.7F,16.04F,-4, 1.7F,16.48F,-3,0xFFB4E6ED,0xFF345364);
+                box(p,mesh,light, -.6F,16.04F,-3, .6F,16.48F,-.8F,0xFFB4E6ED,0xFF345364);
+                box(p,mesh,light, -1.7F,16.04F,-.8F, .6F,16.48F,.2F,0xFFB4E6ED,0xFF345364);
+            }
             if (s.signal > 0) box(p,mesh,light, -3.1F,10.05F,5.25F,-3.1F+.413F*s.signal,10.51F,6.5F,
                     s.signal == 15 ? 0xFF87E4CF : 0xFFF7C780,0xFF674533);
             for (int i = -1; i <= 1; i+=2) {

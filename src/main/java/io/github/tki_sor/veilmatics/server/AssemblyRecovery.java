@@ -44,6 +44,7 @@ final class AssemblyRecovery {
             case PickerArmEntity arm -> arm.stowed(now);
             case DemandFeederEntity feeder -> feeder.stowed(now) && pairedFeeder(source, false);
             case StockCarouselEntity wheel -> wheel.stowed(now) && pairedFeeder(source, true);
+            case OrderRackEntity files -> files.isEmpty() && FactoryModules.clearHoist(source);
             case DieDrumEntity drum -> drum.stowed(now);
             case WeighPanEntity pan -> pan.isEmpty() && pan.limit() == WeighPanEntity.DEFAULT
                     && FactoryModules.clearHoist(source);

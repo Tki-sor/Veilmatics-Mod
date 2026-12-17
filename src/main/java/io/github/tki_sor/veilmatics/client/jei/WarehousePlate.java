@@ -50,11 +50,11 @@ final class WarehousePlate extends ProcessPlate {
                 List.of(), new ProcessStats(ProcessStats.Power.GRID_IN,
                         2 * roundTripJ(START), 2 * period, period),
                 text("rack.lesson"), text("rack.pairing")), CranePlate.recipe(), WinchPlate.recipe(), StowagePlate.recipe(),
-                PickerPlate.recipe(), JigPlate.recipe(), PairedDiePlate.recipe(), OutfeedPlate.recipe(), FollowerPlate.recipe(),
+                PickerPlate.recipe(), JigPlate.recipe(), PairedDiePlate.recipe(), OutfeedPlate.recipe(), FollowerPlate.recipe(), OrderRackPlate.recipe(),
                 BandingPlate.recipe(), PrismPlate.recipe(),
                 RopePlate.recipe(), LoaderPlate.recipe(), RailPlate.recipe(), SidingPlate.recipe(), TwinArmPlate.recipe(), WeighPlate.recipe(), SpurPlate.recipe(),
                 FreightPlate.recipe(), SampleRoutePlate.recipe(), SampleBankPlate.recipe(), SampleSorterPlate.recipe(),
-                RestockPlate.recipe(),
+                RestockPlate.recipe(), CasingPlate.recipe(),
                 DistrictPlate.recipe());
     }
 

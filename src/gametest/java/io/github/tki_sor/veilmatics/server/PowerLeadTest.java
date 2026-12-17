@@ -2,11 +2,13 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.FEEDER_GOVERNOR;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.HEAD_RUNNER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUSTRIAL_ANALYZER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_ACCUMULATOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SPAN_MAST;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SUNWELL;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_DISCONNECT;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.WIRE_BRIDGE;
@@ -150,7 +152,21 @@ public final class PowerLeadTest {
         test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 19_500,
                 "Metering cannot consume the partial release");
         spanMeter(test);
-        test.succeed();
+
+        // Keep this tap independent of both old circuits. No diagnostic action
+        // is allowed to start the receiver or force a water transfer.
+        var at = SITE.north(2);
+        var wire = test.absolutePos(at);
+        test.setBlock(at.west(), SUNWELL.get().defaultBlockState().setValue(SunwellBlock.FACING, Direction.EAST));
+        test.setBlock(at, POWER_CABLE.get());
+        test.assertValueEqual(SupplyAudit.measure(level, wire, level.getBlockState(wire)).signal(),
+                SupplyAudit.Signal.SOLAR_FOCUS, "A bare solar receiver is not spare generation");
+        test.setBlock(at.west(), HEAD_RUNNER.get().defaultBlockState().setValue(HeadRunnerBlock.FACING, Direction.EAST));
+        test.startSequence().thenExecuteAfter(13, () -> {
+            var reading = SupplyAudit.measure(level, wire, level.getBlockState(wire));
+            test.assertValueEqual(reading.signal(), SupplyAudit.Signal.HEAD_INTAKE, "Runner needs a water column");
+            test.assertValueEqual(reading.loadW(), 0, "Probe does not bid for power");
+        }).thenSucceed();
     }
 
     private static void spanMeter(GameTestHelper test) {

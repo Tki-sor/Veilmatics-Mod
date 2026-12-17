@@ -22,7 +22,7 @@ final class HoistModules implements ModuleRule {
         var tower = HoistFrameBlock.RIG.read(src.level(), src.pos());
         if (!tower.active() || tower.owner() == null || !src.inside(tower.owner())) return false;
         for (var part : tower.parts()) if (!src.inside(part)) return false;
-        return HydroHoistBlock.structure(tower) != null;
+        return HydroHoistBlock.structure(src.level(), tower) != null;
     }
 
     @Override public BlockState shell(BlockState live) {
@@ -34,13 +34,15 @@ final class HoistModules implements ModuleRule {
 
     @Override public Note read(Source src) {
         if (!(src.live().getBlock() instanceof HydroHoistBlock)) return Note.EMPTY;
-        var lift = HydroHoistBlock.structure(HoistFrameBlock.RIG.read(src.level(), src.pos()));
-        return lift == null ? Note.EMPTY : Note.of(lift.tiers(), lift.trays());
+        var lift = HydroHoistBlock.structure(src.level(), HoistFrameBlock.RIG.read(src.level(), src.pos()));
+        return lift == null ? Note.EMPTY : lift.weights() == 0 ? Note.of(lift.tiers(), lift.trays())
+                : Note.of(lift.tiers(), lift.trays(), lift.weights());
     }
 
     static HydraulicLift plan(Note note) {
         int height = Math.clamp(note.number(0), 1, HydraulicLift.HEIGHT);
-        return new HydraulicLift(height, Math.clamp(note.number(1), 0, height * HydraulicLift.PER_TIER));
+        int weights = Math.clamp(note.number(2), 0, height * 4);
+        return new HydraulicLift(height, Math.clamp(note.number(1), 0, HydraulicLift.capacity(height, weights)), weights);
     }
 
     @Override public boolean valid(Site site) {
@@ -48,6 +50,8 @@ final class HoistModules implements ModuleRule {
         var p = site.pos();
         if (site.state().getBlock() instanceof Tray) {
             var dir = site.state().getValue(Tray.FACING);
+            if (site.state().getBlock() instanceof HoistFrameBlock.Balance)
+                return site.state().getValue(HoistFrameBlock.END) && HoistFrameBlock.mast(site.planned(p.relative(dir.getOpposite())));
             if (site.state().getValue(HoistFrameBlock.END) == Tray.follows(site.planned(p.relative(dir)), dir)) return false;
             for (int n = 1; n <= HydraulicLift.REACH; n++) {
                 var back = site.planned(p.relative(dir.getOpposite(), n));
@@ -61,18 +65,23 @@ final class HoistModules implements ModuleRule {
             return (HoistFrameBlock.mast(foot) || isBase(foot))
                     && site.state().getValue(HoistFrameBlock.END) != HoistFrameBlock.mast(site.planned(p.above()));
         }
-        int height = 0, count = 0;
+        int height = 0, count = 0, weights = 0;
         while (HoistFrameBlock.mast(site.planned(p.above(height + 1)))) {
             if (++height > HydraulicLift.HEIGHT) return false;
             for (var side : Direction.Plane.HORIZONTAL) {
                 var elbow = p.above(height);
+                var node = site.planned(elbow.relative(side));
+                if (node != null && node.getBlock() instanceof HoistFrameBlock.Balance && node.getValue(Tray.FACING) == side) {
+                    weights++;
+                    continue;
+                }
                 for (int k = 1; k <= HydraulicLift.REACH; k++) {
                     if (!Tray.follows(site.planned(elbow.relative(side, k)), side)) break;
                     count++;
                 }
             }
         }
-        return height > 0 && site.note().number(0) == height && site.note().number(1) == count;
+        return height > 0 && site.note().number(0) == height && site.note().number(1) == count && site.note().number(2) == weights;
     }
 
     private static boolean isBase(@Nullable BlockState state) {

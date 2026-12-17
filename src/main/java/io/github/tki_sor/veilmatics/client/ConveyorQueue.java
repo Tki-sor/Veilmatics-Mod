@@ -72,6 +72,8 @@ final class ConveyorQueue {
         var pos = step.pos();
         var block = node.getBlockState().getBlock();
         if (block instanceof TransportBlock.Lift) return node.liftBlocked();
+        if (step.head() != null && step.head().getBlock() instanceof io.github.tki_sor.veilmatics.server.CasingPressBlock)
+            return level.getBlockEntity(pos.above()) instanceof io.github.tki_sor.veilmatics.server.CasingDie die && die.held(now);
         if (step.head() != null && step.head().getBlock() instanceof RollStandBlock)
             return level.getBlockEntity(pos.above()) instanceof RollStandBlock.Spindle spindle
                     && spindle.throat(now) == RollStandBlock.Spindle.Throat.HELD;

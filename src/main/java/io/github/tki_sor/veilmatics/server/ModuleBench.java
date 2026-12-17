@@ -107,6 +107,17 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
             });
             return NONE;
         }
+        if (machine instanceof CasingPressBlock) {
+            var receipt = WorkshopMeter.read(level, pos);
+            if (!(TransportBlockEntity.present(level, pos) instanceof CasingDie die)) return NONE;
+            if (die.source() == Items.AIR) return observed(receipt, Stop.IDLE);
+            if (level.isAreaLoaded(pos, 1) && level.hasNeighborSignal(pos)) return observed(receipt, Stop.PAUSED);
+            if (die.held(level.getGameTime())) return observed(receipt, Stop.OUTPUT);
+            if (!(TransportBlockEntity.present(level, pos.below()) instanceof TransportBlockEntity tray)
+                    || tray.plainCargo() != die.source()) return observed(receipt, Stop.MATERIAL);
+            return observed(receipt, receipt.watts() == 0 && tray.waitingForOutput(level.getGameTime())
+                    ? Stop.POWER : Stop.RUNNING);
+        }
         if (machine instanceof RollStandBlock) {
             var receipt = WorkshopMeter.read(level, pos);
             if (level.isAreaLoaded(pos, 1) && level.hasNeighborSignal(pos)) return observed(receipt, Stop.PAUSED);

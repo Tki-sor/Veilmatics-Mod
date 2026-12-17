@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/hoist_balance"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/hoist_balance_weight"
+      }
+    ]
+  }
+}

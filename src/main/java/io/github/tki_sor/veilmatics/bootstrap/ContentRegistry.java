@@ -19,6 +19,7 @@ import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.CapacitorBankBlock;
 import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
+import io.github.tki_sor.veilmatics.server.FuelBalancerBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagEntity;
@@ -146,6 +147,8 @@ import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.RollStandBlock;
+import io.github.tki_sor.veilmatics.server.CasingPressBlock;
+import io.github.tki_sor.veilmatics.server.CasingDie;
 import io.github.tki_sor.veilmatics.server.MergeGateBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
@@ -193,6 +196,8 @@ import io.github.tki_sor.veilmatics.server.AssemblyGantryBlock;
 import io.github.tki_sor.veilmatics.server.LocatorTableBlock;
 import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumBlock;
+import io.github.tki_sor.veilmatics.server.OrderRackBlock;
+import io.github.tki_sor.veilmatics.server.OrderRackEntity;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.KitTrussBlock;
@@ -360,6 +365,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> LOT_GATE_ITEM = ITEMS.registerSimpleBlockItem(LOT_GATE);
     public static final DeferredItem<BlockItem> PAIRING_DRUM_ITEM = ITEMS.registerSimpleBlockItem(PAIRING_DRUM);
     public static final DeferredItem<BlockItem> SPLITTER_ITEM = ITEMS.registerSimpleBlockItem(SPLITTER);
+    public static final DeferredBlock<FuelBalancerBlock> FUEL_BALANCER = BLOCKS.registerBlock(
+            "fuel_balancer", FuelBalancerBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FUEL_BALANCER_ITEM = ITEMS.registerSimpleBlockItem(FUEL_BALANCER);
     public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerItem(
             "belt", p -> new TransportBlock.BeltItem(BELT.get(), p.useBlockDescriptionPrefix()));
     public static final DeferredItem<BlockItem> CHUTE_ITEM = ITEMS.registerSimpleBlockItem(CHUTE);
@@ -552,6 +560,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<HoistFrameBlock.Tray> RETURN_TRAY = BLOCKS.registerBlock(
             "return_tray", HoistFrameBlock.Tray::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RETURN_TRAY_ITEM = ITEMS.registerSimpleBlockItem(RETURN_TRAY);
+    public static final DeferredBlock<HoistFrameBlock.Balance> HOIST_BALANCE = BLOCKS.registerBlock(
+            "hoist_balance", HoistFrameBlock.Balance::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> HOIST_BALANCE_ITEM = ITEMS.registerSimpleBlockItem(HOIST_BALANCE);
     public static final DeferredBlock<ContinuousCasterBlock> CONTINUOUS_CASTER = BLOCKS.registerBlock(
             "continuous_caster", ContinuousCasterBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CONTINUOUS_CASTER_ITEM = ITEMS.registerSimpleBlockItem(CONTINUOUS_CASTER);
@@ -735,6 +746,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<RidgeTurbineBlock> FOLDWING_TURBINE = BLOCKS.registerBlock(
             "foldwing_turbine", p -> new RidgeTurbineBlock(p, true), p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FOLDWING_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(FOLDWING_TURBINE);
+
+    public static final DeferredBlock<CasingPressBlock> CASING_PRESS = BLOCKS.registerBlock(
+            "casing_press", CasingPressBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CASING_PRESS_ITEM = ITEMS.registerSimpleBlockItem(CASING_PRESS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CasingDie>> CASING_DIE =
+            ENTITIES.register("casing_press", () -> new BlockEntityType<>(CasingDie::new, CASING_PRESS.get()));
 
     public static final DeferredBlock<RollStandBlock> ROLL_STAND = BLOCKS.registerBlock(
             "roll_stand", RollStandBlock::new, p -> machine(p).noOcclusion());
@@ -1077,6 +1094,8 @@ public final class ContentRegistry {
             "locator_table", LocatorTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(
             "jig_table", JigTableBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredBlock<OrderRackBlock> ORDER_RACK = BLOCKS.registerBlock(
+            "order_rack", OrderRackBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<DieDrumBlock> DIE_DRUM = BLOCKS.registerBlock(
             "die_drum", DieDrumBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<StockCarouselBlock> STOCK_CAROUSEL = BLOCKS.registerBlock(
@@ -1088,12 +1107,15 @@ public final class ContentRegistry {
             "demand_feeder", DemandFeederBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> LOCATOR_TABLE_ITEM = ITEMS.registerSimpleBlockItem(LOCATOR_TABLE);
     public static final DeferredItem<BlockItem> JIG_TABLE_ITEM = ITEMS.registerSimpleBlockItem(JIG_TABLE);
+    public static final DeferredItem<BlockItem> ORDER_RACK_ITEM = ITEMS.registerSimpleBlockItem(ORDER_RACK);
     public static final DeferredItem<BlockItem> DIE_DRUM_ITEM = ITEMS.registerSimpleBlockItem(DIE_DRUM);
     public static final DeferredItem<BlockItem> DEMAND_FEEDER_ITEM = ITEMS.registerSimpleBlockItem(DEMAND_FEEDER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LocatorTableEntity>> LOCATOR_SLIDE =
             ENTITIES.register("locator_slide", () -> new BlockEntityType<>(LocatorTableEntity::new, LOCATOR_TABLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JigTableEntity>> JIG_SHUTTLE =
             ENTITIES.register("jig_shuttle", () -> new BlockEntityType<>(JigTableEntity::new, JIG_TABLE.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OrderRackEntity>> ORDER_RACK_HEAD =
+            ENTITIES.register("order_rack_head", () -> new BlockEntityType<>(OrderRackEntity::new, ORDER_RACK.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DieDrumEntity>> DIE_HEAD =
             ENTITIES.register("die_head", () -> new BlockEntityType<>(DieDrumEntity::new, DIE_DRUM.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemandFeederEntity>> DEMAND_SHUTTLE =

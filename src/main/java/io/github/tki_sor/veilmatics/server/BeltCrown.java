@@ -19,7 +19,8 @@ public final class BeltCrown {
         return head.getBlock() instanceof MergeGateBlock && bed != null && goodBed(bed)
                 && head.getValue(TransportBlock.FACING) == TransportBlock.output(bed)
                 || head.getBlock() instanceof SpurArmBlock && SpurArmBlock.fits(head, bed)
-                || head.getBlock() instanceof RollStandBlock && RollStandBlock.fits(head, bed);
+                || head.getBlock() instanceof RollStandBlock && RollStandBlock.fits(head, bed)
+                || head.getBlock() instanceof CasingPressBlock && CasingPressBlock.fits(head, bed);
     }
 
     public static boolean centered(BlockGetter world, BlockPos at, BlockState bed) {

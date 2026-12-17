@@ -127,6 +127,9 @@ public final class PlanPlacement {
                     ? below.getValue(guide) : direction(player).getOpposite());
         } else if (state.is(ContentRegistry.ROUTE_FLAG.get())) {
             state = RouteFlagBlock.orient(player.level(), pos, state, direction(player).getOpposite());
+        } else if (state.is(ContentRegistry.CASING_PRESS.get())) {
+            state = io.github.tki_sor.veilmatics.server.CasingPressBlock.align(player.level(), pos, state);
+            if (state == null) return null;
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
@@ -358,7 +361,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())
                 || held.is(ContentRegistry.PREASSEMBLY_HEAD_ITEM.get())
                 || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.SAMPLE_SORTER_ITEM.get())
-                || held.is(ContentRegistry.ROLL_STAND_ITEM.get())
+                || held.is(ContentRegistry.ROLL_STAND_ITEM.get()) || held.is(ContentRegistry.FUEL_BALANCER_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.CRANE_INDEXER_ITEM.get())
                 || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
                 || held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())
@@ -382,6 +385,7 @@ public final class PlanPlacement {
                     && (base.is(ContentRegistry.FREIGHT_HUB.get())
                     || (base.is(ContentRegistry.FREIGHT_GATE.get()) || base.is(ContentRegistry.ROPE_LOADER.get()))
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
+        if (held.is(ContentRegistry.FUEL_BALANCER_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPLITTER.get());
         if (held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())) return base.is(ContentRegistry.MOON_RESONATOR.get());
         if (held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()))
             return base.is(ContentRegistry.CAPACITOR_BANK.get()) || base.is(ContentRegistry.POWER_ACCUMULATOR.get());
@@ -612,7 +616,7 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
-        if (planned.is(ContentRegistry.ROLL_STAND.get())) return planned == actual;
+        if (planned.is(ContentRegistry.ROLL_STAND.get()) || planned.is(ContentRegistry.CASING_PRESS.get())) return planned == actual;
         if (planned.is(ContentRegistry.MOON_POST.get()) || planned.is(ContentRegistry.PRISM_MIRROR.get())
                 || planned.is(ContentRegistry.PRISM_SELECTOR.get()))
             return planned == actual;

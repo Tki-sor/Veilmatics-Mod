@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.server.BucketDockBlock.*;
@@ -56,12 +57,43 @@ final class RailWater {
         return head == null || head.getBlock() instanceof WaysideLoaderBlock ? null : dock;
     }
 
+    static boolean hasReturn(ServerLevel level, BlockPos pos, BlockState state, Item article, MinecartChest car) {
+        if (!supported(article) || !(state.getBlock() instanceof BucketDockBlock)
+                || PowerCableBlock.loaded(level, pos) != state || level.hasNeighborSignal(pos)) return false;
+        var stop = attached(level, pos, MachinePorts.resolve(level, pos, state));
+        if (stop == null || stop.ticket() != article) return false;
+        var shell = vessel(program(article, false), false);
+        for (int i = 0; i < car.getContainerSize(); ++i)
+            if (car.getItem(i).is(shell) && car.getItem(i).getComponentsPatch().isEmpty()) return true;
+        return false;
+    }
+
     private static boolean supported(@Nullable Item sample) {
         return sample == Items.WATER_BUCKET || sample == ContentRegistry.WATER_CANISTER.get();
     }
 
     private static int program(Item article, boolean load) {
         return ON_RAIL | (article == Items.WATER_BUCKET ? 0 : CANISTER) | (load ? FILL : POUR);
+    }
+
+    /// Conditional departures may skip a dry source or a full destination,
+    /// never an absent bay, a torn pipe, a foreign fluid, or a paid stroke.
+    /// The caller only asks after a service has returned WAIT.
+    static boolean atCapacity(ServerLevel level, BlockPos rear, BlockState state, boolean load, Item article) {
+        if (!(state.getBlock() instanceof BucketDockBlock) || !supported(article)
+                || PowerCableBlock.loaded(level, rear) != state || level.hasNeighborSignal(rear)
+                || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        int job = program(article, load);
+        var tank = ProcessBuffer.get(level, rear, false);
+        if (tank == null || tank.mode() != DRY || tank.faultPort() != WATER || tank.joules() != 0
+                || (tank.recipe() & (PROGRAM | ON_RAIL)) != job) return false;
+        var ports = MachinePorts.resolve(level, rear, state);
+        var stop = attached(level, rear, ports);
+        if (stop == null || stop.ticket() != article || !ports.holds(level, rear, state)) return false;
+        var pipe = BucketDockBlock.line(level, rear, ports, job);
+        int volume = volumeMb(job);
+        return !pipe.exhausted() && !pipe.hot() && pipe.capacity() >= volume
+                && (load ? pipe.hasReserve() && pipe.available() < volume : pipe.room() < volume);
     }
 
     /// A parked wagon and the bucket machine are scheduled independently.
@@ -152,6 +184,11 @@ final class RailWater {
             return running ? State.WAIT : State.LOW;
         }
         if (!dock.handoff(server, pos, state, ports, job, batch, safe)) return State.WAIT;
+        for (var change : batch.changes()) {
+            if (change.box() != car || !change.replacement().is(product)) continue;
+            WagonLoad.aboard(server, pos.relative(front), car, change.slot(), product);
+            break;
+        }
         if (!tank.isRemoved() && ports.holds(server, pos, state)) {
             WorkshopMeter.observe(tank, server.getGameTime(), product, 1, true);
             report(server, pos, ports, RUNNING, job | MineralMillBlock.PAID, first, null);

@@ -80,32 +80,52 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
 
     /// A rig can straddle a section edge. An unloaded arm must not turn a
     /// large low-water lift into a small expensive one for a single tick.
+    // Keep the original 9 geometry bits, arrival flag and 10-bit draw sample
+    // independent of the added weight count. Old client-side stamps decode as zero.
+    static final int WEIGHT_SHIFT = DRAW_SHIFT + 10;
+    public static int drawn(int program) { return program >>> DRAW_SHIFT & 1023; }
+
     static int survey(ServerLevel level, BlockPos pos, MachinePorts ports) {
         var rig = HoistFrameBlock.RIG.read(level, pos);
         if (rig.status() == PlantShape.Status.UNLOADED) return UNLOADED;
         if (rig.status() == PlantShape.Status.EMPTY) return NO_FRAME;
-        var lift = structure(rig);
+        var lift = structure(level, rig);
         if (lift == null) return OVERHANG;
         var source = pos.relative(ports.side(SHAFT));
-        return lift.pack() << 3 | PoweredMineBlock.washSource(level, source);
+        return program(lift, PoweredMineBlock.washSource(level, source));
     }
 
-    static @Nullable HydraulicLift structure(PlantShape.View rig) {
+    public static int program(HydraulicLift lift, int source) {
+        return lift.weights() << WEIGHT_SHIFT | (lift.pack() & 511) << 3 | source;
+    }
+
+    static @Nullable HydraulicLift structure(Level level, PlantShape.View rig) {
         var pos = rig.owner();
         if (pos == null || !rig.active()) return null;
-        int height = 0;
+        int height = 0, weights = 0;
         for (var part : rig.parts()) {
             int reach = Math.abs(part.getX() - pos.getX()) + Math.abs(part.getZ() - pos.getZ());
             if (reach > HydraulicLift.REACH) return null;
             if (reach == 0) height++;
+            else if (reach == 1) {
+                var state = PowerCableBlock.loaded(level, part);
+                if (state == null) return null;
+                if (state.getBlock() instanceof HoistFrameBlock.Balance) weights++;
+            }
         }
-        return new HydraulicLift(height, rig.parts().size() - height);
+        int trays = rig.parts().size() - height - weights;
+        if (weights > height * 4 || trays > HydraulicLift.capacity(height, weights)) return null;
+        return new HydraulicLift(height, trays, weights);
     }
 
     public static int source(int program) { return program & 7; }
 
     public static @Nullable HydraulicLift profile(int program) {
-        return (program >>> 3 & 7) == 0 ? null : HydraulicLift.read(program >>> 3);
+        int height = program >>> 3 & 7, trays = program >>> 6 & 63, weights = program >>> WEIGHT_SHIFT & 31;
+        // A menu may receive the two size fields on consecutive packets.
+        if (height < 1 || height > HydraulicLift.HEIGHT || weights > height * 4
+                || trays > HydraulicLift.capacity(height, weights)) return null;
+        return new HydraulicLift(height, trays, weights);
     }
 
     public static @Nullable Item ore(int program) {

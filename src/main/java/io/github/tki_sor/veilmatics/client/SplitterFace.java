@@ -32,6 +32,40 @@ record SplitterFace(Direction front, SplitGuide guide, RunLight.Lens lens, float
         return new SplitterFace(TransportBlock.output(hub.getBlockState()), guide, lens, lift, range < 18 * 18);
     }
 
+    /// The four bronze weights are baked. Only the lever that actually
+    /// released a piece has a short outbound stroke, then returns to neutral.
+    record CoalLever(Direction exit, float extension) {
+        static @Nullable CoalLever capture(TransportBlockEntity hub, Vec3 camera, long now, float partial) {
+            var hand = hub.fuelStroke();
+            if (hand == null || hand.side() == null) return null;
+            long age = now - hand.at();
+            if (age < 0 || age >= 8 || !hub.getBlockPos().closerToCenterThan(camera, 32)) return null;
+            var level = hub.getLevel();
+            var mount = hub.getBlockPos().above();
+            if (level == null || mount.getY() > WorkshopCutaway.ceiling()
+                    || !level.getBlockState(mount).is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.FUEL_BALANCER.get()))
+                return null;
+            float t = (age + partial) / 8F;
+            return new CoalLever(hand.side(), WorkshopMotion.reduced() ? 1F : Math.min(1F, Math.min(t * 4F, (1F - t) * 3F)));
+        }
+
+        void draw(PoseStack poses, SubmitNodeCollector collector, int light) {
+            poses.pushPose();
+            poses.translate(.5F, 1, .5F);
+            poses.rotateDegrees(Axis.YP, 180 - exit.toYRot());
+            poses.scale(.0625F, .0625F, .0625F);
+            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
+                float end = -2F - 3.2F * extension;
+                LiquidMesh.volume(pose, out, light, -.69F, 3.24F, end, .69F, 3.85F, -1.96F,
+                        0xffe8ac67, 0xff955835, 0xff482d27);
+                var rim = RunLight.WORK.still();
+                LiquidMesh.volume(pose, out, rim.light(light), -1.65F, 3.25F, end - .60F, 1.65F, 4.06F, end + .37F,
+                        rim.top(), 0xff56bcb9, 0xff28434d);
+            });
+            poses.popPose();
+        }
+    }
+
     void draw(PoseStack poses, SubmitNodeCollector collector, int light) {
         poses.pushPose();
         poses.translate(.5F, 0, .5F);

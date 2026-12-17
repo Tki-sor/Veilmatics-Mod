@@ -45,6 +45,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ShuttleDockGameTests {
     private static final Identifier LOAD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_return");
+    private static final Identifier SHORT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_short");
     private static final Identifier BLOCK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_hold");
     private static final Identifier SEALED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "shuttle_sealed");
     private static final Identifier TOPUP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_fill");
@@ -69,13 +70,14 @@ public final class ShuttleDockGameTests {
             registry.register(PASS, t -> siding(t, true, true));
             registry.register(SEALED, ShuttleDockGameTests::sealed);
             registry.register(LOAD, t -> run(t, false));
+            registry.register(SHORT, ShuttleDockGameTests::turn);
             registry.register(BLOCK, t -> run(t, true));
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { LOAD, BLOCK, SEALED, TOPUP, RESERVE, PASS, PAIR, EQUAL, SEVERED, FULL }) {
+        for (var id : new Identifier[] { LOAD, SHORT, BLOCK, SEALED, TOPUP, RESERVE, PASS, PAIR, EQUAL, SEVERED, FULL }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 360, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -123,6 +125,88 @@ public final class ShuttleDockGameTests {
             t.assertValueEqual(bay.countItem(Items.IRON_INGOT), 64, "未开箱不装车");
             t.assertTrue(wagon.getContainerLootTable() == BuiltInLootTables.ABANDONED_MINESHAFT, "不提前生成战利品");
             t.succeed();
+        });
+    }
+
+    private static void tune(GameTestHelper t, FakePlayer player, BlockPos where) {
+        var pos = t.absolutePos(where);
+        var key = new ItemStack(Items.POWERED_RAIL);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2).below()));
+        player.setShiftKeyDown(false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, key);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        var result = player.gameMode.useItemOn(player, t.getLevel(), key, InteractionHand.MAIN_HAND, hit);
+        t.assertTrue(result.consumesAction() && key.getCount() == 1, "动力铁轨只切档不消耗");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    /// A full platform must not lock the rest of a mixed train into a dead end.
+    /// Start on the old order, switch while docked and return with six of sixteen.
+    private static void turn(GameTestHelper t) {
+        for (int i = 1; i < 6; ++i) {
+            t.setBlock(A.east(i).below(), Blocks.STONE);
+            t.setBlock(A.east(i), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST));
+        }
+        t.setBlock(A.west(), WORKS_CRATE.get());
+        t.setBlock(B.east(), WORKS_CRATE.get());
+        var stock = t.getBlockEntity(A.west(), BarrelBlockEntity.class);
+        var closed = t.getBlockEntity(B.east(), BarrelBlockEntity.class);
+        stock.setItem(0, new ItemStack(Items.COPPER_INGOT, 6));
+        for (int i = 0; i < closed.getContainerSize(); i++) closed.setItem(i, new ItemStack(Items.STONE, 64));
+        var a = dock(t, A, Direction.EAST);
+        var b = dock(t, B, Direction.WEST);
+        var worker = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "return"));
+        worker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.COPPER_INGOT));
+        adjust(t, worker, A, true);
+        adjust(t, worker, B, true);
+        worker.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        for (int i = 0; i < 12 && b.limit() != 0; ++i) adjust(t, worker, B, false);
+        var cart = new MinecartChest(EntityTypes.CHEST_MINECART, t.getLevel());
+        cart.setPos(Vec3.atBottomCenterOf(t.absolutePos(A.east())).add(0, .08, 0));
+        cart.setItem(2, new ItemStack(Items.IRON_INGOT, 3));
+        t.assertTrue(t.getLevel().addFreshEntity(cart), "满仓折返实车");
+        t.onEachTick(new Runnable() {
+            int stage, age;
+            @Override public void run() {
+                age++;
+                var departure = t.getBlockEntity(A, ShuttleDockEntity.class);
+                t.assertValueEqual(cart.countItem(Items.COPPER_INGOT) + stock.countItem(Items.COPPER_INGOT), 6, "铜未串仓");
+                t.assertValueEqual(cart.countItem(Items.IRON_INGOT), 3, "异种货物不拆包");
+                t.assertValueEqual(closed.countItem(Items.STONE), closed.getContainerSize() * 64, "满仓守恒");
+                if (stage == 0 && a.state() == State.STOCK) {
+                    t.assertTrue(!a.flexible() && !b.flexible(), "默认等齐再发");
+                    tune(t, worker, A);
+                    reloadBay(t, A);
+                    t.setBlock(A.east(2), Blocks.AIR);
+                    stage++;
+                } else if (stage == 1 && departure.state() == State.JAM) {
+                    t.assertTrue(departure.flexible(), "跨重载保留");
+                    t.assertValueEqual(energy(t, A), 27750, "断轨不扣起步费");
+                    t.setBlock(A.east(2), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST));
+                    stage++;
+                } else if (stage == 2 && departure.state() == State.PARTIAL) {
+                    t.assertTrue(departure.signal() < 15, "提前发车不冒充货齐");
+                    tune(t, worker, A);
+                    stage++;
+                } else if (stage == 3 && b.state() == State.FULL) {
+                    t.assertValueEqual(energy(t, B), 28000, "等卸不提前收费");
+                    tune(t, worker, B);
+                    t.setBlock(B.south(), Blocks.REDSTONE_BLOCK);
+                    stage++;
+                } else if (stage == 4 && b.state() == State.HELD) {
+                    t.assertValueEqual(energy(t, B), 28000, "红石优先");
+                    t.setBlock(B.south(), Blocks.AIR);
+                    stage++;
+                } else if (stage == 5 && departure.state() == State.STOCK
+                        && cart.getCurrentBlockPosOrRailBelow().equals(t.absolutePos(A.east()))) {
+                    t.assertTrue(!departure.flexible(), "原地关掉循环");
+                    t.assertValueEqual(energy(t, A), 27500, "一装一发");
+                    t.assertValueEqual(energy(t, B), 27750, "跳过满仓只收返程");
+                    t.assertValueEqual(cart.countItem(Items.COPPER_INGOT), 6, "欠载回厂");
+                    t.succeed();
+                }
+                if (age == 294) t.fail("返程阶段 " + stage + " " + departure.state() + "/" + b.state() + " " + cart.position());
+            }
         });
     }
 

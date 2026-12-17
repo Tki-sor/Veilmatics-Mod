@@ -47,6 +47,9 @@ public final class DieDrumEntity extends BlockEntity {
     // Count shipments made after engagement, not stock left in the
     // receiving bay. Never infer intent from the operator's hand on reload.
     private boolean extra;
+    // An attached rack keeps the physical docket. Identify its one run even
+    // if an operator immediately mounts another copy of the same order.
+    private long rackRun;
     private int shutters, sector;
     private Item needed = Items.AIR;
     private int shortBy;
@@ -128,6 +131,21 @@ public final class DieDrumEntity extends BlockEntity {
         }
     }
 
+    boolean accepted(long id) {
+        return id != 0 && rackRun == id && bill != null && row < size;
+    }
+
+    boolean file(ServerLevel server, KitDocketItem.Bill sheet, long id) {
+        if (id == 0 || busy || !active(server) || bill != null && row < size) return false;
+        var die = worldPosition.relative(side());
+        if (!(TransportBlockEntity.present(server, die) instanceof JigTableEntity table) || !table.active(server))
+            return false;
+        mount(server, sheet);
+        rackRun = id;
+        setChanged();
+        return true;
+    }
+
     Component mount(ServerLevel server, KitDocketItem.Bill sheet) {
         return mount(server, sheet, false);
     }
@@ -167,6 +185,7 @@ public final class DieDrumEntity extends BlockEntity {
     private Component mount(ServerLevel server, KitDocketItem.Bill sheet, String topic,
                             @Nullable Direction store, boolean additional) {
         if (busy || bill != null && row < size) return read();
+        rackRun = 0;
         extra = additional;
         project = topic;
         warehouse = store;
@@ -185,6 +204,7 @@ public final class DieDrumEntity extends BlockEntity {
     Component touch(ServerLevel server, boolean unclip) {
         if (busy || bill == null) return read();
         if (unclip) {
+            rackRun = 0;
             bill = null;
             project = "";
             warehouse = null;
@@ -490,6 +510,7 @@ public final class DieDrumEntity extends BlockEntity {
         }
         out.putInt("row", row);
         out.putInt("missed", skipped);
+        if (rackRun != 0) out.putLong("rack_run", rackRun);
         out.putLong("signed", ticket);
         out.putBoolean("inherited", inherited);
         out.putBoolean("active", issued);
@@ -522,6 +543,7 @@ public final class DieDrumEntity extends BlockEntity {
         shutters &= (1 << size) - 1;
         skipped = Math.clamp(input.getIntOr("missed", 0), 0, row);
         ticket = input.getLongOr("signed", 0);
+        rackRun = input.getLongOr("rack_run", 0);
         issued = input.getBooleanOr("active", false);
         // Before research existed a signed sheet could already be halfway
         // through a multi-die run. Its matching bench may finish this roll

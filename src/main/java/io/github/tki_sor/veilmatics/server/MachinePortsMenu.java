@@ -441,8 +441,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
             if (state.getBlock() instanceof CrystalPanBlock)
                 data.set(PROGRAM, CrystalPanBlock.sample(level, site, current, buffer));
-            if (state.getBlock() instanceof HydroHoistBlock)
-                data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
+            if (state.getBlock() instanceof HydroHoistBlock) {
+                int rig = HydroHoistBlock.survey(level, site, current);
+                data.set(PROGRAM, rig & 0xfff);
+                data.set(SIGNAL, (data.get(SIGNAL) & 1) | rig >>> HydroHoistBlock.WEIGHT_SHIFT << 1);
+            }
             if (state.getBlock() instanceof CoppiceMillBlock) {
                 if (canopy != null && !editable()) canopy.clear();
                 int orchard = canopy != null && editable() ? canopy.read(level, site)
@@ -745,6 +748,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int stationW() { return machine() == PortStencil.EXHAUST ? read(INTAKE) : 0; }
     public int stationDemandW() { return machine() == PortStencil.EXHAUST ? read(DELIVERY) : 0; }
     public int programCode() {
+        if (machine() == PortStencil.HOIST)
+            return data.get(PROGRAM) & 0xfff | (data.get(SIGNAL) >>> 1 & 31) << HydroHoistBlock.WEIGHT_SHIFT;
         if (machine() == PortStencil.COPPICE)
             return data.get(PROGRAM) | (data.get(SIGNAL) >>> 1) << Coppice.LIGHT;
         if (machine() == PortStencil.BLAST)

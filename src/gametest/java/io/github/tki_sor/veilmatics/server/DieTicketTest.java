@@ -70,6 +70,8 @@ public final class DieTicketTest {
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
 
+    private static final Identifier RACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_order_rack");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -89,12 +91,13 @@ public final class DieTicketTest {
             registry.register(WOOD, DieTicketTest::timber);
             registry.register(EXTRA, DieTicketTest::extra);
             registry.register(SIGN, DieTicketTest::drawings);
+            registry.register(RACK, DieTicketTest::rack);
             registry.register(REFIT, DieTicketTest::refit);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT, RACK)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -467,6 +470,58 @@ public final class DieTicketTest {
         var drawing = DieMark.forItem(item).stream().filter(mark -> mark.recipe().getPath().equals(key))
                 .findFirst().orElseThrow();
         return new KitOrder(item, target, drawing.code());
+    }
+
+    /// Two separately signed work orders must not turn into two runs of
+    /// the first order when the rack and the die unload mid-change.
+    private static void rack(GameTestHelper t) {
+        var l = t.getLevel();
+        var shop = shop(t);
+        var pos = shop.head().above();
+        t.setBlock(pos, ORDER_RACK.get().defaultBlockState().setValue(OrderRackBlock.FACING, DOWN));
+        var rack = t.getBlockEntity(pos, OrderRackEntity.class);
+        var wire = KitDocketItem.issue(new KitDocketItem.Bill(List.of(named(POWER_CABLE_ITEM.get(), 16, "cable_from_wire"))));
+        var axle = KitDocketItem.issue(new KitDocketItem.Bill(List.of(named(SHAFT_ITEM.get(), 8, "shaft_from_plates"))));
+        shop.store().setItem(0, new ItemStack(IRON_PLATE.get(), 6));
+        shop.store().setItem(1, new ItemStack(Items.COPPER_INGOT, 2));
+        shop.store().setItem(2, new ItemStack(COPPER_WIRE.get(), 8));
+        shop.energize(t);
+        t.setBlock(pos.above(), Blocks.REDSTONE_BLOCK);
+        rack.setItem(0, wire);
+        rack.setItem(1, axle);
+        t.assertTrue(!rack.canPlaceItem(2, new ItemStack(Items.PAPER))
+                && !rack.canTakeItemThroughFace(0, wire, NORTH), "Only printed work orders enter; no input extraction");
+        rack.step(l);
+        t.assertTrue(!rack.clipped() && rack.waiting() == 2, "Redstone holds the queue");
+        t.setBlock(pos.above(), Blocks.AIR);
+        rack.step(l);
+        t.assertTrue(rack.clipped() && rack.waiting() == 1 && rack.returned() == 0, "One original in each tray");
+        for (var cell : List.of(pos, shop.head())) {
+            var at = t.absolutePos(cell);
+            var be = l.getBlockEntity(at);
+            var tag = be.saveWithFullMetadata(l.registryAccess());
+            var restored = BlockEntity.loadStatic(at, l.getBlockState(at), tag, l.registryAccess());
+            t.assertTrue(restored != null, "Reload both ends of the paper path");
+            l.removeBlockEntity(at);
+            l.setBlockEntity(restored);
+            l.scheduleTick(at, l.getBlockState(at).getBlock(), 2);
+        }
+        var live = t.getBlockEntity(pos, OrderRackEntity.class);
+        t.startSequence().thenWaitUntil(() -> t.assertValueEqual(live.returned(), 2, "Both physical sheets come back"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(shop.out().countItem(POWER_CABLE_ITEM.get()), 16, "Wire order ran once");
+                    t.assertValueEqual(shop.out().countItem(SHAFT_ITEM.get()), 8, "Shaft order ran once");
+                    t.assertTrue(!live.clipped() && live.waiting() == 0 && live.signal() == 15,
+                            "The lower tray is signalled, with nothing queued");
+                    var receipt = live.removeItem(5, 1);
+                    t.assertTrue(ItemStack.matches(receipt, wire), "The first receipt is the first signed work order");
+                    live.setItem(5, receipt);
+                    live.step(l);
+                    t.assertTrue(live.returned() == 2 && live.waiting() == 0 && !live.clipped(),
+                            "A failed hopper move cannot replay the order");
+                    t.assertTrue(ItemStack.matches(live.removeItem(5, 1), wire)
+                            && ItemStack.matches(live.removeItem(6, 1), axle) && live.isEmpty(), "Physical paper conserved");
+                }).thenSucceed();
     }
 
     /// A two-die ticket lives on the paper, not on the machine. Wire and

@@ -105,7 +105,7 @@ public final class BucketDockBlock extends MineralMillBlock implements ShuttleDo
 
     /// Filling follows the tank's emergency reserve. A delivered bucket is
     /// fresh make-up: it cannot silently breach a return loop's fill limit.
-    private static FluidLine line(ServerLevel level, BlockPos pos, MachinePorts ports, int program) {
+    static FluidLine line(ServerLevel level, BlockPos pos, MachinePorts ports, int program) {
         var face = ports.side(WATER);
         var root = pos.relative(face);
         return (program & FILL) != 0 ? FluidLine.fromPump(level, root, face.getOpposite())

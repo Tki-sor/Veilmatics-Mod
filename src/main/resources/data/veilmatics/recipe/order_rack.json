@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PWP",
+    "CIB",
+    " K "
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "W": "minecraft:paper",
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:belt",
+    "K": "veilmatics:control_circuit"
+  },
+  "result": {
+    "id": "veilmatics:order_rack",
+    "count": 1
+  }
+}

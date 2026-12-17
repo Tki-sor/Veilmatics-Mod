@@ -76,45 +76,45 @@ public final class PowerProbeItem extends Item {
         return replacement;
     }
 
+    /// The order is also the palette on the shop floor drawing. Keep both
+    /// directions adjacent so a Uses or Recipes query opens the exact pair.
+    private static final class Patterns {
+        static final java.util.List<Item> PARTS = java.util.List.of(
+                Items.BARREL, ContentRegistry.WORKS_CRATE_ITEM.get(),
+                ContentRegistry.ROCK_CONDENSER_ITEM.get(), ContentRegistry.THERMOPILE_ITEM.get(),
+                ContentRegistry.METERED_FEEDER_ITEM.get(), ContentRegistry.LAVA_LADLE_ITEM.get(),
+                ContentRegistry.POWERED_MINE_ITEM.get(), ContentRegistry.RIFFLE_TABLE_ITEM.get(),
+                ContentRegistry.RIVER_PUMP_ITEM.get(), ContentRegistry.RELAY_PUMP_ITEM.get(),
+                Items.IRON_TRAPDOOR, ContentRegistry.FIN_BANK_ITEM.get(),
+                Items.PISTON, ContentRegistry.SHUTTLE_VALVE_ITEM.get(),
+                Items.REPEATER, ContentRegistry.FLOAT_SWITCH_ITEM.get(),
+                Items.COMPARATOR, ContentRegistry.DOSE_METER_ITEM.get(),
+                Items.STONECUTTER, ContentRegistry.SWAGE_MILL_ITEM.get(),
+                Items.CRAFTING_TABLE, ContentRegistry.PICKING_BENCH_ITEM.get(),
+                ContentRegistry.MECHANICAL_PRESS_ITEM.get(), ContentRegistry.BANDER_ITEM.get(),
+                ContentRegistry.SPLITTER_ITEM.get(), ContentRegistry.PAIRING_DRUM_ITEM.get(),
+                ContentRegistry.STOCK_SENSOR_ITEM.get(), ContentRegistry.STOCK_GATE_ITEM.get(),
+                ContentRegistry.MECHANICAL_LIFT_ITEM.get(), ContentRegistry.LANDING_HEAD_ITEM.get(),
+                ContentRegistry.WORK_LAMP_ITEM.get(), ContentRegistry.INSET_LAMP_ITEM.get(),
+                ContentRegistry.SERVICE_DECK_ITEM.get(), ContentRegistry.CRANE_RAIL_ITEM.get(),
+                ContentRegistry.GUARD_RAIL_ITEM.get(), ContentRegistry.PIPE_STAND_ITEM.get());
+        static final java.util.Map<Item, Item> TARGETS = index();
+
+        private static java.util.Map<Item, Item> index() {
+            var map = new java.util.IdentityHashMap<Item, Item>();
+            for (int i = 0; i < PARTS.size(); i++) {
+                var source = PARTS.get(i);
+                if (map.put(source, PARTS.get(i ^ 1)) != null)
+                    throw new IllegalStateException("Ambiguous retooling pattern: " + source);
+            }
+            return java.util.Collections.unmodifiableMap(map);
+        }
+    }
+
+    public static java.util.List<Item> casingParts() { return Patterns.PARTS; }
+
     public static @Nullable Item alternateCasing(ItemStack source) {
-        if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
-        if (source.is(ContentRegistry.ROCK_CONDENSER_ITEM.get())) return ContentRegistry.THERMOPILE_ITEM.get();
-        if (source.is(ContentRegistry.THERMOPILE_ITEM.get())) return ContentRegistry.ROCK_CONDENSER_ITEM.get();
-        if (source.is(ContentRegistry.METERED_FEEDER_ITEM.get())) return ContentRegistry.LAVA_LADLE_ITEM.get();
-        if (source.is(ContentRegistry.LAVA_LADLE_ITEM.get())) return ContentRegistry.METERED_FEEDER_ITEM.get();
-        if (source.is(ContentRegistry.POWERED_MINE_ITEM.get())) return ContentRegistry.RIFFLE_TABLE_ITEM.get();
-        if (source.is(ContentRegistry.RIFFLE_TABLE_ITEM.get())) return ContentRegistry.POWERED_MINE_ITEM.get();
-        if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();
-        if (source.is(ContentRegistry.RELAY_PUMP_ITEM.get())) return ContentRegistry.RIVER_PUMP_ITEM.get();
-        if (source.is(Items.IRON_TRAPDOOR)) return ContentRegistry.FIN_BANK_ITEM.get();
-        if (source.is(ContentRegistry.FIN_BANK_ITEM.get())) return Items.IRON_TRAPDOOR;
-        if (source.is(Items.PISTON)) return ContentRegistry.SHUTTLE_VALVE_ITEM.get();
-        if (source.is(ContentRegistry.SHUTTLE_VALVE_ITEM.get())) return Items.PISTON;
-        if (source.is(Items.REPEATER)) return ContentRegistry.FLOAT_SWITCH_ITEM.get();
-        if (source.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return Items.REPEATER;
-        if (source.is(Items.COMPARATOR)) return ContentRegistry.DOSE_METER_ITEM.get();
-        if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
-        if (source.is(Items.STONECUTTER)) return ContentRegistry.SWAGE_MILL_ITEM.get();
-        if (source.is(ContentRegistry.SWAGE_MILL_ITEM.get())) return Items.STONECUTTER;
-        if (source.is(Items.CRAFTING_TABLE)) return ContentRegistry.PICKING_BENCH_ITEM.get();
-        if (source.is(ContentRegistry.PICKING_BENCH_ITEM.get())) return Items.CRAFTING_TABLE;
-        if (source.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) return ContentRegistry.BANDER_ITEM.get();
-        if (source.is(ContentRegistry.BANDER_ITEM.get())) return ContentRegistry.MECHANICAL_PRESS_ITEM.get();
-        if (source.is(ContentRegistry.SPLITTER_ITEM.get())) return ContentRegistry.PAIRING_DRUM_ITEM.get();
-        if (source.is(ContentRegistry.PAIRING_DRUM_ITEM.get())) return ContentRegistry.SPLITTER_ITEM.get();
-        if (source.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) return ContentRegistry.STOCK_GATE_ITEM.get();
-        if (source.is(ContentRegistry.STOCK_GATE_ITEM.get())) return ContentRegistry.STOCK_SENSOR_ITEM.get();
-        if (source.is(ContentRegistry.MECHANICAL_LIFT_ITEM.get())) return ContentRegistry.LANDING_HEAD_ITEM.get();
-        if (source.is(ContentRegistry.LANDING_HEAD_ITEM.get())) return ContentRegistry.MECHANICAL_LIFT_ITEM.get();
-        if (source.is(Items.BARREL)) return ContentRegistry.WORKS_CRATE_ITEM.get();
-        if (source.is(ContentRegistry.WORKS_CRATE_ITEM.get())) return Items.BARREL;
-        if (source.is(ContentRegistry.WORK_LAMP_ITEM.get())) return ContentRegistry.INSET_LAMP_ITEM.get();
-        if (source.is(ContentRegistry.INSET_LAMP_ITEM.get())) return ContentRegistry.WORK_LAMP_ITEM.get();
-        if (source.is(ContentRegistry.SERVICE_DECK_ITEM.get())) return ContentRegistry.CRANE_RAIL_ITEM.get();
-        if (source.is(ContentRegistry.CRANE_RAIL_ITEM.get())) return ContentRegistry.SERVICE_DECK_ITEM.get();
-        if (source.is(ContentRegistry.GUARD_RAIL_ITEM.get())) return ContentRegistry.PIPE_STAND_ITEM.get();
-        if (source.is(ContentRegistry.PIPE_STAND_ITEM.get())) return ContentRegistry.GUARD_RAIL_ITEM.get();
-        return null;
+        return source.isEmpty() || !source.isComponentsPatchEmpty() ? null : Patterns.TARGETS.get(source.getItem());
     }
 
     /// 先于闸刀和机台的普通交互处理，避免测量本身改变线路。

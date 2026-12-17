@@ -402,6 +402,7 @@
         "hydro_hoist",
         "hoist_frame",
         "return_tray",
+        "hoist_balance",
         "crystal_pan"
       ],
       "milestone": "HOIST"
@@ -430,6 +431,7 @@
         "locator_table",
         "jig_table",
         "die_drum",
+        "order_rack",
         "sample_carousel"
       ],
       "milestone": "MACHINERY"
@@ -577,7 +579,8 @@
       "cycles": 3,
       "unlocks": [
         "charcoal_kiln",
-        "kiln_chamber"
+        "kiln_chamber",
+        "fuel_balancer"
       ]
     },
     {
@@ -737,7 +740,8 @@
         "restock_gauge",
         "wayside_loader",
         "empty_canister",
-        "loading_yoke"
+        "loading_yoke",
+        "casing_press"
       ]
     },
     {

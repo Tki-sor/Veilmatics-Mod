@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:mechanical_press",
+    "G": "veilmatics:steel_gear",
+    "T": "veilmatics:power_probe"
+  },
+  "pattern": [
+    " T",
+    "GP"
+  ],
+  "result": {
+    "id": "veilmatics:casing_press",
+    "count": 1
+  }
+}

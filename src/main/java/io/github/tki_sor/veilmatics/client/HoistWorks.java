@@ -10,6 +10,8 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.server.PlantShape;
+import java.util.IdentityHashMap;
 import java.util.List;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -25,10 +27,29 @@ import static io.github.tki_sor.veilmatics.client.LiquidMesh.solid;
 final class HoistWorks {
     private HoistWorks() {}
 
+    // The owner's shape changes identity when any participating arm or chunk changes.
+    // Bits refer to its immutable position order, never to a second copy of the world.
+    private static final IdentityHashMap<PlantShape.View, Long> HANGERS = new IdentityHashMap<>();
+
+    private static long weights(Level world, PlantShape.View tower) {
+        var known = HANGERS.get(tower);
+        if (known != null) return known;
+        long mask = 0;
+        for (int i = 0; i < tower.parts().size(); i++) {
+            var state = PowerCableBlock.loaded(world, tower.parts().get(i));
+            if (state == null) return 0;
+            if (state.getBlock() instanceof HoistFrameBlock.Balance) mask |= 1L << i;
+        }
+        if (HANGERS.size() >= 256) HANGERS.clear();
+        HANGERS.put(tower, mask);
+        return mask;
+    }
+
     static void sample(ProcessBuffer drive, VesselRenderer.State s, Level world, boolean close) {
         s.recipe = drive.recipe();
         s.towerLinks = 0;
         s.beds = List.of();
+        s.hoistWeights = 0;
         var profile = HydroHoistBlock.profile(s.recipe);
         if (profile == null) return;
         var top = s.blockPos.above(profile.tiers());
@@ -41,11 +62,20 @@ final class HoistWorks {
         s.ejecting = s.active && (s.recipe & HydroHoistBlock.LANDED) != 0;
         float work = s.ejecting ? profile.joules() : drive.joules();
         if (s.active && !WorkshopMotion.reduced())
-            work -= (s.recipe >>> HydroHoistBlock.DRAW_SHIFT) * (1f - s.time / PowerWindow.TICKS);
+            work -= HydroHoistBlock.drawn(s.recipe) * (1f - s.time / PowerWindow.TICKS);
         s.phase = Math.clamp(work / profile.joules(), 0f, 1f);
-        if (!close || profile.trays() == 0 || !(s.active || s.phase > 0 && drive.waterMb() > 0)) return;
+        if (profile.weights() == 0 && (!close || profile.trays() == 0
+                || !(s.active || s.phase > 0 && drive.waterMb() > 0))) return;
         var tower = HoistFrameBlock.RIG.read(world, s.blockPos);
-        if (tower.active() && tower.parts().size() == profile.tiers() + profile.trays()) s.beds = tower.parts();
+        if (!tower.active() || tower.parts().size() != profile.tiers() + profile.trays() + profile.weights()) return;
+        if (profile.weights() != 0) {
+            s.hoistWeights = weights(world, tower);
+            if (Long.bitCount(s.hoistWeights) != profile.weights()) {
+                s.hoistWeights = 0;
+                return;
+            }
+        }
+        s.beds = tower.parts();
     }
 
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -61,7 +91,8 @@ final class HoistWorks {
                     camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5, 0, -1);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
                 lift(s, station, pose, sink, near);
-                if (near && !s.beds.isEmpty()) flumes(s, pose, sink, moving);
+                if (s.hoistWeights != 0) pendants(s, station, pose, sink, near);
+                if (near && !s.beds.isEmpty() && (s.active || s.phase > 0)) flumes(s, pose, sink, moving);
             });
         }
         poses.translate(8, 0, 8);
@@ -127,10 +158,31 @@ final class HoistWorks {
         solid(eye, pose, sink, light, 6.6f, y + 1, 4.1f, 9.4f, y + 1.9f, 4.41f, s.pilot);
     }
 
+    private static void pendants(VesselRenderer.State s, SolidView eye, PoseStack.Pose pose, VertexConsumer sink, boolean near) {
+        float y0 = 8 - 5.8f * travel(s.phase);
+        for (long remaining = s.hoistWeights; remaining != 0; remaining &= remaining - 1) {
+            var at = s.beds.get(Long.numberOfTrailingZeros(remaining));
+            int x = (at.getX() - s.blockPos.getX()) * 16 + 8;
+            int row = (at.getY() - s.blockPos.getY()) * 16;
+            int z = (at.getZ() - s.blockPos.getZ()) * 16 + 8;
+            float y = row + y0;
+            int light = row >= 32 ? s.crownLight : s.lightCoords;
+            solid(eye, pose, sink, light, x-3.8f, y, z-3.5f, x+3.8f, y+3.8f, z+3.5f,
+                    0xff79939a, 0xff506c76, 0xff2d4952);
+            if (!near) continue;
+            solid(eye, pose, sink, light, x-.5f, y+3.8f, z-.5f, x+.5f, row+12, z+.5f,
+                    0xffa37850, 0xff785135, 0xff3e3229);
+            solid(eye, pose, sink, light, x-4, y+2.5f, z-3.7f, x+4, y+3.3f, z+3.7f,
+                    0xffedab66, 0xffc17b44, 0xff66412d);
+        }
+    }
+
     private static void flumes(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink, boolean moving) {
         int color = s.active ? 0xff427d8c : 0xff315464;
         float phase = moving ? s.phase * 12 : 0;
-        for (BlockPos part : s.beds) {
+        for (int i = 0; i < s.beds.size(); i++) {
+            if ((s.hoistWeights & 1L << i) != 0) continue;
+            BlockPos part = s.beds.get(i);
             int dx = part.getX() - s.blockPos.getX(), dz = part.getZ() - s.blockPos.getZ();
             if (dx == 0 && dz == 0) continue;
             float x = 16 * dx + 8, y = 16 * (part.getY() - s.blockPos.getY()) + 7.95f, z = 16 * dz + 8;

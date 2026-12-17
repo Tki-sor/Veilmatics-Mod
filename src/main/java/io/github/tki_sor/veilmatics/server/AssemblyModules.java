@@ -24,6 +24,7 @@ final class AssemblyModules implements ModuleRule {
             case DemandFeederBlock f -> true;
             case StockCarouselBlock arm -> true;
             case DieDrumBlock d -> true;
+            case OrderRackBlock rack -> true;
             case PalletFrameBlock rack -> true;
             case PickingBenchBlock bench -> true;
             case CaseRollerBlock roller -> true;
@@ -194,6 +195,7 @@ final class AssemblyModules implements ModuleRule {
         if (s.state().getBlock() instanceof AssemblyGantryBlock)
             return s.note().equals(Note.EMPTY) && AssemblyGantryBlock.fits(s.state(), s.planned(s.pos().below()));
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
+        if (s.state().getBlock() instanceof OrderRackBlock) return s.note().equals(Note.EMPTY);
         if (s.state().getBlock() instanceof DieDrumBlock) return DieDrumEntity.fitsPlan(s);
         if (s.state().getBlock() instanceof JigTableBlock && !s.note().ids().isEmpty()
                 && Manufacturing.missing(s.level(), item(s.note(), 0)) != null) return false;
@@ -215,6 +217,7 @@ final class AssemblyModules implements ModuleRule {
         var block = shell.getBlock();
         if (block instanceof StockSensorBlock) return ModuleRule.bit(shell.getValue(StockSensorBlock.FACING));
         if (block instanceof StockGateBlock) return ModuleRule.bit(shell.getValue(StockGateBlock.SOURCE));
+        if (block instanceof OrderRackBlock) return ModuleRule.bit(shell.getValue(OrderRackBlock.FACING));
         if (block instanceof DieDrumBlock) return ModuleRule.bit(shell.getValue(DieDrumBlock.FACING));
         if (block instanceof DispatchTableBlock) return ModuleRule.bit(shell.getValue(DispatchTableBlock.FACING));
         if (block instanceof DemandFeederBlock || block instanceof BandingBlock) {

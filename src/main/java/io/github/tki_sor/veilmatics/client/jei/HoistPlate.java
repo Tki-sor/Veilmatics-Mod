@@ -31,6 +31,8 @@ import net.minecraft.world.level.material.Fluids;
 /// never writes a new shape, ore reserve or water level back to the machine.
 final class HoistPlate extends ProcessPlate {
     private static final HydraulicLift SAMPLE = new HydraulicLift(2, 4);
+    private static final String WEIGHTS = "hoist.weights";
+    private static final int LESS = HydraulicLift.HEIGHT + 1, MORE = LESS + 1;
     private static final String FRAME = "hoist.frame", TRAY = "hoist.tray", ORE = "hoist.ore", TANK = "hoist.water";
     private static final int SLIDE = 144, RANGE = 51;
     private static final Component[] LEVELS = {Component.literal("1"), Component.literal("2"),
@@ -46,7 +48,8 @@ final class HoistPlate extends ProcessPlate {
                 List.of(stack(REAR, ContentRegistry.POWERED_MINE_ITEM.get(), 1),
                         stack(BOTTOM, ContentRegistry.HYDRO_HOIST_ITEM.get(), 1),
                         stack(TOP, ContentRegistry.HOIST_FRAME_ITEM.get(), SAMPLE.tiers()),
-                        stack(LEFT, ContentRegistry.RETURN_TRAY_ITEM.get(), SAMPLE.trays())),
+                        stack(LEFT, ContentRegistry.RETURN_TRAY_ITEM.get(), SAMPLE.trays()),
+                        stack(RIGHT, ContentRegistry.HOIST_BALANCE_ITEM.get(), 1)),
                 List.of(stack(FRONT, copper ? Items.RAW_COPPER : Items.RAW_IRON, SAMPLE.tiers())),
                 new ProcessStats(ProcessStats.Power.GRID_IN, SAMPLE.joules(), HydraulicLift.PERIOD, 0),
                 List.of(MachineRecipes.waterInput(SAMPLE.waterMb())),
@@ -56,6 +59,7 @@ final class HoistPlate extends ProcessPlate {
     static void paint(GuiGraphicsExtractor g, MachineRecipe recipe) {
         HoistGauge.base(g);
         g.fill(38, 33, 72, 59, 0xff172e38);
+        socket(g, 45, 20);
         socket(g, 34, 38);
         socket(g, 56, 38);
         socket(g, 37, 77);
@@ -72,6 +76,7 @@ final class HoistPlate extends ProcessPlate {
         ProcessIndicators.retained(b, recipe.kept().get(1), 56, 38, text("hoist.mount"));
         ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().get(2), 37, 77, text("hoist.grow")).setSlotName(FRAME);
         ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().get(3), 121, 77, text("hoist.fit")).setSlotName(TRAY);
+        ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().get(4), 45, 20, text("hoist.balance")).setSlotName(WEIGHTS);
         ProcessIndicators.stack(b, OUTPUT, recipe.outputs().getFirst(), 162, 38).setSlotName(ORE);
         var liquid = recipe.liquids().getFirst();
         b.addSlot(liquid.role(), 10, 30).setSlotName(TANK)
@@ -100,7 +105,7 @@ final class HoistPlate extends ProcessPlate {
         count = Component.literal(lift.trays() + " / " + capacity());
     }
 
-    private int capacity() { return lift.tiers() * HydraulicLift.PER_TIER; }
+    private int capacity() { return lift.capacity(); }
 
     @Override boolean adjustable(IRecipeSlotDrawable slot) {
         return slot.getSlotName().map(id -> id.startsWith("hoist.")).orElse(false);
@@ -108,7 +113,9 @@ final class HoistPlate extends ProcessPlate {
 
     @Override boolean visible(IRecipeSlotDrawable slot) {
         sync();
-        return lift.trays() != 0 || !TRAY.equals(slot.getSlotName().orElse(""));
+        var name = slot.getSlotName().orElse("");
+        if (WEIGHTS.equals(name)) return lift.weights() > 0;
+        return lift.trays() != 0 || !TRAY.equals(name);
     }
 
     @Override void displayOrder(IRecipeSlotDrawable slot) {
@@ -119,6 +126,7 @@ final class HoistPlate extends ProcessPlate {
             case ORE -> display.add(new ItemStack(recipe.outputs().getFirst().alternatives().getFirst(), lift.tiers()));
             case FRAME -> display.add(new ItemStack(ContentRegistry.HOIST_FRAME_ITEM.get(), lift.tiers()));
             case TRAY -> display.add(new ItemStack(ContentRegistry.RETURN_TRAY_ITEM.get(), lift.trays()));
+            case WEIGHTS -> display.add(new ItemStack(ContentRegistry.HOIST_BALANCE_ITEM.get(), lift.weights()));
             case TANK -> display.add(Fluids.WATER, lift.waterMb());
         }
     }
@@ -126,14 +134,17 @@ final class HoistPlate extends ProcessPlate {
     @Override int keyAt(double x, double y) {
         for (int i = 0; i < HydraulicLift.HEIGHT; i++)
             if (inside(x, y, 57 + 15 * i, 76, 15, 18)) return i;
-        return lift.trays() == 0 && inside(x, y, 121, 77, 16, 16) ? HydraulicLift.HEIGHT : -1;
+        if (inside(x, y, 32, 20, 11, 16)) return LESS;
+        if (inside(x, y, 63, 20, 11, 16) || lift.weights() == 0 && inside(x, y, 45, 20, 16, 16)) return MORE;
+        return lift.trays() == 0 && capacity() > 0 && inside(x, y, 121, 77, 16, 16) ? HydraulicLift.HEIGHT : -1;
     }
 
     @Override void pressKey(int key) {
         sync();
-        int height = key == HydraulicLift.HEIGHT ? lift.tiers() : key + 1;
-        int trays = key == HydraulicLift.HEIGHT ? 1 : Math.min(lift.trays(), height * HydraulicLift.PER_TIER);
-        preview().settingAt(0, new HydraulicLift(height, trays).pack());
+        int height = key >= HydraulicLift.HEIGHT ? lift.tiers() : key + 1;
+        int weights = Math.clamp(lift.weights() + (key == MORE ? 1 : key == LESS ? -1 : 0), 0, height * 4);
+        int trays = Math.min(key == HydraulicLift.HEIGHT ? 1 : lift.trays(), HydraulicLift.capacity(height, weights));
+        preview().settingAt(0, new HydraulicLift(height, trays, weights).pack());
         sync();
     }
 
@@ -142,7 +153,7 @@ final class HoistPlate extends ProcessPlate {
         sync();
         int trays = (int)Math.round(Math.clamp((x - SLIDE) / RANGE, 0, 1) * capacity());
         if (trays == lift.trays()) return;
-        preview().settingAt(0, new HydraulicLift(lift.tiers(), trays).pack());
+        preview().settingAt(0, new HydraulicLift(lift.tiers(), trays, lift.weights()).pack());
         sync();
     }
 
@@ -152,7 +163,10 @@ final class HoistPlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         sync();
-        if (regulator(x, y) || keyAt(x, y) == HydraulicLift.HEIGHT) {
+        if (inside(x, y, 32, 20, 42, 16)) {
+            if (lift.weights() > 0) tip.add(HoistGauge.balances(lift));
+            tip.add(text("hoist.balance"));
+        } else if (regulator(x, y) || keyAt(x, y) == HydraulicLift.HEIGHT) {
             tip.add(HoistGauge.recovery(lift));
             tip.add(text("hoist.fit"));
         } else if (keyAt(x, y) >= 0) {
@@ -176,14 +190,26 @@ final class HoistPlate extends ProcessPlate {
             g.fill(x, 92, x+14, 94, selected ? GOLD : 0xff435e69);
             ProcessArt.text(g, LEVELS[i], x+7, 80, 12, selected ? GOLD : PAPER);
         }
-        if (lift.trays() == 0) {
+        if (lift.weights() == 0) {
+            g.item(ContentRegistry.HOIST_BALANCE_ITEM.get().getDefaultInstance(), 45, 20);
+            g.fill(45, 20, 61, 36, 0x7712232b);
+        }
+        for (int key = LESS; key <= MORE; key++) {
+            int x = key == LESS ? 32 : 63;
+            boolean free = key == LESS ? lift.weights() > 0 : lift.weights() < lift.tiers() * 4;
+            int ink = !free ? 0xff435e69 : overKey(key) ? GOLD : PAPER;
+            g.fill(x, 21, x+11, 35, overKey(key) ? 0xff3c5963 : INK);
+            g.fill(x+2, 27, x+9, 29, ink);
+            if (key == MORE) g.fill(x+5, 24, x+7, 32, ink);
+        }
+        if (lift.trays() == 0 && capacity() > 0) {
             int color = overKey(HydraulicLift.HEIGHT) ? GOLD : SILVER;
             g.fill(125, 84, 133, 86, color);
             g.fill(128, 81, 130, 89, color);
         }
         ProcessArt.text(g, count, 170, 74, 52, adjusting() ? PAPER : SILVER);
-        ProcessIndicators.rail(g, SLIDE, 89, RANGE+1, (float)lift.trays()/capacity(), WATER);
-        int thumb = SLIDE + Math.round((float)RANGE * lift.trays()/capacity());
+        ProcessIndicators.rail(g, SLIDE, 89, RANGE+1, (float)lift.trays()/Math.max(1, capacity()), WATER);
+        int thumb = SLIDE + Math.round((float)RANGE * lift.trays()/Math.max(1, capacity()));
         g.fill(thumb-1, 85, thumb+2, 94, adjusting() ? MINT : GOLD);
         ProcessArt.text(g, water, 18, 84, 32, WATER);
         ProcessArt.text(g, rate, 170, 58, 56, MINT);

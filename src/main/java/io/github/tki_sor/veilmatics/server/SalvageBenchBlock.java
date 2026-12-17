@@ -27,7 +27,7 @@ import java.util.function.Supplier;
 
 public final class SalvageBenchBlock extends MineralMillBlock {
     public static final int WORK_J = 6000, CYCLE = 60;
-    private static final VoxelShape BED = Block.box(0, 0, 0, 16, 12, 16);
+    private static final VoxelShape BED = Block.box(0, 0, 0, 16, 15.75, 16);
 
     /// A conservative strip list, not a recipe inversion. Components retained
     /// by every permitted assembly bill are the only things worth saving.

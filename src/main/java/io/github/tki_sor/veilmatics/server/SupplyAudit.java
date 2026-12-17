@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -29,7 +30,8 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
         COOLING, DRAIN, CELL_IN, CELL_OUT, CELL_SWAP, EMPTY_RESERVE,
         SPAN_MISSING, SPAN_BLOCKED, SPAN_ALIGNMENT, SPAN_WINDING, SPAN_INPUT,
         WIND_SITE, WIND_SUPPORT, WIND_ROTOR, TURBINE_SHAFT, TURBINE_COOLING,
-        TURBINE_SHARED, TURBINE_LONG, TURBINE_STEAM;
+        TURBINE_SHARED, TURBINE_LONG, TURBINE_STEAM,
+        SOLAR_FOCUS, SOLAR_DARK, SOLAR_WATER, HEAD_INTAKE, HEAD_DRAIN;
 
         private static final Signal[] CODES = values();
         static {
@@ -195,6 +197,37 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
             return Signal.NONE;
         }
 
+        /// Read the most recent optical sweep or runner stroke. A meter must
+        /// not repeat a hydraulic route, focus all mirrors or spend hot sand.
+        private Signal intermittent(BlockPos pos) {
+            if (!level.isAreaLoaded(pos, 2)) return unavailable();
+            if (level.hasNeighborSignal(pos)) return Signal.LOCKED;
+            var machine = TransportBlockEntity.present(level, pos);
+            if (machine instanceof HeadRunnerBlock.Spindle runner) {
+                if (runner.joules() > 0) return Signal.NONE;
+                return switch (runner.stage()) {
+                    case IDLE, FLOW, SPILL -> Signal.NONE;
+                    case HOLD -> Signal.LOCKED;
+                    case EMPTY, LOCKED, SEAT, CREST -> Signal.HEAD_INTAKE;
+                    case OUTLET, RANGE, LOOP, FULL -> Signal.HEAD_DRAIN;
+                };
+            }
+            if (!(machine instanceof ProcessBuffer tank)) return unavailable();
+            if (tank.joules() > 0) return Signal.NONE;
+            var field = tank.sun;
+            if (field.height() == 0) {
+                // A newly assembled receiver can be waiting for its first sweep.
+                return SolarField.roof(level, pos) == 0 ? Signal.SOLAR_FOCUS : Signal.NONE;
+            }
+            if (field.plates() == 0) {
+                return (field.issues() & SolarArc.OFFLINE) != 0 ? unavailable() : Signal.SOLAR_FOCUS;
+            }
+            if (tank.waterMb() == 0) return Signal.SOLAR_WATER;
+            // The sand bed can keep supplying power in the dark. A paid stroke
+            // is not a shortage just because it used the last joule in the drum.
+            return field.light() == 0 && PowerCircuit.actualW(level, pos) == 0 ? Signal.SOLAR_DARK : Signal.NONE;
+        }
+
         private void inspectGenerator(BlockPos pos, BlockState state) {
             if (stop != Signal.NONE) return;
             if (!level.isAreaLoaded(pos, 2)) {
@@ -268,8 +301,11 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
                     case READY, HALF -> EnergyBuffer.storedJ(level, pos, state) == 0
                             ? Signal.TURBINE_STEAM : Signal.NONE;
                 };
-            } else if (block instanceof PowerPlant plant) capacity += plant.ratedW();
-            else if (block instanceof SteamGeneratorBlock) capacity += Electrical.STEAM_W;
+            } else if (block instanceof PowerPlant plant) {
+                capacity += plant.ratedW();
+                if (stop == Signal.NONE && (block instanceof SunwellBlock || block instanceof HeadRunnerBlock))
+                    stop = intermittent(pos);
+            } else if (block instanceof SteamGeneratorBlock) capacity += Electrical.STEAM_W;
             else if (block instanceof MoonCellGeneratorBlock) {
                 capacity += Electrical.CELL_W;
                 lunarW += (readings.actualJ() - before) * 2;

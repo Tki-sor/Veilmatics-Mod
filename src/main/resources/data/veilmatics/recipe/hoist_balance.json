@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "CSC",
+    " I "
+  ],
+  "key": {
+    "A": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:hoist_balance",
+    "count": 2
+  }
+}

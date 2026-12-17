@@ -10,5 +10,6 @@ public final class Veilmatics {
 
     public Veilmatics(IEventBus modBus) {
         ContentRegistry.register(modBus);
+        io.github.tki_sor.veilmatics.server.WagonLoad.register(modBus);
     }
 }

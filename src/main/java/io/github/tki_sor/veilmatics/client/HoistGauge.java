@@ -52,7 +52,8 @@ public final class HoistGauge {
         var role = target(PortStencil.HOIST, mx, my);
         if (role == null) {
             if (mx < 73 || mx >= 140 || my < 20 || my >= 97) return null;
-            return ready ? List.of(stats(lift), recovery(lift)) : List.of(HydroHoistBlock.problem(program));
+            return ready ? (lift.weights() == 0 ? List.of(stats(lift), recovery(lift))
+                    : List.of(stats(lift), recovery(lift), balances(lift))) : List.of(HydroHoistBlock.problem(program));
         }
         if (role == Role.SHAFT && !ready)
             return explain(m, role, work.joules(), HydraulicLift.PERIOD, HydroHoistBlock.problem(program));
@@ -73,6 +74,10 @@ public final class HoistGauge {
                 volume(lift.trays() * HydraulicLift.RETURN_MB));
     }
 
+    public static Component balances(HydraulicLift lift) {
+        return Component.translatable(HydroHoistBlock.KEY + "weights", lift.weights(), power(lift.savedWatts()));
+    }
+
     public static void base(GuiGraphicsExtractor g) {
         g.fill(0, 0, 204, 122, INK);
         g.fill(1, 1, 203, 121, 0xff172e38);
@@ -91,13 +96,13 @@ public final class HoistGauge {
     public static void footprint(GuiGraphicsExtractor g, HydraulicLift lift) {
         text(g, Component.literal(volume(lift.waterMb())), 63, 72, 40, WATER);
         text(g, Component.literal(perMinute(lift.perMinute())), 170, 72, 55, MINT);
-        text(g, Component.literal(lift.trays() + " / " + lift.tiers() * HydraulicLift.PER_TIER), 105, 85, 60, SILVER);
+        text(g, Component.literal(lift.trays() + " / " + lift.capacity()), 105, 85, 60, SILVER);
     }
 
     private static void section(GuiGraphicsExtractor g, HydraulicLift lift, float progress,
                                 boolean run, boolean stuck, boolean copper) {
         tower(g, lift, progress, run, stuck, copper);
-        int cells = lift.tiers() * HydraulicLift.PER_TIER;
+        int cells = lift.capacity();
         for (int i = 0; i < cells; i++) {
             int x = 90 + i % 8 * 4, y = 74 + i / 8 * 2;
             g.fill(x, y, x+3, y+1, i < lift.trays() ? WATER : RAIL);
@@ -162,6 +167,13 @@ public final class HoistGauge {
         // Two hoist lines wrap the crown sheaves. The counterweight runs
         // opposite the bucket; both stop where their last paid stroke ended.
         int weight = top + 69 - floor;
+        if (lift.weights() > 0) {
+            int rest = Math.clamp(weight + 1, top + 3, 59);
+            g.fill(77, top+2, 82, 62, INK);
+            g.fill(78, top+2, 79, rest, SILVER);
+            g.fill(76, rest, 82, rest+5, COPPER);
+            g.fill(76, rest, 82, rest+1, GOLD);
+        }
         g.fill(94, top+1, 95, weight, SILVER);
         g.fill(93, weight, 96, weight+8, COPPER);
         g.fill(86, top-2, 124, top+2, COPPER);

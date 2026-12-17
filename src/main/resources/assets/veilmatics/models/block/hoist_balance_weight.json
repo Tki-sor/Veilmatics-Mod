@@ -1,0 +1,26 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/hoist_steel"
+  },
+  "elements": [
+    {"name":"Pull rod","from":[7.5,8.6,7.5],"to":[8.5,12,8.5],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[4,8,8,12]},"north":{"texture":"#metal","uv":[4,8,8,12]},"south":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[4,8,8,12]},"west":{"texture":"#metal","uv":[4,8,8,12]}}},
+    {"name":"Packed plates","from":[4.15,4.7,4.5],"to":[11.85,8.6,11.5],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,8,4,12]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]}}},
+    {"name":"Band","from":[4,7.2,4.3],"to":[12,8,11.7],"faces":{"down":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[8,0,12,4]},"north":{"texture":"#metal","uv":[8,0,12,4]},"south":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]}}}
+  ]
+}

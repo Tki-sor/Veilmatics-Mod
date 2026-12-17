@@ -87,6 +87,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         @org.jspecify.annotations.Nullable LotGateFace lot;
         @org.jspecify.annotations.Nullable ChuteFace chute;
         @org.jspecify.annotations.Nullable SplitterFace guide;
+        SplitterFace.@org.jspecify.annotations.Nullable CoalLever stoker;
         int stopSlope;
         Direction stopDirection;
         Direction pusher;
@@ -119,6 +120,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.lot = null;
         state.chute = null;
         state.guide = null;
+        state.stoker = null;
         state.push = false;
         state.ejectLift = 0;
         state.carriage = null;
@@ -139,6 +141,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         var plain = entity.plainCargo();
         var custom = plain == null ? entity.cargo() : ItemStack.EMPTY;
         boolean loaded = plain != null || !custom.isEmpty();
+        if (entity.fuelStroke() != null)
+            state.stoker = SplitterFace.CoalLever.capture(entity, camera, level.getGameTime(), partialTicks);
         if (entity.getBlockState().is(ContentRegistry.PAIRING_DRUM.get())) {
             state.drum = PairingDrumFace.capture(entity, camera, loaded, level.getGameTime(), partialTicks);
         }
@@ -529,6 +533,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords, state.advance);
         if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords, state.advance);
         if (state.chute != null) state.chute.draw(poses, collector, state.lightCoords, state.y);
+        if (state.stoker != null) state.stoker.draw(poses, collector, state.lightCoords);
         if (state.item == null) return;
         if (state.rollers != null) state.rollers.roll(poses, collector, state.lightCoords, state.fine);
         if (state.carriage != null) state.carriage.submit(poses, collector, state.lightCoords);

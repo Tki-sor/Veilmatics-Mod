@@ -91,7 +91,7 @@ public final class WorkshopPicking {
             });
             /// 浅俯视角下，传送带、解析台与电池架的低顶面可能投影到邻格。只取切层下第一处可见支点。
             var tool = player.getMainHandItem();
-            boolean crown = tool.is(ContentRegistry.ROLL_STAND_ITEM.get());
+            boolean crown = tool.is(ContentRegistry.ROLL_STAND_ITEM.get()) || tool.is(ContentRegistry.CASING_PRESS_ITEM.get());
             if (hit == null && (crown || tool.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
                     || tool.is(ContentRegistry.LOADING_YOKE_ITEM.get())
                     || tool.is(ContentRegistry.PHASE_LENS_ITEM.get())
