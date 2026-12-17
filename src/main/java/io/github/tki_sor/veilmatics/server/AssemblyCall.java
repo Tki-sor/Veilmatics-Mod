@@ -1,0 +1,124 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.DemandFeederEntity.Phase;
+import io.github.tki_sor.veilmatics.server.DemandFeederEntity.Pull;
+import java.util.LinkedHashMap;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jspecify.annotations.Nullable;
+
+/// A belt ending at a store under a gripper supplies that bridge, rather
+/// than filling the store indiscriminately. The bridge is still the only
+/// device that commits a kit. No pickup, power draw or booking here.
+final class AssemblyCall {
+    private AssemblyCall() {}
+
+    static boolean sink(ServerLevel level, @Nullable BlockEntity end) {
+        if (!(end instanceof BarrelBlockEntity) || !WorksCrateBlock.accepts(end.getBlockState())) return false;
+        var grip = PowerCableBlock.loaded(level, end.getBlockPos().above());
+        return grip != null && KitTrussBlock.pickup(grip);
+    }
+
+    static Pull request(ServerLevel level, SupplyLine line, List<ItemStack> traffic, int depth,
+                        Container source, int cursor) {
+        return request(level, line, traffic, depth, source, cursor, Items.AIR);
+    }
+
+    static Pull request(ServerLevel level, SupplyLine line, List<ItemStack> traffic, int depth,
+                        Container source, int cursor, Item filter) {
+        var end = line.endpoint();
+        if (end == null || !sink(level, end)) return Pull.stopped(Phase.LINE);
+        if (traffic.size() >= depth) return Pull.READY;
+        var bay = end.getBlockPos();
+        if (!KitReach.live(level, bay)) return Pull.stopped(Phase.HOLD);
+        var bin = FreightBay.find(level, bay);
+        if (bin == null || bin == source || bin != end) return Pull.stopped(Phase.CLOSED);
+        var owner = KitTrussBlock.SHAPE.read(level, bay.above()).owner();
+        if (owner == null
+                || !(TransportBlockEntity.present(level, owner.below()) instanceof LocatorTableEntity bed)
+                || !bed.active(level)) return Pull.IDLE;
+        var origin = bed.getBlockPos();
+        if (!bed.isEmpty() || level.hasNeighborSignal(owner) || level.hasNeighborSignal(origin)) return Pull.IDLE;
+        var jig = bed.mate(level);
+        if (jig == null || level.hasNeighborSignal(jig.getBlockPos())) return Pull.IDLE;
+        var die = bed.intake(level);
+        boolean queued = die == null || die.cycles() == 0;
+        Item product = queued ? pending(level, jig) : die.die().product();
+        if (product == null || !queued && jig.stalled(level)) return Pull.IDLE;
+        var ports = MachinePorts.resolve(level, origin, bed.getBlockState());
+        var reach = bed.track(level, level.getBlockState(owner));
+        if (reach == null || !reach.paths().containsKey(bay)
+                || !PreassemblyHeadEntity.reachable(origin, bay, ports)) return Pull.IDLE;
+        var live = PickSheet.inspect(level, origin, null, ports, reach, 1);
+        var arrivals = new AssemblyArrivals(bay);
+        if (!arrivals.inspect(level, origin, ports, reach)) return Pull.stopped(Phase.CLOSED);
+        var stock = arrivals.join(live);
+        var shelf = new LinkedHashMap<Item, Integer>();
+        var slots = new LinkedHashMap<Item, Integer>();
+        for (int n = 0; n < source.getContainerSize(); n++) {
+            int slot = (cursor + n) % source.getContainerSize();
+            var stack = source.getItem(slot);
+            // The carousel may include an input bin. Never take stock
+            // already counted on this very truss for a circular delivery.
+            if (stack.isEmpty() || !stack.isComponentsPatchEmpty() || live.contains(stack)) continue;
+            // Price a possible alternate drawing against the shipment
+            // that can actually get through this gate.
+            if (filter != Items.AIR && !stack.is(filter)) continue;
+            slots.putIfAbsent(stack.getItem(), slot);
+            shelf.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        }
+        boolean tooling = false;
+        for (var tool : reach.tools()) {
+            var store = tool.below();
+            if (PreassemblyHeadEntity.reachable(origin, store, ports)
+                    && KitReach.live(level, store) && PickSheet.stockroom(level, store)) {
+                tooling = true;
+                break;
+            }
+        }
+        var preferred = jig.drawing(level, product);
+        if (preferred == null) return Pull.IDLE;
+        var due = AssemblyCosts.quote(level, preferred, stock, shelf, tooling);
+        if (queued && (due == null || due.count() != 0)) {
+            for (var alternative : jig.alternatives(level, product)) {
+                var price = AssemblyCosts.quote(level, alternative, stock, shelf, tooling);
+                if (price != null && price.betterThan(due)) due = price;
+            }
+        }
+        if (due == null) return Pull.IDLE;
+        if (due.count() == 0) return Pull.READY;
+        for (var row : slots.entrySet()) {
+            var part = row.getKey();
+            if (due.parts().getOrDefault(part, 0) <= 0) continue;
+            if (!arrivals.fits(bin, part)) return Pull.stopped(Phase.CLOSED);
+            return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay);
+        }
+        for (var row : due.parts().entrySet()) {
+            if (filter != Items.AIR && row.getKey() != filter) continue;
+            if (row.getValue() > 0) return Pull.shortage(row.getKey(), -1);
+        }
+        return Pull.IDLE;
+    }
+
+    /// A stock drum deliberately leaves the table blank when no complete
+    /// kit is available. Read that dry call without turning the drum or
+    /// signing its ticket. Conflicting controllers cannot share a request.
+    private static @Nullable Item pending(ServerLevel level, JigTableEntity table) {
+        Item order = null;
+        for (var direction : KitTrussBlock.SIDES) {
+            var pos = table.getBlockPos().relative(direction);
+            if (!(TransportBlockEntity.present(level, pos) instanceof DieDrumEntity drum)) continue;
+            var next = drum.shortage(level, table);
+            if (next != null && order != null && order != next) return null;
+            if (next != null) order = next;
+        }
+        return order;
+    }
+}

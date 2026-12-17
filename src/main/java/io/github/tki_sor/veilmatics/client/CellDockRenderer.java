@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.Direction;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -75,24 +76,30 @@ public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntit
         s.kind = !dock.loaded() ? null : dock.charged()
                 ? ContentRegistry.CHARGED_MOON_CELL.get() : ContentRegistry.MOON_CELL.get();
         s.load = icons.icon(s.kind, level);
-        s.approach = phase == CellDockEntity.State.ACCEPTING && dock.gate().getAxis().isHorizontal()
+        pose(s, phase, dock.gate(), dock.loaded(), t);
+    }
+
+    static void pose(State s, CellDockEntity.State phase, Direction gate, boolean loaded, float t) {
+        s.approach = phase == CellDockEntity.State.ACCEPTING && gate.getAxis().isHorizontal()
                 ? 1 - ease(1.36F * t) : 0;
-        s.dx = dock.gate().getStepX() * s.approach;
-        s.dz = dock.gate().getStepZ() * s.approach;
-        s.yaw = s.approach * net.minecraft.util.Mth.wrapDegrees(-dock.gate().getOpposite().toYRot());
-        s.close = dock.loaded() ? 1 - ease(1.6F * s.approach)
+        s.dx = gate.getStepX() * s.approach;
+        s.dz = gate.getStepZ() * s.approach;
+        s.yaw = s.approach * net.minecraft.util.Mth.wrapDegrees(-gate.getOpposite().toYRot());
+        s.close = loaded ? 1 - ease(1.6F * s.approach)
                 : phase == CellDockEntity.State.SHIPPING ? 4 * t * (1 - t) : 1 - ease(t);
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
-        double x = 16 * (camera.pos.x - s.blockPos.getX() - .5);
-        double y = 16 * (camera.pos.y - s.blockPos.getY());
-        double z = 16 * (camera.pos.z - s.blockPos.getZ() - .5);
+        draw(s, poses, out, camera.pos.x - s.blockPos.getX() - .5,
+                camera.pos.y - s.blockPos.getY(), camera.pos.z - s.blockPos.getZ() - .5);
+    }
+
+    static void draw(State s, PoseStack poses, SubmitNodeCollector out, double x, double y, double z) {
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
         poses.scale(.0625F, .0625F, .0625F);
         int light = s.lightCoords;
-        var eye = new SolidView(x, y, z);
+        var eye = new SolidView(x * 16, y * 16, z * 16);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, v) -> {
             for (int side = -1; side <= 1; side += 2) {
                 float pin = side * 4.95F;

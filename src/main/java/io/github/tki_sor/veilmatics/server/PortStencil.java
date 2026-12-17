@@ -67,7 +67,9 @@ public enum PortStencil {
     COPPICE("coppice_mill", port(PRODUCT,NORTH), port(WATER,WEST), port(POWER,DOWN)),
     KILN("charcoal_kiln", port(FEED,SOUTH), port(FUEL,DOWN), port(PRODUCT,NORTH)),
     REFLUX("reflux_still", port(PRODUCT,NORTH), port(POWER,DOWN)),
-    WIRE("wire_mill", port(FEED,SOUTH), port(PRODUCT,NORTH), port(SHAFT,WEST), port(POWER,DOWN));
+    WIRE("wire_mill", port(FEED,SOUTH), port(PRODUCT,NORTH), port(SHAFT,WEST), port(POWER,DOWN)),
+    MAGNET("magnetic_separator", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
+            port(WATER,WEST), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

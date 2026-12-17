@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static net.minecraft.core.Direction.DOWN;
 import static net.minecraft.core.Direction.EAST;
+import static net.minecraft.core.Direction.NORTH;
 import static net.minecraft.core.Direction.SOUTH;
 import static net.minecraft.core.Direction.WEST;
 
@@ -41,6 +42,9 @@ public final class DieTicketTest {
 
     private static final Identifier DIE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_not_an_oak_sample");
 
+    private static final Identifier CALL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_request_materials");
+    private static final Identifier RAW = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_request_blanks");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -48,13 +52,15 @@ public final class DieTicketTest {
             registry.register(ID, DieTicketTest::resume);
             registry.register(RACE, DieTicketTest::compete);
             registry.register(DIE, DieTicketTest::retain);
+            registry.register(CALL, t -> supply(t, false));
+            registry.register(RAW, t -> supply(t, true));
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW)) {
             var data = new TestData<>(event.registerEnvironment(id),
-                    Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), 260, 0, true);
+                    Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
     }
@@ -102,6 +108,82 @@ public final class DieTicketTest {
         copy.setSample(level, new ItemStack(belt));
         t.assertTrue(!copy.alternatives(level, belt).isEmpty(), "A new generic sample lets the drum choose again");
         t.succeed();
+    }
+
+    /// Two opposing suppliers may see the same empty shelf in the same tick.
+    /// A dry drum should ask for one kit, not two. A preassembly head may
+    /// convert real ingots and retain the spare shafts for the next job.
+    private static void supply(GameTestHelper t, boolean raw) {
+        var level = t.getLevel();
+        var bed = new BlockPos(6, 2, 5);
+        var jig = bed.east();
+        var bay = bed.west(2);
+        var power = bay.below();
+        t.setBlock(bed, LOCATOR_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(jig, JIG_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(bed.above(), AssemblyGantryBlock.fit(level, t.absolutePos(bed.above())));
+        for (var pos : List.of(bed, jig)) {
+            var block = t.getBlockState(pos);
+            var at = t.absolutePos(pos);
+            var routing = MachinePorts.resolve(level, at, block).with(FEED, WEST).with(PRODUCT, EAST).with(POWER, DOWN);
+            if (pos.equals(bed)) routing = routing.with(REAGENT, NORTH).with(MEDIUM, SOUTH);
+            routing.write(level, at, block);
+            t.assertTrue(routing.holds(level, at, block), "Supply bridge ports");
+        }
+        t.setBlock(jig.north(), DIE_DRUM.get().defaultBlockState().setValue(DieDrumBlock.FACING, SOUTH));
+        t.setBlock(bay, WORKS_CRATE.get());
+        t.setBlock(bed.west().above(), KITTING_RAIL.get());
+        t.setBlock(bay.above(), raw ? PREASSEMBLY_HEAD.get() : STOCK_GRIP.get());
+        t.setBlock(jig.east(), Blocks.BARREL);
+        t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
+        for (var p : List.of(bed.west().below(), bed.below(), jig.below()))
+            t.setBlock(p, PowerCableBlock.connections(level, t.absolutePos(p), POWER_CABLE.get().defaultBlockState(), Set.of()));
+        var store = t.getBlockEntity(bay, BarrelBlockEntity.class);
+        var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
+        var drum = t.getBlockEntity(jig.north(), DieDrumEntity.class);
+        for (var side : List.of(NORTH, SOUTH)) {
+            var flow = side.getOpposite();
+            var feeder = bay.relative(side, 3);
+            var source = bay.relative(side, 4);
+            t.setBlock(source, Blocks.BARREL);
+            t.setBlock(feeder, DEMAND_FEEDER.get().defaultBlockState().setValue(DemandFeederBlock.FACING, flow));
+            t.getBlockEntity(feeder, DemandFeederEntity.class).installPitch(3);
+            for (int n = 1; n <= 2; n++)
+                t.setBlock(bay.relative(side, n), BELT.get().defaultBlockState().setValue(TransportBlock.FACING, flow));
+            var bin = t.getBlockEntity(source, BarrelBlockEntity.class);
+            bin.setItem(0, new ItemStack(Items.COPPER_INGOT, 2));
+            if (raw) {
+                bin.setItem(1, new ItemStack(Items.SPRUCE_PLANKS, 3));
+                bin.setItem(2, new ItemStack(Items.IRON_INGOT, 2));
+            } else bin.setItem(1, new ItemStack(IRON_PLATE.get()));
+        }
+        var target = raw ? BELT_ITEM.get() : POWER_CABLE_ITEM.get();
+        int amount = raw ? 6 : 8;
+        var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "supply-user"));
+        drum.restock(level, actor, new KitDocketItem.Bill(List.of(new KitOrder(target, amount))));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.READY,
+                "Converging supply belts reckon one bill: " + drum.phase())).thenIdle(26).thenExecute(() -> {
+            t.assertValueEqual(out.countItem(target), amount, "One finished kit");
+            var north = t.getBlockEntity(bay.north(4), BarrelBlockEntity.class);
+            var south = t.getBlockEntity(bay.south(4), BarrelBlockEntity.class);
+            t.assertValueEqual(north.countItem(Items.COPPER_INGOT) + south.countItem(Items.COPPER_INGOT), 2,
+                    "Two copper ingots still on the shelves");
+            if (raw) {
+                t.assertValueEqual(north.countItem(Items.SPRUCE_PLANKS) + south.countItem(Items.SPRUCE_PLANKS), 3,
+                        "Three planks still on the shelves");
+                t.assertValueEqual(north.countItem(Items.IRON_INGOT) + south.countItem(Items.IRON_INGOT), 2,
+                        "Two ingots still on the shelves");
+                t.assertValueEqual(store.countItem(SHAFT_ITEM.get()), 2, "Reserve spare shafts");
+            } else {
+                t.assertValueEqual(north.countItem(IRON_PLATE.get()) + south.countItem(IRON_PLATE.get()), 1,
+                        "Opposite line sees the plate before it docks");
+                t.assertTrue(store.isEmpty(), "No extra parts");
+            }
+            int remaining = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));
+            t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - remaining,
+                    (raw ? 2 : 1) * JigTableEntity.WORK_J, "Only charge actual jobs");
+        }).thenSucceed();
     }
 
     private static void compete(GameTestHelper t) {

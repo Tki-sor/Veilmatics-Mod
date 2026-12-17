@@ -67,7 +67,7 @@ final class ForgingBench {
             if (x < 35) return Role.WATER;
             if (x < 74) return y < 61 ? Role.FEED : Role.REAGENT;
             if (x >= 140) return type == PortStencil.RETORT && y < 58 ? Role.COOLING : Role.PRODUCT;
-        } else if (type == PortStencil.RIFFLE) {
+        } else if (type == PortStencil.RIFFLE || type == PortStencil.MAGNET) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;

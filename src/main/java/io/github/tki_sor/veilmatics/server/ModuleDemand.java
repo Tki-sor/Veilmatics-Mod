@@ -95,9 +95,15 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
         if (block instanceof HydroHoistBlock) return power(HoistModules.plan(note).watts());
+        if (block instanceof MagneticSeparatorBlock separator) {
+            return batch(separator.ratedWatts(), net.minecraft.world.item.Items.REDSTONE, 1, MagneticSeparatorBlock.CYCLE);
+        }
         if (block instanceof MineralMillBlock mill) return power(mill.ratedWatts());
         if (block instanceof WireMillBlock) {
             int heads = note.number(0);
+            // A captured water-only shaft drives one lane, not the entire head bank.
+            if (note.number(1) == 1)
+                return heads == 0 ? NONE : batch(0, ContentRegistry.MOTOR_COIL.get(), 1, WireMillBlock.CYCLE);
             int watts = (int) Electrical.watts(WireMillBlock.WORK_J, WireMillBlock.CYCLE);
             return heads > 0 ? batch(heads * watts, ContentRegistry.MOTOR_COIL.get(), heads, WireMillBlock.CYCLE)
                     : power(watts);

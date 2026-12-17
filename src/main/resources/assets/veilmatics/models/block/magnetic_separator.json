@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/wire_bed",
+    "bed": "veilmatics:block/wire_bed",
+    "slot": "veilmatics:block/magnet_sluice",
+    "pole": "veilmatics:block/magnet_pole",
+    "wire": "veilmatics:block/wire_wrap"
+  },
+  "elements": [
+    {"name":"skid","from":[0.5,0,0.5],"to":[15.5,2,15.5],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"settling tank","from":[0.25,2,0.25],"to":[15.75,5,15.75],"faces":{"up":{"texture":"#slot"},"down":{"texture":"#slot"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"drum channel","from":[3.5,5,0],"to":[12.5,5.5,16],"faces":{"up":{"texture":"#slot"},"down":{"texture":"#slot"},"north":{"texture":"#slot","uv":[0,0,16,16]},"east":{"texture":"#slot","uv":[0,0,16,16]},"south":{"texture":"#slot","uv":[0,0,16,16]},"west":{"texture":"#slot","uv":[0,0,16,16]}}},
+    {"name":"west shoe","from":[0.5,5,3.5],"to":[3.5,7,10],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"west winding","from":[0.625,7,4],"to":[3.375,12.5,9.5],"faces":{"up":{"texture":"#wire","uv":[0,0,16,16]},"down":{"texture":"#wire","uv":[0,0,16,16]},"north":{"texture":"#wire","uv":[0,0,16,16]},"east":{"texture":"#wire","uv":[0,0,16,16]},"south":{"texture":"#wire","uv":[0,0,16,16]},"west":{"texture":"#wire","uv":[0,0,16,16]}}},
+    {"name":"west keeper","from":[0.25,12.5,3.5],"to":[3.75,14,10],"faces":{"up":{"texture":"#pole"},"down":{"texture":"#pole"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"west bearing","from":[0.0,8,5.25],"to":[4.0,11.5,8.25],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#pole","uv":[0,0,16,16]},"south":{"texture":"#bed"},"west":{"texture":"#pole","uv":[0,0,16,16]}}},
+    {"name":"west intake rail","from":[0.5,5,14.5],"to":[3.5,6.5,15.5],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"west nose","from":[0.75,5,0.5],"to":[3.25,6.5,3.5],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"east shoe","from":[12.5,5,3.5],"to":[15.5,7,10],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"east winding","from":[12.625,7,4],"to":[15.375,12.5,9.5],"faces":{"up":{"texture":"#wire","uv":[0,0,16,16]},"down":{"texture":"#wire","uv":[0,0,16,16]},"north":{"texture":"#wire","uv":[0,0,16,16]},"east":{"texture":"#wire","uv":[0,0,16,16]},"south":{"texture":"#wire","uv":[0,0,16,16]},"west":{"texture":"#wire","uv":[0,0,16,16]}}},
+    {"name":"east keeper","from":[12.25,12.5,3.5],"to":[15.75,14,10],"faces":{"up":{"texture":"#pole"},"down":{"texture":"#pole"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"east bearing","from":[12.0,8,5.25],"to":[16.0,11.5,8.25],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#pole","uv":[0,0,16,16]},"south":{"texture":"#bed"},"west":{"texture":"#pole","uv":[0,0,16,16]}}},
+    {"name":"east intake rail","from":[12.5,5,14.5],"to":[15.5,6.5,15.5],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"east nose","from":[12.75,5,0.5],"to":[15.25,6.5,3.5],"faces":{"up":{"texture":"#bed"},"down":{"texture":"#bed"},"north":{"texture":"#bed"},"east":{"texture":"#bed"},"south":{"texture":"#bed"},"west":{"texture":"#bed"}}},
+    {"name":"drum hub","from":[4,8.125,5.125],"to":[12,11.375,8.375],"faces":{"up":{"texture":"#pole"},"down":{"texture":"#pole"},"north":{"texture":"#pole"},"east":{"texture":"#pole","uv":[0,0,16,16]},"south":{"texture":"#pole"},"west":{"texture":"#pole","uv":[0,0,16,16]}}},
+    {"name":"light fraction gate","from":[12.5,5,10.5],"to":[16,5.375,14.5],"faces":{"up":{"texture":"#slot"},"down":{"texture":"#slot"},"north":{"texture":"#slot","uv":[0,0,16,16]},"east":{"texture":"#slot","uv":[0,0,16,16]},"south":{"texture":"#slot","uv":[0,0,16,16]},"west":{"texture":"#slot","uv":[0,0,16,16]}}},
+    {"name":"water lip","from":[0,5,10.5],"to":[3.5,5.375,14.5],"faces":{"up":{"texture":"#slot"},"down":{"texture":"#slot"},"north":{"texture":"#slot","uv":[0,0,16,16]},"east":{"texture":"#slot","uv":[0,0,16,16]},"south":{"texture":"#slot","uv":[0,0,16,16]},"west":{"texture":"#slot","uv":[0,0,16,16]}}}
+  ]
+}

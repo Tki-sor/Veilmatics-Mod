@@ -121,6 +121,7 @@ final class WaterDrawing {
                     / io.github.tki_sor.veilmatics.simulation.HydraulicLift.PERIOD;
             case BlastFoundryBlock hearth ->
                     HotBlast.WATER_MB * BlastModules.plan(state, part.note()).perMinute();
+            case MagneticSeparatorBlock separator -> MagneticSeparatorBlock.WASH_MB * WaterSketch.MINUTE / MagneticSeparatorBlock.CYCLE;
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;

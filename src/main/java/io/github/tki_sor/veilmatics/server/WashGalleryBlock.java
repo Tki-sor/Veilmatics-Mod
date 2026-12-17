@@ -39,7 +39,7 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     public static boolean drains(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RiffleBlock || block instanceof PlatingBathBlock
+        return block instanceof RiffleBlock || block instanceof PlatingBathBlock || block instanceof MagneticSeparatorBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock;
     }
 

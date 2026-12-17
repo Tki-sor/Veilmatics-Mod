@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -57,6 +57,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                 && batch.reserve(stock, need.item(), -need.count());
     }
 
+    int feedCount() { return 1; }
     abstract boolean accepts(Item material);
     abstract Cuts cuts(BlockState state, Item material);
     int strokeMark(int beforeJ, int endPercent) { return endPercent; }
@@ -130,7 +131,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         if (!ComparatorOutput.canNotify(level, main) || !ComparatorOutput.canNotify(level, input)
                 || cuts.residue() != null && !ComparatorOutput.canNotify(level, tail)) return;
         var plan = new Batch(level);
-        if (!plan.reserve(source, material, -1)) return;
+        if (!plan.reserve(source, material, -feedCount())) {
+            report(level, pos, ports, NO_STOCK, recipe, progress(tank), FEED);
+            return;
+        }
         if (!reserveReagent(plan, pos, ports)) {
             report(level, pos, ports, NO_STOCK, recipe, progress(tank), REAGENT);
             return;
@@ -160,7 +164,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             if (wash != 0 && water == null) return;
             var current = WorkshopHatch.input(level, pos, FEED, input);
             var live = new Batch(level);
-            if (current == null || !live.reserve(current, material, -1)
+            if (current == null || !live.reserve(current, material, -feedCount())
                     || !reserveReagent(live, pos, ports)
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())

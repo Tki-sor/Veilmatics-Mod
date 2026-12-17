@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/magnetic_separator"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/magnetic_separator",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/magnetic_separator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/magnetic_separator",
+      "y": 270
+    }
+  }
+}

@@ -33,7 +33,7 @@ final class PreassemblyPlan {
     /// Cap the tool rack at these eight components. The strict order is also
     /// a cycle barrier if a datapack reverses a recipe. Shaft blanks are
     /// shared by bearings and trays, so expand their demands first.
-    private static int rank(Item part) {
+    static int rank(Item part) {
         if (part == ELECTRIC_MOTOR_ITEM.get()) return 8;
         if (part == PRECISION_BEARING.get()) return 7;
         if (part == TRANSFER_TRAY_ITEM.get()) return 6;
@@ -81,7 +81,7 @@ final class PreassemblyPlan {
             if (tier > rank(part)) part = line.getKey();
         }
         if (part == Items.AIR) return first;
-        for (var die : tools.computeIfAbsent(part, this::drawings)) {
+        for (var die : tools(part)) {
             int batches = Math.ceilDiv(demand.get(part), die.amount());
             var branch = new LinkedHashMap<>(demand);
             branch.remove(part);
@@ -100,6 +100,8 @@ final class PreassemblyPlan {
         }
         return null;
     }
+
+    List<JigPattern> tools(Item part) { return tools.computeIfAbsent(part, this::drawings); }
 
     private List<JigPattern> drawings(Item output) {
         if (Manufacturing.missing(level, output) != null) return List.of();

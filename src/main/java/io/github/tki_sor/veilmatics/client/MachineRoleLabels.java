@@ -55,7 +55,7 @@ public final class MachineRoleLabels {
         // Neither machine assigns the generic BYPRODUCT role to waste.
         // The shaker can route either metal to its main chute; dies are fixed.
         if (mode == ProcessBuffer.JAMMED && (checked == Role.BYPRODUCT || checked == Role.PRODUCT)) {
-            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
+            if (type == PortStencil.RIFFLE || type == PortStencil.CRUSHER || type == PortStencil.MAGNET) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
             if (type == PortStencil.SWAGE) return checked == Role.BYPRODUCT ? COPPER_CHUTE : IRON_CHUTE;
         }
         // A main product can have a completely free exit while a residual
@@ -125,6 +125,11 @@ public final class MachineRoleLabels {
     /// A recipe with reversible or alternative inputs only identifies a
     /// socket. A generic socket label is not the name of a missing item.
     static @Nullable Component material(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.MAGNET) {
+            if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
+            if (role == Role.PRODUCT) return Component.translatable("item.minecraft.redstone");
+            if (role == Role.BYPRODUCT) return Component.translatable("block.minecraft.calcite");
+        }
         if (machine == PortStencil.WIRE) {
             boolean winding = (program & 63) != 0;
             if (role == Role.FEED) return Component.translatable(winding

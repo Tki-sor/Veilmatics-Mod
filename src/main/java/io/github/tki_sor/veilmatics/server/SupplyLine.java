@@ -36,6 +36,12 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
     }
 
     static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow) {
+        return follow(level, source, flow, null);
+    }
+
+    /// A gripper removed after dispatch stops future requests, but its
+    /// intact bin can still receive a parcel already on the way.
+    static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow, @Nullable BlockPos booked) {
         BlockPos pos = source.relative(flow);
         List<TransportBlockEntity> traffic = List.of();
         boolean descending = false, processing = false, flat = false;
@@ -43,7 +49,8 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
             if (!descending && (node instanceof AssemblyBed || node instanceof SampleIntake
-                    || flat && node instanceof FreightHubEntity)) {
+                    || flat && node instanceof FreightHubEntity || AssemblyCall.sink(level, node)
+                    || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.
                 if (processing && !(node instanceof AssemblyBed)) return MISSING;

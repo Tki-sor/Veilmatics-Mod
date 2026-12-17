@@ -173,6 +173,7 @@ final class UtilityMachineRecipes {
                 HoistPlate.recipe(false), HoistPlate.recipe(true),
                 CrusherPlate.recipe(Feed.IRON), CrusherPlate.recipe(Feed.COPPER),
                 CrusherPlate.recipe(Feed.STONE), CrusherPlate.recipe(Feed.GRAVEL),
+                MagnetPlate.recipe(),
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
                 SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card(), LodePlate.card());

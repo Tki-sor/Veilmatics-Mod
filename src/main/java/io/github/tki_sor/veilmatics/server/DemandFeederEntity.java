@@ -38,7 +38,12 @@ public final class DemandFeederEntity extends BlockEntity {
 
     // A quotation lives only for the current server operation. The bench
     // is never retained across ticks, even during a stock arm's sweep.
-    record Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient) {
+    record Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient,
+                @Nullable BlockPos callTarget) {
+        Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient) {
+            this(phase, slot, sample, pocket, recipient, null);
+        }
+
         static final Pull IDLE = stopped(Phase.IDLE), STRAY = stopped(Phase.STRAY), READY = stopped(Phase.READY);
 
         static Pull stopped(Phase kind) { return new Pull(kind, -1, Items.AIR, -1, null); }
@@ -49,6 +54,7 @@ public final class DemandFeederEntity extends BlockEntity {
     private static final String KEY = "status.veilmatics.demand_feeder.";
     private int cursor;
     private int pitch;
+    private boolean labWasLast;
     private Phase phase = Phase.LINE;
     private Item part = Items.AIR;
     private int pocket = -1;
@@ -57,7 +63,7 @@ public final class DemandFeederEntity extends BlockEntity {
     private boolean busy;
     // The regulation dial means different things on the two kinds of line.
     // Reuse the routing pass; labels must not walk the conveyor every frame.
-    private boolean supplyingLab;
+    private boolean supplyingLab, supplyingBay;
 
     public DemandFeederEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DEMAND_SHUTTLE.get(), pos, state);
@@ -72,7 +78,8 @@ public final class DemandFeederEntity extends BlockEntity {
     public boolean sampleLine() { return supplyingLab; }
 
     public Component target() {
-        String key = phase == Phase.LINE ? "feed_window" : supplyingLab ? "feed_samples" : "feed_sets";
+        String key = phase == Phase.LINE ? "feed_window" : supplyingLab ? "feed_samples"
+                : supplyingBay ? "feed_bay" : "feed_sets";
         return Component.translatable("factory.veilmatics." + key, 1 << pitch);
     }
     public Item part() { return part; }
@@ -111,11 +118,12 @@ public final class DemandFeederEntity extends BlockEntity {
         busy = true;
         try {
             int old = signal();
-            boolean wasSamples = supplyingLab;
+            boolean wasSamples = supplyingLab, wasBay = supplyingBay;
             var request = server.hasNeighborSignal(worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
             if (isRemoved()) return;
-            if (request.phase() == Phase.LINE) supplyingLab = false;
-            if (wasSamples != supplyingLab || phase != request.phase() || pocket != request.pocket() || part != request.sample()
+            if (request.phase() == Phase.LINE) supplyingLab = supplyingBay = false;
+            if (wasSamples != supplyingLab || wasBay != supplyingBay || phase != request.phase()
+                    || pocket != request.pocket() || part != request.sample()
                     || request.phase() == Phase.SENT) {
                 phase = request.phase();
                 pocket = request.pocket();
@@ -145,6 +153,15 @@ public final class DemandFeederEntity extends BlockEntity {
 
         var line = SupplyLine.follow(server, worldPosition, nose);
         var traffic = line.traffic();
+        supplyingBay = AssemblyCall.sink(server, line.endpoint());
+        if (supplyingBay) {
+            supplyingLab = false;
+            var order = dispense(server, first, nose, (world, trail, depth, stock, start) ->
+                    AssemblyCall.request(world, line, trail, depth, stock, start), traffic);
+            if (order.phase() == Phase.SENT && order.callTarget() != null)
+                first.assemblySent(server, order.callTarget(), true);
+            return order;
+        }
         if (line.endpoint() instanceof AssemblyBed jig) {
             supplyingLab = false;
             if (!jig.accepts(server, line.flow().getOpposite())) return Pull.stopped(Phase.LINE);
@@ -153,12 +170,37 @@ public final class DemandFeederEntity extends BlockEntity {
         if (line.suppliesSamples()) {
             supplyingLab = true;
             var request = dispense(server, first, nose, (world, trail, depth, stock, start) ->
-                    samples(world, line, trail, depth, stock, start), traffic);
-            if (request.phase() == Phase.SENT && request.recipient() != null)
-                first.sampleSent(server, request.recipient());
+                    relay(world, line, trail, depth, stock, start), traffic);
+            if (request.phase() == Phase.SENT) {
+                labWasLast = request.recipient() != null;
+                if (labWasLast) first.sampleSent(server, request.recipient());
+                else if (request.callTarget() != null) first.assemblySent(server, request.callTarget(), false);
+            }
             return request;
         }
         return Pull.stopped(line == SupplyLine.CLOSED ? Phase.CLOSED : Phase.LINE);
+    }
+
+    /// Share one belt without treating an iron plate for a rig as a
+    /// reserved sample, or letting either consumer starve the other.
+    private Pull relay(ServerLevel server, SupplyLine line, List<ItemStack> trail, int depth,
+                       Container stock, int start) {
+        if (!(line.endpoint() instanceof FreightHubEntity hub))
+            return samples(server, line, trail, depth, stock, start);
+        for (var belt : line.traffic()) {
+            if (belt.sampleTarget(server) == null && belt.assemblyTarget() == null) return Pull.STRAY;
+        }
+        if (trail.size() >= depth) return Pull.READY;
+        var lab = labWasLast ? null : samples(server, line, trail, depth, stock, start);
+        if (lab != null && lab.recipient() != null) return lab;
+        var order = hub.storeRequest(server, trail, depth, stock, start);
+        if (order == null || order.callTarget() == null) {
+            if (lab == null) lab = samples(server, line, trail, depth, stock, start);
+            if (order == null || lab.recipient() != null || order == Pull.IDLE && lab != Pull.IDLE) return lab;
+        }
+        supplyingLab = false;
+        supplyingBay = true;
+        return order;
     }
 
     /// The analyzer asks for individual samples rather than grid positions.
@@ -177,9 +219,7 @@ public final class DemandFeederEntity extends BlockEntity {
             // Unrelated parts on a shared line must still stop withdrawals.
             if (held.getCount() != 1 || !held.isComponentsPatchEmpty()) return Pull.STRAY;
             var carrier = line.traffic().get(i);
-            if (direct == null) {
-                if (carrier.sampleTarget(server) == null) return Pull.STRAY;
-            } else if (direct.deficit(server, held.getItem()) == 0 && !carrier.sampleFor(server, direct))
+            if (direct != null && direct.deficit(server, held.getItem()) == 0 && !carrier.sampleFor(server, direct))
                 return Pull.STRAY;
         }
         if (trail.size() >= depth) return Pull.READY;
@@ -194,10 +234,16 @@ public final class DemandFeederEntity extends BlockEntity {
                 if (waiting == Items.AIR) waiting = part;
                 continue;
             }
-            if (server.hasNeighborSignal(lab.getBlockPos()) || lab.room(server) <= trail.size()) continue;
+            if (server.hasNeighborSignal(lab.getBlockPos())) continue;
             int due = lab.deficit(server, part);
             if (due == 0) continue;
-            for (var held : trail) if (held.is(part)) due--;
+            int occupied = 0;
+            for (var carrier : line.traffic()) {
+                if (direct == null && !lab.getBlockPos().equals(carrier.sampleTarget(server))) continue;
+                occupied++;
+                if (carrier.cargo().is(part)) due--;
+            }
+            if (lab.room(server) <= occupied) continue;
             // The local belt and the factory-wide dispatch total overlap:
             // enforce both limits independently, never subtract items twice.
             if (due <= 0) continue;
@@ -266,6 +312,8 @@ public final class DemandFeederEntity extends BlockEntity {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
         if (supplyingLab && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
                 || phase == Phase.IDLE || phase == Phase.STRAY)) key += "_sample";
+        if (supplyingBay && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
+                || phase == Phase.IDLE || phase == Phase.CLOSED)) key += "_bay";
         return Component.translatable(key, target(), part.getDefaultInstance().getHoverName(), pocket + 1);
     }
 
@@ -292,6 +340,7 @@ public final class DemandFeederEntity extends BlockEntity {
         phase = Phase.values()[Math.clamp(in.getIntOr("phase", 0), 0, Phase.values().length - 1)];
         pocket = Math.clamp(in.getIntOr("pocket", -1), -1, 8);
         supplyingLab = in.getBooleanOr("samples", false);
+        supplyingBay = in.getBooleanOr("call", false);
         part = in.read("part", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
     }
 
@@ -306,6 +355,7 @@ public final class DemandFeederEntity extends BlockEntity {
         tag.putInt("travel", travel);
         tag.putInt("phase", phase.ordinal());
         if (supplyingLab) tag.putBoolean("samples", true);
+        if (supplyingBay) tag.putBoolean("call", true);
         tag.putInt("pocket", pocket);
         if (part != Items.AIR) tag.putString("part", BuiltInRegistries.ITEM.getKey(part).toString());
         return tag;

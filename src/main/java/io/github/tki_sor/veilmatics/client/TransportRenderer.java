@@ -1,11 +1,13 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
 import io.github.tki_sor.veilmatics.server.BandingEntity;
+import io.github.tki_sor.veilmatics.server.CellDockEntity;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.JigTableBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
@@ -71,6 +73,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     }
 
     public static final class State extends BlockEntityRenderState {
+        DispatchSlip slip = DispatchSlip.NONE;
         @org.jspecify.annotations.Nullable ItemStackRenderState item;
         float x, y, z, tiltX, tiltZ, span, height;
         float stopLift, advance;
@@ -104,6 +107,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                                    Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, camera, overlay);
         state.item = null;
+        state.slip = entity.slip();
         state.stopLift = 0;
         state.bearing = 0;
         state.waiting = null;
@@ -157,6 +161,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
         boolean placed = false, fromCellDock = false;
+        CellDockEntity lunar = null;
         float loaderY = Float.NaN;
         boolean freight = false;
         JigTableEntity die = null;
@@ -169,6 +174,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             placed = feeder.getBlock() instanceof PickerArmBlock && block.is(ContentRegistry.BELT.get());
             fromCellDock = feeder.is(ContentRegistry.CELL_DOCK.get()) && grade(block, entry) == 0
                     && (kind == ContentRegistry.MOON_CELL.get() || kind == ContentRegistry.CHARGED_MOON_CELL.get());
+            if (fromCellDock && progress < .5F && level.getBlockEntity(source) instanceof CellDockEntity dock
+                    && dock.phase().ships() && dock.gate() == entry.getOpposite()
+                    && dock.started() == entity.receivedAt()) lunar = dock;
             if (progress < .5F && feeder.getBlock() instanceof JigTableBlock
                     && level.getBlockEntity(source) instanceof JigTableEntity table
                     && table.dispatchedAt() == entity.receivedAt() && table.product() == kind
@@ -210,8 +218,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float grip = placed ? Math.max(0, 1 - 2 * progress) : 0;
         grip *= grip * (3 - 2 * grip);
         progress = placed ? ConveyorMotion.setDown(progress, splitter)
-                : fromPress ? ConveyorMotion.discharge(progress, splitter)
-                : ConveyorMotion.position(progress, fromSorter || fromCellDock || Float.isFinite(loaderY), splitter);
+                : fromPress || fromCellDock ? ConveyorMotion.discharge(progress, splitter)
+                : ConveyorMotion.position(progress, fromSorter || Float.isFinite(loaderY), splitter);
         float seat = 0;
         if (fromWing) {
             // The receiving belt now owns the article, but its centre is
@@ -306,6 +314,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             int entryGrade = grade(block, entry);
             state.y = ConveyorMotion.DECK + (entryGrade > 0 ? 1F : 0F);
             if (fromPress) state.y = state.hubY + state.ejectLift;
+            if (lunar != null && lunar.rack().getAxis().isHorizontal() && !WorkshopMotion.reduced())
+                CellRackRenderer.release(state, lunar.rack(), lunar.seat(), progress);
             if (freight) state.y = loaderY + .01F / 16 - .004F;
             else if (pan > 0) state.y += CableFeed.seated(progress, halfZ) * (loaderY - ConveyorMotion.DECK - (.004F - .01F / 16));
             if (entryGrade != 0) {

@@ -50,7 +50,8 @@ final class MachineRecipes {
             case KITTING -> KittingPlate.recipes();
             case WAREHOUSING -> WarehousePlate.recipes();
             case THERMAL -> ThermalPlate.recipes();
-            case LUNAR -> List.of(LensPlate.card(), CarouselPlate.card(), PhasePlate.card(), CellBankPlate.card());
+            case LUNAR -> List.of(LensPlate.card(), CarouselPlate.card(), PhasePlate.card(),
+                    CellBankPlate.card(), CellDockPlate.card());
             case POWER_GRID -> SolarPlate.recipes();
             case INTERLOCK -> InterlockPlate.recipes();
             case LAVA_BUCKETING -> UtilityMachineRecipes.lavaBucketing();

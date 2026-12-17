@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -44,6 +45,7 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
     }
 
     public static final class State extends BlockEntityRenderState {
+        DispatchSlip slip = DispatchSlip.NONE;
         ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
         RunLight.Lens panel;
@@ -90,6 +92,7 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         s.pad = d2 < 26*26;
         s.phase = 0;
         if (hub.pieces() == 0 || hub.article() == Items.AIR) return;
+        s.slip = d2 <= 30*30 ? hub.slip() : DispatchSlip.NONE;
         s.icon = deck.icon(hub.article(), level);
         if (s.icon == null) return;
         s.upright = CarriedPart.upright(hub.article(), s.icon);
@@ -188,6 +191,7 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         if (s.icon != null) {
             poses.translate(s.x, s.y, s.z);
             poses.rotateDegrees(Axis.YP, s.angle);
+            DispatchPaper.dock(s.slip, poses, out, light);
             CarriedPart.bed(s.icon, poses, out, light, s.width, s.height, s.upright);
         }
         poses.popPose();

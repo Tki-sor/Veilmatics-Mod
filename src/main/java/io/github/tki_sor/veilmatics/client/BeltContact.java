@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
@@ -232,7 +233,9 @@ final class BeltContact {
                 LiquidMesh.cap(pose, out, world, -.244F, .005F, -.124F, -.203F, .124F, 0xff445963);
                 LiquidMesh.cap(pose, out, world, .203F, .005F, -.124F, .244F, .124F, 0xff445963);
             }
-            LiquidMesh.cap(pose, out, light, -.246F, .007F, -.103F, -.203F, .035F, shoe.side());
+            if (state.slip == DispatchSlip.NONE)
+                LiquidMesh.cap(pose, out, light, -.246F, .007F, -.103F, -.203F, .035F, shoe.side());
+            else DispatchPaper.draw(state.slip, pose, out, world, .0625F);
             LiquidMesh.cap(pose, out, light, .203F, .007F, -.103F, .246F, .035F, shoe.side());
         });
     }

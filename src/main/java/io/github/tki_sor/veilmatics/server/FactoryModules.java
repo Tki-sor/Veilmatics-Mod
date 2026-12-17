@@ -215,7 +215,7 @@ final class FactoryModules implements ModuleRule {
             int count = 0;
             for (var side : Direction.values())
                 if ((heads & 1 << side.ordinal()) != 0 && source.inside(source.pos().relative(side))) count++;
-            return Note.of(count);
+            return Note.of(count, PowerModules.wheelOnly(source) ? 1 : 0);
         }
         if (b instanceof RollStandBlock) {
             var bed = source.pos().below();

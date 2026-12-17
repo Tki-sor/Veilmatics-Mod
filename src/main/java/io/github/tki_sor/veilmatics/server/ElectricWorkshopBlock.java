@@ -1079,7 +1079,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
 
         boolean publish(BlockPos machine, Role role, BlockPos port, Item item, int count) {
-            var box = WorkshopHatch.output(level, machine, role, port, item);
+            var box = WorkshopHatch.output(level, machine, role, port, item, count);
             if (box == null) return false;
             // Reopening the same double chest creates a fresh wrapper. Canonicalize
             // it so that two roles on a single fitting cannot book the same slot.

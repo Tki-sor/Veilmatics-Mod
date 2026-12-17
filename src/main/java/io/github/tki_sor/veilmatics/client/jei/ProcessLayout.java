@@ -62,6 +62,7 @@ enum ProcessLayout {
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
+    MAGNETIC(MagnetPlate::paint, MagnetPlate::slots, MagnetPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
@@ -74,6 +75,7 @@ enum ProcessLayout {
     LODE_RELAY(LodePlate::paint, LodePlate::slots, LodePlate::new),
     SURVEY(SurveyPlate::paint, SurveyPlate::slots, SurveyPlate::new),
     CELL_BANK(CellBankPlate::paint, CellBankPlate::slots, CellBankPlate::new),
+    CELL_DOCK(CellDockPlate::paint, CellDockPlate::slots, CellDockPlate::new),
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
@@ -187,6 +189,7 @@ enum ProcessLayout {
             case "power_grid/relay" -> DEMAND;
             case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
+            case "mining/magnet" -> MAGNETIC;
             case "mining/riffle_iron", "mining/riffle_copper",
                     "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
             case "mining/swage_iron", "mining/swage_copper" -> TWIN_DIE;
@@ -202,6 +205,7 @@ enum ProcessLayout {
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;
             case "moon_room/cell_rack" -> CELL_BANK;
+            case "moon_room/cell_dock" -> CELL_DOCK;
             case "warehousing/sample_bank" -> SAMPLE_BANK;
             case "warehousing/sample_sorter" -> SAMPLE_SORTER;
             case "warehousing/belt_spur" -> BELT_SPUR;

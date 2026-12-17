@@ -30,6 +30,9 @@ public final class FreightGateEntity extends BlockEntity {
     private static final String LABEL = "status.veilmatics.freight_gate.";
     private ItemStack stock = ItemStack.EMPTY;
     private final SampleDispatch.Shipment samples = new SampleDispatch.Shipment();
+    private @Nullable AssemblyTransit stockOrder;
+    private DispatchSlip slip = DispatchSlip.NONE;
+
     private Item sample = Items.AIR;
     private Direction incoming = Direction.NORTH;
     private long entered = -SLIDE;
@@ -39,6 +42,7 @@ public final class FreightGateEntity extends BlockEntity {
         super(ContentRegistry.FREIGHT_GATE_ENTITY.get(), pos, state);
     }
 
+    public DispatchSlip slip() { return slip; }
     public Item sample() { return sample; }
     public Item article() { return stock.getItem(); }
     public int pieces() { return stock.getCount(); }
@@ -147,9 +151,27 @@ public final class FreightGateEntity extends BlockEntity {
                 && WorkshopHatch.accepts(level, tank, face().getOpposite(), one, commit);
     }
 
-    void land(ServerLevel level, ItemStack stack, Direction source) {
+    SupplyLine lastMile(ServerLevel level) {
+        return SupplyLine.follow(level, worldPosition, face());
+    }
+
+    boolean serves(ServerLevel level, BlockPos recipient) {
+        seen = Long.MIN_VALUE;
+        var target = laboratory(level);
+        return target != null && target.getBlockPos().equals(recipient);
+    }
+
+    /// Match the actual receiving bin, not just a second filter for the
+    /// same metal. This also runs immediately before a paid parcel lands.
+    boolean leadsTo(ServerLevel level, BlockPos target) {
+        var end = SupplyLine.follow(level, worldPosition, face(), target).endpoint();
+        return end != null && target.equals(end.getBlockPos()) && WorksCrateBlock.accepts(end.getBlockState());
+    }
+
+    void land(ServerLevel level, ItemStack stack, Direction source, @Nullable AssemblyTransit order) {
         stock = stack.copy();
-        samples.book(level, laboratory(level), stock);
+        stockOrder = order == null ? null : order.retie(level, stock);
+        if (stockOrder == null) samples.book(level, laboratory(level), stock);
         incoming = source;
         entered = level.getGameTime();
         publish(level);
@@ -164,6 +186,8 @@ public final class FreightGateEntity extends BlockEntity {
         boolean ready = FreightBay.online(level, worldPosition) && FreightBay.online(level, out)
                 && !level.hasNeighborSignal(worldPosition);
         if (ready && dispatch(level, out)) {
+            // The last belt or real store is visible to the gripper now.
+            releaseOrder(level);
             if (TransportBlockEntity.present(level, worldPosition) == this) {
                 publish(level);
                 wake(level, 4);
@@ -176,7 +200,16 @@ public final class FreightGateEntity extends BlockEntity {
         wake(level, ready && !blocked() ? 4 : 12);
     }
 
+    private void releaseOrder(ServerLevel level) {
+        if (stockOrder != null) {
+            stockOrder.release(level);
+            stockOrder = null;
+        }
+    }
+
     private boolean dispatch(ServerLevel level, BlockPos out) {
+        var target = stockOrder == null ? null : stockOrder.destination(stock);
+        if (target != null && !leadsTo(level, target)) return false;
         var store = FreightBay.find(level, out);
         if (store != null) {
             var count = Math.min(pieces(), FreightBay.capacity(store, stock));
@@ -215,8 +248,10 @@ public final class FreightGateEntity extends BlockEntity {
         } else if (sendOne(level, out, one, true)) {
             if (reserved) samples.split(level, stock);
             else samples.clear(level);
-            if (forward && TransportBlockEntity.present(level, out) instanceof TransportBlockEntity belt)
-                belt.sampleSent(level, lab);
+            if (TransportBlockEntity.present(level, out) instanceof TransportBlockEntity belt) {
+                if (forward) belt.sampleSent(level, lab);
+                else if (target != null) belt.assemblySent(level, target, true);
+            }
             return true;
         }
         stock = saved;
@@ -231,12 +266,16 @@ public final class FreightGateEntity extends BlockEntity {
         super.onLoad();
         if (level instanceof ServerLevel server) {
             samples.resume(server, worldPosition);
+            if (stockOrder != null) stockOrder.resume(server);
             wake(server, 1);
         }
     }
 
     @Override public void setRemoved() {
-        if (level instanceof ServerLevel server) samples.suspend(server);
+        if (level instanceof ServerLevel server) {
+            samples.suspend(server);
+            if (stockOrder != null) stockOrder.release(server);
+        }
         super.setRemoved();
     }
 
@@ -256,6 +295,7 @@ public final class FreightGateEntity extends BlockEntity {
             var saved = stock;
             stock = ItemStack.EMPTY;
             samples.clear(level);
+            releaseOrder(level);
             player.setItemInHand(InteractionHand.MAIN_HAND, saved);
         } else {
             var match = CraneManifest.article(stack);
@@ -285,6 +325,7 @@ public final class FreightGateEntity extends BlockEntity {
             var saved = stock;
             stock = ItemStack.EMPTY;
             samples.clear(server);
+            releaseOrder(server);
             Block.popResource(server, pos, saved);
         }
         super.preRemoveSideEffects(pos, state);
@@ -298,6 +339,7 @@ public final class FreightGateEntity extends BlockEntity {
         var tag = new CompoundTag();
         if (sample != Items.AIR) tag.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
         tag.putInt("on_deck", pieces());
+        DispatchSlip.stamp(tag, samples.stamped(stock), stockOrder != null && stockOrder.carries(stock));
         if (!stock.isEmpty()) {
             tag.putString("article", BuiltInRegistries.ITEM.getKey(article()).toString());
             tag.putInt("source", incoming.get2DDataValue());
@@ -312,6 +354,7 @@ public final class FreightGateEntity extends BlockEntity {
         if (sample != Items.AIR) output.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
         output.store("stock", ItemStack.OPTIONAL_CODEC, stock);
         samples.save(output);
+        if (stockOrder != null) stockOrder.save(output, stock);
         if (!stock.isEmpty()) {
             output.putInt("source", incoming.get2DDataValue());
             output.putLong("entered", entered);
@@ -324,9 +367,11 @@ public final class FreightGateEntity extends BlockEntity {
         incoming = Direction.from2DDataValue(input.getIntOr("source", 0) & 3);
         entered = input.getLongOr("entered", -SLIDE);
         int view = input.getIntOr("on_deck", -1);
+        slip = DispatchSlip.read(input);
         if (view < 0) {
             stock = input.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-            samples.load(input, stock);
+            stockOrder = AssemblyTransit.read(input, worldPosition, stock);
+            if (stockOrder == null) samples.load(input, stock);
         } else {
             refused = input.getBooleanOr("stop", false) ? 3 : 0;
             var silhouette = input.read("article", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);

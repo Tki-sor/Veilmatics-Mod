@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "W": "veilmatics:motor_coil",
+    "P": "veilmatics:power_cable",
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "SAS",
+    "WPW",
+    "CFC"
+  ],
+  "result": {
+    "id": "veilmatics:magnetic_separator",
+    "count": 1
+  }
+}

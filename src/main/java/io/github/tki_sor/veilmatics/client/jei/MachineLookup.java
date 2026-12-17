@@ -102,6 +102,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
         if (menu.machine() == PortStencil.HOIST)
             return List.of(new HoistSnapshot(menu.programCode()));
+        if (menu.machine() == PortStencil.MAGNET)
+            return List.of(new MagnetSnapshot(menu.waterMb(), menu.faultPort()));
         if (menu.machine() == PortStencil.WIRE)
             return List.of(new WireSnapshot(menu.programCode(), menu.accelerated()));
         if (menu.machine() == PortStencil.KILN)
@@ -216,6 +218,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             boolean copper = HydroHoistBlock.source(sample) == HydroHoistBlock.COPPER;
             MachineBook.open(Machine.MINING.recipeId(copper ? "hoist_copper" : "hoist_iron"), page -> {
                 if (page instanceof HoistPlate rig) rig.inspect(sample);
+            });
+        }
+    }
+
+    private record MagnetSnapshot(int water, MachinePorts.Role fault) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.MINING.recipeId("magnet"), page -> {
+                if (page instanceof MagnetPlate drum) drum.inspect(water, fault);
             });
         }
     }

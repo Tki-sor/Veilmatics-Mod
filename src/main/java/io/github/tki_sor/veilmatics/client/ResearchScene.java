@@ -129,6 +129,7 @@ final class ResearchScene {
             case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
+            case "cell_dock" -> new Layout(-20, 42, 3, 1, 3, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
@@ -144,7 +145,7 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
-            case "plating_bath" -> new Layout(-28, 33, 1, 1, 1, .06f);
+            case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
             case "wash_gallery" -> new Layout(11, 17, 3, 2.8f, 2, .07f);
             case "makeup_valve" -> new Layout(-12, 48, 3, 1.55f, 2, .04f);
@@ -205,6 +206,7 @@ final class ResearchScene {
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
+            case "cell_dock" -> 10;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
             case "reflux_still" -> 14;
             case "industrial_analyzer" -> 5;
@@ -240,6 +242,10 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "cell_dock" -> {
+                DockPreview.draw(canvas, icons, tick);
+                return;
+            }
             case "geologic_sampler" -> {
                 survey(canvas, tick);
                 return;
@@ -500,6 +506,12 @@ final class ResearchScene {
                 s.ejecting = turn >= cycle - 10;
                 s.time = turn % 10;
                 CoppiceWorks.submit(s, poses, out, camera);
+            }
+            case "magnetic_separator" -> {
+                int cycle = io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock.CYCLE;
+                s.phase = tick % cycle / cycle;
+                s.ejecting = s.phase >= .9f;
+                MagnetWorks.submit(s, poses, out, camera);
             }
             case "plating_bath" -> {
                 s.recipe = PlatingBathBlock.FILM;

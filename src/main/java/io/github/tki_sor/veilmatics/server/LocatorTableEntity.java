@@ -203,6 +203,14 @@ public final class LocatorTableEntity extends AssemblyBed {
         return true;
     }
 
+    /// Share the truss trace between the carriage, the drum and arriving
+    /// belts. Only rail geometry is cached; none of the stores are.
+    @Nullable KitReach track(ServerLevel server, BlockState bridge) {
+        reach = bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get()) && AssemblyGantryBlock.linked(bridge)
+                ? KitReach.read(server, worldPosition.above(), reach) : null;
+        return reach;
+    }
+
     /// Polling a restock roll must not start preassembly or claim inputs.
     /// Without a bridge, manually stocked and belt-fed beds still work.
     StockSchedule.@Nullable Probe available(ServerLevel server) {
@@ -214,7 +222,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (!isEmpty() || charge > 0)
             return die -> die.product() == product ? null : new StockSchedule.Gap(DieDrumEntity.Phase.CLEAR);
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
-        reach = AssemblyGantryBlock.linked(bridge) ? KitReach.read(server, head, reach) : null;
+        track(server, bridge);
         var survey = PickSheet.inspect(server, worldPosition, null, ports, reach, 1);
         return die -> shortage(server, die, ports, survey);
     }
@@ -264,7 +272,7 @@ public final class LocatorTableEntity extends AssemblyBed {
             return Phase.PARTS;
         }
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
-        reach = AssemblyGantryBlock.linked(bridge) ? KitReach.read(server, head, reach) : null;
+        track(server, bridge);
         var ticket = die.collect(server, worldPosition, ports, reach);
         if (ticket.missing() != 0) {
             issue = shortSlot = Integer.numberOfTrailingZeros(ticket.missing());

@@ -19,10 +19,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/// One plate, two orders. The warehouse explicitly prefers iron; an addressed
-/// specimen must nevertheless wait at the junction for its own branch.
+/// One plate on one conveyor: loose stock, a sample, or an exact kit call.
+/// Booked materials wait at the junction instead of filling a free store.
 final class SampleRoutePlate extends ProcessPlate {
-    private static final int LAB = 0, STOCK = 1, SIGNAL = 2;
+    private static final int LAB = 0, STOCK = 1, KIT = 2, SIGNAL = 3;
     private static final int EDGES = 4, APPROACH = 2 * TransportBlock.INTERVAL;
     private static final int ROLL = journeyTicks(EDGES), COST = journeyJ(EDGES, 1);
     private static final int RECEIPT = APPROACH + ROLL, RUN = RECEIPT + TransportBlock.INTERVAL;
@@ -39,9 +39,10 @@ final class SampleRoutePlate extends ProcessPlate {
 
     static MachineRecipe recipe() {
         return MachineRecipes.card(Machine.WAREHOUSING, "sample_route", "sample_route.title",
-                List.of(), List.of(stack(Port.RIGHT, FREIGHT_GATE_ITEM.get(), 2), stack(Port.BOTTOM, FREIGHT_HUB_ITEM.get(), 1),
-                        stack(Port.TOP, FREIGHT_GALLERY_ITEM.get(), 4), stack(Port.REAR, DEMAND_FEEDER_ITEM.get(), 1),
-                        stack(Port.LEFT, BELT_ITEM.get(), 3), stack(Port.FRONT, INDUSTRIAL_ANALYZER_ITEM.get(), 1)),
+                List.of(), List.of(stack(Port.RIGHT, FREIGHT_GATE_ITEM.get(), 3), stack(Port.BOTTOM, FREIGHT_HUB_ITEM.get(), 1),
+                        stack(Port.TOP, FREIGHT_GALLERY_ITEM.get(), 5), stack(Port.REAR, DEMAND_FEEDER_ITEM.get(), 1),
+                        stack(Port.LEFT, BELT_ITEM.get(), 3), stack(Port.FRONT, INDUSTRIAL_ANALYZER_ITEM.get(), 1),
+                        stack(Port.TOP, STOCK_GRIP_ITEM.get(), 1), stack(Port.BOTTOM, WORKS_CRATE_ITEM.get(), 2)),
                 List.of(), new ProcessStats(ProcessStats.Power.GRID_IN, COST, RUN, 0),
                 say("issue"), say("dock"));
     }
@@ -52,27 +53,34 @@ final class SampleRoutePlate extends ProcessPlate {
         for (int i = 0; i < PARTS.length; i++)
             retained(b, recipe.kept().get(i), 5+i*20, 46, say(PARTS[i]));
         retained(b, recipe.kept().get(5), 174, 92, say("arrive"));
+        retained(b, recipe.kept().get(6), 174, 65, say("grip"));
+        retained(b, recipe.kept().get(7), 148, 46, say("priority"));
     }
 
     SampleRoutePlate(MachineRecipe recipe) { super(recipe, null, new Track(8, 113, 88)); }
-    private boolean booked() { return preview().setting(0, LAB) == LAB; }
+    private int route() { return preview().setting(0, LAB); }
     private boolean closed() { return preview().setting(1, 0) == 1; }
     @Override boolean stalled() { return waiting; }
     @Override Component displayTitle() { return waiting ? say("wait") : recipe.title(); }
 
     @Override Component stage(double p) {
-        if (p * RUN < APPROACH) return say(booked() ? "tagged" : "loose");
+        if (p * RUN < APPROACH) return say(route() == LAB ? "tagged" : route() == KIT ? "kit" : "loose");
         if (p * RUN < RECEIPT) return say("route");
-        return say(booked() ? "last" : "store");
+        return say(route() == LAB ? "last" : route() == KIT ? "bay" : "store");
     }
 
     @Override int keyAt(double x, double y) {
         if (y >= 23 && y < 39) {
-            if (x >= 4 && x < 54) return LAB;
-            if (x >= 54 && x < 104) return STOCK;
-            if (x >= 119 && x < 200) return SIGNAL;
+            if (x >= 4 && x < 44) return LAB;
+            if (x >= 44 && x < 84) return STOCK;
+            if (x >= 84 && x < 124) return KIT;
+            if (x >= 128 && x < 200) return SIGNAL;
         }
-        return x >= EXIT-9 && x <= EXIT+9 && y >= 91 && y < 110 ? SIGNAL : -1;
+        if (x >= EXIT-9 && x <= EXIT+9) {
+            if (y >= 45 && y < 64) return STOCK;
+            if (y >= 91 && y < 110) return LAB;
+        }
+        return x >= EXIT+11 && x <= EXIT+29 && y >= 68 && y < 87 ? KIT : -1;
     }
 
     @Override void pressKey(int key) {
@@ -91,7 +99,8 @@ final class SampleRoutePlate extends ProcessPlate {
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         var key = keyAt(x,y);
         if (key == SIGNAL) tip.add(say(closed() ? "release" : "block"));
-        else if (key == STOCK || x >= 124 && y < 72) tip.add(say("priority"));
+        else if (key == KIT || x >= 145 && y >= 65 && y < 90) tip.add(say("grip"));
+        else if (key == STOCK || x >= 124 && y < 64) tip.add(say("priority"));
         else if (x < 102 && y > 87)
             tip.add(MachineRecipe.text("marshalling.cost", EDGES, CHARGE, TIME, EngineeringUnits.power(RATED_W)));
         else tip.add(say(waiting ? "release" : "issue"));
@@ -103,26 +112,28 @@ final class SampleRoutePlate extends ProcessPlate {
             int x = 4+i*20;
             g.fill(x,45,x+18,63,DECK);
         }
+        g.fill(171,63,193,87,STEEL);
+        g.fill(172,64,192,86,INK);
         g.fill(171,89,193,111,STEEL);
         g.fill(172,90,192,110,INK);
     }
 
     private void tab(GuiGraphicsExtractor g, int n, int x, String key, boolean active) {
         int edge = active ? MINT : STEEL;
-        g.fill(x,23,x+49,39,overKey(n) ? PAPER : edge);
-        g.fill(x+1,24,x+48,38,active ? DECK : INK);
-        if (active) g.fill(x+1,36,x+48,38,MINT);
-        text(g,say(key),x+24,26,44,active ? PAPER : SILVER);
+        g.fill(x,23,x+39,39,overKey(n) ? PAPER : edge);
+        g.fill(x+1,24,x+38,38,active ? DECK : INK);
+        if (active) g.fill(x+1,36,x+38,38,MINT);
+        text(g,say(key),x+19,26,36,active ? PAPER : SILVER);
     }
 
     private void shutter(GuiGraphicsExtractor g, boolean shut) {
         int lamp = shut ? GOLD : MINT;
-        g.fill(119,23,200,39,overKey(SIGNAL) ? PAPER : STEEL);
-        g.fill(120,24,199,38,INK);
-        g.fill(124,27,140,35,STEEL);
-        int x = shut ? 124 : 133;
+        g.fill(128,23,200,39,overKey(SIGNAL) ? PAPER : STEEL);
+        g.fill(129,24,199,38,INK);
+        g.fill(132,27,148,35,STEEL);
+        int x = shut ? 132 : 141;
         g.fill(x,26,x+7,36,lamp);
-        text(g,say(shut ? "shut" : "open"),169,26,54,lamp);
+        text(g,say(shut ? "shut" : "open"),174,26,46,lamp);
     }
 
     private void path(GuiGraphicsExtractor g, int dir, boolean on, int t) {
@@ -130,7 +141,7 @@ final class SampleRoutePlate extends ProcessPlate {
         FreightPlate.rollers(g,TEE,Y,23,dir,on,t);
         FreightPlate.rollers(g,TEE,y,20,0,on,t);
         int cue = dir > 0 && closed() ? GOLD : on ? MINT : STEEL;
-        g.fill(EXIT-8,y-9,EXIT+9,y+9,dir>0 && overKey(SIGNAL) ? PAPER : COPPER);
+        g.fill(EXIT-8,y-9,EXIT+9,y+9,overKey(dir > 0 ? LAB : STOCK) ? PAPER : COPPER);
         g.fill(EXIT-7,y-8,EXIT+8,y+8,INK);
         g.fill(EXIT-6,y-7,EXIT+7,y-5,cue);
         if (dir < 0) FreightPlate.icon(g,plate,EXIT,y+1,11);
@@ -141,23 +152,32 @@ final class SampleRoutePlate extends ProcessPlate {
     }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
-        boolean demand = booked();
+        boolean lab = route() == LAB, kit = route() == KIT, demand = lab || kit;
         float tick = frame.phase()*RUN;
         waiting = demand && closed() && tick >= APPROACH;
         if (waiting) {
             tick = APPROACH;
             if (!preview().paused() || frame.phase()*RUN > APPROACH+.01f) preview().seek((APPROACH+.001)/RUN, now());
         }
-        tab(g,LAB,4,"tagged",demand);
-        tab(g,STOCK,54,"loose",!demand);
+        tab(g,LAB,4,"tagged",lab);
+        tab(g,STOCK,44,"loose",!demand);
+        tab(g,KIT,84,"kit",kit);
         shutter(g,closed());
         int spin = (int) tick;
         FreightPlate.rollers(g,22,Y,52,0,tick < APPROACH,spin);
         FreightPlate.icon(g,demand ? feeder : crate,13,Y,18);
         FreightPlate.rollers(g,HUB,Y,40,0,!waiting,spin);
-        FreightPlate.rollers(g,EXIT+8,100,28,0,demand && tick>=RECEIPT,spin);
+        FreightPlate.rollers(g,EXIT+8,100,28,0,lab && tick>=RECEIPT,spin);
+        FreightPlate.rollers(g,TEE,Y,40,0,kit && !waiting,spin);
         path(g,-1,!demand,spin);
-        path(g,1,demand && !waiting,spin);
+        path(g,1,lab && !waiting,spin);
+        int order = closed() ? GOLD : kit ? MINT : STEEL;
+        g.fill(146,68,163,86,overKey(KIT) ? PAPER : COPPER);
+        g.fill(147,69,162,85,INK);
+        g.fill(149,71,160,73,order);
+        for (int i=0;i<3;i++) g.fill(150+3*i,76,152+3*i,82,order);
+        FreightPlate.icon(g,crate,182,81,11);
+        g.fill(174,85,190,87,order);
         for (int x = HUB; x <= TEE; x += TEE-HUB) {
             g.fill(x-8,Y-9,x+9,Y+10,COPPER);
             g.fill(x-7,Y-8,x+8,Y+9,DECK);
@@ -165,13 +185,13 @@ final class SampleRoutePlate extends ProcessPlate {
         }
         FreightPlate.icon(g,hub,HUB,Y+2,14);
         int rail = waiting ? GOLD : MINT;
-        int dy = demand ? 1 : -1;
+        int dy = lab ? 1 : kit ? 0 : -1;
         g.fill(TEE-7,Y,TEE-2,Y+2,rail);
         for (int d=0; d<4; d++) g.fill(TEE-3+d,Y+d*dy,TEE-1+d,Y+2+d*dy,rail);
-        g.fill(TEE,Y+(demand ? 4 : -5),TEE+2,Y+(demand ? 9 : -3),rail);
-        FreightPlate.icon(g,crate,156,54,19);
+        if (kit) g.fill(TEE+1,Y,TEE+8,Y+2,rail);
+        else g.fill(TEE,Y+(lab ? 4 : -5),TEE+2,Y+(lab ? 9 : -3),rail);
         text(g,say("stock"),184,50,35,demand ? SILVER : MINT);
-        text(g,say("lab"),182,74,39,!demand ? SILVER : waiting ? GOLD : MINT);
+        g.fill(174,109,190,111,closed() ? GOLD : lab ? MINT : STEEL);
 
         // The first belt has already taken one real item before the jam.
         // Booked stock waits upstream, not in a phantom second warehouse.
@@ -179,9 +199,9 @@ final class SampleRoutePlate extends ProcessPlate {
         float p = Math.clamp((age-LOAD_TICKS)/(ROLL-LOAD_TICKS-FreightGateEntity.SLIDE),0,1)*(EDGES-.5f)
                 + .5f*Math.clamp((age-ROLL+FreightGateEntity.SLIDE)/FreightGateEntity.SLIDE,0,1);
         float x = age < 0 ? 24+40*tick/APPROACH : age < LOAD_TICKS ? 64+10*age/LOAD_TICKS
-                : HUB+20*Math.min(p,2)+20*Math.max(0,p-3);
+                : kit ? HUB+20*p : HUB+20*Math.min(p,2)+20*Math.max(0,p-3);
         float y = Y + 23*dy*Math.clamp(p-2,0,1);
-        if (tick>=RECEIPT) x += demand ? 40*(tick-RECEIPT)/TransportBlock.INTERVAL : 22*Math.min(1, (tick-RECEIPT)/3);
+        if (tick>=RECEIPT) x += lab ? 40*(tick-RECEIPT)/TransportBlock.INTERVAL : 22*Math.min(1, (tick-RECEIPT)/3);
         if (waiting) x = 61;
         FreightPlate.icon(g,plate,x,y,14);
         if (demand) g.fill((int)x-5,(int)y+6,(int)x+6,(int)y+8,waiting ? GOLD : MINT);

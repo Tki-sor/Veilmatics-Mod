@@ -191,6 +191,19 @@ public final class DieDrumEntity extends BlockEntity {
         return unclip ? Component.translatable(KEY + "released") : read();
     }
 
+    @Nullable Item shortage(ServerLevel server, JigTableEntity table) {
+        if (phase != Phase.DRY || busy || bill == null || row >= size || warehouse == null
+                || !worldPosition.relative(side()).equals(table.getBlockPos()) || !active(server)
+                || server.hasNeighborSignal(worldPosition) || ticket != 0 && !table.signed(ticket)
+                || table.booked() || !table.isEmpty() || table.slide() > 0) return null;
+        var order = bill.rows().get(row);
+        var at = StockSchedule.at(server, table, warehouse);
+        if (at == null || order.item() != sign || at.stored(sign) >= order.target()
+                || Manufacturing.missing(server, sign) != null
+                || FreightBay.capacity(at.bay(), sign.getDefaultInstance()) <= 0) return null;
+        return sign;
+    }
+
     private Phase inspect(ServerLevel server, KitOrder line) {
         Direction forward = side();
         BlockPos press = worldPosition.relative(forward);

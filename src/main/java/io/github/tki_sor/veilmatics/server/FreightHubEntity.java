@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import io.github.tki_sor.veilmatics.server.DemandFeederEntity.Pull;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,6 +13,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -59,6 +61,9 @@ public final class FreightHubEntity extends RopePortEntity {
     private enum Phase { IDLE, LOAD, WAIT, POWER, RUN, STOP, JOINT }
     private ItemStack load = ItemStack.EMPTY;
     private final SampleDispatch.Shipment samples = new SampleDispatch.Shipment();
+    private @Nullable AssemblyTransit stockOrder;
+    private DispatchSlip slip = DispatchSlip.NONE;
+
     private int credit, cursor;
     private PlantShape.@Nullable View map;
     private List<Route> routes = List.of();
@@ -78,6 +83,7 @@ public final class FreightHubEntity extends RopePortEntity {
     }
     public int length() { return legs.length; }
     public Direction face(int i) { return Direction.from3DDataValue(legs[i]); }
+    public DispatchSlip slip() { return slip; }
     public Item article() { return article; }
     public int pieces() { return shown; }
     public boolean blocked() { return phase == Phase.WAIT || phase == Phase.JOINT; }
@@ -158,7 +164,8 @@ public final class FreightHubEntity extends RopePortEntity {
     }
 
     private @Nullable Delivery choose(ServerLevel level, ItemStack cargo, boolean allowSlide,
-                                      boolean research, @Nullable BlockPos addressee) {
+                                      boolean research, @Nullable BlockPos addressee,
+                                      @Nullable BlockPos warehouse) {
         refresh(level);
         Delivery best = null;
         boolean clearing = false;
@@ -172,6 +179,7 @@ public final class FreightHubEntity extends RopePortEntity {
             if (rank < 0 || best != null && best.rank >= rank) continue;
             // An order is not stock for an adjacent catch-all crate. If
             // its own dock is busy, the belt waits with the actual sample.
+            if (warehouse != null && !gate.leadsTo(level, warehouse)) continue;
             if (research || addressee != null) {
                 var lab = gate.laboratory(level);
                 if (lab == null || addressee != null && !lab.getBlockPos().equals(addressee)) continue;
@@ -197,19 +205,50 @@ public final class FreightHubEntity extends RopePortEntity {
     }
 
     Offer offer(ServerLevel level, ItemStack cargo) {
-        return offer(level, cargo, false, null);
+        return offer(level, cargo, false, null, null);
+    }
+
+    /// Quote only stocked bridges reached from this yard. Keep the exact
+    /// destination until the last belt; another bin may want the same part.
+    @Nullable Pull storeRequest(ServerLevel level, List<ItemStack> trail, int depth, Container stock, int start) {
+        if (!load.isEmpty() || isRemoved() || level.hasNeighborSignal(worldPosition)) return null;
+        refresh(level);
+        Pull offer = null;
+        for (int i = 0; i < routes.size(); i++) {
+            var outlet = routes.get((cursor + i) % routes.size()).end;
+            if (!FreightBay.online(level, outlet)
+                    || !(TransportBlockEntity.present(level, outlet) instanceof FreightGateEntity gate)
+                    || gate.isRemoved()) continue;
+            var line = gate.lastMile(level);
+            if (!AssemblyCall.sink(level, line.endpoint())) continue;
+            if (gate.pieces() != 0 || level.hasNeighborSignal(outlet)) {
+                if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);
+                continue;
+            }
+            var next = AssemblyCall.request(level, line, trail, depth, stock, start, gate.sample());
+            if (next.callTarget() != null) {
+                if (gate.room(level, next.sample().getDefaultInstance()) == 0) {
+                    if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);
+                    continue;
+                }
+                if (gate.sample() != Items.AIR) return next;
+                if (offer == null || offer.callTarget() == null) offer = next;
+            } else if (offer == null || offer == Pull.IDLE) offer = next;
+        }
+        return offer;
     }
 
     /// Quote a physical destination before a feeder takes an item. This
     /// read never advances the round-robin pointer, charges or moves stock.
     @Nullable SampleIntake sampleOutlet(ServerLevel level, ItemStack one) {
-        return offer(level, one, true, null).lab;
+        return offer(level, one, true, null, null).lab;
     }
 
-    private Offer offer(ServerLevel level, ItemStack cargo, boolean research, @Nullable BlockPos addressee) {
+    private Offer offer(ServerLevel level, ItemStack cargo, boolean research, @Nullable BlockPos addressee,
+                        @Nullable BlockPos warehouse) {
         if (!load.isEmpty() || isRemoved() || level.hasNeighborSignal(worldPosition)
                 || CraneManifest.direct(cargo) == null) return Offer.BLOCKED;
-        var next = choose(level, cargo, true, research, addressee);
+        var next = choose(level, cargo, true, research, addressee, warehouse);
         if (next == null) return Offer.BLOCKED;
         return new Offer(Math.min(next.space, Math.min(RopeSpan.BATCH, cargo.getMaxStackSize())),
                 next.gate.laboratory(level));
@@ -229,7 +268,7 @@ public final class FreightHubEntity extends RopePortEntity {
     }
 
     private void accept(ServerLevel level, ItemStack cargo, int direction, Offer quoted) {
-        samples.book(level, quoted.lab, cargo);
+        if (stockOrder == null) samples.book(level, quoted.lab, cargo);
         received = level.getGameTime();
         intake = direction;
         load = cargo;
@@ -237,13 +276,15 @@ public final class FreightHubEntity extends RopePortEntity {
         schedule(level, LOAD_TICKS);
     }
 
-    Offer incoming(ServerLevel level, BlockPos belt, ItemStack one, @Nullable BlockPos addressee) {
+    Offer incoming(ServerLevel level, BlockPos belt, ItemStack one, @Nullable BlockPos addressee,
+                   @Nullable BlockPos warehouse) {
         if (one.getCount() != 1 || belt.getY() != worldPosition.getY()
                 || worldPosition.distManhattan(belt) != 1) return Offer.BLOCKED;
-        return offer(level, one, false, addressee);
+        return offer(level, one, false, addressee, warehouse);
     }
 
-    void collect(ServerLevel level, ItemStack one, Direction from, Offer quoted) {
+    void collect(ServerLevel level, ItemStack one, Direction from, Offer quoted, @Nullable AssemblyTransit order) {
+        stockOrder = order;
         accept(level, one, -from.get3DDataValue(), quoted);
     }
 
@@ -255,12 +296,16 @@ public final class FreightHubEntity extends RopePortEntity {
         super.onLoad();
         if (level instanceof ServerLevel server) {
             samples.resume(server, worldPosition);
+            if (stockOrder != null) stockOrder.resume(server);
             schedule(server, 1);
         }
     }
 
     @Override public void setRemoved() {
-        if (level instanceof ServerLevel server) samples.suspend(server);
+        if (level instanceof ServerLevel server) {
+            samples.suspend(server);
+            if (stockOrder != null) stockOrder.release(server);
+        }
         super.setRemoved();
     }
 
@@ -275,6 +320,8 @@ public final class FreightHubEntity extends RopePortEntity {
         if (load.isEmpty() || isRemoved()) return;
         long now = server.getGameTime();
         refresh(server);
+        var warehouse = stockOrder == null ? null : stockOrder.destination(load);
+        var recipient = samples.destination(server, load);
         if (moving != null) {
             var leg = moving;
             if (now >= start && now - start < leg.duration()) {
@@ -284,12 +331,17 @@ public final class FreightHubEntity extends RopePortEntity {
             moving = null;
             if (FreightBay.online(server, leg.end)
                     && TransportBlockEntity.present(server, leg.end) instanceof FreightGateEntity gate
-                    && !gate.isRemoved() && gate.rank(load) >= 0 && gate.room(server, load) >= amount) {
+                    && !gate.isRemoved() && gate.rank(load) >= 0
+                    && (warehouse == null || gate.leadsTo(server, warehouse))
+                    && (recipient == null || gate.serves(server, recipient))
+                    && gate.room(server, load) >= amount) {
                 samples.clear(server);
                 ItemStack parcel = load.split(amount);
                 credit -= leg.cost(CraneManifest.units(parcel));
                 server.blockEntityChanged(worldPosition);
-                gate.land(server, parcel, leg.incoming());
+                var order = stockOrder;
+                stockOrder = null;
+                gate.land(server, parcel, leg.incoming(), order);
                 if (routes.size() > 1) PlantMilestone.SORTED.earn(server);
                 intake = 0;
                 if (isRemoved()) return;
@@ -303,7 +355,7 @@ public final class FreightHubEntity extends RopePortEntity {
             schedule(server, RETRY);
             return;
         }
-        var pick = choose(server, load, phase == Phase.LOAD, false, samples.destination(server, load));
+        var pick = choose(server, load, phase == Phase.LOAD, false, recipient, warehouse);
         if (pick == null) {
             update(server, routes.isEmpty() ? Phase.JOINT : Phase.WAIT, false);
             schedule(server, RETRY);
@@ -351,6 +403,10 @@ public final class FreightHubEntity extends RopePortEntity {
             ItemStack drop = load;
             load = ItemStack.EMPTY;
             samples.clear(server);
+            if (stockOrder != null) {
+                stockOrder.release(server);
+                stockOrder = null;
+            }
             Block.popResource(server, pos, drop);
         }
         super.preRemoveSideEffects(pos, state);
@@ -363,6 +419,7 @@ public final class FreightHubEntity extends RopePortEntity {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("visible", load.getCount());
+        DispatchSlip.stamp(tag, samples.stamped(load), stockOrder != null && stockOrder.carries(load));
         tag.putInt("mode", phase.ordinal());
         if (phase == Phase.LOAD && intake != 0) {
             tag.putInt("intake", intake);
@@ -380,12 +437,14 @@ public final class FreightHubEntity extends RopePortEntity {
         super.saveAdditional(out);
         out.store("stock", ItemStack.OPTIONAL_CODEC, load);
         samples.save(out);
+        if (stockOrder != null) stockOrder.save(out, load);
         out.putInt("bill", credit);
         out.putInt("turn", cursor);
     }
 
     @Override protected void loadAdditional(ValueInput in) {
         int count = in.getIntOr("visible", -1);
+        slip = DispatchSlip.read(in);
         if (count >= 0) {
             shown = count;
             intake = in.getIntOr("intake", 0);
@@ -398,7 +457,8 @@ public final class FreightHubEntity extends RopePortEntity {
         }
         super.loadAdditional(in);
         load = in.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        samples.load(in, load);
+        stockOrder = AssemblyTransit.read(in, worldPosition, load);
+        if (stockOrder == null) samples.load(in, load);
         credit = Math.clamp(in.getIntOr("bill", 0), 0, 65536);
         cursor = Math.clamp(in.getIntOr("turn", 0), 0, PARTS);
         moving = null;

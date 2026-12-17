@@ -17,6 +17,7 @@ import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -69,7 +70,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32;
+        static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         List<BlockPos> beds = List.of();
@@ -231,6 +232,18 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & OreCrusherBlock.PAID) != 0;
             if (!state.ejecting && (state.recipe & OreCrusherBlock.PAID) != 0) state.recipe = 0;
+            return;
+        }
+        if (block.is(ContentRegistry.MAGNETIC_SEPARATOR.get())) {
+            state.kind = State.MAGNET;
+            state.facing = block.getValue(MagneticSeparatorBlock.FACING);
+            state.level = (float) entity.waterMb() / MagneticSeparatorBlock.CAPACITY_MB;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            state.recipe = entity.recipe();
+            boolean done = (state.recipe & MagneticSeparatorBlock.PAID) != 0;
+            state.ejecting = state.active && done;
+            if (done && !state.active) state.recipe = 0;
+            state.phase = MagnetWorks.phase(entity, state);
             return;
         }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
@@ -490,6 +503,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.RETORT) {
             RetortWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.MAGNET) {
+            MagnetWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.RIFFLE) {

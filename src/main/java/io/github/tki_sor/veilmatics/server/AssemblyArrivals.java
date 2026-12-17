@@ -1,0 +1,99 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.BELT;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// Count what is still on the dedicated lanes, not what a feeder once
+/// promised. Breaking a belt, unloading a parcel or turning a line around
+/// takes effect on the next request. Nothing is written to the world.
+final class AssemblyArrivals {
+    private static final int LIMIT = 4 * DemandFeederEntity.REACH;
+    private final Map<Item, Integer> pending = new HashMap<>();
+    private final Map<Item, Integer> docking = new HashMap<>();
+    private final BlockPos target;
+    private int visited;
+
+    AssemblyArrivals(BlockPos target) { this.target = target; }
+
+    PickSheet.Survey join(PickSheet.Survey stock) { return stock.expecting(pending); }
+
+    boolean inspect(ServerLevel level, BlockPos origin, MachinePorts ports, KitReach reach) {
+        for (var bay : reach.paths().keySet()) {
+            if (!PreassemblyHeadEntity.reachable(origin, bay, ports) || !KitReach.live(level, bay)
+                    || !WorksCrateBlock.accepts(level.getBlockState(bay))
+                    || !PickSheet.stockroom(level, bay)) continue;
+            boolean here = bay.equals(target);
+            AssemblyTransit.onOrder(level, bay).forEach((part, units) -> add(part, units, here));
+            if (!scan(level, bay, null, here, 1)) return false;
+        }
+        return true;
+    }
+
+    private void add(Item part, int units, boolean here) {
+        pending.merge(part, units, Integer::sum);
+        if (here) docking.merge(part, units, Integer::sum);
+    }
+
+    /// Standard belts have exactly one outgoing edge. Following their
+    /// predecessors from disjoint bins therefore visits each tile at most
+    /// once, including a Y junction. Don't cross processors or diverters.
+    private boolean scan(ServerLevel level, BlockPos pos, @Nullable BlockState receiver, boolean here, int depth) {
+        boolean down = receiver != null && ConveyorGeometry.slope(receiver) == TransportBlock.Slope.DOWN;
+        var inlet = down ? pos.above() : pos;
+        if (down && !level.isEmptyBlock(inlet)) return true;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var flow = side.getOpposite();
+            if (receiver != null && !ConveyorGeometry.admits(receiver, flow, down, false)) continue;
+            var at = inlet.relative(side);
+            if (!segment(level, at, flow, false, here, depth)
+                    || !segment(level, at.below(), flow, true, here, depth)) return false;
+        }
+        return true;
+    }
+
+    private boolean segment(ServerLevel level, BlockPos pos, Direction flow, boolean up, boolean here, int depth) {
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !state.is(BELT.get()) || TransportBlock.output(state) != flow
+                || (ConveyorGeometry.slope(state) == TransportBlock.Slope.UP) != up) return true;
+        if (!(TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity belt)
+                || !TransportBlockEntity.available(level, pos)) return true;
+        if (ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT && BeltCrown.centered(level, pos, state))
+            return true;
+        if (++visited > LIMIT) return false;
+        var item = belt.plainCargo();
+        if (item != null && item != Items.AIR) add(item, 1, here);
+        return depth == DemandFeederEntity.REACH || scan(level, pos, state, here, depth + 1);
+    }
+
+    /// One remaining slot cannot be promised to two different materials.
+    /// This is a forecast only; the real transfer checks again on arrival.
+    boolean fits(Container bin, Item part) {
+        var parcel = part.getDefaultInstance();
+        if (!bin.canPlaceItem(0, parcel)) return false;
+        if (docking.isEmpty()) return FreightBay.landing(bin, parcel) >= 0;
+        var loads = new HashMap<>(docking);
+        loads.merge(part, 1, Integer::sum);
+        int empty = 0;
+        for (int i = 0; i < bin.getContainerSize(); i++) {
+            var held = bin.getItem(i);
+            if (held.isEmpty()) ++empty;
+            else if (held.isComponentsPatchEmpty() && loads.containsKey(held.getItem())) {
+                int gap = Math.max(0, bin.getMaxStackSize(held) - held.getCount());
+                loads.merge(held.getItem(), -gap, Integer::sum);
+            }
+        }
+        for (var entry : loads.entrySet()) if (entry.getValue() > 0)
+            empty -= Math.ceilDiv(entry.getValue(), bin.getMaxStackSize(entry.getKey().getDefaultInstance()));
+        return empty >= 0;
+    }
+}

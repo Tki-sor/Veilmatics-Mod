@@ -134,7 +134,27 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
 
     /// Only valid during one call to the selector. One read of the actual
     /// shelves supplies every candidate. Each quote has its own debits.
-    record Survey(List<Stock> kinds) {}
+    record Survey(List<Stock> kinds) {
+        boolean contains(ItemStack stack) {
+            for (var row : kinds) if (row.sample.is(stack.getItem()))
+                for (var source : row.slots) if (source.reference == stack) return true;
+            return false;
+        }
+
+        /// A forecast is deliberately non-redeemable: none of its rows
+        /// retain a single source slot, even when part of a lot is in stock.
+        Survey expecting(Map<Item, Integer> moving) {
+            if (moving.isEmpty()) return this;
+            var totals = new LinkedHashMap<Item, Stock>();
+            for (var row : kinds) {
+                var copy = new Stock(row.sample.getItem());
+                copy.units = row.units;
+                totals.put(row.sample.getItem(), copy);
+            }
+            moving.forEach((item, units) -> totals.computeIfAbsent(item, Stock::new).units += units);
+            return new Survey(List.copyOf(totals.values()));
+        }
+    }
 
     static Survey inspect(ServerLevel server, BlockPos origin, @Nullable Player operator,
                           @Nullable MachinePorts feeder, @Nullable KitReach reach, int copies) {

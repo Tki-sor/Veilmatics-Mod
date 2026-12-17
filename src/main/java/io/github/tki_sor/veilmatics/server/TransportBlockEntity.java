@@ -54,6 +54,9 @@ public final class TransportBlockEntity extends BlockEntity {
     private static final int CHECK_CHUTE_FIRST = -1;
     private ItemStack cargo = ItemStack.EMPTY;
     private SampleDispatch.@Nullable Trip sampleTrip;
+    private @Nullable AssemblyTransit stockOrder;
+    private DispatchSlip slip = DispatchSlip.NONE;
+
     private long readyAt;
     /// 改装时，已上带的货物仍按入带速度走完这一格。
     private int travelTicks = TransportBlock.INTERVAL;
@@ -151,10 +154,21 @@ public final class TransportBlockEntity extends BlockEntity {
         return ResearchLedger.get(level).dispatch.boundFor(level, recipient, cargo);
     }
 
+    @Nullable BlockPos assemblyTarget() {
+        return stockOrder == null ? null : stockOrder.destination(cargo);
+    }
+
+    void assemblySent(ServerLevel server, BlockPos target, boolean last) {
+        if (isRemoved() || sampleTrip != null || stockOrder != null) return;
+        stockOrder = AssemblyTransit.send(server, worldPosition, cargo, target, last);
+        if (stockOrder != null) server.blockEntityChanged(worldPosition);
+    }
+
     @Nullable BlockPos sampleTarget(ServerLevel server) {
         return sampleTrip != null && sampleTrip.cargo() == cargo ? sampleTrip.destination(server) : null;
     }
 
+    public DispatchSlip slip() { return slip; }
     public ItemStack cargo() {
         return cargo.copy();
     }
@@ -261,6 +275,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || item == Items.COPPER_INGOT || item == ContentRegistry.SHAFT_ITEM.get()
                 || item == ContentRegistry.COPPER_STRIP.get() || item == ContentRegistry.COPPER_WIRE.get()
                 || item == ContentRegistry.MOTOR_COIL.get()
+                || item == Items.SAND || item == Items.REDSTONE || item == Items.CALCITE
                 || item == Items.AMETHYST_SHARD || item == ContentRegistry.IRON_PLATE.get()
                 || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.ARCANE_CHIP.get()
                 || item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET
@@ -780,7 +795,7 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (descending) return "missing";
         if (endpoint instanceof FreightHubEntity hub)
-            return flatBelt() && hub.incoming(server, worldPosition, cargo, sampleTarget(server)).room() > 0 ? "ready" : "full";
+            return flatBelt() && hub.incoming(server, worldPosition, cargo, sampleTarget(server), assemblyTarget()).room() > 0 ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof CellDockEntity dock)
@@ -932,7 +947,7 @@ public final class TransportBlockEntity extends BlockEntity {
     private boolean sampleBranch(ServerLevel level, SpurArmEntity arm, Direction through, Direction side) {
         var part = plainCargo();
         int stops = SpurArmEntity.MAIN_STOP;
-        if (sampleTrip == null && part != null) {
+        if (sampleTrip == null && stockOrder == null && part != null) {
             var project = ResearchLedger.get(level).tech();
             if (project != null && present(level, worldPosition.relative(side)) instanceof TransportBlockEntity next
                     && !next.hasCargo()) {
@@ -1445,6 +1460,8 @@ public final class TransportBlockEntity extends BlockEntity {
             next.cargo = cargo;
             next.sampleTrip = sampleTrip;
             sampleTrip = null;
+            next.stockOrder = stockOrder;
+            stockOrder = null;
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
@@ -1453,11 +1470,13 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (endpoint instanceof FreightHubEntity hub) {
             if (!flatBelt() || descending) return Handoff.REJECTED;
-            var quoted = hub.incoming(server, worldPosition, cargo, sampleTarget(server));
+            var quoted = hub.incoming(server, worldPosition, cargo, sampleTarget(server), assemblyTarget());
             if (quoted.room() <= 0) return Handoff.REJECTED;
             var delivery = cargo;
             cargo = ItemStack.EMPTY;
-            hub.collect(server, delivery, output.getOpposite(), quoted);
+            var order = stockOrder;
+            stockOrder = null;
+            hub.collect(server, delivery, output.getOpposite(), quoted, order);
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof RopeLoaderEntity loader) {
@@ -1643,6 +1662,10 @@ public final class TransportBlockEntity extends BlockEntity {
 
     private void publish(ServerLevel server) {
         if (isRemoved()) return;
+        if (stockOrder != null && !stockOrder.carries(cargo)) {
+            stockOrder.release(server);
+            stockOrder = null;
+        }
         if (sampleTrip != null && sampleTrip.cargo() != cargo) {
             ResearchLedger.get(server).dispatch.release(sampleTrip);
             sampleTrip = null;
@@ -1672,11 +1695,13 @@ public final class TransportBlockEntity extends BlockEntity {
         super.onLoad();
         if (sampleTrip != null && level instanceof ServerLevel server)
             sampleTrip = ResearchLedger.get(server).dispatch.resume(server, worldPosition, sampleTrip);
+        if (stockOrder != null && level instanceof ServerLevel server) stockOrder.resume(server);
     }
 
     @Override public void setRemoved() {
         if (sampleTrip != null && level instanceof ServerLevel server)
             ResearchLedger.get(server).dispatch.release(sampleTrip);
+        if (stockOrder != null && level instanceof ServerLevel server) stockOrder.release(server);
         super.setRemoved();
     }
 
@@ -1698,7 +1723,9 @@ public final class TransportBlockEntity extends BlockEntity {
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        slip = DispatchSlip.read(input);
         sampleTrip = SampleDispatch.Trip.read(input, cargo);
+        stockOrder = sampleTrip == null ? AssemblyTransit.read(input, worldPosition, cargo) : null;
         selector = getBlockState().getBlock() instanceof LotGateBlock
                 ? LotTicket.restore(input.getIntOr("lot_ticket", 0)).packed()
                 : getBlockState().getBlock() instanceof PairingDrumBlock
@@ -1726,6 +1753,7 @@ public final class TransportBlockEntity extends BlockEntity {
         super.saveAdditional(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
         if (sampleTrip != null && sampleTrip.cargo() == cargo) sampleTrip.save(output);
+        if (stockOrder != null) stockOrder.save(output, cargo);
         if (getBlockState().getBlock() instanceof LotGateBlock) output.putInt("lot_ticket", ticket().packed());
         else if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
         else output.putInt("next_port", selector);
@@ -1749,6 +1777,12 @@ public final class TransportBlockEntity extends BlockEntity {
             tag.remove("sample_target");
             tag.remove("sample_departed");
         }
+        if (stockOrder != null) {
+            tag.remove(AssemblyTransit.KEY);
+            tag.remove(AssemblyTransit.LAST);
+        }
+        DispatchSlip.stamp(tag, sampleTrip != null && sampleTrip.cargo() == cargo,
+                stockOrder != null && stockOrder.carries(cargo));
         if (liftBlocked()) tag.putBoolean("lift_blocked", true);
         return tag;
     }

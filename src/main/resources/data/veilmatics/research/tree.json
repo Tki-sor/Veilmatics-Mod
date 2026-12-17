@@ -581,6 +581,25 @@
       "unlocks": [
         "canopy_optic"
       ]
+    },
+    {
+      "id": "magnetic_separation",
+      "field": "materials",
+      "column": 3,
+      "rank": 1,
+      "needs": [
+        "milling",
+        "wire_drawing"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "minecraft:sand": 2,
+        "steel_plate": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "magnetic_separator"
+      ]
     }
   ]
 }

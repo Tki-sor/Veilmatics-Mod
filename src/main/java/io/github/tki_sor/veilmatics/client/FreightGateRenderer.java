@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -38,6 +39,7 @@ public final class FreightGateRenderer implements BlockEntityRenderer<FreightGat
 
     static final float WIDTH = 6.75F;
     public static final class State extends BlockEntityRenderState {
+        DispatchSlip slip = DispatchSlip.NONE;
         ItemStackRenderState sample, cargo;
         SolidView eye = SolidView.RELATIVE;
         RunLight.Lens signal;
@@ -74,6 +76,7 @@ public final class FreightGateRenderer implements BlockEntityRenderer<FreightGat
         s.signal = gate.blocked() ? RunLight.BLOCKED.at(now, partial, pos)
                 : (gate.pieces() == 0 ? RunLight.IDLE : t < 1 ? RunLight.WORK : RunLight.FULL).still();
         if (gate.pieces() == 0) return;
+        s.slip = d2 <= 30*30 ? gate.slip() : DispatchSlip.NONE;
         s.cargo = deck.icon(gate.article(), level);
         s.standing = CarriedPart.upright(gate.article(), s.cargo);
         var side = gate.incoming();
@@ -94,6 +97,7 @@ public final class FreightGateRenderer implements BlockEntityRenderer<FreightGat
             poses.pushPose();
             poses.translate(s.x,9.01F,s.z);
             poses.rotateDegrees(Axis.YP, s.align);
+            DispatchPaper.dock(s.slip, poses, out, light);
             CarriedPart.bed(s.cargo, poses, out, light, WIDTH, 4.12F, s.standing);
             poses.popPose();
         }

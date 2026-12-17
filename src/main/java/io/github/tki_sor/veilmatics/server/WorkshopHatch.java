@@ -143,6 +143,10 @@ final class WorkshopHatch {
             var level = owner.getLevel();
             return level == null ? 1 : Math.max(1, WireMillBlock.allowance(level, owner.getBlockPos(), tray.getItem(local(index)).getItem()));
         }
+        if (state.getBlock() instanceof MineralMillBlock mill) {
+            if (tray == feed) return mill.feedCount();
+            if (tray == reagent && mill.reagent() != null) return mill.reagent().count();
+        }
         if (state.getBlock() instanceof SwageBlock) return SwageBlock.PIECES;
         if (!(state.getBlock() instanceof ElectricWorkshopBlock machine)) return 1;
         var role = tray == feed ? FEED : tray == cell ? CELL : REAGENT;
@@ -271,7 +275,7 @@ final class WorkshopHatch {
                     ? collect(target, REAGENT, stack, need.count(), commit) : Admission.WRONG_FACE;
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
             return mill.accepts(stack.getItem())
-                    ? receive(target, FEED, 0, stack, commit) : Admission.WRONG_RECIPE;
+                    ? collect(target, FEED, stack, mill.feedCount(), commit) : Admission.WRONG_RECIPE;
         }
         if (state.getBlock() instanceof SteamGeneratorBlock) {
             if (SteamGeneratorBlock.maintenance(state)) return Admission.PAUSED;
@@ -478,6 +482,10 @@ final class WorkshopHatch {
     /// A free batch cradle and a working route are both required. A blocked
     /// branch cannot claim another round of ingredients, pump water or power.
     static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item) {
+        return output(level, machine, role, target, item, 1);
+    }
+
+    static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item, int count) {
         var tank = ProcessBuffer.get(level, machine, false);
         if (!TransportBlockEntity.available(level, target))
             return tank == null ? null : refused(tank, role, target, OutletWait.UNLOADED);
@@ -492,6 +500,14 @@ final class WorkshopHatch {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
             var decision = admission(level, receiver, face, item.getDefaultInstance(), false);
             if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
+            /// A bolted-on winder seats a whole draw in the same transaction.
+            /// Keep the ordinary outlet if only half a strip fits: a leftover
+            /// single wire from an ingot still has to be pairable.
+            if (role == PRODUCT && item == ContentRegistry.COPPER_WIRE.get()
+                    && tank.getBlockState().getBlock() instanceof WireMillBlock
+                    && receiver.getBlockState().getBlock() instanceof WireMillBlock
+                    && receiver.staged(FEED, item) + count <= WireMillBlock.allowance(level, target, item))
+                return receiver.workshop().feed;
         } else {
             return tank.checkingOutputs ? refused(tank, role, target, absent(level, target)) : null;
         }

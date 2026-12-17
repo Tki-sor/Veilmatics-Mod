@@ -70,6 +70,10 @@ final class SampleDispatch {
 
         void load(ValueInput input, ItemStack stack) { trip = Trip.read(input, stack, true); }
 
+        boolean stamped(ItemStack cargo) {
+            return trip != null && trip.cargo == cargo && trip.units() == cargo.getCount();
+        }
+
         void save(ValueOutput output) {
             if (trip != null && trip.cargo.getCount() == trip.units()) trip.save(output);
         }
