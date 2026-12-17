@@ -1105,7 +1105,8 @@
         "shaft_collar",
         "skip_guide",
         "head_sheave",
-        "ore_tippler"
+        "ore_tippler",
+        "pit_capstan"
       ]
     },
     {
@@ -1142,6 +1143,26 @@
       "cycles": 4,
       "unlocks": [
         "lunar_grid_tap"
+      ]
+    },
+    {
+      "id": "furnace_photometry",
+      "field": "lunar",
+      "lane": "lunar",
+      "column": 8,
+      "rank": 2,
+      "needs": [
+        "thermal_recovery",
+        "lunar_grid"
+      ],
+      "cost": {
+        "moon_steel": 2,
+        "load_specimen": 1,
+        "steel_plate": 2
+      },
+      "cycles": 4,
+      "unlocks": [
+        "lunar_heat_receiver"
       ]
     }
   ]

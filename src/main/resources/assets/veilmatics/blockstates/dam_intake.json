@@ -3,7 +3,8 @@
     {
       "when": {
         "formed": "false",
-        "facing": "down"
+        "facing": "down",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose",
@@ -12,12 +13,36 @@
     },
     {
       "when": {
+        "formed": "false",
+        "facing": "down",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose",
+        "x": 90
+      }
+    },
+    {
+      "when": {
         "formed": "true",
         "facing": "down",
-        "down": "false"
+        "down": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen",
         "x": 90
       }
     },
@@ -78,7 +103,8 @@
     {
       "when": {
         "formed": "false",
-        "facing": "up"
+        "facing": "up",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose",
@@ -87,12 +113,36 @@
     },
     {
       "when": {
+        "formed": "false",
+        "facing": "up",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose",
+        "x": 270
+      }
+    },
+    {
+      "when": {
         "formed": "true",
         "facing": "up",
-        "up": "false"
+        "up": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen",
         "x": 270
       }
     },
@@ -153,7 +203,8 @@
     {
       "when": {
         "formed": "false",
-        "facing": "north"
+        "facing": "north",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose"
@@ -161,9 +212,20 @@
     },
     {
       "when": {
+        "formed": "false",
+        "facing": "north",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose"
+      }
+    },
+    {
+      "when": {
         "formed": "true",
         "facing": "north",
-        "north": "false"
+        "north": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union"
@@ -173,6 +235,17 @@
       "when": {
         "formed": "true",
         "facing": "north",
+        "north": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
         "down": "false"
       },
       "apply": {
@@ -227,7 +300,8 @@
     {
       "when": {
         "formed": "false",
-        "facing": "south"
+        "facing": "south",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose",
@@ -236,12 +310,36 @@
     },
     {
       "when": {
+        "formed": "false",
+        "facing": "south",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
         "formed": "true",
         "facing": "south",
-        "south": "false"
+        "south": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen",
         "y": 180
       }
     },
@@ -302,7 +400,8 @@
     {
       "when": {
         "formed": "false",
-        "facing": "west"
+        "facing": "west",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose",
@@ -311,12 +410,36 @@
     },
     {
       "when": {
+        "formed": "false",
+        "facing": "west",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
         "formed": "true",
         "facing": "west",
-        "west": "false"
+        "west": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen",
         "y": 270
       }
     },
@@ -377,10 +500,22 @@
     {
       "when": {
         "formed": "false",
-        "facing": "east"
+        "facing": "east",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen_loose",
         "y": 90
       }
     },
@@ -388,10 +523,23 @@
       "when": {
         "formed": "true",
         "facing": "east",
-        "east": "false"
+        "east": "false",
+        "draw": "false"
       },
       "apply": {
         "model": "veilmatics:block/dam_intake_union",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "draw": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dam_intake_screen",
         "y": 90
       }
     },

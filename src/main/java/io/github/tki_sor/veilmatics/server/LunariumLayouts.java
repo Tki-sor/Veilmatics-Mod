@@ -15,7 +15,8 @@ public final class LunariumLayouts {
     public static Map<BlockPos,BlockState> cells(boolean wide){return cells(wide,false);}
     public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank){return cells(wide,bank,false);}
     public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging) {return cells(wide,bank,forging,false);}
-    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging,boolean electrical) {
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging,boolean electrical){return cells(wide,bank,forging,electrical,false);}
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank,boolean forging,boolean electrical,boolean heating) {
         var cells=new LinkedHashMap<BlockPos,BlockState>();
         var steel=PLANT_FRAME.get().defaultBlockState();
         var skylight=LUNAR_APERTURE.get().defaultBlockState();
@@ -43,6 +44,7 @@ public final class LunariumLayouts {
             cells.put(new BlockPos(2,0,0),LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,NORTH));
             if(wide)cells.put(new BlockPos(3,1,3),LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,SOUTH));
         }
+        if(heating)cells.put(BlockPos.ZERO.west(),LUNAR_HEAT_RECEIVER.get().defaultBlockState().setValue(LunarHeatReceiverBlock.FACING,WEST));
         return Collections.unmodifiableMap(cells);
     }
 }

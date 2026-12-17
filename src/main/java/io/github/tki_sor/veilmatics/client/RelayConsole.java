@@ -78,9 +78,10 @@ final class RelayConsole {
         if (mx > 131 && my < 57 && ports != null)
             return List.of(word("target", MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(Role.PRODUCT)))),
                     word("room_hint"));
-        if (mx < 72) return List.of(word("rate",power(m.watts()),power(gear.powerW)), word("cost",energy(RelayGear.TURN_J)));
+        var cost=m.relayWorkPerMb()>0?word("cost",energy(m.relayWorkPerMb()*1000)):word("cost_unmeasured");
+        if (mx < 72) return List.of(word("rate",power(m.watts()),power(gear.powerW)),cost);
         if (mx > 131) return List.of(word("sum",volume(recent)),word("average"));
-        return List.of(word("turn"),word("cost",energy(RelayGear.TURN_J)));
+        return List.of(word("turn"),cost);
     }
 
     private static void shell(GuiGraphicsExtractor g,int x,int y) {

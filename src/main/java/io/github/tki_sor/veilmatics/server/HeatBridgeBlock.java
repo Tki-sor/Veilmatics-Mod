@@ -114,7 +114,10 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
                 && sender.getValue(SteamGeneratorBlock.FACING).getAxis() != flow.getAxis();
         if (!steam && !sideOfFurnace(sender, flow)) return Phase.SOURCE;
         BlockState receiver = level.getBlockState(target);
-        if (!sideOfFurnace(receiver, flow) && !sideOfPress(receiver, flow)
+        if (receiver.getBlock() instanceof LunarHeatReceiverBlock) {
+            if (steam || bridge.getValue(STEAM_HEAT)) return Phase.RESONATOR_PURE;
+            if (!LunarHeatReceiverBlock.takes(level,target,receiver,flow.getOpposite())) return Phase.TARGET;
+        } else if (!sideOfFurnace(receiver, flow) && !sideOfPress(receiver, flow)
                 && !(receiver.getBlock() instanceof CharcoalKilnBlock)) {
             if (!receiver.is(ContentRegistry.MOON_RESONATOR.get())
                     || receiver.getValue(MoonResonatorBlock.FACING).getAxis() == flow.getAxis()) return Phase.TARGET;
@@ -195,6 +198,21 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
         if (level.setBlock(link.pos, next, UPDATE)) level.updateNeighbourForOutputSignal(link.pos, next.getBlock());
     }
 
+    /// Only the original clean furnace charge may enter the lens exchanger.
+    /// It is one actual distance-one bridge; no circuit visits or fallback.
+    static @Nullable Link lunarHeat(ServerLevel level,BlockPos receiver,Direction inlet){
+        int amount=lunarHeatLevel(level,receiver,inlet);
+        if(amount!=CAPACITY)return null;
+        var p=receiver.relative(inlet);
+        var s=level.getBlockState(p);
+        return phase(level,p,s)==Phase.HOT?new Link(p,s):null;
+    }
+    static int lunarHeatLevel(ServerLevel level,BlockPos receiver,Direction inlet){
+        var s=PowerCableBlock.loaded(level,receiver.relative(inlet));
+        if(s==null || !(s.getBlock() instanceof HeatBridgeBlock)||s.getValue(FACING)!=inlet.getOpposite()
+                || s.getValue(STEAM_HEAT))return -1;
+        return s.getValue(HEAT);
+    }
     static @Nullable Link preheat(ServerLevel level, BlockPos receiver, Direction front) {
         return find(level, receiver, front, Phase.WARM);
     }

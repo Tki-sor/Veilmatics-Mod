@@ -284,6 +284,7 @@
     "veilmatics:lunar_aperture",
     "veilmatics:lunar_temper",
     "veilmatics:lunar_grid_tap",
+    "veilmatics:lunar_heat_receiver",
     "veilmatics:lunar_bank",
     "veilmatics:lunar_feed",
     "veilmatics:lunar_discharge",
@@ -314,6 +315,7 @@
     "veilmatics:gearbox_takeoff",
     "veilmatics:pinion_wheel",
     "veilmatics:bull_wheel",
-    "veilmatics:line_shaft_post"
+    "veilmatics:line_shaft_post",
+    "veilmatics:pit_capstan"
   ]
 }

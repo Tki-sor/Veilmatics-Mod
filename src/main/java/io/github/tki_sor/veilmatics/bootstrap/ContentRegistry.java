@@ -2,10 +2,12 @@ package io.github.tki_sor.veilmatics.bootstrap;
 
 import io.github.tki_sor.veilmatics.server.LunarTemperBlock;
 import io.github.tki_sor.veilmatics.server.LunarGridTapBlock;
+import io.github.tki_sor.veilmatics.server.LunarHeatReceiverBlock;
 import io.github.tki_sor.veilmatics.server.LunarTemperWork;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import io.github.tki_sor.veilmatics.server.PitWorks;
+import io.github.tki_sor.veilmatics.server.PitCapstan;
 import io.github.tki_sor.veilmatics.server.InductionHearth;
 import io.github.tki_sor.veilmatics.server.GravityWash;
 import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
@@ -676,6 +678,8 @@ public final class ContentRegistry {
     public static final DeferredBlock<GravityWash.Deck> MAGNETIC_DRUM = BLOCKS.registerBlock(
             "magnetic_drum", p -> new GravityWash.Deck(p,true), p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> MAGNETIC_DRUM_ITEM = ITEMS.registerSimpleBlockItem(MAGNETIC_DRUM);
+    public static final DeferredBlock<PitCapstan> PIT_CAPSTAN = BLOCKS.registerBlock("pit_capstan",PitCapstan::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PIT_CAPSTAN_ITEM=ITEMS.registerSimpleBlockItem(PIT_CAPSTAN);
     public static final DeferredBlock<PitWorks> PIT_WINDER = BLOCKS.registerBlock(
             "pit_winder", PitWorks::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PIT_WINDER_ITEM = ITEMS.registerSimpleBlockItem(PIT_WINDER);
@@ -1562,6 +1566,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<LunariumPart.Core> LUNARIUM = BLOCKS.registerBlock(
             "lunarium", LunariumPart.Core::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LUNARIUM_ITEM = ITEMS.registerSimpleBlockItem(LUNARIUM);
+    public static final DeferredBlock<LunarHeatReceiverBlock> LUNAR_HEAT_RECEIVER = BLOCKS.registerBlock(
+            "lunar_heat_receiver",LunarHeatReceiverBlock::new,p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> LUNAR_HEAT_RECEIVER_ITEM=ITEMS.registerSimpleBlockItem(LUNAR_HEAT_RECEIVER);
     public static final DeferredBlock<LunarGridTapBlock> LUNAR_GRID_TAP = BLOCKS.registerBlock(
             "lunar_grid_tap",LunarGridTapBlock::new,p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LUNAR_GRID_TAP_ITEM = ITEMS.registerSimpleBlockItem(LUNAR_GRID_TAP);

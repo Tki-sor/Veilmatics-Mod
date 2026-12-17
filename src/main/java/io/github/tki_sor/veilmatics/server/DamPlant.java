@@ -48,13 +48,23 @@ public class DamPlant extends VoxelPlantBlock{
     }
     public static final class Intake extends DamPlant{
         public static final EnumProperty<Direction> FACING=BlockStateProperties.FACING;
-        public Intake(Properties p){super(p,"dam_intake");registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH));}
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){super.createBlockStateDefinition(b);b.add(FACING);}
+        public static final BooleanProperty DRAW=BooleanProperty.create("draw");
+        public Intake(Properties p){super(p,"dam_intake");registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(DRAW,false));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){super.createBlockStateDefinition(b);b.add(FACING,DRAW);}
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getClickedFace());}
         @Override protected BlockState rotate(BlockState s,Rotation r){return super.rotate(s,r).setValue(FACING,r.rotate(s.getValue(FACING)));}
         @Override protected BlockState mirror(BlockState s,Mirror m){return super.mirror(s,m).setValue(FACING,m.mirror(s.getValue(FACING)));}
         @Override protected void shellChanged(ServerLevel l,BlockPos p,BlockState s){FluidPipeBlock.refreshMachinePorts(l,p,s);}
-        @Override protected LayoutPort layoutPort(BlockState s){return new LayoutPort(s.getValue(FACING),Component.translatable(K+"intake"));}
+        @Override protected LayoutPort layoutPort(BlockState s){return new LayoutPort(s.getValue(FACING),Component.translatable(K+(s.getValue(DRAW)?"takeoff":"intake")));}
+        @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos p,Player user,BlockHitResult hit){
+            if(!user.isSecondaryUseActive()||!MachineHints.handsEmpty(user))return super.useWithoutItem(s,w,p,user,hit);
+            if(w instanceof ServerLevel l&&user instanceof ServerPlayer who&&MachinePorts.permitted(who,l,p)){
+                var next=s.cycle(DRAW);l.setBlockAndUpdate(p,next);l.invalidateCapabilities(p);
+                FluidPipeBlock.refreshMachinePorts(l,p,next);
+                who.sendOverlayMessage(Component.translatable(K+(next.getValue(DRAW)?"drawing":"filling")));
+            }
+            return InteractionResult.SUCCESS;
+        }
         @Override protected InteractionResult useItemOn(ItemStack st,BlockState s,Level w,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
             if(!ProcessBuffer.bucket(st)||!st.isComponentsPatchEmpty())return InteractionResult.PASS;
             if(!(w instanceof ServerLevel l)||!(player instanceof ServerPlayer a))return InteractionResult.SUCCESS;

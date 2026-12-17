@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CSC",
+    "AMA",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:steel_plate",
+    "A": "minecraft:brick",
+    "M": "veilmatics:moon_lens",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:lunar_heat_receiver",
+    "count": 1
+  }
+}

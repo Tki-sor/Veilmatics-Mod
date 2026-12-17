@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /// A feed motor belongs to the connected machine but is its own actual grid
 /// consumer. Merely adding another casing or another cable cannot generate power.
-public final class MachiningDriveBlock extends VoxelPlantBlock implements PowerInlet,ProcessBuffer.Host {
+public final class MachiningDriveBlock extends MachiningControl implements PowerInlet,ProcessBuffer.Host {
     public MachiningDriveBlock(Properties p){super(p,"precision","feed_motor",false);}
     @Override public int tankCapacity(){return 0;}
     @Override public boolean acceptsPower(BlockState state,Direction face){return !joined(state,face);}
@@ -23,7 +23,7 @@ public final class MachiningDriveBlock extends VoxelPlantBlock implements PowerI
         var shape=VoxelPlant.read(level,pos);
         if(!shape.formed())return shape.message();
         int bays=FormedBoring.baysOn(level,pos,shape);
-        return Component.translatable("status.veilmatics.machining_drive.zone",bays,
-                EngineeringUnits.power(PowerCircuit.actualW(level,pos),Math.min(8000L,bays*2000L)));
+        return MachiningOrder.show(level,pos,Component.translatable("status.veilmatics.machining_drive.zone",bays,
+                EngineeringUnits.power(PowerCircuit.actualW(level,pos),Math.min(8000L,bays*2000L))));
     }
 }

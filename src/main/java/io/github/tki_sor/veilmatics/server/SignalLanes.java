@@ -43,7 +43,7 @@ public final class SignalLanes {
     static boolean receiver(BlockState state) {
         var block = state.getBlock();
         return block instanceof GearCaseBlock.Port || block instanceof InertiaBlock.Spindle || block instanceof InertiaBlock.Clutch || block instanceof SwitchyardBlock.Terminal || block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
-                || block instanceof WarehouseBlock.Port || block instanceof WarehouseBlock.Controller || block instanceof LunariumPart || block instanceof LunarTemperBlock || block instanceof LunarGridTapBlock || block instanceof InductionHearth
+                || block instanceof WarehouseBlock.Port || block instanceof WarehouseBlock.Controller || block instanceof LunariumPart || block instanceof LunarTemperBlock || block instanceof LunarGridTapBlock || block instanceof LunarHeatReceiverBlock || block instanceof InductionHearth
                 || block instanceof PitWorks || block instanceof PitWorks.Collar || block instanceof PitWorks.Tippler
                 || block instanceof PoweredMineBlock || block instanceof HydroHoistBlock
                 || block instanceof WireMillBlock || block instanceof GearLatheBlock

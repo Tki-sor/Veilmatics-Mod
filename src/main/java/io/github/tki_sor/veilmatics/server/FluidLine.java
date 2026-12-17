@@ -319,9 +319,9 @@ final class FluidLine {
             return;
         }
         if(state.getBlock() instanceof DamPlant.Intake){waterRoot=true;
-            var h=intake?null:ReservoirEntity.intake(level,pos,side);if(h==null)return;
+            var h=ReservoirEntity.intake(level,pos,side);if(h==null||h.out()!=intake)return;
             var owner=h.body().getBlockPos();for(var s:sinks)if(s.pos.equals(owner))return;
-            shared=true;sinks.add(new Sink(owner,side,tube,false,true,h.room(),0,h.body().volume(),h.room()+h.body().volume(),pos));return;
+            shared=true;sinks.add(new Sink(owner,side,tube,false,true,intake?0:h.room(),h.available(),h.body().volume(),h.room()+h.body().volume(),pos));return;
         }
         if (state.getBlock() instanceof WaterworksBlock.Port) {
             waterRoot=true;
@@ -426,7 +426,7 @@ final class FluidLine {
     /// Static pipe crest plus true receiving waterline. A single foreign
     /// terrain reservoir is a finite tailrace; block an unidentified buffer
     /// or a pipe branch returning to the source rather than inventing head.
-    int receivingHead16(BlockPos rotor,BlockPos source,int maximumStroke,boolean hydro){
+    int receivingHead16(BlockPos rotor,@Nullable BlockPos source,int maximumStroke,boolean hydro){
         int high=crest16(rotor);
         for(var sink:sinks){
             if(sink.pos.equals(source))return Integer.MAX_VALUE;
@@ -440,6 +440,31 @@ final class FluidLine {
             high=Math.max(high,(int)Math.ceil(chart.surfaceY(dst.volume()+Math.min(maximumStroke,tap.room()))*16));
         }
         return high;
+    }
+    /// Ordinary process transfers retain their original price. For an actual
+    /// terrain reservoir, a lift spanning multiple drops must cost more than
+    /// could be recovered by cascading the same water back down the valley.
+    int relayPrice(FluidLine delivery,BlockPos pump,int stroke){
+        int base=io.github.tki_sor.veilmatics.simulation.RelayGear.J_PER_MB;
+        boolean terrain=false;int lowest=Integer.MAX_VALUE;
+        for(var sink:sinks){
+            if(sink.available<=0)continue;
+            int y=(sink.valve==null?sink.pos:sink.valve).getY()*16;
+            if(sink.valve!=null&&PowerCableBlock.loaded(level,sink.valve)!=null&&level.getBlockState(sink.valve).getBlock() instanceof DamPlant.Intake){
+                var tap=ReservoirEntity.intake(level,sink.valve,sink.face);
+                if(tap!=null&&tap.out()){
+                    terrain=true;var body=tap.body();var basin=body.chart(level,VoxelPlant.read(level,sink.valve));
+                    y=(int)Math.floor(basin.surfaceY(body.volume()-Math.min(stroke,tap.available()))*16);
+                }
+            }
+            lowest=Math.min(lowest,y);
+        }
+        if(!terrain)for(var sink:delivery.sinks)if(sink.valve!=null&&level.getBlockState(sink.valve).getBlock() instanceof DamPlant.Intake){terrain=true;break;}
+        if(!terrain||lowest==Integer.MAX_VALUE)return base;
+        int crest=delivery.receivingHead16(pump,null,stroke,false);
+        // At most one joule can be recovered from a millibucket per four blocks.
+        if(crest==Integer.MAX_VALUE)return 0;
+        int height=Math.clamp((long)crest-lowest,0,1_000_000);return base+height/64;
     }
     int length() { return tubes.size(); }
     boolean hot() { return hot; }
@@ -608,8 +633,8 @@ final class FluidLine {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;
                 return drain!=null && sink.pos.equals(drain.owner().getBlockPos()) ? drain : null;
             }
-            if(shell!=null && shell.getBlock() instanceof DamPlant.Intake){var h=intake?null:ReservoirEntity.intake(level,sink.valve,sink.face);
-                return h!=null&&sink.pos.equals(h.body().getBlockPos())?h:null;}
+            if(shell!=null && shell.getBlock() instanceof DamPlant.Intake){var h=ReservoirEntity.intake(level,sink.valve,sink.face);
+                return h!=null&&h.out()==intake&&sink.pos.equals(h.body().getBlockPos())?h:null;}
             if(shell!=null && shell.getBlock() instanceof FoundryTuyere) {
                 var tap=intake?null:FoundryTuyere.port(level,sink.valve,sink.face);
                 return tap!=null && tap.core().equals(sink.pos)?tap:null;

@@ -1,0 +1,45 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "iron": "veilmatics:block/plant_shell_metal",
+    "brass": "veilmatics:block/moon_brass",
+    "ceramic": "minecraft:block/bricks",
+    "glass": "veilmatics:block/moon_optic",
+    "hot": "minecraft:block/magma",
+    "particle": "#iron"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        6,
+        -0.45
+      ],
+      "to": [
+        10,
+        10,
+        -0.1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hot"
+        },
+        "up": {
+          "texture": "#hot"
+        },
+        "north": {
+          "texture": "#hot"
+        },
+        "south": {
+          "texture": "#hot"
+        },
+        "west": {
+          "texture": "#hot"
+        },
+        "east": {
+          "texture": "#hot"
+        }
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 
 /// A common drive for the whole formed machine. A frame or an isolated tool never runs a recipe.
-public final class PrecisionWorksBlock extends VoxelPlantBlock implements ProcessBuffer.Host, PowerInlet, PowerProbeItem.LocalReadout {
+public final class PrecisionWorksBlock extends MachiningControl implements ProcessBuffer.Host, PowerInlet, PowerProbeItem.LocalReadout {
     public PrecisionWorksBlock(Properties properties) { super(properties,"precision","drive",true); }
     @Override public int tankCapacity() { return 0; }
     @Override public boolean acceptsPower(BlockState state, Direction side) { return true; }
@@ -37,7 +37,7 @@ public final class PrecisionWorksBlock extends VoxelPlantBlock implements Proces
     }
     @Override public Component readStatus(ServerLevel level,BlockPos pos,BlockState state){
         var s=VoxelPlant.read(level,pos);
-        return s.formed()?Component.translatable("status.veilmatics.precision_works.formed",FormedBoring.installed(level,pos,s),s.parts().size())
-                :Component.translatable("status.veilmatics.precision_works.loose");
+        return MachiningOrder.show(level,pos,s.formed()?Component.translatable("status.veilmatics.precision_works.formed",FormedBoring.installed(level,pos,s),s.parts().size())
+                :Component.translatable("status.veilmatics.precision_works.loose"));
     }
 }

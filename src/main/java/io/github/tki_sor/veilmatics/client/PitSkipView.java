@@ -9,7 +9,7 @@ final class PitSkipView {
     static void submit(VesselRenderer.State s,PoseStack poses,SubmitNodeCollector out,CameraRenderState camera){
         float phase=s.phase;
         float ascent=phase<.72f?phase/.72f:phase<.80f?1:(1-phase)/.20f;
-        float y=(float)(ascent*16*(s.towerLinks-.38));
+        float y=(float)(ascent*16*(s.pitLanding-.38));
         float top=s.towerLinks*16+2;
         float visible=Math.min(top,s.mark);if(y+2>visible)return;
         boolean full=phase>.025f&&phase<.77f;

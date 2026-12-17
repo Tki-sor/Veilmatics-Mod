@@ -94,7 +94,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         Phase phase = cycle(level, pos, state, Intent.FILL, null);
         HydraulicDrive.publish(level, pos, state, switch (phase) {
             case READY, LIFTING -> ProcessBuffer.RUNNING;
-            case HEIGHT, RIVER, SOURCE, WORLD -> ProcessBuffer.DRY;
+            case HEIGHT, RIVER, SOURCE, LOW_FLOW, WORLD -> ProcessBuffer.DRY;
             case CLUTCH, AXIS, POWER -> ProcessBuffer.UNPOWERED;
             case PIPE_FULL, PIPE_LIMIT, FULL, OUTPUT_WATER, TWIN_FULL, TWIN_MIXED,
                  SHARED_WATER, QUENCH_WATER -> ProcessBuffer.JAMMED;
@@ -110,7 +110,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     private enum Intent { LOCAL, PREVIEW, FILL }
 
     private enum Phase {
-        WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, INPUT, BUCKET, INPUT_WATER,
+        WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, LOW_FLOW, INPUT, BUCKET, INPUT_WATER,
         OUTLET, FULL, OUTPUT_WATER, SHARED_BUCKET, SHARED_WATER, QUENCH_BUCKET, QUENCH_WATER,
         TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED,
         LIFTING, PIPE_FULL, PIPE_LIMIT, PIPE_DRY, PIPE_READY, SETPOINT;
@@ -131,6 +131,14 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
                 default -> message(level);
             };
         }
+    }
+
+    private static BlockPos river(ServerLevel l,BlockPos p){
+        return p.relative(MachinePorts.resolved(l,p,Role.MEDIUM,Direction.DOWN));
+    }
+
+    private static int bucketFromRiver(ServerLevel l,BlockPos p,Runnable deposit){
+        return RiverReach.draw(l,river(l,p),1000,true,n->{deposit.run();return 1000;});
     }
 
     private static int waterY(ServerLevel level) {
@@ -185,6 +193,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (intent == Intent.LOCAL) return Phase.PLANNED;
         if (!ComparatorOutput.canMarkChanged(level, intake, rear)
                 || !ComparatorOutput.canSetItem(level, outlet, forward, fill.slot())) return Phase.UNLOADED;
+        if(RiverReach.available(level,river(level,pos))<1000)return Phase.LOW_FLOW;
         var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
         if (MechanicalPressBlock.inventory(level, intake) != take.box()) return Phase.INPUT;
@@ -192,7 +201,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         ItemStack live = take.box().getItem(take.slot());
         if (!ItemStack.isSameItemSameComponents(live, Items.BUCKET.getDefaultInstance())) return Phase.BUCKET;
         if (!fill.box().getItem(fill.slot()).isEmpty()) return Phase.FULL;
-        take.exchangeOne(fill);
+        if(bucketFromRiver(level,pos,()->take.exchangeOne(fill))!=1000)return Phase.LOW_FLOW;
         GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;
@@ -204,8 +213,10 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         var line = FluidLine.makeup(level, outlet, face);
         if (line.exhausted()) return Phase.PIPE_LIMIT;
         if (line.capacity() == 0) return Phase.PIPE_DRY;
-        var target = PumpStroke.into(line.room());
-        if (target.waterMb() == 0) return line.holding() ? Phase.SETPOINT : Phase.PIPE_FULL;
+        if(line.room()==0)return line.holding()?Phase.SETPOINT:Phase.PIPE_FULL;
+        var wet=river(level,pos);int available=RiverReach.available(level,wet);
+        if(available==0)return Phase.LOW_FLOW;
+        var target=PumpStroke.into(Math.min(line.room(),available));
         if (intent == Intent.LOCAL) return Phase.PIPE_READY;
         var stage = drive(level, pos, pump, intent, target.joules());
         if (intent != Intent.FILL) return stage == Phase.READY ? Phase.PIPE_READY : stage;
@@ -214,8 +225,8 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (held < Electrical.PUMP_J_PER_MB || !ports.holds(level, pos, pump)
                 || obstruction(level, pos, intake, outlet) != null) return Phase.POWER;
         // Taking power can light the attached boiler and change which tank needs water.
-        line = FluidLine.makeup(level, outlet, face);
-        int delivered = line.supply(target.lifted(held), null);
+        var liveLine=FluidLine.makeup(level,outlet,face);
+        int delivered=RiverReach.draw(level,wet,target.lifted(held),false,n->liveLine.supply(n,null));
         if (delivered <= 0) return line.holding() ? Phase.SETPOINT : Phase.PIPE_FULL;
         GridWork.spend(level, pos, pump, delivered * Electrical.PUMP_J_PER_MB);
         FrontierOrders.waterDelivered(level);
@@ -263,6 +274,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         var bucket = tank.rear.getItem(take.slot());
         int count = bucket.getCount();
         if (!tank.ready(level, take, bucket, target, fill)) return Phase.UNLOADED;
+        if(RiverReach.available(level,river(level,pos))<1000)return Phase.LOW_FLOW;
         var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
 
@@ -272,7 +284,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (level.getBlockState(pos) != pump || !tank.equals(TwinTank.at(level, intake, outlet, front))
                 || tank.rear.getItem(take.slot()) != bucket || bucket.getCount() != count
                 || !tank.ready(level, take, bucket, target, fill)) return Phase.TWIN_WAIT;
-        take.exchangeOne(fill);
+        if(bucketFromRiver(level,pos,()->take.exchangeOne(fill))!=1000)return Phase.LOW_FLOW;
         GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;
@@ -359,6 +371,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (!ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         var tankState = tank.getBlockState();
         var chip = steam ? ItemStack.EMPTY : tank.getItem(slots.chip);
+        if(RiverReach.available(level,river(level,pos))<1000)return Phase.LOW_FLOW;
         var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
 
@@ -373,7 +386,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
                 || !ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         if (!slots.equals(sharedSlots(tank, !steam)) || tank.getItem(slots.bucket) != bucket
                 || !bucket.is(Items.BUCKET) || !steam && tank.getItem(slots.chip) != chip) return invalid;
-        tank.setItem(slots.bucket, Items.WATER_BUCKET.getDefaultInstance());
+        if(bucketFromRiver(level,pos,()->tank.setItem(slots.bucket,Items.WATER_BUCKET.getDefaultInstance()))!=1000)return Phase.LOW_FLOW;
         GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;

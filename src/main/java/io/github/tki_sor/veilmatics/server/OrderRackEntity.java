@@ -87,9 +87,11 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
             wake(server, 40);
             return;
         }
-        var die = TransportBlockEntity.present(server, key) instanceof DieDrumEntity d ? d : null;
+        var target = TransportBlockEntity.present(server, key);
+        var die = target instanceof DieDrumEntity d ? d : null;
+        var mill = target instanceof ProcessBuffer b && b.getBlockState().getBlock() instanceof MachiningControl ? b : null;
         if (clipped()) {
-            if (die != null && die.accepted(run)) {
+            if ((die != null && die.accepted(run)) || (mill != null && mill.machiningOrder != null && mill.machiningOrder.retains(run))) {
                 wake(server, 12);
                 return;
             }
@@ -105,11 +107,13 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
                 return;
             }
         }
-        if (die == null || server.hasNeighborSignal(worldPosition)) return;
+        if ((die == null && mill == null) || server.hasNeighborSignal(worldPosition)) return;
         var order = sheets[0].get(ContentRegistry.EQUIPMENT_BILL.get());
         if (order == null) return;
         long stamp = (worldPosition.asLong() ^ Long.rotateLeft(server.getGameTime(), 21)) | 1L;
-        if (!die.file(server, order, stamp, sheets[0].has(ContentRegistry.RUN_PAGE.get()))) {
+        boolean accepted = die != null ? die.file(server, order, stamp, sheets[0].has(ContentRegistry.RUN_PAGE.get()))
+                : MachiningOrder.fromRack(server, mill, order, stamp);
+        if (!accepted) {
             wake(server, 20);
             return;
         }
@@ -144,9 +148,16 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
     Component read() {
         if (returned() == CAPACITY) return Component.translatable(KEY + "collect");
         if (level instanceof ServerLevel server) {
-            if (!(TransportBlockEntity.present(server, target()) instanceof DieDrumEntity))
+            var peer = TransportBlockEntity.present(server, target());
+            if (!(peer instanceof DieDrumEntity) && !(peer instanceof ProcessBuffer b && b.getBlockState().getBlock() instanceof MachiningControl))
                 return Component.translatable(KEY + "attach");
             if (server.hasNeighborSignal(worldPosition)) return Component.translatable(KEY + "paused", waiting());
+            if (!clipped() && waiting() > 0 && peer instanceof ProcessBuffer) {
+                var bill = sheets[0].get(ContentRegistry.EQUIPMENT_BILL.get());
+                if (bill != null) for (var row : bill.rows())
+                    if (!MachiningOrder.supported(row))
+                        return Component.translatable("status.veilmatics.mill_order.other",row.item().getDefaultInstance().getHoverName());
+            }
         }
         return Component.translatable(KEY + (clipped() ? "current" : "queue"), waiting(), returned());
     }

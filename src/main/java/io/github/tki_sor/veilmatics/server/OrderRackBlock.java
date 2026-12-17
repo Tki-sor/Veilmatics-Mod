@@ -57,7 +57,7 @@ public final class OrderRackBlock extends BaseEntityBlock implements PowerProbeI
         BlockPos next = context.getClickedPos().relative(face);
         var level = context.getLevel();
         var peer = PowerCableBlock.loaded(level, next);
-        if (peer == null || !(peer.getBlock() instanceof DieDrumBlock))
+        if (peer == null || !(peer.getBlock() instanceof DieDrumBlock || peer.getBlock() instanceof MachiningControl))
             face = context.getHorizontalDirection();
         return defaultBlockState().setValue(FACING, face);
     }

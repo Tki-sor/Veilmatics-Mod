@@ -146,7 +146,7 @@ public record KitOrder(Item item, int target, int tool) {
             RESERVOIR_GATE_ITEM, DAM_CREST_ITEM, DAM_WALL_ITEM, DAM_INTAKE_ITEM,
             COASTAL_STILL_ITEM, DESAL_PORT_ITEM, FLASH_VESSEL_ITEM, DISTILLER_BUNDLE_ITEM,
             LUNARIUM_ITEM, LUNAR_APERTURE_ITEM, LUNAR_FEED_ITEM, LUNAR_DISCHARGE_ITEM,
-            LUNAR_BANK_ITEM, LUNAR_TEMPER_ITEM, LUNAR_GRID_TAP_ITEM);
+            LUNAR_BANK_ITEM, LUNAR_TEMPER_ITEM, LUNAR_GRID_TAP_ITEM, PIT_CAPSTAN_ITEM, LUNAR_HEAT_RECEIVER_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to

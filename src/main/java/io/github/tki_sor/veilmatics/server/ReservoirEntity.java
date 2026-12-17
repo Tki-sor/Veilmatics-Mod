@@ -24,6 +24,7 @@ public final class ReservoirEntity extends BlockEntity {
     private static final int[] EMPTY=new int[0];
     private int water, delivered, clientLevel=-1;private long overflow, intake, nextSurvey;
     private int[] clientRows=EMPTY,packedShelf=EMPTY;private EarthenBasin.@Nullable Shelf modelShelf;private EarthenBasin.@Nullable Chart chart;
+    private List<VoxelPlant.Part> rawIntakes=List.of();private long lastRiverStep=Long.MIN_VALUE;
     private VoxelPlant.@Nullable Snapshot previous;private boolean dirty=true;
     private final Journal journal=new Journal();
     public ReservoirEntity(BlockPos p,BlockState s){super(ContentRegistry.RESERVOIR_BODY.get(),p,s);}
@@ -32,6 +33,7 @@ public final class ReservoirEntity extends BlockEntity {
     public int shownHeight(){return clientLevel;}public int[] shownRows(){return clientRows;}
     public EarthenBasin.Chart chart(ServerLevel l,VoxelPlant.Snapshot shape){
         if(chart==null||dirty||previous!=shape||l.getGameTime()>=nextSurvey){
+            if(previous!=shape)rawIntakes=shape.parts().values().stream().filter(p->p.state().getBlock() instanceof DamPlant.Intake&&!p.state().getValue(DamPlant.Intake.DRAW)&&p.exposed(p.state().getValue(DamPlant.Intake.FACING))).toList();
             previous=shape;dirty=false;nextSurvey=l.getGameTime()+400+Math.floorMod(worldPosition.hashCode(),80);
             chart=EarthenBasin.survey(l,worldPosition,shape);
             ReservoirWatch.track(l,worldPosition);
@@ -60,7 +62,7 @@ public final class ReservoirEntity extends BlockEntity {
     int pass(FluidLine line,int limit){
         if(limit<=0||Transaction.getLifecycle()!=Transaction.Lifecycle.NONE)return 0;
         try(var tx=Transaction.openRoot()){int n=line.supply(Math.min(limit,water),tx);if(n<=0)return 0;
-            journal.move(-n,tx);tx.commit();delivered=(int)Math.min(Integer.MAX_VALUE,(long)delivered+n);setChanged();return n;}
+            journal.move(-n,tx);tx.commit();return n;}
     }
     public Component report(ServerLevel l,VoxelPlant.Snapshot shell){
         var c=chart(l,shell);return Component.translatable(DamPlant.K+"meter",water,c.capacity(),c.shelves().size(),delivered,overflow,Component.translatable(DamPlant.K+c.edge().name().toLowerCase(Locale.ROOT)));
@@ -70,6 +72,17 @@ public final class ReservoirEntity extends BlockEntity {
         var shell=VoxelPlant.read(l,worldPosition);if(!shell.formed())return;
         var c=chart(l,shell);if(!c.certain())return;
         if(water>c.capacity()){int spill=water-c.capacity();water-=spill;overflow+=spill;setChanged();}
+        // A real river mouth may pass water only down to its own waterline.
+        // Cooldown belongs to the gate, not to getCapability or a neighbor wake.
+        if(lastRiverStep==Long.MIN_VALUE||l.getGameTime()-lastRiverStep>=10){
+            lastRiverStep=l.getGameTime();
+            for(var port:rawIntakes){
+                int room=c.floorAt(l.getSeaLevel())-water;if(room<=0)break;
+                if(l.hasNeighborSignal(port.pos()))continue;
+                var wet=port.pos().relative(port.state().getValue(DamPlant.Intake.FACING));
+                RiverReach.draw(l,wet,Math.min(room,125),false,n->{try(var tx=Transaction.openRoot()){journal.move(n,tx);tx.commit();return n;}});
+            }
+        }
         int opening=s.getValue(DamPlant.Gate.OPENING);
         if(opening>0&&water>c.floorAt(worldPosition.getY())&&!l.hasNeighborSignal(worldPosition)){
             var d=s.getValue(DamPlant.Gate.FACING);var target=worldPosition.relative(d);var state=PowerCableBlock.loaded(l,target);
@@ -83,7 +96,7 @@ public final class ReservoirEntity extends BlockEntity {
                             var sink=l.getCapability(Capabilities.Fluid.BLOCK,target,d.getOpposite());
                             if(sink!=null)for(int i=0;i<sink.size()&&n==0;i++)n=sink.insert(i,FluidResource.of(Fluids.WATER),budget,tx);
                         }
-                        if(n>0){journal.move(-n,tx);tx.commit();delivered=(int)Math.min(Integer.MAX_VALUE,(long)delivered+n);setChanged();}
+                        if(n>0){journal.move(-n,tx);tx.commit();}
                         else if(state.isAir()){water-=budget;overflow+=budget;setChanged();}
                     }
                 }
@@ -95,23 +108,25 @@ public final class ReservoirEntity extends BlockEntity {
         var state=PowerCableBlock.loaded(l,p);if(state==null||!(state.getBlock() instanceof DamPlant.Intake)||l.hasNeighborSignal(p))return null;
         var f=state.getValue(DamPlant.Intake.FACING);if(side!=null&&side!=f)return null;
         var s=VoxelPlant.read(l,p);var m=s.parts().get(p);if(!s.formed()||m==null||!m.exposed(f)||s.core()==null||!(l.getBlockEntity(s.core()) instanceof ReservoirEntity e))return null;
-        var c=e.chart(l,s);return !c.certain()?null:new Fill(l,p.immutable(),f,e);
+        var c=e.chart(l,s);return !c.certain()?null:new Fill(l,p.immutable(),f,e,state.getValue(DamPlant.Intake.DRAW));
     }
-    record Fill(ServerLevel level,BlockPos pos,Direction face,ReservoirEntity body) implements ResourceHandler<FluidResource>{
+    record Fill(ServerLevel level,BlockPos pos,Direction face,ReservoirEntity body,boolean out) implements ResourceHandler<FluidResource>{
         public int room(){return body.chart==null?0:Math.max(0,body.chart.capacity()-body.water);}
-        boolean same(){var live=intake(level,pos,face);return live!=null&&live.body==body;}
+        public int available(){return !out||body.chart==null?0:Math.max(0,Math.min(body.chart.capacity(),body.water)-body.chart.floorAt(pos.getY()));}
+        boolean same(){var live=intake(level,pos,face);return live!=null&&live.out==out&&live.body==body;}
         public int size(){return 1;}
         public FluidResource getResource(int i){return i==0&&same()&&body.water>0?FluidResource.of(Fluids.WATER):FluidResource.EMPTY;}
         public long getAmountAsLong(int i){return i==0&&same()?body.water:0;}
         public long getCapacityAsLong(int i,FluidResource f){return isValid(i,f)&&body.chart!=null?Math.max(body.water,body.chart.capacity()):0;}
         public boolean isValid(int i,FluidResource f){return i==0&&(f.isEmpty()||f.equals(FluidResource.of(Fluids.WATER)))&&same();}
         public int insert(int i,FluidResource f,int n,TransactionContext tx){TransferPreconditions.checkNonEmptyNonNegative(f,n);
-            if(!isValid(i,f))return 0;int k=Math.min(n,room());if(k>0)body.journal.move(k,tx);return k;}
-        public int extract(int i,FluidResource f,int n,TransactionContext tx){return 0;}
+            if(out||!isValid(i,f))return 0;int k=Math.min(n,room());if(k>0)body.journal.move(k,tx);return k;}
+        public int extract(int i,FluidResource f,int n,TransactionContext tx){TransferPreconditions.checkNonEmptyNonNegative(f,n);
+            if(!out||!isValid(i,f))return 0;int k=Math.min(n,available());if(k>0)body.journal.move(-k,tx);return k;}
     }
     private final class Journal extends SnapshotJournal<Integer>{
         protected Integer createSnapshot(){return water;}protected void revertToSnapshot(Integer old){water=old;}
-        protected void onRootCommit(Integer old){if(water!=old){if(water>old)intake+=water-old;setChanged();if(level instanceof ServerLevel l)DamPlant.Gate.wake(l,worldPosition,2);}}
+        protected void onRootCommit(Integer old){if(water!=old){if(water>old)intake+=water-old;else delivered=(int)Math.min(Integer.MAX_VALUE,(long)delivered+old-water);setChanged();if(level instanceof ServerLevel l)DamPlant.Gate.wake(l,worldPosition,2);}}
         void move(int n,TransactionContext tx){updateSnapshots(tx);water+=n;}
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}

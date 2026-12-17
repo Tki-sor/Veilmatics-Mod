@@ -1,0 +1,472 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "up|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "down|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_roof",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "down|up|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "down|up|north|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "down|up|north|south|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "down|up|north|south|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_down_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_north"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_south"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_up_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_edge_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_down_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_north_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_joint_up_south_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "lit": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "lit": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "lit": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "lit": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "lit": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_bed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_face",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "lit": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_heat_receiver_active",
+        "y": 90
+      }
+    }
+  ]
+}

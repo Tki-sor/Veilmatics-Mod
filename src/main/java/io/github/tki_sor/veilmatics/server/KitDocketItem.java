@@ -175,6 +175,11 @@ public final class KitDocketItem extends Item {
         var level = context.getLevel();
         var pos = context.getClickedPos();
         var state = PowerCableBlock.loaded(level, pos);
+        if(state!=null && state.getBlock() instanceof MachiningControl){
+            if(level instanceof ServerLevel server && context.getPlayer() instanceof ServerPlayer actor)
+                return MachiningControl.file(server,pos,actor,true);
+            return InteractionResult.SUCCESS;
+        }
         if (state == null || !state.is(ContentRegistry.DIE_DRUM.get())) return InteractionResult.PASS;
         if (level instanceof ServerLevel server) {
             if (!(context.getPlayer() instanceof ServerPlayer worker)

@@ -194,6 +194,14 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (stockOrder != null) server.blockEntityChanged(worldPosition);
     }
 
+    void machiningSent(ServerLevel level,BlockPos mouth){
+        if(isRemoved() || sealedCargo())return;
+        stockOrder=AssemblyTransit.send(level,worldPosition,cargo,mouth,false,true);
+        if(stockOrder!=null)level.blockEntityChanged(worldPosition);
+    }
+
+    private boolean addressedToShop(BlockPos mouth){return stockOrder!=null && stockOrder.forShop(cargo,mouth);}
+
     @Nullable BlockPos sampleTarget(ServerLevel server) {
         return sampleTrip != null && sampleTrip.cargo() == cargo ? sampleTrip.destination(server) : null;
     }
@@ -965,7 +973,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
-        if(endpoint instanceof ProcessBuffer aperture && aperture.getBlockState().getBlock() instanceof MachiningPortBlock && sealedCargo())return "port_recipe";
+        if(endpoint instanceof ProcessBuffer aperture && aperture.getBlockState().getBlock() instanceof MachiningPortBlock && sealedCargo() && !addressedToShop(aperture.getBlockPos()))return "port_recipe";
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MachiningPortBlock
                 || tank.getBlockState().getBlock() instanceof WireMillBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
@@ -1783,7 +1791,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                     || sealedCargo() && (buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth
                             || buffer.getBlockState().getBlock() instanceof GravityWash.Deck
                             || buffer.getBlockState().getBlock() instanceof FoundryRegenerator
-                            || buffer.getBlockState().getBlock() instanceof MachiningPortBlock
+                            || buffer.getBlockState().getBlock() instanceof MachiningPortBlock && !addressedToShop(buffer.getBlockPos())
                             || buffer.getBlockState().getBlock() instanceof LunariumPart.Socket)
                     || !WorkshopHatch.accepts(server, buffer, output.getOpposite(), cargo, true))
                 return Handoff.REJECTED;

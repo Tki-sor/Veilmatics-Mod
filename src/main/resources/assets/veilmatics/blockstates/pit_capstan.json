@@ -1,0 +1,82 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "driving": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "driving": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan_run"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "driving": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "driving": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "driving": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "driving": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "driving": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "driving": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pit_capstan_run",
+        "y": 270
+      }
+    }
+  ]
+}

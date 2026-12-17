@@ -34,9 +34,11 @@ final class AssemblyTransit {
     // The last belt is visible to the gripper's physical stock survey.
     // Keep its label, but never book it in the upstream manifest as well.
     private final boolean last;
+    private final boolean machine;
     private boolean listed;
 
-    private AssemblyTransit(BlockPos target, ItemStack held, boolean last) {
+    private AssemblyTransit(BlockPos target, ItemStack held, boolean last, boolean machine) {
+        this.machine = machine;
         this.last = last;
         this.target = target.immutable();
         this.part = held.getItem();
@@ -52,8 +54,12 @@ final class AssemblyTransit {
 
     static @Nullable AssemblyTransit send(ServerLevel level, BlockPos pos, ItemStack cargo, BlockPos target,
                                            boolean last) {
+        return send(level,pos,cargo,target,last,false);
+    }
+
+    static @Nullable AssemblyTransit send(ServerLevel level, BlockPos pos, ItemStack cargo, BlockPos target, boolean last, boolean machine) {
         if (!plain(cargo) || !target.closerThan(pos, REACH)) return null;
-        var mark = new AssemblyTransit(target, cargo, last);
+        var mark = new AssemblyTransit(target, cargo, last,machine);
         mark.resume(level);
         return mark;
     }
@@ -62,6 +68,8 @@ final class AssemblyTransit {
         return !stack.isEmpty() && stack.getCount() <= Math.min(RopeSpan.BATCH, stack.getMaxStackSize())
                 && stack.isComponentsPatchEmpty();
     }
+
+    boolean forShop(ItemStack stack,BlockPos mouth){return machine && mouth.equals(destination(stack));}
 
     boolean carries(ItemStack stack) { return held == stack && stack.getCount() == units && stack.is(part) && plain(stack); }
 
@@ -86,7 +94,7 @@ final class AssemblyTransit {
     /// existing address, leaving the manifest total unchanged.
     @Nullable AssemblyTransit remainder(ItemStack rest) {
         if (rest.isEmpty() || !rest.is(part) || rest.getCount() >= units) return null;
-        var retained = new AssemblyTransit(target, rest, false);
+        var retained = new AssemblyTransit(target, rest, false,machine);
         retained.listed = listed;
         units -= retained.units;
         return retained;
@@ -114,12 +122,13 @@ final class AssemblyTransit {
         if (!carries(stack)) return;
         out.store(KEY, BlockPos.CODEC, target);
         if (last) out.putBoolean(LAST, true);
+        if (machine) out.putBoolean("shop_delivery",true);
     }
 
     static @Nullable AssemblyTransit read(ValueInput in, BlockPos pos, ItemStack stack) {
         if (!plain(stack)) return null;
         var target = in.read(KEY, BlockPos.CODEC).orElse(null);
         return target == null || !target.closerThan(pos, REACH) ? null
-                : new AssemblyTransit(target, stack, in.getBooleanOr(LAST, false));
+                : new AssemblyTransit(target, stack, in.getBooleanOr(LAST, false),in.getBooleanOr("shop_delivery",false));
     }
 }

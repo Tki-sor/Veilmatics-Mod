@@ -27,10 +27,10 @@ import org.jspecify.annotations.Nullable;
 /// can keep the production hall running after sunrise.
 public final class LunariumStore extends BlockEntity {
     private static final int CELL=MoonCycle.CAPACITY, BANK_CAPACITY=CELL*4, MAX=VoxelPlant.PART_LIMIT*BANK_CAPACITY;
-    private int reserve, offset, roofCapacity, bayCursor, lineCredit;
+    private int reserve, offset, roofCapacity, bayCursor, lineCredit, hotCursor;
     private boolean busy;
     private VoxelPlant.@Nullable Snapshot last;
-    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of(), bays=List.of();
+    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of(), bays=List.of(), heatports=List.of();
     private final SnapshotJournal<Integer> ledger=new SnapshotJournal<>() {
         @Override protected Integer createSnapshot(){return reserve;}
         @Override protected void revertToSnapshot(Integer n){reserve=n;}
@@ -52,6 +52,8 @@ public final class LunariumStore extends BlockEntity {
         banks=s.parts().values().stream().filter(p->p.role().equals(STORAGE)).sorted(sort).toList();
         bays=s.parts().values().stream().filter(LunarTemperBlock::reaches).sorted(sort).toList();
         if(!bays.isEmpty())bayCursor%=bays.size();
+        heatports=s.parts().values().stream().filter(p->p.role().equals(LunarHeatReceiverBlock.ROLE)).sorted(sort).toList();
+        if(!heatports.isEmpty())hotCursor%=heatports.size();
         last=s;
     }
     private int capacity(){return roofCapacity+banks.size()*BANK_CAPACITY;}
@@ -86,6 +88,16 @@ public final class LunariumStore extends BlockEntity {
         boolean paused=SignalLanes.held(l,worldPosition);
         int admitted=gather(l,!paused && night(l) && reserve<capacity(),true);
         if(admitted>0){reserve=Math.min(capacity(),reserve+admitted);setChanged();}
+        if(!paused&&!heatports.isEmpty()&&reserve<capacity()){
+            int checked=Math.min(8,heatports.size());
+            for(int i=0;i<checked&&reserve<capacity();i++){
+                if(LunarHeatReceiverBlock.accept(l,heatports.get((hotCursor+i)%heatports.size()))){
+                    reserve++;
+                    setChanged();
+                }
+            }
+            hotCursor=(hotCursor+checked)%heatports.size();
+        }
         int pending=0;
         if(!paused && !bays.isEmpty()){
             int count=Math.min(bays.size(),8);

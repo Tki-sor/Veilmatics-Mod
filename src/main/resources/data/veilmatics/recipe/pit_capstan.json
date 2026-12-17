@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SAI",
+    " P "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "A": "veilmatics:machine_casing",
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:pit_capstan",
+    "count": 1
+  }
+}

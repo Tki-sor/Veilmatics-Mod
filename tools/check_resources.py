@@ -23,8 +23,8 @@ FOUNDRY_DESIGN = {
     'casting_tap': ('plant_socket', 'plant_viewport'),
     'charge_regenerator': ('plant_viewport', 'plant_vent'),
 }
-CRAFTED_BLOCKS = ("gearbox_inlet", "gearbox_takeoff", "pinion_wheel", "bull_wheel", "line_shaft_post", "pit_winder", "shaft_collar", "skip_guide", "head_sheave", "ore_tippler", "wash_headworks", "wash_flume", "gravity_screen", "magnetic_drum", "foundry_tuyere", *FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "lunarium", "lunar_grid_tap", "lunar_temper", "lunar_bank", "lunar_aperture", "lunar_feed", "lunar_discharge", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "machining_drive", "boring_slide", "profile_spindle", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "coastal_still", "desal_port", "flash_vessel", "distiller_bundle", "glass_kiln", "reservoir_gate", "dam_crest", "dam_wall", "dam_intake", "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator", "pipe_vise", "rotary_fixture", "traverse_index", "traverse_way", "brine_works", "brine_vat", "growth_rack", "brine_header",
+CRAFTED_BLOCKS = ("pit_capstan", "gearbox_inlet", "gearbox_takeoff", "pinion_wheel", "bull_wheel", "line_shaft_post", "pit_winder", "shaft_collar", "skip_guide", "head_sheave", "ore_tippler", "wash_headworks", "wash_flume", "gravity_screen", "magnetic_drum", "foundry_tuyere", *FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "lunarium", "lunar_heat_receiver", "lunar_grid_tap", "lunar_temper", "lunar_bank", "lunar_aperture", "lunar_feed", "lunar_discharge", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "machining_drive", "boring_slide", "profile_spindle", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "coastal_still", "desal_port", "flash_vessel", "distiller_bundle", "glass_kiln", "reservoir_gate", "dam_crest", "dam_wall", "dam_intake", "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator", "pipe_vise", "rotary_fixture", "traverse_index", "traverse_way", "brine_works", "brine_vat", "growth_rack", "brine_header",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "isolation_frame", "plant_frame", "steam_condenser", "condenser_receiver", "condenser_fins", "condenser_drain", "steam_reservoir", "steam_vessel", "steam_receiver", "steam_header", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff", "wind_mast", "wind_foot", "sail_bearing", "canvas_vane", "copper_vane", "rotor_weight", "switchboard", "incoming_feeder", "outgoing_feeder", "bus_winding", "storage_bay", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner", "inertia_spindle", "flywheel_axle", "flywheel_spoke", "flywheel_rim", "flywheel_clutch",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve", "waterworks_core", "vessel_chamber", "vessel_glass", "vessel_impeller", "vessel_port",
@@ -442,6 +442,7 @@ def check_blockstates():
         compare(machine,mine_truss,formed=boolean,**dict.fromkeys(DIRECTIONS,boolean))
     horizontal("head_sheave",lambda hoisting:["head_sheave_run" if hoisting else "head_sheave"],hoisting=boolean)
     horizontal("ore_tippler",lambda:["ore_tippler"])
+    horizontal("pit_capstan",lambda driving:["pit_capstan_run" if driving else "pit_capstan"],driving=boolean)
 
     for name in ("ridge_turbine","foldwing_turbine"):
         horizontal(name, lambda formed,down: [name, *([rotation("wind_saddle")] if formed and down else [])], formed=boolean,down=boolean)
@@ -1071,9 +1072,10 @@ def check_blockstates():
                      ("flash_vessel", {"charge": range(4)}), ("distiller_bundle", {"active": boolean})]:
         compare(n, lambda **s: coastal_shell(n, **s), formed=boolean, **dict.fromkeys(plant_faces, boolean), **state)
 
-    def dam_shell(name, formed, facing="north", opening=0, **neighbors):
+    def dam_shell(name, formed, facing="north", opening=0, draw=False, **neighbors):
         if not formed:
             model = name + "_loose" + ("_" + str(opening) if name == "reservoir_gate" else "")
+            if name == "dam_intake" and draw: model = "dam_intake_screen_loose"
             return [rotation(model, *bus_ports[facing])] if name in ("reservoir_gate","dam_intake") else [rotation(model)]
         parts = []
         for d in plant_faces:
@@ -1081,12 +1083,12 @@ def check_blockstates():
             m = "dam_wall_" + ("walking" if d == "up" else "foot" if d == "down" else "exposed")
             if name == "reservoir_gate" and d == facing: m = "reservoir_gate_stroke_" + str(opening)
             if name == "reservoir_gate" and d == {"north":"south","south":"north","east":"west","west":"east"}[facing]: m = "reservoir_gate_rack"
-            if name == "dam_intake" and d == facing: m = "dam_intake_union"
+            if name == "dam_intake" and d == facing: m = "dam_intake_screen" if draw else "dam_intake_union"
             if name == "dam_crest" and d == "up": m = "dam_crest_weir"
             if name == "dam_crest" and d not in ("down","up") and not neighbors["up"]: m = "dam_crest_lip"
             parts.append(rotation(m,*bus_ports[d]))
         return parts
-    for n, state in [("dam_wall",{}),("dam_crest",{}),("reservoir_gate",{"facing":DIRECTIONS,"opening":range(4)}),("dam_intake",{"facing":plant_faces})]:
+    for n, state in [("dam_wall",{}),("dam_crest",{}),("reservoir_gate",{"facing":DIRECTIONS,"opening":range(4)}),("dam_intake",{"facing":plant_faces,"draw":boolean})]:
         compare(n,lambda **spec:dam_shell(n,**spec),formed=boolean,**dict.fromkeys(plant_faces,boolean),**state)
 
     def glassworks_shell(name, formed, facing="north", outlet=False, melt=0, lit=False, **neighbors):
@@ -1195,6 +1197,19 @@ def check_blockstates():
                 shell.append(rotation("lunar_grid_tap_on", *bus_ports[facing]))
         return shell
     compare("lunar_grid_tap", lunar_grid_shell, formed=boolean, lit=boolean, facing=plant_faces, **dict.fromkeys(plant_faces, boolean))
+
+    def lunar_heat_shell(formed, facing="north", lit=False, **neighbors):
+        if not formed:
+            return [rotation("lunar_heat_receiver_bed", *bus_ports[facing])]
+        s = plant_shell(True, **neighbors)
+        if not neighbors[facing]:
+            old = "plant_panel_roof" if facing == "up" else "plant_panel_floor" if facing == "down" else "plant_panel"
+            s.remove(rotation(old, *bus_ports[facing]))
+            s.append(rotation("lunar_heat_receiver_face", *bus_ports[facing]))
+            if lit:
+                s.append(rotation("lunar_heat_receiver_active", *bus_ports[facing]))
+        return s
+    compare("lunar_heat_receiver", lunar_heat_shell, formed=boolean, lit=boolean, facing=plant_faces, **dict.fromkeys(plant_faces, boolean))
 
     def lunarium_shell(name, formed, facing="north", active=False, band=0, **neighbors):
         port=name in ("lunar_feed","lunar_discharge")

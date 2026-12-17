@@ -190,6 +190,7 @@ final class ResearchScene {
             case "lunar_feed", "lunar_discharge" -> new LunariumExhibit(false);
             case "lunar_temper" -> new LunariumExhibit(true,true);
             case "lunar_grid_tap" -> new LunariumExhibit(true,false,true);
+            case "lunar_heat_receiver" -> new LunariumExhibit(true,true,true,true);
             default -> null;
         };
         condenser = switch (name) {

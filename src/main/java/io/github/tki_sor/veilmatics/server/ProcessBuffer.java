@@ -50,6 +50,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A finite, transaction-aware tank at the machine. Pipe blocks keep neither stock nor a ticker.
 public final class ProcessBuffer extends EnergyBuffer {
+    @Nullable BlockPos pitDestination;
     @Nullable PitLift pitLift;
     public @Nullable PitLift pitLift(){return pitLift;}
     PressureBank pressure =
@@ -67,6 +68,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Nullable WorkshopHatch hatch;
     int salvageOrder;
+    @Nullable MachiningOrder machiningOrder; // Present only on a shop controller or regional drive.
     @Nullable BlockPos toolCar; // Only a real charging traverse way stores its spindle address.
     int machiningJob; // The fixture retains the actual paid operation until the right head returns.
     @Nullable KilnCharge kiln;
@@ -893,7 +895,11 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        if(getBlockState().getBlock() instanceof PitWorks.Collar)pitLift=PitLift.read(input);
+        if(getBlockState().getBlock() instanceof PitWorks.Collar){
+            pitLift=PitLift.read(input);
+            pitDestination=input.getBooleanOr("pit_has_target",false)?BlockPos.of(input.getLongOr("pit_target",0L)):null;
+        }
+        machiningOrder=getBlockState().getBlock() instanceof MachiningControl?MachiningOrder.load(input):null;
         hatch = WorkshopHatch.restore(this, input);
         toolCar=getBlockState().getBlock() instanceof TraverseTrack && input.getBooleanOr("has_tool_car",false)
                 ?BlockPos.of(input.getLongOr("tool_car",0L)):null;
@@ -947,6 +953,8 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if(pitDestination!=null){output.putBoolean("pit_has_target",true);output.putLong("pit_target",pitDestination.asLong());}
+        if(machiningOrder!=null && getBlockState().getBlock() instanceof MachiningControl)machiningOrder.save(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
         if (toolCar!=null && getBlockState().getBlock() instanceof TraverseTrack){

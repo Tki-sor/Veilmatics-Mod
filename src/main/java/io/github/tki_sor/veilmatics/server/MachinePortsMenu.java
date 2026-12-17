@@ -327,6 +327,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(FLOOR, state.getValue(RelayPumpBlock.GEAR));
                 put(DRAW_BUDGET, drive == null ? -1 : drive.drawBudget);
                 put(RECEIVING_SPACE, drive == null ? -1 : drive.receivingSpace);
+                data.set(AIR,drive==null?0:drive.liftWork);
                 var phase = RelayPumpBlock.Phase.byCode(drive == null ? 0 : drive.relayPhase());
                 process |= (phase.ordinal() << 4) | (phase.faultRow() << 12);
             }
@@ -730,6 +731,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return data.get(SERIAL)<<16 | (BANK_REQUEST + policy);
     }
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
+    public int relayWorkPerMb(){return machine()==PortStencil.RELAY?Math.max(0,data.get(AIR)):0;}
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }
     public int salvageOrder() { return data.get(SALVAGE); }

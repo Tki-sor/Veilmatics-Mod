@@ -93,7 +93,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         int kind;
         @Nullable BlockPos formingEnd;
         @Nullable Direction formingHead;
-        int towerLinks;
+        int towerLinks, pitLanding;
         long hoistWeights;
         int blastCourses, crownLight, stoveCaps, coilCaps;
         public float level, mark, phase, time, shaftAngle;
@@ -194,9 +194,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             var cable=entity.pitLift();var world=entity.getLevel();if(cable==null||world==null)return;
             double dx=camera.x-state.blockPos.getX()-.5,dz=camera.z-state.blockPos.getZ()-.5;
             if(dx*dx+dz*dz>48*48)return;
-            state.kind=State.MINE_SKIP;state.towerLinks=cable.rise();state.phase=cable.phase(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
+            state.kind=State.MINE_SKIP;state.towerLinks=cable.rise();state.pitLanding=cable.landing();state.phase=cable.phase(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
             state.vent=cable.copper();state.mark=(WorkshopCutaway.ceiling()-(float)state.blockPos.getY()+1)*16;
-            state.crownLight=net.minecraft.util.LightCoordsUtil.getLightCoords(world,state.blockPos.above((int)(cable.rise()*state.phase)));
+            state.crownLight=net.minecraft.util.LightCoordsUtil.getLightCoords(world,state.blockPos.above((int)(cable.landing()*state.phase)));
             return;
         }
         if (entity.getBlockState().is(ContentRegistry.CISTERN.get())) {

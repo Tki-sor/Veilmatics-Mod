@@ -43,6 +43,7 @@ public final class HydraulicDrive extends EnergyBuffer {
     // Snapshot from the last work check, read only by an open menu. No
     // rescan for a player (or several players) looking at the instrument.
     int drawBudget = -1;
+    int liftWork, relayMoved;
     int receivingSpace = -1;
 
     public @Nullable Direction waterSide() { return waterSide; }
@@ -96,7 +97,13 @@ public final class HydraulicDrive extends EnergyBuffer {
         int step = Math.min(Electrical.PUMP_J, drive.paid);
         int out = Math.min(Electrical.PUMP_J, drive.released);
         drive.paid = drive.released = 0;
-        if (state.getBlock() instanceof RelayPumpBlock) step = out;
+        if(state.getBlock() instanceof RelayPumpBlock){
+            // On a tall return line the same piston stroke costs more work. Read
+            // the actual committed displacement, not joules divided by a flat rate.
+            out=Math.min(1000,drive.relayMoved)*RelayGear.J_PER_MB;
+            drive.relayMoved=0;
+            step=out;
+        }
         if (step == 0 && out == 0 && drive.mode == status && drive.lastStep == 0
                 && drive.discharged == 0 && relay == drive.relayPhase) return;
         drive.relayPhase = relay;

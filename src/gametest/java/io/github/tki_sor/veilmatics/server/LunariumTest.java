@@ -28,6 +28,7 @@ public final class LunariumTest {
     private static final Identifier BANK=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_day_vault");
     private static final Identifier TEMPER=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_moonsteel_plant");
     private static final Identifier GRID=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_grid_factory");
+    private static final Identifier HEAT=Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"lunar_furnace_recovery");
     private static final BlockPos CORE=new BlockPos(5,4,5);
     @SubscribeEvent public static void functions(RegisterEvent e) {
         e.register(Registries.TEST_FUNCTION,r->{
@@ -37,9 +38,12 @@ public final class LunariumTest {
             r.register(BANK,LunariumTest::dayVault);
             r.register(TEMPER,LunariumTest::moonsteel);
             r.register(GRID,LunariumTest::solarGrid);
+            r.register(HEAT,LunariumTest::furnaceRecovery);
         });
     }
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e) {
+        e.registerTest(HEAT,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,HEAT),
+                new TestData<>(e.registerEnvironment(HEAT),Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"workshop_test"),1300,0,true)));
         e.registerTest(GRID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,GRID),
                 new TestData<>(e.registerEnvironment(GRID),Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"workshop_test"),460,0,true)));
         e.registerTest(TEMPER,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,TEMPER),
@@ -327,5 +331,46 @@ public final class LunariumTest {
               t.setTime(clock);
               System.out.println("LUNAR_GRID_PASS two physical copper circuits made eight wires after sunrise; exact light-equivalent 18 kJ remains");
           }).thenSucceed();
+    }
+    private static void furnaceRecovery(GameTestHelper t){
+        var l=t.getLevel();long clock=l.getOverworldClockTime();t.setTime(6000);
+        shape(t,false);
+        t.setBlock(CORE.north(),Blocks.AIR);
+        var mount=CORE.west();var bridge=mount.west();var furnace=bridge.west();
+        t.setBlock(mount,LUNAR_HEAT_RECEIVER.get().defaultBlockState().setValue(LunarHeatReceiverBlock.FACING,EAST));
+        t.setBlock(bridge,HEAT_BRIDGE.get().defaultBlockState().setValue(HeatBridgeBlock.FACING,EAST));
+        t.setBlock(furnace,ALLOY_FURNACE.get().defaultBlockState().setValue(AlloyFurnaceBlock.FACING,NORTH));
+        var tap=CORE.east();
+        t.setBlock(tap,LUNAR_GRID_TAP.get().defaultBlockState().setValue(LunarGridTapBlock.FACING,EAST));
+        var sleeve=tap.east();var mill=sleeve.above();
+        t.setBlock(sleeve,POWER_CABLE.get());
+        t.setBlock(mill,WIRE_MILL.get().defaultBlockState().setValue(WireMillBlock.FACING,NORTH));
+        t.setBlock(mill.south(),Blocks.BARREL);t.setBlock(mill.north(),Blocks.BARREL);
+        t.getBlockEntity(mill.south(),BarrelBlockEntity.class).setItem(0,new ItemStack(COPPER_STRIP.get(),1));
+        t.setBlock(furnace.south(),Blocks.BARREL);t.setBlock(furnace.north(),Blocks.BARREL);t.setBlock(furnace.above(),Blocks.BARREL);
+        var feed=t.getBlockEntity(furnace.south(),BarrelBlockEntity.class);
+        var box=t.getBlockEntity(furnace.north(),BarrelBlockEntity.class);
+        var fuel=t.getBlockEntity(furnace.above(),BarrelBlockEntity.class);
+        var store=t.getBlockEntity(CORE,LunariumStore.class);
+        feed.setItem(0,new ItemStack(IRON_PLATE.get(),1));
+        fuel.setItem(0,new ItemStack(Items.COAL,3));
+        VoxelPlant.refresh(l,t.absolutePos(CORE));
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(box.countItem(STEEL_PLATE.get()),1,"first real batch with misdocked bridge"))
+                .thenExecute(()->{
+                    t.assertBlockProperty(bridge,HeatBridgeBlock.HEAT,0);
+                    t.assertValueEqual(store.electricAvailable(),0,"daylight and a reversed socket cannot invent a light dose");
+                    t.setBlock(mount,LUNAR_HEAT_RECEIVER.get().defaultBlockState().setValue(LunarHeatReceiverBlock.FACING,WEST));
+                    VoxelPlant.refresh(l,t.absolutePos(CORE));
+                    feed.setItem(0,new ItemStack(IRON_PLATE.get(),8));
+                })
+                .thenWaitUntil(()->t.assertValueEqual(box.countItem(STEEL_PLATE.get()),9,"eight additional paid iron plates provide two pure heat bridges"))
+                .thenWaitUntil(()->{
+                    t.assertValueEqual(t.getBlockEntity(mill.north(),BarrelBlockEntity.class).countItem(COPPER_WIRE.get()),2,"a real 500J wire draw works after sunrise via recovered heat");
+                    t.assertValueEqual(store.electricAvailable(),4_500,"two measured doses with one real 500J draw");
+                    t.assertBlockProperty(bridge,HeatBridgeBlock.HEAT,0);
+                }).thenExecute(()->{
+                    t.setTime(clock);
+                    System.out.println("LUNAR_HEAT_PASS four paid cycles per dose from a straight high-temperature bridge; two doses minus a real 500 J wire draw leave 4500 J");
+                }).thenSucceed();
     }
 }

@@ -113,7 +113,7 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
     /// The live drive keeps any work paid just before the grid or the recipient changed.
     static Phase cycle(ServerLevel level, BlockPos pos, BlockState state, boolean apply) {
         var gauge = apply && TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive ? drive : null;
-        if (gauge != null) gauge.drawBudget = gauge.receivingSpace = -1;
+        if(gauge!=null){gauge.drawBudget=gauge.receivingSpace=-1;gauge.liftWork=0;}
         if (!level.isAreaLoaded(pos,1) || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return Phase.WAIT;
         if (level.hasNeighborSignal(pos)) return Phase.HOLD;
         var ports = MachinePorts.resolve(level,pos,state);
@@ -136,7 +136,9 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         RelayGear gear = RelayGear.at(state.getValue(GEAR));
         int target = gear.demandMb(delivery.room(),supply.available());
         int held = EnergyBuffer.storedJ(level,pos,state);
-        int missing = gear.shortfallJ(target,held);
+        int unit=supply.relayPrice(delivery,pos,target);
+        if(unit<=0)return Phase.WAIT;if(gauge!=null)gauge.liftWork=unit;
+        int missing=Math.max(0,target*unit-held);
         if (missing > 0) {
             int received = PowerCableBlock.transfer(level,pos,ports.side(Role.POWER),missing,
                     gear.packetMb*RelayGear.J_PER_MB,apply);
@@ -145,14 +147,15 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
                 if (apply && !EnergyBuffer.storeJ(level,pos,state,held)) return Phase.WAIT;
             }
         }
-        int amount = gear.paidMb(target,held);
+        int amount=Math.min(target,held/unit);
         if (amount == 0) return Phase.VOLTAGE;
         if (!apply) return Phase.FLOW;
         if (!ports.holds(level,pos,state) || level.hasNeighborSignal(pos)) return Phase.WAIT;
         int actual = supply.passTo(delivery,amount);
         if (actual == 0) return Phase.WAIT;
-        GridWork.spend(level,pos,state,actual*RelayGear.J_PER_MB);
+        GridWork.spend(level,pos,state,actual*unit);
         if (gauge != null) {
+            gauge.relayMoved+=actual;
             gauge.drawBudget -= actual;
             gauge.receivingSpace -= actual;
         }

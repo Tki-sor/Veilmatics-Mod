@@ -11,6 +11,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import io.github.tki_sor.veilmatics.server.DemandFeederEntity.Pull;
+import io.github.tki_sor.veilmatics.server.DemandFeederEntity.Phase;
 
 /// Production is determined by the occupied voxels, not the volume of their bounding box.
 /// Each movable chuck keeps its own funded stroke. The rest of the tool magazine may be rebuilt.
@@ -33,6 +37,7 @@ public final class FormedBoring {
         final List<Pair> pairs;
         final List<BlockPos> shellDocks;
         final List<BlockPos> hatches;
+        final Set<BlockPos> supplyReach;
         final Map<BlockPos,Integer> loads;
         int next;
         Line(ServerLevel level,VoxelPlant.Snapshot s){
@@ -95,6 +100,8 @@ public final class FormedBoring {
             }
             reg.forEach((zone,spindles)->areas.put(zone,spindles.size()));
             pairs=List.copyOf(plan);loads=Map.copyOf(areas);
+            var reach=new HashSet<>(shellDocks);for(var pair:pairs)reach.addAll(pair.inlet);
+            supplyReach=Set.copyOf(reach);
         }
         // Find the nearest connected tool through occupied steel, never through
         // a courtyard or maintenance aisle. Only evaluated when the shell changes.
@@ -129,6 +136,15 @@ public final class FormedBoring {
                 }
             }
             return visited;
+        }
+        boolean ownsSource(ServerLevel level,Container candidate){
+            if(candidate instanceof net.minecraft.world.level.block.entity.BlockEntity block)
+                return supplyReach.contains(block.getBlockPos());
+            if(candidate instanceof net.minecraft.world.CompoundContainer joined)for(var pos:supplyReach){
+                var block=TransportBlockEntity.present(level,pos);
+                if(block instanceof Container half && joined.contains(half))return true;
+            }
+            return false;
         }
         List<Dock> stockrooms(ServerLevel level){
             if(shellDocks.isEmpty())return List.of();
@@ -230,28 +246,82 @@ public final class FormedBoring {
         }
         return false;
     }
+    private record Cut(Item part,int count,boolean finish){}
+    // Loaded lazily after item registration. The machining bill and supply
+    // offer read the very same vise charge; neither is a second recipe.
+    private static final class Cuts{
+        static final List<List<Cut>> BY_JOB=List.of(
+            List.of(new Cut(IRON_BLANK.get(),1,false),new Cut(COPPER_STRIP.get(),1,true)),
+            List.of(new Cut(STEEL_PLATE.get(),1,false),new Cut(IRON_PLATE.get(),2,true),new Cut(SHAFT_ITEM.get(),1,true)),
+            List.of(new Cut(Items.COPPER_INGOT,2,false),new Cut(SHAFT_ITEM.get(),1,false),new Cut(FLUID_PIPE_ITEM.get(),1,true),new Cut(CONTROL_CIRCUIT.get(),1,true)),
+            List.of(new Cut(IRON_BLANK.get(),1,false),new Cut(FLUID_PIPE_ITEM.get(),2,false),new Cut(COPPER_STRIP.get(),2,true)));
+    }
     private static int bill(Batch draft,Pair pair,List<Dock> shared,boolean lining){
         var probe=new Batch(draft.level(),new ArrayList<>(draft.changes()));
-        if(pair.job==JACKET){
-            if(!move(probe,pair.inlet,shared,IRON_BLANK.get(),-1) ||
-                    !move(probe,pair.inlet,shared,FLUID_PIPE_ITEM.get(),-2))return NO_STOCK;
-            if(lining && !move(probe,pair.inlet,shared,COPPER_STRIP.get(),-2))return NO_LINING;
-        }else if(pair.job==PUMP){
-            if(!move(probe,pair.inlet,shared,net.minecraft.world.item.Items.COPPER_INGOT,-2)
-                    || !move(probe,pair.inlet,shared,SHAFT_ITEM.get(),-1))return NO_STOCK;
-            if(lining && (!move(probe,pair.inlet,shared,FLUID_PIPE_ITEM.get(),-1)
-                    || !move(probe,pair.inlet,shared,CONTROL_CIRCUIT.get(),-1)))return NO_LINING;
-        }else if(pair.job==DIE){
-            if(!move(probe,pair.inlet,shared,STEEL_PLATE.get(),-1))return NO_STOCK;
-            if(lining && (!move(probe,pair.inlet,shared,IRON_PLATE.get(),-2) || !move(probe,pair.inlet,shared,SHAFT_ITEM.get(),-1)))return NO_LINING;
-        }else{
-            if(!move(probe,pair.inlet,shared,IRON_BLANK.get(),-1))return NO_STOCK;
-            if(lining && !move(probe,pair.inlet,shared,COPPER_STRIP.get(),-1))return NO_LINING;
-        }
+        for(var c:Cuts.BY_JOB.get(pair.job))
+            if((lining || !c.finish) && !move(probe,pair.inlet,shared,c.part,-c.count))return c.finish?NO_LINING:NO_STOCK;
         if(!move(probe,pair.outlet,shared,pair.product(),1))return JAMMED;
         draft.changes().clear();draft.changes().addAll(probe.changes());
         return RUNNING;
     }
+    /// Quote only the next batch per fitted, signed bay. There is no global
+    /// parts teleporter: stock already on a private fixture, in a shared port,
+    /// or addressed to another face is provisionally reserved with the usual
+    /// slot transaction. A feeder actually sends at most a real beltful.
+    static Pull request(ServerLevel l,ProcessBuffer mouth,Direction side,List<ItemStack> traffic,int depth,Container source,int cursor){
+        if(traffic.size()>=depth)return Pull.READY;
+        var pos=mouth.getBlockPos();if(!MachiningPortBlock.open(mouth.getBlockState(),side)||SignalLanes.held(l,pos))return Pull.stopped(Phase.CLOSED);
+        var s=VoxelPlant.read(l,pos);if(!s.formed()||s.core()==null||l.hasNeighborSignal(s.core()))return Pull.IDLE;
+        var controller=ProcessBuffer.get(l,s.core(),false);if(controller==null)return Pull.IDLE;
+        var line=line(controller,s);if(line.pairs.isEmpty())return Pull.IDLE;
+        boolean active=controller.machiningOrder!=null&&!controller.machiningOrder.complete();
+        if(!active)for(var drive:line.loads.keySet()){
+            var zone=ProcessBuffer.get(l,drive,false);if(zone!=null&&zone.machiningOrder!=null&&!zone.machiningOrder.complete()){active=true;break;}
+        }
+        if(!active)return Pull.IDLE;
+        var shared=line.stockrooms(l);var real=new Batch(l);
+        var travelling=new IdentityHashMap<Item,Integer>();for(var p:line.hatches)
+            AssemblyTransit.onOrder(l,p).forEach((it,n)->travelling.merge(it,n,Integer::sum));
+        var due=new LinkedHashMap<Item,Integer>();var used=new IdentityHashMap<MachiningOrder,Map<Item,Integer>>();
+        // Never withdraw a second copy from a barrel already within this machine's reach.
+        boolean signed=false;int commissioned=0;
+        for(int i=0;i<line.pairs.size()&&commissioned<Math.clamp(depth,1,8);i++){
+            var pair=line.pairs.get((i+line.next)%line.pairs.size());
+            var local=pair.drive.equals(s.core())?controller:ProcessBuffer.get(l,pair.drive,false);
+            var bill=local!=null && local.machiningOrder!=null?local.machiningOrder:controller.machiningOrder;
+            if(bill==null||bill.left(pair.product())==0)continue;signed=true;
+            var priced=used.computeIfAbsent(bill,k->new IdentityHashMap<>());
+            if(priced.getOrDefault(pair.product(),0)>=bill.left(pair.product()))continue;
+            // Don't pull more stock for a completely blocked output. This is
+            // a proposal on real slots, not a write or speculative product.
+            if(!move(real,pair.outlet,shared,pair.product(),1))continue;
+            priced.merge(pair.product(),1,Integer::sum);commissioned++;
+            for(var cut:Cuts.BY_JOB.get(pair.job)){
+                for(int n=0;n<cut.count;n++){
+                    if(move(real,pair.inlet,shared,cut.part,-1))continue;
+                    var before=travelling.getOrDefault(cut.part,0);
+                    if(before>0)travelling.put(cut.part,before-1);
+                    else due.merge(cut.part,1,Integer::sum);
+                }
+            }
+        }
+        if(due.isEmpty())return signed?Pull.READY:Pull.IDLE;
+        var coming=AssemblyTransit.onOrder(l,pos);
+        var internal=new IdentityHashMap<Container,Boolean>();
+        for(int i=0;i<source.getContainerSize();i++){
+            int slot=(cursor+i)%source.getContainerSize();var stack=source.getItem(slot);
+            if(stack.isEmpty()||!stack.isComponentsPatchEmpty())continue;
+            var part=stack.getItem();var need=due.getOrDefault(part,0);if(need<=0)continue;
+            if(internal.computeIfAbsent(StockCarouselEntity.owner(source,slot),c->line.ownsSource(l,c)))continue;
+            var tray=part==IRON_BLANK.get()?FEED:REAGENT;
+            int stock=mouth.hatch==null?0:mouth.hatch.machiningTray(tray).countItem(part);
+            int room=4-stock-coming.getOrDefault(part,0);
+            if(room<=0||!WorkshopHatch.accepts(l,mouth,side,part.getDefaultInstance(),false))continue;
+            return new Pull(Phase.SENT,slot,part,-1,null,pos,Math.min(room,need));
+        }
+        return Pull.shortage(due.keySet().iterator().next(),-1);
+    }
+
     private static void feedback(ServerLevel l,Pair pair,int mode,int paid,int stage){
         var why=switch(mode){case NO_STOCK->FEED;case NO_LINING->REAGENT;case JAMMED->PRODUCT;case UNPOWERED->POWER;default->null;};
         ProcessBuffer.signal(l,pair.seat,mode==NO_LINING?NO_STOCK:mode,stage+pair.job*4,false,0,paid*100/pair.budget(),why);
@@ -273,6 +343,10 @@ public final class FormedBoring {
         // Give paid bores priority; within each priority keep round-robin order.
         var admissions=new Batch(l);var ready=new ArrayList<Pair>();
         var allocated=new HashSet<ToolTraverse>();
+        // Limit admission globally by this physical control's signed quantity,
+        // not per fixture. If one article remains, only one cutter can charge.
+        var tickets=new IdentityHashMap<Pair,ProcessBuffer>();
+        var quotas=new IdentityHashMap<MachiningOrder,Map<Item,Integer>>();
         for(int pass=0;pass<4;pass++)for(int i=0;i<n;i++){
             var pair=line.pairs.get((first+i)%n);var bed=ProcessBuffer.get(l,pair.seat,false);
             if(bed==null)continue;
@@ -287,9 +361,18 @@ public final class FormedBoring {
                     paid*100/cost(bed.machiningJob));continue;
             }
             if(stopped){feedback(l,pair,PAUSED,paid,stage);continue;}
+            var zone=pair.drive.equals(core)?controller:ProcessBuffer.get(l,pair.drive,false);
+            var reader=zone!=null&&zone.machiningOrder!=null?zone:controller;
+            var paper=reader.machiningOrder;
+            if(paper!=null && paper.left(pair.product())<=quotas.getOrDefault(paper,Map.of()).getOrDefault(pair.product(),0)){
+                feedback(l,pair,PAUSED,paid,stage);
+                if(guide!=null&&pair.seat.equals(guide.target))guide.target=null;
+                continue;
+            }
             int admitted=bill(admissions,pair,shared,stage==2);
             if(admitted==RUNNING){
                 ready.add(pair);
+                if(paper!=null){tickets.put(pair,reader);quotas.computeIfAbsent(paper,k->new IdentityHashMap<>()).merge(pair.product(),1,Integer::sum);}
                 if(guide!=null){allocated.add(guide);guide.target=pair.seat;}
             }else{
                 feedback(l,pair,admitted,paid,stage);
@@ -319,9 +402,15 @@ public final class FormedBoring {
             if(paid<pair.budget()){feedback(l,pair,add>0?RUNNING:UNPOWERED,paid,stage);continue;}
             var actual=new Batch(l);int answer=bill(actual,pair,line.stockrooms(l),true);
             if(answer!=RUNNING){feedback(l,pair,answer,paid,stage);continue;}
+            var reader=tickets.get(pair);
+            if(reader!=null&&(reader.isRemoved()||reader.machiningOrder==null||reader.machiningOrder.left(pair.product())==0))continue;
             bed.store(paid-pair.budget());bed.machiningJob=BEARING;
+            // Capture the receipt immediately before the witnessed stock transfer.
+            // Notify comparators afterwards: callbacks see both stock and counts.
+            if(reader!=null){reader.machiningOrder.note(pair.product());reader.setChanged();}
             if(pair.guide!=null){pair.guide.lastFinished=pair.seat;pair.guide.target=null;}
             actual.release();
+            if(reader!=null)MachiningOrder.changed(reader);
             if(!bed.isRemoved()){
                 WorkshopMeter.observe(bed,l.getGameTime(),pair.product(),1,true);
                 feedback(l,pair,RUNNING,pair.budget(),3);

@@ -92,6 +92,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                     || WorksCrateBlock.accepts(node.getBlockState()))
                     : !rising && node instanceof AssemblyBed || node instanceof SampleIntake
                     || flat && node instanceof FreightHubEntity || AssemblyCall.sink(level, node)
+                    || purpose==Purpose.FEEDER && node instanceof ProcessBuffer port && MachiningPortBlock.open(port.getBlockState(),flow.getOpposite())
                     || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.

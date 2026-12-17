@@ -68,7 +68,7 @@ public final class DemandFeederEntity extends BlockEntity {
     private boolean busy;
     // The regulation dial means different things on the two kinds of line.
     // Reuse the routing pass; labels must not walk the conveyor every frame.
-    private boolean supplyingLab, supplyingBay, returning;
+    private boolean supplyingLab, supplyingBay, returning, supplyingShop;
 
     public DemandFeederEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DEMAND_SHUTTLE.get(), pos, state);
@@ -83,7 +83,7 @@ public final class DemandFeederEntity extends BlockEntity {
     public boolean sampleLine() { return supplyingLab; }
 
     public Component target() {
-        String key = phase == Phase.LINE ? "feed_window" : supplyingLab ? "feed_samples"
+        String key = phase == Phase.LINE ? "feed_window" : supplyingShop ? "feed_machine_order" : supplyingLab ? "feed_samples"
                 : supplyingBay ? "feed_bay" : "feed_sets";
         return Component.translatable("factory.veilmatics." + key, 1 << pitch);
     }
@@ -123,11 +123,11 @@ public final class DemandFeederEntity extends BlockEntity {
         busy = true;
         try {
             int old = signal();
-            boolean wasSamples = supplyingLab, wasBay = supplyingBay, wasReturning = returning;
+            boolean wasSamples = supplyingLab, wasBay = supplyingBay, wasReturning = returning, wasShop=supplyingShop;
             var request = SignalLanes.held(server,worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
             if (isRemoved()) return;
-            if (request.phase() == Phase.LINE) supplyingLab = supplyingBay = false;
-            if (wasSamples != supplyingLab || wasBay != supplyingBay || wasReturning != returning
+            if (request.phase() == Phase.LINE) supplyingLab = supplyingBay = supplyingShop = false;
+            if (wasSamples != supplyingLab || wasBay != supplyingBay || wasReturning != returning || wasShop!=supplyingShop
                     || phase != request.phase()
                     || pocket != request.pocket() || part != request.sample()
                     || request.phase() == Phase.SENT) {
@@ -158,7 +158,7 @@ public final class DemandFeederEntity extends BlockEntity {
         if (first.hasCargo()) return Pull.stopped(Phase.BUSY);
 
         var line = SupplyLine.feeder(server, worldPosition, nose);
-        returning = false;
+        returning = false;supplyingShop=false;
         if (line == SupplyLine.MISSING) {
             var loop = ReturnLoop.find(server, worldPosition.relative(nose.getOpposite()));
             if (loop != null && loop.sender().equals(worldPosition)) {
@@ -168,6 +168,15 @@ public final class DemandFeederEntity extends BlockEntity {
             }
         }
         var traffic = line.traffic();
+        if(line.endpoint() instanceof ProcessBuffer mouth && MachiningPortBlock.open(mouth.getBlockState(),line.flow().getOpposite())){
+            supplyingLab=false;supplyingBay=true;supplyingShop=true;
+            var answer=dispense(server,first,nose,(l,trail,depth,stock,start)->
+                FormedBoring.request(l,mouth,line.flow().getOpposite(),trail,depth,stock,start),traffic);
+            // A booked package belongs only to this physical shop mouth. Other workshops
+            // and analyzers cannot intercept it even if a player cuts the conveyor.
+            if(answer.phase()==Phase.SENT)first.machiningSent(server,mouth.getBlockPos());
+            return answer;
+        }
         supplyingBay = AssemblyCall.sink(server, line.endpoint());
         if (supplyingBay) {
             supplyingLab = false;
@@ -332,6 +341,8 @@ public final class DemandFeederEntity extends BlockEntity {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
         if (supplyingLab && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
                 || phase == Phase.IDLE || phase == Phase.STRAY)) key += "_sample";
+        if (supplyingShop && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY || phase == Phase.IDLE))
+            return Component.translatable(KEY+phase.name().toLowerCase(Locale.ROOT)+"_shop",part.getDefaultInstance().getHoverName());
         if (returning && (phase == Phase.SENT || phase == Phase.READY || phase == Phase.IDLE || phase == Phase.CLOSED))
             key += "_return";
         else if (supplyingBay && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
@@ -364,6 +375,7 @@ public final class DemandFeederEntity extends BlockEntity {
         supplyingLab = in.getBooleanOr("samples", false);
         supplyingBay = in.getBooleanOr("call", false);
         returning = in.getBooleanOr("returning", false);
+        supplyingShop=in.getBooleanOr("shop",false);
         part = in.read("part", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
     }
 
@@ -380,6 +392,7 @@ public final class DemandFeederEntity extends BlockEntity {
         if (supplyingLab) tag.putBoolean("samples", true);
         if (supplyingBay) tag.putBoolean("call", true);
         if (returning) tag.putBoolean("returning", true);
+        if (supplyingShop) tag.putBoolean("shop", true);
         tag.putInt("pocket", pocket);
         if (part != Items.AIR) tag.putString("part", BuiltInRegistries.ITEM.getKey(part).toString());
         return tag;
