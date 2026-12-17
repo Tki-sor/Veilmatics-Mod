@@ -15,6 +15,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.StudyFeed;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
 import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
+import io.github.tki_sor.veilmatics.server.ToolStroke;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Locale;
@@ -71,7 +72,7 @@ final class WorkcellLabels {
         for (int k = 0; k < 9; k++) if (jig.height(k) != 0) return null;
         var side = ports.side(Role.FEED);
         var first = pos.relative(side);
-        if (level.hasChunkAt(first) && level.getBlockEntity(first) instanceof LocatorTableEntity bed
+        if (ChunkView.loaded(level, first) && level.getBlockEntity(first) instanceof LocatorTableEntity bed
                 && bed.direction() == side.getOpposite() && bed.product() == jig.product()
                 && bed.product() != Items.AIR) return Clamp.read(bed, level.getGameTime());
         return null;
@@ -124,15 +125,22 @@ final class WorkcellLabels {
         }
     }
 
-    record Clamp(LocatorTableEntity.Phase stage, Item product, int slot, Item part, int joules, int paid)
+    record Clamp(LocatorTableEntity.Phase stage, Item product, int slot, Item part, int joules, int paid,
+                 @Nullable ToolStroke cut)
             implements Indicator {
         static Clamp read(LocatorTableEntity bed, long now) {
             int slot = bed.issue();
             return new Clamp(bed.phase(), bed.product(), slot, slot < 0 ? Items.AIR : bed.print(slot),
-                    bed.receivedJ(now), bed.charge());
+                    bed.receivedJ(now), bed.charge(), bed.stroke(now));
         }
 
         @Override public int mode() {
+            if (cut != null) return switch (cut.phase()) {
+                case WORK, SENT -> ProcessBuffer.RUNNING;
+                case POWER -> ProcessBuffer.UNPOWERED;
+                case FULL -> ProcessBuffer.JAMMED;
+                case SHORT, WAIT -> ProcessBuffer.NO_STOCK;
+            };
             return switch (stage) {
                 case NO_DIE, PARTS, EXTRA, UNSAFE -> ProcessBuffer.NO_STOCK;
                 case APART, BACKWARDS, OUTLET -> ProcessBuffer.JAMMED;
@@ -144,6 +152,8 @@ final class WorkcellLabels {
         }
 
         @Override public @Nullable Role fault() {
+            if (cut != null) return cut.running() < cut.assigned()
+                    && (cut.running() > 0 || mode() == ProcessBuffer.UNPOWERED) ? Role.POWER : null;
             return switch (stage) {
                 case POWER -> Role.POWER;
                 case APART, BACKWARDS -> Role.PRODUCT;
@@ -152,6 +162,7 @@ final class WorkcellLabels {
         }
 
         @Override public Component status(boolean pinned) {
+            if (cut != null) return cut.status();
             String key = "status.veilmatics.locator.";
             if (stage == LocatorTableEntity.Phase.PARTS) {
                 if (slot < 0 || part == Items.AIR) return tag("feed");
@@ -165,6 +176,7 @@ final class WorkcellLabels {
         }
 
         @Override public @Nullable Component draw() {
+            if (cut != null) return progress(cut.draw(), cut.assigned() == 1 ? cut.charged() : 0, JigTableEntity.WORK_J);
             return product == Items.AIR && paid == 0 ? null : progress(joules, paid, LocatorTableEntity.WORK_J);
         }
     }

@@ -46,7 +46,7 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.SAWMILL || machine == PortStencil.POLISHER || machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
+        return machine == PortStencil.BUCKET_DOCK || machine == PortStencil.SAWMILL || machine == PortStencil.POLISHER || machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE || machine == PortStencil.PAN
                 || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
@@ -90,7 +90,9 @@ final class HydraulicBench {
             } else {
                 double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
-                if (machine == PortStencil.LATHE) {
+                if (machine == PortStencil.PAN) {
+                    tip = PanGauge.draw(g, m, mouseX, mouseY);
+                } else if (machine == PortStencil.LATHE) {
                     tip = LatheGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.SAWMILL) {
                     tip = TimberGauge.draw(g, m, mouseX, mouseY);
@@ -112,6 +114,8 @@ final class HydraulicBench {
                     tip = RefluxGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.GLASS) {
                     tip = GlassGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.BUCKET_DOCK) {
+                    tip = BucketGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.POLISHER) {
                     tip = PolisherGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.PLATING) {

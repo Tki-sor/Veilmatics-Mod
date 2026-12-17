@@ -373,22 +373,78 @@ public final class DieDrumEntity extends BlockEntity {
         return bill != null && ticket != 0 && jig.signed(ticket) && worldPosition.relative(side()).equals(jig.getBlockPos());
     }
 
-    ModuleRule.Note blueprint() {
-        return bill == null || studyOrder() || restocking() ? ModuleRule.Note.EMPTY : new ModuleRule.Note(
-                bill.rows().stream().map(KitOrder::target).toList(),
+    /// Never let a copied stock roll adopt an unrelated output chest.
+    /// A finite roll still uses the original one-number-per-item format.
+    /// A trailing zero (not a legal quantity) requests a fresh stock count.
+    ModuleRule.Note blueprint(ModuleRule.Source source) {
+        if (bill == null || studyOrder()) return ModuleRule.Note.EMPTY;
+        var limits = new java.util.ArrayList<Integer>(bill.rows().size() + 1);
+        for (var row : bill.rows()) limits.add(row.target());
+        if (warehouse != null) {
+            var press = worldPosition.relative(side());
+            if (!source.inside(press) || !source.inside(press.relative(warehouse))
+                    || !(TransportBlockEntity.present(source.level(), press) instanceof JigTableEntity jig))
+                return ModuleRule.Note.EMPTY;
+            var stock = StockSchedule.at(source.level(), jig, warehouse);
+            if (stock == null || !stock.fits(bill)) return ModuleRule.Note.EMPTY;
+            limits.add(0);
+        }
+        return new ModuleRule.Note(limits,
                 bill.rows().stream().map(row -> BuiltInRegistries.ITEM.getKey(row.item())).toList());
     }
 
-    boolean installRoll(ServerLevel server, ModuleRule.Note note) {
-        if (bill != null || note.numbers().size() != note.ids().size()) return false;
+    private static boolean stockCopy(ModuleRule.Note note) {
+        int count = note.ids().size();
+        return count > 0 && note.numbers().size() == count + 1 && note.number(count) == 0;
+    }
+
+    /// Use the turned plan's product port, not the drum's orientation or
+    /// a world address from the source plant. This is also checked when
+    /// loading a previously archived drawing.
+    static boolean fitsPlan(ModuleRule.Site site) {
+        var note = site.note();
+        if (!stockCopy(note)) return note.numbers().size() == note.ids().size();
+        var press = site.pos().relative(site.state().getValue(DieDrumBlock.FACING));
+        var jig = site.planned(press);
+        var ports = site.plannedPorts(press);
+        if (ports == null || jig == null || !(jig.getBlock() instanceof JigTableBlock)) return false;
+        var outlet = press.relative(ports.side(MachinePorts.Role.PRODUCT));
+        var bin = site.planned(outlet);
+        if (bin == null) return false;
+        if (WorksCrateBlock.accepts(bin)) return true;
+        if (!(bin.getBlock() instanceof PalletRackBlock)) return false;
+        // Labels can be installed after the drum. Check the planned filter
+        // here instead of depending on the order of placement.
+        var label = AssemblyModules.item(site.plannedNote(outlet), 0);
+        if (label == Items.AIR) return true;
+        for (int i = 0; i < note.ids().size(); i++)
+            if (AssemblyModules.item(note, i) != label) return false;
+        return true;
+    }
+
+    boolean installRoll(ModuleRule.Site site) {
+        if (bill != null || !fitsPlan(site)) return false;
+        var note = site.note();
         if (note.ids().isEmpty()) return true;
+        var server = site.level();
         var rows = new java.util.ArrayList<KitOrder>();
-        for (int i = 0; i < note.ids().size(); i++) rows.add(new KitOrder(AssemblyModules.item(note, i), note.number(i)));
+        KitDocketItem.Bill roll;
         try {
-            bill = new KitDocketItem.Bill(rows);
+            for (int i = 0; i < note.ids().size(); i++) rows.add(new KitOrder(AssemblyModules.item(note, i), note.number(i)));
+            roll = new KitDocketItem.Bill(rows);
         } catch (IllegalArgumentException invalid) {
             return false;
         }
+        if (stockCopy(note)) {
+            var press = worldPosition.relative(side());
+            if (!(server.getBlockEntity(press) instanceof JigTableEntity jig)) return false;
+            var planned = site.plannedPorts(press);
+            if (planned == null) return false;
+            var bin = StockSchedule.at(server, jig, planned.side(MachinePorts.Role.PRODUCT));
+            if (bin == null || !bin.fits(roll)) return false;
+            warehouse = bin.side();
+        }
+        bill = roll;
         inherited = false;
         size = rows.size();
         sign = rows.getFirst().item();

@@ -406,17 +406,32 @@ public final class FreightHubEntity extends RopePortEntity {
                 routes.size(), load.getCount(), map == null ? 0 : map.parts().size() - routes.size());
     }
 
-    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (level instanceof ServerLevel server && !load.isEmpty()) {
-            ItemStack drop = load;
-            load = ItemStack.EMPTY;
-            samples.clear(server);
-            if (stockOrder != null) {
-                stockOrder.release(server);
-                stockOrder = null;
-            }
-            Block.popResource(server, pos, drop);
+    /// Never pull stock back from a moving deck. The idle bank retains
+    /// energy already drawn from the grid; only a completed leg spends it.
+    ItemStack reclaim(ServerLevel server) {
+        if (load.isEmpty() || moving != null || isRemoved()
+                || (phase != Phase.WAIT && phase != Phase.POWER && phase != Phase.STOP && phase != Phase.JOINT))
+            return ItemStack.EMPTY;
+        var saved = releaseLoad(server);
+        intake = amount = 0;
+        update(server, Phase.IDLE, true);
+        return saved;
+    }
+
+    private ItemStack releaseLoad(ServerLevel server) {
+        var saved = load;
+        load = ItemStack.EMPTY;
+        samples.clear(server);
+        if (stockOrder != null) {
+            stockOrder.release(server);
+            stockOrder = null;
         }
+        return saved;
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel server && !load.isEmpty())
+            Block.popResource(server, pos, releaseLoad(server));
         super.preRemoveSideEffects(pos, state);
     }
 

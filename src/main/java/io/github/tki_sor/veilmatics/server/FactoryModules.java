@@ -218,6 +218,10 @@ final class FactoryModules implements ModuleRule {
         }
         var live = source.live();
         var b = live.getBlock();
+        if (b instanceof BucketDockBlock) {
+            return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
+                    ? Note.of(buffer.recipe() & (BucketDockBlock.FILL | BucketDockBlock.POUR)) : Note.EMPTY;
+        }
         if (b instanceof OpticalPolisherBlock) {
             // Throughput estimate only, never paste the previous stock or work.
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer

@@ -494,8 +494,12 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     static Finding inspectSources(ServerLevel level, BlockPos tap, BlockState state, SourceVisitor visitor) {
-        if (!(state.getBlock() instanceof PowerCableBlock) || !activePosition(level, tap)) return Finding.UNAVAILABLE;
-        return route(level, new Link(tap, null, 1, state), Request.PROBE, null, tap, null, visitor).finding();
+        if (!activePosition(level, tap)) return Finding.UNAVAILABLE;
+        Link start;
+        if (state.getBlock() instanceof PowerCableBlock) start = new Link(tap, null, 1, state);
+        else if (state.getBlock() instanceof SpanMastBlock && !SpanMastBlock.supplies(state)) start = Link.load(tap, state);
+        else return Finding.UNAVAILABLE;
+        return route(level, start, Request.PROBE, null, tap, null, visitor).finding();
     }
 
     /// 同一段铜缆上先用风。未试过的其它接头仍按原顺序处理，不提前加入搜索队列。
@@ -558,12 +562,15 @@ public final class PowerCableBlock extends PipeBlock {
             return NO_RESONATOR_CHIP;
         }
         var cable = ContentRegistry.POWER_CABLE.get();
+        /// A spent motor stroke temporarily blocks another draw, but it
+        /// must not hide its own wiring on a read-only meter snapshot.
+        boolean metering = request == Request.PROBE && flow != null;
         if (start.length > 0) {
             if (PowerDisconnectBlock.gate(start.state)
                     && !PowerDisconnectBlock.closed(level, start.pos, start.state)) {
                 return PowerDisconnectBlock.automatic(start.state) ? NO_SOURCE : OPEN_SWITCH;
             }
-            if (!(start.state.getBlock() instanceof FeederGovernorBlock)
+            if (!metering && !(start.state.getBlock() instanceof FeederGovernorBlock)
                     && !(start.state.getBlock() instanceof ThermalBreakerBlock)
                     && !(start.state.getBlock() instanceof WireBridgeBlock)
                     && !(start.state.getBlock() instanceof SupplyYokeBlock)
@@ -651,7 +658,7 @@ public final class PowerCableBlock extends PipeBlock {
                             continue;
                         }
                     }
-                    if (!governor && !yoke && !bridge && !(state.getBlock() instanceof ThermalBreakerBlock)
+                    if (!metering && !governor && !yoke && !bridge && !(state.getBlock() instanceof ThermalBreakerBlock)
                             && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
                             || flow == null && request != Request.PROBE && !PowerCircuit.idle(level, pos, lower)) {
                         if (probingLoad && tail == start && !disconnect) directCableCooling = true;

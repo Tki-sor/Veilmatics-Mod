@@ -283,7 +283,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || item == ContentRegistry.COPPER_STRIP.get() || item == ContentRegistry.COPPER_WIRE.get()
                 || item == ContentRegistry.MOTOR_COIL.get() || item == ContentRegistry.STEEL_GEAR.get()
                 || item == Items.SAND || item == Items.REDSTONE || item == Items.CALCITE
-                || item == Items.AMETHYST_SHARD || item == ContentRegistry.IRON_PLATE.get()
+                || item == Items.AMETHYST_SHARD || item == Items.QUARTZ || item == ContentRegistry.IRON_PLATE.get()
                 || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.ARCANE_CHIP.get()
                 || item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET
                 || item == ContentRegistry.MOON_CELL.get() || item == ContentRegistry.CHARGED_MOON_CELL.get()
@@ -728,6 +728,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || state.getBlock() instanceof SwageBlock
                 || state.getBlock() instanceof AnnealingRollBlock
                 || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
+                || state.getBlock() instanceof CrystalPanBlock
                 || state.getBlock() instanceof CoppiceMillBlock
                 || state.getBlock() instanceof CharcoalKilnBlock
                 || state.getBlock() instanceof BlastFoundryBlock
@@ -736,7 +737,8 @@ public final class TransportBlockEntity extends BlockEntity {
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
-                    && (state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof CoppiceMillBlock
+                    && (state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof CrystalPanBlock
+                        || state.getBlock() instanceof CoppiceMillBlock
                         || faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite())) return "port";
             return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
                     ? "filtered" : "machine";

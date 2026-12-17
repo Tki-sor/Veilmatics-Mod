@@ -52,6 +52,7 @@ enum ProcessLayout {
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
+    BUCKET(BucketPlate::background, BucketPlate::slots, BucketPlate::new),
     LAPPING(PolishingPlate::background, PolishingPlate::slots, PolishingPlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
     GLASSWORKS(GlassPlate::paint, GlassPlate::slots, GlassPlate::new),
@@ -65,6 +66,7 @@ enum ProcessLayout {
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
+    BRINE(BrinePlate::paint, BrinePlate::slots, BrinePlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
     MAGNETIC(MagnetPlate::paint, MagnetPlate::slots, MagnetPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
@@ -83,6 +85,7 @@ enum ProcessLayout {
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
+    DISTRICT(DistrictPlate::paint, DistrictPlate::slots, DistrictPlate::new),
     SAMPLE_ROUTE(SampleRoutePlate::paint, SampleRoutePlate::slots, SampleRoutePlate::new),
     SAMPLE_SORTER(SampleSorterPlate::paint, SampleSorterPlate::slots, SampleSorterPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
@@ -170,6 +173,7 @@ enum ProcessLayout {
             case LAVA_BUCKETING -> MAGMA;
             case CRYSTALLIZING -> CRYSTAL;
             case FORESTRY -> GROVE;
+            case WATER_EXCHANGE -> BUCKET;
             case POLISHING -> LAPPING;
             case PLATING -> COATING;
             case GLASSWORKS -> GLASSWORKS;
@@ -196,6 +200,7 @@ enum ProcessLayout {
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
             case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
+            case "mining/pan_iron", "mining/pan_copper" -> BRINE;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
             case "mining/magnet" -> MAGNETIC;
             case "mining/riffle_iron", "mining/riffle_copper",
@@ -208,6 +213,7 @@ enum ProcessLayout {
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
+            case "warehousing/district_freight" -> DISTRICT;
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
             case "mining/survey" -> SURVEY;
             case "mining/gauge" -> LODE_RELAY;

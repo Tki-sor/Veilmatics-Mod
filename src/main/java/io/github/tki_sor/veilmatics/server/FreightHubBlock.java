@@ -56,9 +56,19 @@ public final class FreightHubBlock extends BaseEntityBlock implements PowerInlet
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                       Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) return InteractionResult.PASS;
-        if (!TransportBlock.canUseTransport(level, pos, player, false) || !hit.getBlockPos().equals(pos))
-            return InteractionResult.FAIL;
-        if (level instanceof ServerLevel server) player.sendOverlayMessage(readStatus(server, pos, state));
+        boolean collect = player.isSecondaryUseActive();
+        if (!TransportBlock.canUseTransport(level, pos, player, collect) || !hit.getBlockPos().equals(pos)
+                || !player.getMainHandItem().isEmpty()) return InteractionResult.FAIL;
+        if (level instanceof ServerLevel server) {
+            var hub = FreightHubEntity.at(server, pos);
+            if (hub == null || hub.getBlockState() != state) return InteractionResult.FAIL;
+            var saved = collect ? hub.reclaim(server) : ItemStack.EMPTY;
+            if (!saved.isEmpty()) {
+                player.setItemInHand(hand, saved);
+                player.sendOverlayMessage(Component.translatable("status.veilmatics.ropeway.recovered",
+                        saved.getHoverName(), saved.getCount()));
+            } else player.sendOverlayMessage(hub.status(server));
+        }
         return InteractionResult.SUCCESS;
     }
 }

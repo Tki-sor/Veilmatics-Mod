@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,7 +73,7 @@ public final class PlantShape {
         }
         var scan = new Scan();
         var seed = start.immutable();
-        View view = discover(level, seed, scan);
+        View view = discover(seed, p -> level.isInWorldBounds(p) ? scan.sample(level, p) : null, scan);
         // Incomplete walks must never claim the rest of an oversized network.
         if (view.status == Status.TOO_LARGE || scan.cells.isEmpty()) return view;
         scan.view = view;
@@ -127,9 +128,16 @@ public final class PlantShape {
         }
     }
 
-    private View discover(Level level, BlockPos seed, Scan scan) {
-        var first = scan.sample(level, seed);
-        if (first == null) return new View(Status.UNLOADED, null, List.of());
+    /// Rebuild a proposed module with the same joints, limits and owner
+    /// checks as a live machine. An omitted block is open space in a plan;
+    /// it is never looked up in the source world or remembered as a cache hit.
+    View plan(BlockPos seed, Function<BlockPos, @Nullable BlockState> stateAt) {
+        return discover(seed.immutable(), stateAt, null);
+    }
+
+    private View discover(BlockPos seed, Function<BlockPos, @Nullable BlockState> stateAt, @Nullable Scan scan) {
+        var first = stateAt.apply(seed);
+        if (first == null) return new View(scan == null ? Status.UNBOUND : Status.UNLOADED, null, List.of());
         if (!core.test(first) && !member.test(first)) return new View(Status.UNBOUND, null, List.of());
 
         var known = new HashMap<BlockPos, BlockState>();
@@ -143,7 +151,7 @@ public final class PlantShape {
         while (!todo.isEmpty()) {
             var pos = todo.removeFirst();
             var state = known.get(pos);
-            scan.cells.add(pos);
+            if (scan != null) scan.cells.add(pos);
             boolean primary = core.test(state);
             if (primary) {
                 if (root != null) conflict = true;
@@ -153,8 +161,8 @@ public final class PlantShape {
             }
             for (var side : SIDES) {
                 var next = pos.relative(side);
-                if (known.containsKey(next) || !level.isInWorldBounds(next)) continue;
-                var other = scan.sample(level, next);
+                if (known.containsKey(next)) continue;
+                var other = stateAt.apply(next);
                 if (other == null) continue;
                 boolean main = core.test(other);
                 if (main ? primary : !member.test(other)) continue;
@@ -165,7 +173,7 @@ public final class PlantShape {
                 todo.addLast(next);
             }
         }
-        if (scan.missing) return new View(Status.UNLOADED, null, List.of());
+        if (scan != null && scan.missing) return new View(Status.UNLOADED, null, List.of());
         if (conflict) return new View(Status.CONFLICT, null, List.of());
         if (root == null) return new View(Status.UNBOUND, null, List.of());
         for (var p : parts) {

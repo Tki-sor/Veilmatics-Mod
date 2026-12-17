@@ -157,7 +157,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
             case "carbonization/heat", "carbonization/fuel" -> "thermal_recovery";
             case "mining/magnet" -> "magnetic_separation";
-            case "mining/hoist_iron", "mining/hoist_copper" -> "deep_mining";
+            case "mining/hoist_iron", "mining/hoist_copper", "mining/pan_iron", "mining/pan_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
             case "steam_power/expansion" -> "steam_bank";
             case "steam_power/header" -> "steamworks";
@@ -190,7 +190,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
             default -> machine.blockItem().asItem() == main ? 80 : 50;

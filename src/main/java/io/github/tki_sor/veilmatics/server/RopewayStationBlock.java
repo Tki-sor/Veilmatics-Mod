@@ -82,14 +82,15 @@ public final class RopewayStationBlock extends BaseEntityBlock implements PowerI
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) return InteractionResult.PASS;
+        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty() || !player.getMainHandItem().isEmpty())
+            return InteractionResult.PASS;
         boolean setting = player.isSecondaryUseActive();
         if (!TransportBlock.canUseTransport(level, pos, player, setting) || !hit.getBlockPos().equals(pos))
             return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             if (!(TransportBlockEntity.present(server, pos) instanceof RopewayStationEntity dock)
                     || dock.getBlockState() != state) return InteractionResult.FAIL;
-            player.sendOverlayMessage(setting ? dock.rig(server, player) : dock.readout());
+            player.sendOverlayMessage(dock.atBay(server, player, setting));
         }
         return InteractionResult.SUCCESS;
     }

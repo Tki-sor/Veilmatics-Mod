@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
 /// line level, let power rise above it and material handling run underneath it.
 /// Unfamiliar technologies take an empty berth to the right of their dependencies.
 final class TechnologyChart {
-    static final int PITCH = 114, STEP = 71;
+    static final int PITCH = TechnologyLoom.PITCH, STEP = TechnologyLoom.STEP;
     record Node(Technology tech, ItemStack icon, int x, int y, String index) {
         String id() { return tech.id(); }
         int radius(double z) {
@@ -31,7 +31,8 @@ final class TechnologyChart {
         }
         boolean matches(String query) { return query.isEmpty() || index.contains(query); }
     }
-    record Wire(Node from, Node to, int channel, int bypass, int inlet, boolean branch) {}
+    record Wire(Node from, Node to, int channel, int bypass, int rail, int inlet,
+                boolean junction, boolean tap, boolean split) {}
     record Point(double x, double y) {}
 
     record Track(Wire route, int ink) {}
@@ -47,7 +48,6 @@ final class TechnologyChart {
 
     TechnologyChart() {
         var columns = new HashMap<Integer, BitSet>();
-        var rows = new HashMap<Integer, BitSet>();
         int right = 0, bottom = 0;
         for (var tech : TechTree.all()) {
             int layer = tech.column();
@@ -59,7 +59,6 @@ final class TechnologyChart {
             var taken = columns.computeIfAbsent(layer, k -> new BitSet());
             int lane = taken.nextClearBit(tech.lane());
             taken.set(lane);
-            rows.computeIfAbsent(lane, k -> new BitSet()).set(layer);
             ItemStack icon = tech.unlocks().isEmpty()
                     ? tech.costs().isEmpty() ? Items.SPYGLASS.getDefaultInstance() : tech.costs().getFirst().item().getDefaultInstance()
                     : tech.unlocks().getFirst().getDefaultInstance();
@@ -75,49 +74,12 @@ final class TechnologyChart {
         nodes = List.copyOf(index.values());
         xMax = right;
         yMax = bottom;
-        // Each vertical shaft in a column is owned by one source. Allocate
-        // detours here too: a long run must not coincide with a different shaft.
-        var trunks = new HashMap<Integer, List<String>>();
-        var detours = new HashMap<String, Integer>();
-        for (var to : nodes) {
-            for (var id : to.tech.prerequisites()) {
-                var from = index.get(id);
-                int next = rows.get(from.y / STEP).nextSetBit(from.x / PITCH + 1);
-                if (next >= 0 && next < to.x / PITCH) {
-                    reserve(trunks, next*PITCH, id);
-                    detours.put(id, next*PITCH);
-                }
-                if (from.y != to.y || to.x - from.x > PITCH) reserve(trunks, to.x, id);
-            }
-        }
-        for (var to : nodes) {
-            var sources = new ArrayList<>(to.tech.prerequisites());
-            sources.sort(java.util.Comparator.comparingInt(k -> index.get(k).y));
-            for (int i=0; i<sources.size(); i++) {
-                var id = sources.get(i);
-                var from = index.get(id);
-                int next = detours.getOrDefault(id, Integer.MAX_VALUE);
-                int bypass = next < to.x ? channel(trunks,next,id) : -1;
-                int port = 0;
-                if (sources.size()>1 && (from.y!=to.y || bypass>=0)) {
-                    int rank = from.y<to.y ? i : sources.size()-1-i;
-                    port = (from.y<to.y ? -1:1)*Math.max(4,10-rank*5);
-                }
-                int channel = channel(trunks,to.x,id);
-                wires.add(new Wire(from,to,channel,bypass,port,dependents.get(id).size()>1));
-            }
-        }
-    }
-
-    private static void reserve(Map<Integer, List<String>> trunks, int column, String source) {
-        var bank = trunks.computeIfAbsent(column, k -> new ArrayList<>());
-        if (!bank.contains(source)) bank.add(source);
-    }
-
-    private static int channel(Map<Integer, List<String>> trunks, int column, String source) {
-        var bank = trunks.getOrDefault(column, List.of());
-        int i=bank.indexOf(source), mid=column-PITCH/2;
-        return i<0 ? mid : mid + (int)Math.round(34.*(i-(bank.size()-1)*.5)/Math.max(3,bank.size()-1));
+        var pins = new ArrayList<TechnologyLoom.Pin>(nodes.size());
+        for (var node : nodes)
+            pins.add(new TechnologyLoom.Pin(node.id(), node.x, node.y, node.tech.prerequisites()));
+        for (var path : TechnologyLoom.weave(pins))
+            wires.add(new Wire(index.get(path.source()), index.get(path.destination()), path.channel(),
+                    path.bypass(), path.rail(), path.inlet(), path.junction(), path.tap(), path.split()));
     }
 
     void select(String id) {

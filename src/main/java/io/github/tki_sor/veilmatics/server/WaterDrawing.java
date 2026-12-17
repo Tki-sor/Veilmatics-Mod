@@ -79,7 +79,8 @@ final class WaterDrawing {
             add(pos, new Node(slot, Kind.RIVER, out, out, 0, 0, 0));
             return;
         }
-        if (block instanceof RelayPumpBlock || block instanceof HeadRunnerBlock || block instanceof WeirBlock
+        if (block instanceof BucketDockBlock || block instanceof RelayPumpBlock
+                || block instanceof HeadRunnerBlock || block instanceof WeirBlock
                 || block instanceof RefluxStillBlock) {
             // A relay moves existing water; its wattage is not a new water source.
             // End each circuit here rather than cross-crediting the two sides.

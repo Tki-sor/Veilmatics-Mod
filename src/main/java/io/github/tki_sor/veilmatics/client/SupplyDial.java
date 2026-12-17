@@ -53,7 +53,8 @@ final class SupplyDial {
         if (audit.missingW() > shortage) add("branch", EngineeringUnits.power(audit.missingW()), ALERT);
         if (constraint) {
             String condition = audit.signal().name().toLowerCase(java.util.Locale.ROOT);
-            rows.add(new Row(Component.translatable(KEY + "check"), Component.translatable(KEY + condition), accent));
+            rows.add(new Row(Component.translatable(KEY + (audit.remote() ? "far" : "check")),
+                    Component.translatable(KEY + condition), accent));
         }
         if (audit.reserveJ() >= 0) add("storage", EngineeringUnits.energy(audit.reserveJ()), COPPER);
         if (audit.lunarJ() >= 0) {

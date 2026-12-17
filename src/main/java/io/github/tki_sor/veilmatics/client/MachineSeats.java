@@ -56,6 +56,7 @@ public final class MachineSeats {
         seats.attach(event, ContentRegistry.CRYSTAL_RETORT.get(), Mill.RETORT);
         seats.attach(event, ContentRegistry.PLATING_BATH.get(), Mill.PLATING);
         seats.attach(event, ContentRegistry.OPTICAL_POLISHER.get(), Mill.PLATING);
+        seats.attach(event, ContentRegistry.BUCKET_DOCK.get(), Mill.PLATING);
         seats.attach(event, ContentRegistry.GLASS_KILN.get(), Mill.PLATING);
         seats.attach(event, ContentRegistry.REFLUX_STILL.get(), Mill.REFLUX);
         seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);

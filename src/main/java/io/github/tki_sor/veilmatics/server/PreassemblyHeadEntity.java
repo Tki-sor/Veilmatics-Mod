@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -52,7 +53,7 @@ public final class PreassemblyHeadEntity extends BlockEntity {
     private static final int LEASE = 2 * STEP + 1;
 
     private boolean latched() {
-        return phase == Phase.FULL || phase == Phase.POWER;
+        return phase == Phase.FULL || phase == Phase.POWER || phase == Phase.SHORT;
     }
 
     public Phase phase(long now) {
@@ -87,7 +88,7 @@ public final class PreassemblyHeadEntity extends BlockEntity {
         }
     }
 
-    /// Hold an amber stop or a dark power contact while the bridge keeps
+    /// Hold a stock, output or power stop while the bridge keeps
     /// requesting the same part. An abandoned stop gets one release packet,
     /// not a permanent ticker or a stream of identical updates.
     void expire(ServerLevel level) {
@@ -108,8 +109,27 @@ public final class PreassemblyHeadEntity extends BlockEntity {
     private static final int LANES = Electrical.CABLE_W * STEP / Electrical.TICKS_PER_SECOND / STEP_J;
     private record Stroke(PreassemblyHeadEntity head, Container end, JigPattern die, int due) {}
 
+    private static final Comparator<PreassemblyHeadEntity> PAID_FIRST =
+            Comparator.comparingInt(PreassemblyHeadEntity::charge).reversed();
+
+    /// If one of two dies just finished, the remaining cut belongs on
+    /// the partly wound press, not back on the nearest empty spring.
+    /// Stable sorting keeps the usual reach order for tied springs.
+    private static List<PreassemblyHeadEntity> priority(ServerLevel level, KitReach rail) {
+        var heads = new ArrayList<PreassemblyHeadEntity>(rail.tools().size());
+        boolean sort = false;
+        for (var pos : rail.tools()) {
+            if (!(TransportBlockEntity.present(level, pos) instanceof PreassemblyHeadEntity head)
+                    || head.busy || head.isRemoved()) continue;
+            sort |= !heads.isEmpty() && heads.getLast().charge < head.charge;
+            heads.add(head);
+        }
+        if (sort) heads.sort(PAID_FIRST);
+        return heads;
+    }
+
     /// Pick disjoint cuts, then draw their real combined load. Brownouts
-    /// reach the nearest tool first; later posts wait without taking blanks.
+    /// wind only the springs that the grid can pay for this stroke.
     static boolean advance(ServerLevel level, LocatorTableEntity bed, JigTableEntity jig,
                            MachinePorts ports, KitReach rail, JigPattern finish, PickSheet.Ticket parent) {
         BlockPos origin = bed.getBlockPos();
@@ -117,11 +137,11 @@ public final class PreassemblyHeadEntity extends BlockEntity {
         List<JigPattern> cuts = null;
         var jobs = new ArrayList<Stroke>(width);
         int requested = 0;
-        for (var pos : rail.tools()) {
+        for (var head : priority(level, rail)) {
+            var pos = head.worldPosition;
             BlockPos store = pos.below();
-            if (!reachable(origin, store, ports) || !KitReach.live(level, store) || !PickSheet.stockroom(level, store)
-                    || !(level.getBlockEntity(pos) instanceof PreassemblyHeadEntity head)
-                    || head.busy || head.isRemoved()) continue;
+            if (!reachable(origin, store, ports) || !KitReach.live(level, store) || !PickSheet.stockroom(level, store))
+                continue;
             if (cuts == null) {
                 var plan = new PreassemblyPlan(level, parent);
                 cuts = new ArrayList<>(plan.ready(finish, width));
@@ -152,8 +172,11 @@ public final class PreassemblyHeadEntity extends BlockEntity {
             if (cuts.isEmpty()) break;
         }
         if (jobs.isEmpty() || jig.stalled(level) || level.hasNeighborSignal(jig.getBlockPos())) return false;
-        bed.engaged(jobs.getFirst().head.worldPosition);
-        for (var job : jobs) job.head.busy = true;
+        bed.disengage();
+        for (var job : jobs) {
+            bed.engaged(job.head.worldPosition);
+            job.head.busy = true;
+        }
         try {
             int budget = requested == 0 ? 0 : PowerCableBlock.transfer(level, origin, ports.side(Role.POWER),
                     requested, jobs.size() * STEP_J, true);

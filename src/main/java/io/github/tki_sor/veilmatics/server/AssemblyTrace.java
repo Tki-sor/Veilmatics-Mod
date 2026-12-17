@@ -89,8 +89,8 @@ final class AssemblyTrace {
             case HOLD, OUTLET -> source.waiting(Stop.OUTPUT, 0);
             case CLAMP, SLIDE -> source.waiting(Stop.PREPARING, 0);
             case PARTS -> {
-                var head = bed.engaged(level);
-                if (head != null) yield switch (head.phase(level.getGameTime())) {
+                var head = bed.stroke(level.getGameTime());
+                if (head != null) yield switch (head.phase()) {
                     case FULL -> source.waiting(Stop.OUTPUT, 0);
                     case POWER -> source.waiting(Stop.POWER, 0);
                     case WORK, SENT -> source.waiting(Stop.PREPARING, 0);

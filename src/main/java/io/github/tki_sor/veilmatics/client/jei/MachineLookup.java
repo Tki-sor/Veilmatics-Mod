@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.client.InstrumentArea;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.server.AssemblyProgram;
+import io.github.tki_sor.veilmatics.server.CrystalPanBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
@@ -100,6 +101,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
+        if (menu.machine() == PortStencil.PAN)
+            return List.of(new PanSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.HOIST)
             return List.of(new HoistSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.MAGNET)
@@ -214,6 +217,13 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             MachineBook.open(Machine.PUMPING.recipeId("rain_catchment"), page -> {
                 if (page instanceof CanopyPlate roof) roof.startTower(plan);
             });
+        }
+    }
+
+    private record PanSnapshot(int sample) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            boolean copper = (sample & 3) == CrystalPanBlock.COPPER;
+            MachineBook.open(Machine.MINING.recipeId(copper ? "pan_copper" : "pan_iron"), page -> {});
         }
     }
 

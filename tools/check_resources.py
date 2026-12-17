@@ -16,13 +16,13 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_dispatcher", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -419,6 +419,7 @@ def check_blockstates():
     horizontal("jig_table", lambda: ["jig_table"])
     horizontal("locator_table", lambda: ["locator_table"])
     horizontal("hydro_hoist", lambda: ["hydro_hoist"])
+    horizontal("crystal_pan", lambda: ["crystal_pan"])
     compare("hoist_frame", lambda end: [rotation("hoist_frame"), rotation("hoist_frame_end" if end else "hoist_frame_join")],
             end=boolean)
     horizontal("return_tray", lambda end: ["return_tray", "return_tray_end" if end else "return_tray_join"], end=boolean)
@@ -452,6 +453,7 @@ def check_blockstates():
     horizontal("magnetic_separator", lambda: ["magnetic_separator"])
     horizontal("glass_kiln", lambda: ["glass_kiln"])
     horizontal("optical_polisher", lambda: ["optical_polisher"])
+    horizontal("bucket_dock", lambda: ["bucket_dock"])
     horizontal("annealing_roll", lambda: ["annealing_roll"])
     horizontal("timber_mill", lambda: ["timber_mill"])
     compare("winding_head", lambda facing: [
@@ -1372,6 +1374,7 @@ def check_recipes(client_files):
         "freight_hub": ("veilmatics:freight_hub", 1),
         "freight_gallery": ("veilmatics:freight_gallery", 6),
         "freight_dispatcher": ("veilmatics:freight_dispatcher", 1),
+        "bucket_dock": ("veilmatics:bucket_dock", 1),
         "rope_loader": ("veilmatics:rope_loader", 1),
         "canopy_optic": ("veilmatics:canopy_optic", 4),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -1537,6 +1540,9 @@ def check_recipes(client_files):
                                 "veilmatics:control_circuit": 1, "veilmatics:electric_motor": 1,
                                 "veilmatics:machine_casing": 1}),
         "freight_gallery": Counter({"veilmatics:shaft": 2, "veilmatics:iron_plate": 3, "veilmatics:copper_strip": 1}),
+        "bucket_dock": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:precision_bearing": 1, "minecraft:bucket": 1,
+                                "veilmatics:machine_casing": 1, "veilmatics:shaft": 1,
+                                "veilmatics:control_circuit": 1, "veilmatics:power_cable": 1}),
         "freight_dispatcher": Counter({"veilmatics:precision_bearing": 2, "veilmatics:control_circuit": 1,
                                        "veilmatics:steel_plate": 2, "veilmatics:demand_feeder": 1, "veilmatics:rope_loader": 1}),
         "rope_loader": Counter({"veilmatics:transfer_tray": 1, "veilmatics:shaft": 2,
@@ -1606,6 +1612,8 @@ def check_recipes(client_files):
         "resonant_flux": Counter(("veilmatics:arcane_chip", "veilmatics:steel_plate")),
         "pointed_dripstone_from_calcite": Counter(("veilmatics:resonant_flux", "minecraft:calcite", "minecraft:flint")),
         "scaffolding_from_shafts": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
+        "crystal_pan": Counter({"veilmatics:steel_plate": 2, "veilmatics:fluid_pipe": 1, "minecraft:glass": 2,
+                                "veilmatics:iron_plate": 1, "veilmatics:copper_strip": 1}),
         "hydro_hoist": Counter({"veilmatics:steel_plate": 2, "veilmatics:precision_bearing": 1,
                                  "veilmatics:fluid_pipe": 2, "veilmatics:machine_casing": 1,
                                  "veilmatics:copper_strip": 2, "veilmatics:electric_motor": 1}),
@@ -1682,6 +1690,7 @@ def check_recipes(client_files):
         routes.append((output, inputs))
 
     routes.append(("minecraft:copper_nugget", {"minecraft:copper_ingot"}))
+    routes.append(("minecraft:bucket", {"minecraft:iron_ingot"}))
     routes.append(("minecraft:iron_trapdoor", {"minecraft:iron_ingot"}))
     routes.append(("minecraft:smooth_stone", {"minecraft:stone", "minecraft:furnace"}))
     routes.append(("minecraft:blast_furnace", {"minecraft:smooth_stone", "minecraft:furnace", "minecraft:iron_ingot"}))

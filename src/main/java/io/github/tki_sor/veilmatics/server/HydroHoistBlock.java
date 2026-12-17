@@ -194,6 +194,8 @@ public final class HydroHoistBlock extends Block implements PowerInlet, ProcessB
             GridWork.spend(level, pos, state, lift.joules());
             batch.release();
             water.commit();
+            if (!tank.isRemoved() && ports.holds(level, pos, state))
+                CrystalPanBlock.collect(level, pos, ports, source(program), lift.tiers());
         }
         RefluxStillBlock.collect(level, pos, lift.waterMb());
         PlantMilestone.HOIST.earn(level);

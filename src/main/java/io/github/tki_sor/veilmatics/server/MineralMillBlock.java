@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock, TimberMillBlock, OpticalPolisherBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock, TimberMillBlock, OpticalPolisherBlock, BucketDockBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -69,6 +69,16 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     int program(Cuts cut, MachinePorts ports) { return cut.program(); }
     int strokeMark(int beforeJ, int endPercent) { return endPercent; }
     abstract void delivered(ServerLevel level, int program);
+
+    /// Ordinary mills draw from an internal jacket. A line terminal may
+    /// require a live network before charging and a fresh claim at hand-off.
+    boolean connected(ServerLevel level, BlockPos pos, MachinePorts ports, int program) { return true; }
+
+    boolean settle(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, int program, Batch live) {
+        GridWork.spend(level, pos, state, work);
+        live.release();
+        return true;
+    }
 
     @Override
     public boolean acceptsPower(BlockState state, Direction face) {
@@ -161,6 +171,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             return;
         }
 
+        if (!connected(level, pos, ports, recipe)) {
+            report(level, pos, ports, DRY, recipe, progress(tank), WATER);
+            return;
+        }
         int before = tank.joules();
         var stage = GridWork.advance(level, pos, state, work, cycle);
         if (!ports.holds(level, pos, state) || tank.isRemoved()) return;
@@ -182,8 +196,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
                     || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < work) return;
-            GridWork.spend(level, pos, state, work);
-            live.release();
+            if (!settle(level, pos, state, ports, recipe, live)) return;
             if (water != null) water.commit();
         }
         if (wash > 0 && WashGalleryBlock.drains(state)) RefluxStillBlock.collect(level, pos, wash);

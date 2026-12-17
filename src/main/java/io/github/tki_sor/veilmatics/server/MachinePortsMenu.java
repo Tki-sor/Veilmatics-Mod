@@ -328,7 +328,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     || state.getBlock() instanceof WireMillBlock
                     || state.getBlock() instanceof SwageBlock
                     || state.getBlock() instanceof MineralMillBlock || state.getBlock() instanceof HydroHoistBlock
-                || state.getBlock() instanceof CoppiceMillBlock
+                    || state.getBlock() instanceof CrystalPanBlock || state.getBlock() instanceof CoppiceMillBlock
                     || state.getBlock() instanceof CharcoalKilnBlock
                     || state.getBlock() instanceof BlastFoundryBlock
                     || state.getBlock() instanceof CrystalRetortBlock
@@ -350,7 +350,15 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 shown = hatch;
             }
             data.set(PROCESS, buffer == null ? 0 : processWord(current.type(), buffer));
-            data.set(WATER, buffer == null ? 0 : buffer.waterMb());
+            if (state.getBlock() instanceof BucketDockBlock) {
+                // Pressure budget, not a local tank. Don't traverse the line every menu tick.
+                int direction = recipe() & (BucketDockBlock.FILL | BucketDockBlock.POUR);
+                if (level.getGameTime() >= nextReading || data.get(PROGRAM) != direction || rewired) {
+                    nextReading = level.getGameTime() + 10;
+                    data.set(PROGRAM, direction);
+                    data.set(WATER, BucketDockBlock.allowance(level, site, current, direction));
+                }
+            } else data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             if (!(state.getBlock() instanceof ExhaustTurbineBlock)) {
                 data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -425,6 +433,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                         buffer != null && buffer.mode() == ProcessBuffer.RUNNING && (mask & HotBlast.POURED) != 0,
                         (mask & HotBlast.DROP) != 0) | state.getValue(BlastFoundryBlock.ORE) << 12);
             }
+            if (state.getBlock() instanceof CrystalPanBlock)
+                data.set(PROGRAM, CrystalPanBlock.sample(level, site, current, buffer));
             if (state.getBlock() instanceof HydroHoistBlock)
                 data.set(PROGRAM, HydroHoistBlock.survey(level, site, current));
             if (state.getBlock() instanceof CoppiceMillBlock) {

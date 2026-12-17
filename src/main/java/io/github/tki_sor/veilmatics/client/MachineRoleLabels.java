@@ -40,6 +40,12 @@ public final class MachineRoleLabels {
     static Component status(PortStencil type, int mode, @Nullable Role checked) {
         if (type == PortStencil.KILN && mode == ProcessBuffer.UNPOWERED)
             return ForgingBench.line("kiln.cold");
+        if (type == PortStencil.BUCKET_DOCK) {
+            if (mode == ProcessBuffer.NO_STOCK)
+                return Component.translatable("machine_ports.veilmatics.bucket_dock.wait");
+            if (mode == ProcessBuffer.DRY)
+                return Component.translatable("machine_ports.veilmatics.bucket_dock.check");
+        }
         if (type == PortStencil.PLATING && mode == ProcessBuffer.NO_STOCK)
             return ForgingBench.line(checked == Role.REAGENT ? "plating.copper" : "plating.blank");
         if (type == PortStencil.RETORT && mode == ProcessBuffer.NO_STOCK)
@@ -125,6 +131,10 @@ public final class MachineRoleLabels {
     /// A recipe with reversible or alternative inputs only identifies a
     /// socket. A generic socket label is not the name of a missing item.
     static @Nullable Component material(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.BUCKET_DOCK && program != 0 && (role == Role.FEED || role == Role.PRODUCT)) {
+            boolean filling = (program & io.github.tki_sor.veilmatics.server.BucketDockBlock.FILL) != 0;
+            return Component.translatable((role == Role.FEED) == filling ? "item.minecraft.bucket" : "item.minecraft.water_bucket");
+        }
         if (machine == PortStencil.POLISHER && role == Role.FEED && program != 0)
             return Component.translatable((program & io.github.tki_sor.veilmatics.server.OpticalPolisherBlock.QUARTZ) != 0
                     ? "item.veilmatics.silica_plate" : "block.minecraft.glass");
@@ -144,6 +154,10 @@ public final class MachineRoleLabels {
             if (role == Role.FEED) return Component.translatable("block.minecraft.sand");
             if (role == Role.PRODUCT) return Component.translatable("item.minecraft.redstone");
             if (role == Role.BYPRODUCT) return Component.translatable("block.minecraft.calcite");
+        }
+        if (machine == PortStencil.PAN && role == Role.PRODUCT) {
+            var item = io.github.tki_sor.veilmatics.server.CrystalPanBlock.product(program);
+            if (item != null) return item.getDefaultInstance().getHoverName();
         }
         if (machine == PortStencil.LATHE) {
             if (role == Role.FEED) return Component.translatable("item.veilmatics.steel_plate");
@@ -182,10 +196,17 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.PAN && role == Role.SHAFT)
+            return Component.translatable("machine_ports.veilmatics.role.pan_supply");
         if (machine == PortStencil.HOIST && role == Role.SHAFT)
             return Component.translatable("machine_ports.veilmatics.role.hoist_shaft");
         if (machine == PortStencil.TWIN)
             return Component.translatable("machine_ports.veilmatics.role.twin_" + role.name().toLowerCase(Locale.ROOT));
+        if (machine == PortStencil.BUCKET_DOCK) {
+            if (role == Role.FEED) return Component.translatable("machine_ports.veilmatics.bucket_dock.feed");
+            if (role == Role.WATER) return Component.translatable("machine_ports.veilmatics.bucket_dock.water");
+            if (role == Role.PRODUCT) return Component.translatable("machine_ports.veilmatics.bucket_dock.delivery");
+        }
         if (machine == PortStencil.POLISHER) {
             if (role == Role.FEED) return Component.translatable("machine_ports.veilmatics.polisher.feed");
             if (role == Role.REAGENT) return Component.translatable("item.minecraft.amethyst_shard");

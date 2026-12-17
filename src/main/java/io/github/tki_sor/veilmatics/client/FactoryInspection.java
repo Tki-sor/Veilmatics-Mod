@@ -52,7 +52,7 @@ final class FactoryInspection {
     static boolean announces(PortStencil type) {
         return switch (type) {
             case STEAM, ELECTROLYSIS, CONDENSER, FURNACE, ASSEMBLER, INFUSER, LADLE, SOLAR,
-                    THERMO, RIFFLE, CRUSHER, MAGNET, LATHE, SAWMILL, HOIST, THROTTLE, SWAGE, WIRE, DRUM, CRANK, BLAST, RETORT, PLATING, GLASS, POLISHER, COPPICE, KILN -> true;
+                    THERMO, RIFFLE, CRUSHER, MAGNET, LATHE, SAWMILL, HOIST, THROTTLE, SWAGE, WIRE, DRUM, CRANK, BLAST, RETORT, PLATING, GLASS, POLISHER, COPPICE, KILN, PAN, BUCKET_DOCK -> true;
             default -> false;
         };
     }

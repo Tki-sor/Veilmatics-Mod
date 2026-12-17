@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
+import io.github.tki_sor.veilmatics.server.BucketDockBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -158,6 +159,7 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
+            case "bucket_dock" -> new Layout(24, 31, 1, 1, 1, .02f);
             case "optical_polisher", "lens_blank" -> new Layout(-26, 45, 1, 1, 1, .06f);
             case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
@@ -222,6 +224,7 @@ final class ResearchScene {
             case "freight_hub", "electrolysis_cell" -> 17;
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
+            case "bucket_dock" -> BucketDockBlock.CYCLE * .43f;
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "cell_dock" -> 10;
@@ -261,6 +264,10 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "bucket_dock" -> {
+                machine(canvas, ContentRegistry.BUCKET_DOCK.get().defaultBlockState(), 0, 0, 0, tick);
+                return;
+            }
             case "optical_polisher" -> {
                 machine(canvas, ContentRegistry.OPTICAL_POLISHER.get().defaultBlockState(), 0, 0, 0, tick);
                 return;
@@ -591,6 +598,11 @@ final class ResearchScene {
                 s.phase = (tick / period + (line ? .45f : .83f)) % 1;
                 GlassWorks.submit(s, poses, out, camera);
 
+            }
+            case "bucket_dock" -> {
+                s.recipe = (int)(tick / BucketDockBlock.CYCLE) % 2 == 0 ? BucketDockBlock.FILL : BucketDockBlock.POUR;
+                s.phase = tick % BucketDockBlock.CYCLE / BucketDockBlock.CYCLE;
+                BucketWorks.submit(s, poses, out, camera);
             }
             case "optical_polisher" -> {
                 s.recipe = name.equals("lens_blank") ? OpticalPolisherBlock.QUARTZ : OpticalPolisherBlock.CROWN;

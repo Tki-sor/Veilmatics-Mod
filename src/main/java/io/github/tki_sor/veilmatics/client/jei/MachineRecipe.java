@@ -38,6 +38,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         LAVA_BUCKETING("lava_bucketing", ContentRegistry.METERED_FEEDER_ITEM::get),
         CRYSTALLIZING("crystallizing", ContentRegistry.CRYSTAL_RETORT_ITEM::get),
         FORESTRY("forestry", ContentRegistry.COPPICE_MILL_ITEM::get),
+        WATER_EXCHANGE("water_exchange", ContentRegistry.BUCKET_DOCK_ITEM::get),
         POLISHING("polishing", ContentRegistry.OPTICAL_POLISHER_ITEM::get),
         PLATING("plating", ContentRegistry.PLATING_BATH_ITEM::get),
         GLASSWORKS("glassworks", ContentRegistry.GLASS_KILN_ITEM::get),

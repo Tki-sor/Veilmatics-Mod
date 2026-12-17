@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/crystal_pan"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/crystal_pan",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/crystal_pan",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/crystal_pan",
+      "y": 270
+    }
+  }
+}

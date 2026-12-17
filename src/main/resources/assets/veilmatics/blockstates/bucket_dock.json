@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/bucket_dock"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/bucket_dock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/bucket_dock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/bucket_dock",
+      "y": 270
+    }
+  }
+}

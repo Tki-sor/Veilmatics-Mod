@@ -61,6 +61,13 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
             return yield == 0 ? power(saw.ratedWatts())
                     : batch(saw.ratedWatts(), net.minecraft.world.item.Items.PAPER, yield, TimberMillBlock.CYCLE);
         }
+        if (block instanceof BucketDockBlock) {
+            return switch (note.number(0)) {
+                case BucketDockBlock.FILL -> batch(BucketDockBlock.WATTS, net.minecraft.world.item.Items.WATER_BUCKET, 1, BucketDockBlock.CYCLE);
+                case BucketDockBlock.POUR -> batch(BucketDockBlock.WATTS, net.minecraft.world.item.Items.BUCKET, 1, BucketDockBlock.CYCLE);
+                default -> power(BucketDockBlock.WATTS);
+            };
+        }
         if (block instanceof OpticalPolisherBlock)
             return batch(OpticalPolisherBlock.WATTS, ContentRegistry.LENS_BLANK.get(),
                     OpticalPolisherBlock.blanks(note.number(0)), OpticalPolisherBlock.CYCLE);
@@ -108,6 +115,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
+        if (block instanceof CrystalPanBlock) return power(CrystalPanBlock.WATTS);
         if (block instanceof HydroHoistBlock) return power(HoistModules.plan(note).watts());
         if (block instanceof MagneticSeparatorBlock separator) {
             return batch(separator.ratedWatts(), net.minecraft.world.item.Items.REDSTONE, 1, MagneticSeparatorBlock.CYCLE);

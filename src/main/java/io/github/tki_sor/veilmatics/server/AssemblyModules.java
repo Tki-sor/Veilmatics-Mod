@@ -161,7 +161,7 @@ final class AssemblyModules implements ModuleRule {
                         && LocatorTableEntity.aheadOf(s.level(), jig) == bed;
                 yield Note.of(external ? 1 : 0);
             }
-            case DieDrumEntity drum -> drum.blueprint();
+            case DieDrumEntity drum -> drum.blueprint(s);
             case DemandFeederEntity head -> Note.of(head.pitch());
             case PalletRackEntity bay -> bay.isLocked() ? Note.EMPTY : dial(bay.tag());
             case StackerEntity fork -> dial(fork.sample(), fork.batch(), fork.sampleBand());
@@ -194,6 +194,7 @@ final class AssemblyModules implements ModuleRule {
         if (s.state().getBlock() instanceof AssemblyGantryBlock)
             return s.note().equals(Note.EMPTY) && AssemblyGantryBlock.fits(s.state(), s.planned(s.pos().below()));
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
+        if (s.state().getBlock() instanceof DieDrumBlock) return DieDrumEntity.fitsPlan(s);
         if (s.state().getBlock() instanceof JigTableBlock && !s.note().ids().isEmpty()
                 && Manufacturing.missing(s.level(), item(s.note(), 0)) != null) return false;
         if (s.state().getBlock() instanceof TwinOutfeedBlock)
@@ -232,7 +233,7 @@ final class AssemblyModules implements ModuleRule {
             case PickerArmEntity arm -> arm.installGrip(filter, note.number(0, -1), note.number(1, -1));
             case JigTableEntity jig -> jig.installDie(s.level(), note);
             case LocatorTableEntity bed -> bed.isEmpty() && bed.charge() == 0;
-            case DieDrumEntity drum -> drum.installRoll(s.level(), note);
+            case DieDrumEntity drum -> drum.installRoll(s);
             case DemandFeederEntity head -> head.installPitch(note.number(0));
             case PalletRackEntity bay -> bay.label(s.level(), filter);
             case StackerEntity fork -> fork.installRequest(filter, note.number(0), note.number(1));

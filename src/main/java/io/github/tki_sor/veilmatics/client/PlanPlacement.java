@@ -99,6 +99,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.CRYSTAL_RETORT.get())
                 || state.is(ContentRegistry.PLATING_BATH.get())
                 || state.is(ContentRegistry.OPTICAL_POLISHER.get())
+                || state.is(ContentRegistry.BUCKET_DOCK.get())
                 || state.is(ContentRegistry.GLASS_KILN.get())
                 || state.is(ContentRegistry.COPPICE_MILL.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())

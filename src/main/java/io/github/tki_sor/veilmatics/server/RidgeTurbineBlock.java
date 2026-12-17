@@ -166,10 +166,10 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         return overlap(level, pos, front) ? Phase.SHARED_SWEEP : Phase.READY;
     }
 
-    private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING,
+    enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING,
         BLOCKED_SWEEP, SHARED_SWEEP, READY }
 
-    private static Phase phase(ServerLevel level, BlockPos pos, BlockState state) {
+    static Phase phase(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) return Phase.COOLING;
         if (!level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;

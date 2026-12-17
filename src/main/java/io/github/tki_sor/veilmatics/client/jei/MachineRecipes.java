@@ -44,6 +44,7 @@ final class MachineRecipes {
             case STEAM_POWER -> UtilityMachineRecipes.steamPower();
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
             case FORESTRY -> List.of(CoppicePlate.card(), CoppicePlate.moon());
+            case WATER_EXCHANGE -> List.of(BucketPlate.card(true), BucketPlate.card(false));
             case POLISHING -> List.of(PolishingPlate.card(OpticalPolisherBlock.CROWN),
                     PolishingPlate.card(OpticalPolisherBlock.QUARTZ));
             case PLATING -> List.of(PlatingPlate.card());

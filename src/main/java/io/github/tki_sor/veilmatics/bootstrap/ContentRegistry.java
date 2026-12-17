@@ -90,6 +90,7 @@ import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.LodeGaugeBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
+import io.github.tki_sor.veilmatics.server.CrystalPanBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
@@ -209,6 +210,7 @@ import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
+import io.github.tki_sor.veilmatics.server.BucketDockBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
 import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
@@ -523,6 +525,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BLAST_STOVE_ITEM = ITEMS.registerSimpleBlockItem(BLAST_STOVE);
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron");
     public static final DeferredItem<Item> CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper");
+    public static final DeferredBlock<CrystalPanBlock> CRYSTAL_PAN = BLOCKS.registerBlock(
+            "crystal_pan", CrystalPanBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CRYSTAL_PAN_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_PAN);
     public static final DeferredBlock<HydroHoistBlock> HYDRO_HOIST = BLOCKS.registerBlock(
             "hydro_hoist", HydroHoistBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> HYDRO_HOIST_ITEM = ITEMS.registerSimpleBlockItem(HYDRO_HOIST);
@@ -908,6 +913,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<AnnealingRollBlock> ANNEALING_ROLL = BLOCKS.registerBlock(
             "annealing_roll", AnnealingRollBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ANNEALING_ROLL_ITEM = ITEMS.registerSimpleBlockItem(ANNEALING_ROLL);
+    public static final DeferredBlock<BucketDockBlock> BUCKET_DOCK = BLOCKS.registerBlock(
+            "bucket_dock", BucketDockBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BUCKET_DOCK_ITEM = ITEMS.registerSimpleBlockItem(BUCKET_DOCK);
     public static final DeferredBlock<OpticalPolisherBlock> OPTICAL_POLISHER = BLOCKS.registerBlock(
             "optical_polisher", OpticalPolisherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> OPTICAL_POLISHER_ITEM = ITEMS.registerSimpleBlockItem(OPTICAL_POLISHER);
@@ -1125,7 +1133,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), GEAR_LATHE.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

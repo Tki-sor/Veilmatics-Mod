@@ -11,10 +11,14 @@ import org.jspecify.annotations.Nullable;
 /// Copy the physical water circuit, never the geology of its current site.
 final class HoistModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
-        return state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof HoistFrameBlock;
+        return state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof HoistFrameBlock
+                || state.getBlock() instanceof CrystalPanBlock;
     }
 
     @Override public boolean complete(Source src) {
+        // A side pan is an optional retrofit, not part of the lift mast.
+        // Its brine and partly crystallized charge stay in the original pan.
+        if (src.live().getBlock() instanceof CrystalPanBlock) return true;
         var tower = HoistFrameBlock.RIG.read(src.level(), src.pos());
         if (!tower.active() || tower.owner() == null || !src.inside(tower.owner())) return false;
         for (var part : tower.parts()) if (!src.inside(part)) return false;
@@ -22,6 +26,7 @@ final class HoistModules implements ModuleRule {
     }
 
     @Override public BlockState shell(BlockState live) {
+        if (live.getBlock() instanceof CrystalPanBlock) return keep(live, CrystalPanBlock.FACING);
         if (live.getBlock() instanceof HydroHoistBlock) return keep(live, HydroHoistBlock.FACING);
         if (live.getBlock() instanceof Tray) return keep(live, HoistFrameBlock.END, Tray.FACING);
         return keep(live, HoistFrameBlock.END);
@@ -39,6 +44,7 @@ final class HoistModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
+        if (site.state().getBlock() instanceof CrystalPanBlock) return true;
         var p = site.pos();
         if (site.state().getBlock() instanceof Tray) {
             var dir = site.state().getValue(Tray.FACING);

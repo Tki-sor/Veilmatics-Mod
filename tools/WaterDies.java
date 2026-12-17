@@ -725,6 +725,23 @@ final class WaterDies {
     private void optics() throws IOException {
         // Twelve-square lap inset. The copper, iron and zinc bevels
         // down its right edge also serve the cantilever and its pivot.
+        plate("bucket_dock",
+                "34555543cdeca667",
+                "23333432bccbd787",
+                "23333332bcdb9554",
+                "23333332bcdb5443",
+                "12232221bccba332",
+                "11222211abbba221",
+                "0111110034433456",
+                "0000000025536678",
+                "4566665413325667",
+                "3344444312214455",
+                "3445544301103343",
+                "3344444323421121",
+                "233333324675cdec",
+                "233323323543cefd",
+                "123rr3212332bdda",
+                "112332111221abba");
         plate("optical_polisher",
             "33367dd76533effe",
             "345ddddddd34dded",

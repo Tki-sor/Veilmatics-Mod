@@ -202,4 +202,5 @@ registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.
 registerMainTest('frontierOrdersTest', 'server.FrontierOrdersTest', sourceSets.test.runtimeClasspath)
 registerMainTest('industrialTerrainTest', 'server.IndustrialTerrainTest', sourceSets.test.runtimeClasspath)
 registerMainTest('districtPaletteTest', 'client.DistrictPaletteTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('technologyLoomTest', 'client.TechnologyLoomTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('valleyTerrainTest', 'server.ValleyTerrainTest', sourceSets.test.runtimeClasspath)

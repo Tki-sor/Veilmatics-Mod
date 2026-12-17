@@ -198,6 +198,7 @@ final class FluidLine {
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock
                 || state.getBlock() instanceof RefluxStillBlock)
                 && ports.side(Role.PRODUCT) == side) waterRoot = true;
+        if (state.getBlock() instanceof BucketDockBlock && ports.side(Role.WATER) == side) waterRoot = true;
         if (state.getBlock() instanceof WeirBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.BYPRODUCT) == side)) waterRoot = true;
         if (state.getBlock() instanceof RelayPumpBlock

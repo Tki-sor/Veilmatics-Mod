@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+
 import io.github.tki_sor.veilmatics.simulation.PressureBank;
 import io.github.tki_sor.veilmatics.simulation.SolarOptics;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
@@ -62,6 +64,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Nullable WorkshopHatch hatch;
     @Nullable KilnCharge kiln;
+    int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
     int latheWidth; // Work already invoiced on this many spindles. Contents still belong to the intake.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
@@ -244,7 +247,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     public int recipe() { return program; }
     static boolean tracksRefusal(BlockState state) {
         return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonInfuserBlock
-                || state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof CoppiceMillBlock;
+                || state.getBlock() instanceof HydroHoistBlock || state.getBlock() instanceof CrystalPanBlock
+                || state.getBlock() instanceof CoppiceMillBlock;
     }
 
     static boolean thermalOutlet(BlockState state) {
@@ -319,7 +323,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
-                ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
+                ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
@@ -678,6 +682,9 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof CrystalPanBlock pan
+                && (brine != 0 || hatch != null && hatch.loadedProduct() || (program & CrystalPanBlock.LANDED) != 0))
+            server.scheduleTick(worldPosition, pan, PowerWindow.TICKS);
         if (level instanceof ServerLevel server && hatch != null && hatch.loadedProduct()
                 && getBlockState().getBlock() instanceof AnnealingRollBlock table)
             server.scheduleTick(worldPosition, table, 1);
@@ -835,6 +842,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
+        brine = getBlockState().getBlock() instanceof CrystalPanBlock
+                ? CrystalPanBlock.restore(input.getIntOr("pan_brine", 0)) : 0;
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
                 ? Math.clamp(input.getIntOr("lathe_width", 0), 0, IndexingHeadBlock.MAX) : 0;
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
@@ -873,6 +882,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
+        if (brine != 0 && getBlockState().getBlock() instanceof CrystalPanBlock)
+            output.putInt("pan_brine", brine);
         if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)
             output.putInt("lathe_width", latheWidth);
         if (blastCredit > 0 && getBlockState().getBlock() instanceof BlastFoundryBlock)

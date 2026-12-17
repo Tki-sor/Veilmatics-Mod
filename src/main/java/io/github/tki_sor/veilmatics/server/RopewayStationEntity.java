@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -142,6 +143,33 @@ public final class RopewayStationEntity extends BlockEntity {
         if (TransportBlockEntity.present(server, pos) instanceof RopewayStationEntity post
                 && !post.isRemoved() && pairedWith(post)) return post;
         return null;
+    }
+
+    /// The sending post owns the stack until delivery. Only its fully paid,
+    /// physically landed basket can be collected here. A refused departure,
+    /// cut cable, mid-span power outage or load in the other lane is not one.
+    private @Nullable RopewayStationEntity stranded(ServerLevel server) {
+        if (state != State.FULL || span == null || stroke != span.strokes() || bill <= 0) return null;
+        var sender = mate(server);
+        return sender != null && sender.awaitingLanding() && sender.bill == bill
+                && sender.otherLane == otherLane ? sender : null;
+    }
+
+    Component atBay(ServerLevel server, Player player, boolean setting) {
+        var sender = stranded(server);
+        if (sender == null) return setting ? rig(server, player) : readout();
+        if (!setting) return Component.translatable(KEY + "unload");
+        finish(player);
+        if (!player.getMainHandItem().isEmpty() || !TransportBlock.canUseTransport(server, worldPosition, player, true)
+                || !server.mayInteract(player, sender.worldPosition)) return label(State.BRAKED);
+        var saved = sender.basket;
+        sender.basket = ItemStack.EMPTY;
+        sender.cancelOrder(server);
+        player.setItemInHand(InteractionHand.MAIN_HAND, saved);
+        // Do not reset the stroke, waive the trip, undo the return load or
+        // award an automated delivery. The normal exchange resumes next tick.
+        sender.publish(server);
+        return Component.translatable(KEY + "recovered", saved.getHoverName(), saved.getCount());
     }
 
     /// Both endpoints must be clicked in reach. A proposed span cannot survive

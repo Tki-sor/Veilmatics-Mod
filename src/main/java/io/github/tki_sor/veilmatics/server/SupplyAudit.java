@@ -15,19 +15,26 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 /// One reading, requested at a cable. The station includes other loads on its
 /// sources; it isn't the throughput of the tapped segment or of the whole world.
 public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int supportW, int loadW,
                           int reserveJ, int throughW, int missingW, boolean partial,
-                          long lunarJ, int lunarW, Signal signal) implements CustomPacketPayload {
+                          long lunarJ, int lunarW, Signal signal, boolean remote) implements CustomPacketPayload {
     /// One confirmed condition from the inspected paths, never a simulated
     /// load or a claim about generators outside the visible station.
     public enum Signal {
         NONE, LIMITER, TRUNK, SWITCH, LOCKED, STEAM_WATER, STEAM_FUEL, STEAM_RETURN,
-        COOLING, DRAIN, CELL_IN, CELL_OUT, CELL_SWAP, EMPTY_RESERVE;
+        COOLING, DRAIN, CELL_IN, CELL_OUT, CELL_SWAP, EMPTY_RESERVE,
+        SPAN_MISSING, SPAN_BLOCKED, SPAN_ALIGNMENT, SPAN_WINDING, SPAN_INPUT,
+        WIND_SITE, WIND_SUPPORT, WIND_ROTOR, TURBINE_SHAFT, TURBINE_COOLING,
+        TURBINE_SHARED, TURBINE_LONG, TURBINE_STEAM;
 
         private static final Signal[] CODES = values();
+        static {
+            if (CODES.length > 32) throw new IllegalStateException("Supply audit condition exceeds five bits");
+        }
         private static Signal from(int wire) {
             return wire < CODES.length ? CODES[wire] : NONE;
         }
@@ -48,9 +55,9 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
         out.writeVarInt(reserveJ);
         out.writeVarInt(throughW);
         out.writeVarInt(missingW);
-        /// Reuse the unused six bits. Old meters still read the same
-        /// fields and an older server sends a zero signal.
-        out.writeByte((partial ? 1 : 0) | (lunarJ >= 0 ? 2 : 0) | (signal.ordinal() << 2));
+        /// Five-bit condition plus one far-side marker in existing flags.
+        /// Older servers leave both fields zero.
+        out.writeByte((partial ? 1 : 0) | (lunarJ >= 0 ? 2 : 0) | (signal.ordinal() << 2) | (remote ? 128 : 0));
         if (lunarJ >= 0) {
             out.writeVarLong(lunarJ);
             out.writeVarInt(lunarW);
@@ -63,7 +70,7 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
         int load = in.readVarInt(), reserve = in.readVarInt(), through = in.readVarInt(), missing = in.readVarInt();
         int flags = in.readUnsignedByte();
         return new SupplyAudit(tap, capacity, generated, support, load, reserve, through, missing, (flags & 1) != 0,
-                (flags & 2) != 0 ? in.readVarLong() : -1L, (flags & 2) != 0 ? in.readVarInt() : 0, Signal.from(flags >>> 2));
+                (flags & 2) != 0 ? in.readVarLong() : -1L, (flags & 2) != 0 ? in.readVarInt() : 0, Signal.from((flags >>> 2) & 31), (flags & 128) != 0);
     }
 
     @Override public Type<SupplyAudit> type() { return TYPE; }
@@ -78,17 +85,20 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
     static SupplyAudit measure(ServerLevel level, BlockPos tap, BlockState cable) {
         var sources = new Sources(level);
         var result = PowerCableBlock.inspectSources(level, tap, cable, sources);
-        boolean partial = sources.partial || result == PowerCableBlock.Finding.LENGTH_LIMIT
-                || result == PowerCableBlock.Finding.NODE_LIMIT;
         /// Above a governor the source sees just the admitted quota. Below it
         /// the selected wire can still be short, even if the plant has headroom.
         var branch = PowerCircuit.meter(level);
         branch.include(tap.asLong());
         int delivered = sources.readings.actualJ() * 2, requested = sources.readings.requestedJ() * 2;
         int missing = (branch.requestedJ() - branch.actualJ()) * 2;
+        boolean shortfall = missing > 0 || requested > delivered;
+        var signal = sources.localSignal(result, shortfall);
+        if (signal == Signal.NONE) signal = sources.crossing(shortfall);
+        boolean partial = sources.partial || result == PowerCableBlock.Finding.LENGTH_LIMIT
+                || result == PowerCableBlock.Finding.NODE_LIMIT;
         return new SupplyAudit(tap.immutable(), sources.capacity, delivered - sources.support,
                 sources.support, requested, sources.reserve, branch.actualJ() * 2, missing, partial,
-                sources.lunarJ, sources.lunarW, sources.signal(result, missing > 0 || requested > delivered));
+                sources.lunarJ, sources.lunarW, signal, sources.remote);
     }
 
     /// Count each upstream outlet once, no matter how many branch paths converge.
@@ -103,7 +113,8 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
         private long lunarJ = -1;
         private int lunarW;
         private final LongOpenHashSet counted = new LongOpenHashSet(0);
-        private boolean partial;
+        private boolean partial, remote;
+        private @Nullable BlockPos mast;
         private Signal wire = Signal.NONE, stop = Signal.NONE;
 
         Sources(ServerLevel level) {
@@ -128,11 +139,59 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
             }
         }
 
-        private Signal signal(PowerCableBlock.Finding result, boolean shortfall) {
+        private Signal localSignal(PowerCableBlock.Finding result, boolean shortfall) {
             if (outlets.isEmpty() && result == PowerCableBlock.Finding.OPEN_SWITCH) return Signal.SWITCH;
             if (shortfall && wire != Signal.NONE) return wire;
             if (stop != Signal.NONE) return stop;
             if (capacity == 0 && reserve == 0 && support == 0) return Signal.EMPTY_RESERVE;
+            return Signal.NONE;
+        }
+
+        /// The consumer side counts imports, not the distant generators
+        /// a second time. Inspect just one incoming span and its paired
+        /// winding, and only to explain an unmet or completely idle feed.
+        private Signal crossing(boolean shortfall) {
+            if (mast == null || !shortfall && readings.actualJ() > 0) return Signal.NONE;
+            if (!level.isAreaLoaded(mast, PowerDisconnectBlock.SIGNAL_RADIUS)) return unavailable();
+            if (level.hasNeighborSignal(mast)) return Signal.LOCKED;
+            var state = level.getBlockState(mast);
+            var run = SpanMastBlock.survey(level, mast, state, true);
+            if (!run.linked()) return switch (run.cause()) {
+                case EMPTY -> Signal.SPAN_MISSING;
+                case BLOCKED, OBSTRUCTED -> Signal.SPAN_BLOCKED;
+                case FACING, SAME, CLOSE -> Signal.SPAN_ALIGNMENT;
+                case NO_MATE, BASE -> Signal.SPAN_WINDING;
+                case UNLOADED -> unavailable();
+                case CLEAR -> Signal.NONE;
+            };
+            var feed = mast.relative(state.getValue(SpanMastBlock.FACING).getOpposite(), run.length());
+            var cause = feeder(feed, shortfall);
+            if (run.bus() == SpanMastBlock.Bus.PARALLEL) {
+                var other = feeder(state.getBlock() instanceof WindingBlock ? feed.below() : feed.above(), shortfall);
+                /// Either feeder can carry a parallel line. Do not raise an
+                /// alarm for a deliberately idle backup with a working peer.
+                if (other == Signal.NONE || cause == Signal.NONE) return Signal.NONE;
+            }
+            remote = cause != Signal.NONE;
+            return cause;
+        }
+
+        private Signal feeder(BlockPos pos, boolean shortfall) {
+            if (!PowerCableBlock.activePosition(level, pos)
+                    || !level.isAreaLoaded(pos, PowerDisconnectBlock.SIGNAL_RADIUS)) return unavailable();
+            if (level.hasNeighborSignal(pos)) return Signal.LOCKED;
+            /// Starting at a sending head, traverse excludes other masts,
+            /// just like a real crossing. No simulation or slot reservation.
+            var other = new Sources(level);
+            var result = PowerCableBlock.inspectSources(level, pos, level.getBlockState(pos), other);
+            partial |= other.partial || result == PowerCableBlock.Finding.LENGTH_LIMIT
+                    || result == PowerCableBlock.Finding.NODE_LIMIT;
+            if (other.outlets.isEmpty() && result == PowerCableBlock.Finding.NO_CONTACT) return Signal.SPAN_INPUT;
+            return other.localSignal(result, shortfall);
+        }
+
+        private Signal unavailable() {
+            partial = true;
             return Signal.NONE;
         }
 
@@ -184,14 +243,27 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
                 inspectGenerator(pos, state);
             if (block instanceof PowerAccumulatorBlock || block instanceof GravityWinchBlock || SpanMastBlock.supplies(state)) {
                 support += (readings.actualJ() - before) * 2;
+                if (mast == null && SpanMastBlock.supplies(state)) mast = pos.immutable();
                 if (block instanceof PowerAccumulatorBlock)
                     reserve = Math.max(reserve, 0) + EnergyBuffer.storedJ(level, pos, state);
                 else if (block instanceof GravityWinchBlock) {
                     var mass = GravityWinchBlock.at(level, pos);
                     reserve = Math.max(reserve, 0) + (mass == null ? 0 : mass.joules());
                 }
-            } else if (block instanceof ExhaustTurbineBlock) capacity += ExhaustBank.inspect(level, pos).ratedW();
-            else if (block instanceof PowerPlant plant) capacity += plant.ratedW();
+            } else if (block instanceof ExhaustTurbineBlock) {
+                var bank = ExhaustBank.inspect(level, pos);
+                capacity += bank.ratedW();
+                if (stop == Signal.NONE) stop = switch (bank.stage) {
+                    case COLD -> unavailable();
+                    case HELD -> level.isAreaLoaded(pos, 2) ? Signal.LOCKED : unavailable();
+                    case LEFT, RIGHT, ALIGN, CORE -> Signal.TURBINE_SHAFT;
+                    case CAP, BLOCKED -> Signal.TURBINE_COOLING;
+                    case SHARED -> Signal.TURBINE_SHARED;
+                    case LONG -> Signal.TURBINE_LONG;
+                    case READY, HALF -> EnergyBuffer.storedJ(level, pos, state) == 0
+                            ? Signal.TURBINE_STEAM : Signal.NONE;
+                };
+            } else if (block instanceof PowerPlant plant) capacity += plant.ratedW();
             else if (block instanceof SteamGeneratorBlock) capacity += Electrical.STEAM_W;
             else if (block instanceof MoonCellGeneratorBlock) {
                 capacity += Electrical.CELL_W;
@@ -206,8 +278,17 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
                             pos.relative(MachinePorts.resolved(level, pos, MachinePorts.Role.FUEL, Direction.UP))))
                         lunarJ += (long) Electrical.CELL_BATCH_J * MoonCarouselBlock.availableCells(level, wheel, counted);
                 }
-            } else if (block instanceof RidgeTurbineBlock)
+            } else if (block instanceof RidgeTurbineBlock) {
                 capacity += Electrical.windWatts(level.isRaining(), RidgeTurbineBlock.wide(state));
+                if (stop == Signal.NONE) stop = switch (RidgeTurbineBlock.phase(level, pos, state)) {
+                    case READY, COOLING -> Signal.NONE;
+                    case WORLD, HEIGHT, RIDGE -> Signal.WIND_SITE;
+                    case TOWER -> Signal.WIND_SUPPORT;
+                    case CLEARANCE, SKY, BLOCKED_SWEEP, SHARED_SWEEP -> Signal.WIND_ROTOR;
+                    case PAUSED -> Signal.LOCKED;
+                    case UNLOADED -> unavailable();
+                };
+            }
             return false;
         }
     }

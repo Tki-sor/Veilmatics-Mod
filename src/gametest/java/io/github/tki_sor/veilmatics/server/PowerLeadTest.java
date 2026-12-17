@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.FEEDER_GOVE
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUSTRIAL_ANALYZER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_ACCUMULATOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SPAN_MAST;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_DISCONNECT;
@@ -148,6 +149,39 @@ public final class PowerLeadTest {
         test.assertValueEqual(limited.missingW(), 3000, "Report the unpaid part only on the load side");
         test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 19_500,
                 "Metering cannot consume the partial release");
+        spanMeter(test);
         test.succeed();
+    }
+
+    private static void spanMeter(GameTestHelper test) {
+        var level = test.getLevel();
+        var site = SITE.south(4);
+        var tap = test.absolutePos(site);
+        var wire = POWER_CABLE.get().defaultBlockState();
+        var head = SPAN_MAST.get().defaultBlockState().setValue(SpanMastBlock.DOWN, false);
+        var receive = head.setValue(SpanMastBlock.FACING, Direction.EAST).setValue(SpanMastBlock.RECEIVE, true);
+        var feed = head.setValue(SpanMastBlock.FACING, Direction.WEST).setValue(SpanMastBlock.RECEIVE, false);
+        var boiler = STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST);
+        test.setBlock(site.west(), receive);
+        test.setBlock(site.west(5), feed);
+        test.setBlock(site.west(6), wire);
+        test.setBlock(site.west(7), boiler);
+        test.setBlock(site, wire);
+        var blocked = SupplyAudit.measure(level, tap, wire);
+        test.assertTrue(blocked.remote(), "The dry boiler is across the span");
+        test.assertValueEqual(blocked.signal(), SupplyAudit.Signal.STEAM_WATER, "Read the feeder with no simulated bid");
+        test.assertValueEqual(blocked.capacityW(), 0, "Never book distant production as local nameplate");
+        test.setBlock(site.west(7), boiler.setValue(SteamGeneratorBlock.CHARGE, 3));
+        test.assertValueEqual(SupplyAudit.measure(level, tap, wire).signal(), SupplyAudit.Signal.NONE, "The far source is now ready");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, tap.west(7), level.getBlockState(tap.west(7))), 12_000,
+                "The wire carries no test power");
+        test.setBlock(site.west(3), Blocks.STONE);
+        var span = SupplyAudit.measure(level, tap, wire);
+        test.assertValueEqual(span.signal(), SupplyAudit.Signal.SPAN_BLOCKED, "Diagnose a physical obstruction first");
+        test.assertTrue(!span.remote(), "Obstructed conductor is not a distant boiler fault");
+        test.setBlock(site.west(3), Blocks.AIR);
+        test.setBlock(site.west(6), Blocks.AIR);
+        test.assertValueEqual(SupplyAudit.measure(level, tap, wire).signal(), SupplyAudit.Signal.SPAN_INPUT,
+                "Find the missing wire behind a valid mast");
     }
 }

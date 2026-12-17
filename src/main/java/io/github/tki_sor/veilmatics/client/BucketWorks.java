@@ -1,0 +1,92 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.LiquidMesh.*;
+import static io.github.tki_sor.veilmatics.server.BucketDockBlock.*;
+import static io.github.tki_sor.veilmatics.simulation.CellMotion.eased;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+
+/// The approach and departure rails are baked. The cradle tips into the
+/// forward drain; the fill head stays above the centre of the track.
+final class BucketWorks {
+    private BucketWorks() {}
+
+    static void read(ProcessBuffer tank, VesselRenderer.State s) {
+        s.recipe = tank.recipe();
+        s.ejecting = (s.recipe & PAID) != 0;
+        if (s.ejecting && !s.active) s.recipe = 0;
+        float end = s.ejecting ? 1 : Math.min(1, (float)tank.joules() / WORK_J);
+        float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
+        s.phase = s.active && !WorkshopMotion.reduced() ? start + (end - start) * s.time / PowerWindow.TICKS : end;
+    }
+
+    static void submit(VesselRenderer.State s, PoseStack p, SubmitNodeCollector out, CameraRenderState camera) {
+        boolean near = s.blockPos.distToCenterSqr(camera.pos) <= 25 * 25;
+        var eye = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5,
+                camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5,
+                s.facing.getStepX(), s.facing.getStepZ());
+        int light = s.lightCoords;
+        boolean fill = (s.recipe & FILL) != 0;
+        boolean loaded = (s.recipe & (FILL | POUR)) != 0;
+        float t = s.phase;
+        float seat = fill ? 8 : 5.6f;
+        float z = 13.8f + (seat - 13.8f) * eased(t, 0, .25f) + (2.2f - seat) * eased(t, .78f, 1);
+        float tilt = fill ? 0 : -90 * (eased(t, .26f, .59f) - eased(t, .61f, .77f));
+        float level = fill ? eased(t, .31f, .71f) : 1 - eased(t, .3f, .59f);
+        // No water suspended midair after a power cut or a failed reservation.
+        boolean stream = loaded && s.active && level > .005f && level < .995f;
+        p.pushPose();
+        p.translate(.5f, 0, .5f);
+        p.rotateDegrees(Axis.YP, switch (s.facing) {
+            case SOUTH -> 180f;
+            case EAST -> -90f;
+            case WEST -> 90f;
+            default -> 0f;
+        });
+        p.scale(.0625f, .0625f, .0625f);
+        p.translate(-8, 0, -8);
+        out.submitCustomGeometry(p, RenderTypes.entitySolid(SPRITE), (pose, sink) -> {
+            solid(eye, pose, sink, light, 12.45f,11.78f,7.24f,14.55f,12.4f,8.76f, s.pilot);
+            if (!loaded) return;
+            if (near) {
+                // Twin bronze journals follow the sliding axle.
+                solid(eye, pose, sink, light, 4.68f,7.14f,z-1.75f,5.84f,9.1f,z+.49f,0xffdfaa72,0xffa36744,0xff693f2c);
+                solid(eye, pose, sink, light, 11.09f,7.14f,z-1.75f,11.87f,9.1f,z+.49f,0xffdfaa72,0xffa36744,0xff693f2c);
+            }
+            if (stream) {
+                if (fill) solid(eye, pose, sink, light, 8.14f,7.64f,7.65f,8.86f,12.56f,8.35f,
+                        0xff9fdfea,0xff62b2cf,0xff4489af);
+                else solid(eye, pose, sink, light, 7.53f,6.57f,3.46f,9.47f,10.52f,3.9f,
+                        0xff9fdfea,0xff62b2cf,0xff4489af);
+            }
+        });
+        if (loaded) {
+            float lip = z - 1.8f;
+            p.translate(8.5f,10.55f,lip);
+            p.rotateDegrees(Axis.XP, tilt);
+            var local = eye.relativeTo(8.5,10.55,lip).pitched(tilt);
+            out.submitCustomGeometry(p, RenderTypes.entitySolid(SPRITE), (pose, sink) -> {
+                solid(local,pose,sink,light,-1.77f,-3.46f,.28f,1.77f,-2.95f,3.3f,0xff354750,0xff71848b,0xff48565a);
+                if (!near) {
+                    solid(local,pose,sink,light,-1.93f,-3,.1f,1.93f,0,3.53f,
+                            level > .4f ? 0xff529fc2 : 0xff314754,0xffa1b2b6,0xff6b8790);
+                    return;
+                }
+                int rim = 0xffd0ded8, side = 0xff9eb1b4, shade = 0xff72858a;
+                solid(local,pose,sink,light,-1.95f,-3.05f,.05f,1.95f,0,.45f,rim,side,shade);
+                solid(local,pose,sink,light,-1.95f,-3.05f,3.15f,1.95f,0,3.55f,rim,side,shade);
+                solid(local,pose,sink,light,-1.95f,-3.05f,.45f,-1.56f,0,3.15f,rim,side,shade);
+                solid(local,pose,sink,light,1.56f,-3.05f,.45f,1.95f,0,3.15f,rim,side,shade);
+                solid(local,pose,sink,light,-1.37f,-1.8f,-.02f,1.37f,-1.39f,.06f,0xffbc875b,0xff976241,0xff744327);
+                if (level > 0)
+                    cap(pose,sink,light,-1.57f,-2.93f + 2.78f * level,.445f,1.57f,3.155f,0xff539fc7);
+            });
+        }
+        p.popPose();
+    }
+}

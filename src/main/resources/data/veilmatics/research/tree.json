@@ -101,7 +101,7 @@
     {
       "id": "motors",
       "field": "mechanics",
-      "lane": "precision",
+      "lane": "logistics",
       "column": 2,
       "needs": [
         "electrolysis"
@@ -121,6 +121,7 @@
       "id": "storage",
       "field": "power",
       "lane": "mechanics",
+      "column": 1,
       "needs": [
         "electrolysis"
       ],
@@ -140,6 +141,7 @@
     {
       "id": "prospecting",
       "field": "materials",
+      "column": 2,
       "needs": [
         "survey",
         "electrolysis"
@@ -158,6 +160,7 @@
     {
       "id": "substrates",
       "field": "precision",
+      "column": 2,
       "needs": [
         "electrolysis"
       ],
@@ -177,6 +180,7 @@
       "rank": 2,
       "field": "lunar",
       "lane": "logistics",
+      "column": 1,
       "needs": [
         "lunar_motion",
         "electrolysis"
@@ -195,6 +199,7 @@
       "id": "rolling",
       "field": "mechanics",
       "lane": "power",
+      "column": 1,
       "needs": [
         "steamworks"
       ],
@@ -212,7 +217,7 @@
       "id": "steam_bank",
       "rank": 1,
       "field": "power",
-      "column": 2,
+      "column": 5,
       "needs": [
         "steamworks"
       ],
@@ -231,7 +236,8 @@
       "id": "cranes",
       "rank": 1,
       "field": "logistics",
-      "column": 3,
+      "lane": "precision",
+      "column": 1,
       "needs": [
         "steamworks",
         "handling",
@@ -253,6 +259,7 @@
     {
       "id": "milling",
       "field": "materials",
+      "column": 3,
       "needs": [
         "rolling"
       ],
@@ -271,6 +278,7 @@
       "id": "bearings",
       "field": "precision",
       "lane": "mechanics",
+      "column": 3,
       "needs": [
         "rolling"
       ],
@@ -312,7 +320,8 @@
       "id": "ropeway",
       "rank": 1,
       "field": "logistics",
-      "column": 2,
+      "lane": "materials",
+      "column": 1,
       "needs": [
         "steamworks",
         "handling"
@@ -335,6 +344,7 @@
       "id": "recovery",
       "rank": 1,
       "field": "power",
+      "column": 6,
       "needs": [
         "steam_bank",
         "bearings"
@@ -354,7 +364,7 @@
       "id": "smelting",
       "rank": 2,
       "field": "materials",
-      "lane": "mechanics",
+      "column": 6,
       "needs": [
         "bearings"
       ],
@@ -375,6 +385,7 @@
       "id": "deep_mining",
       "rank": 2,
       "field": "materials",
+      "column": 4,
       "needs": [
         "prospecting",
         "bearings"
@@ -389,7 +400,8 @@
       "unlocks": [
         "hydro_hoist",
         "hoist_frame",
-        "return_tray"
+        "return_tray",
+        "crystal_pan"
       ],
       "milestone": "HOIST"
     },
@@ -397,6 +409,7 @@
       "id": "assembly",
       "rank": 1,
       "field": "precision",
+      "column": 4,
       "needs": [
         "bearings",
         "circuits",
@@ -424,6 +437,8 @@
       "id": "freight",
       "rank": 2,
       "field": "logistics",
+      "lane": "precision",
+      "column": 5,
       "needs": [
         "bearings",
         "circuits"
@@ -467,7 +482,7 @@
       "id": "phase_analysis",
       "rank": 1,
       "field": "lunar",
-      "lane": "materials",
+      "lane": "logistics",
       "column": 4,
       "needs": [
         "resonance",
@@ -489,8 +504,7 @@
       "id": "coppice",
       "rank": 1,
       "field": "materials",
-      "lane": "power",
-      "column": 4,
+      "column": 5,
       "needs": [
         "bearings"
       ],
@@ -528,6 +542,7 @@
       "id": "district_freight",
       "rank": 2,
       "field": "logistics",
+      "lane": "precision",
       "column": 6,
       "needs": [
         "ropeway",
@@ -542,13 +557,14 @@
       },
       "cycles": 5,
       "unlocks": [
-        "freight_dispatcher"
+        "freight_dispatcher",
+        "bucket_dock"
       ]
     },
     {
       "id": "thermal_recovery",
       "field": "materials",
-      "column": 5,
+      "column": 7,
       "needs": [
         "smelting"
       ],
@@ -566,8 +582,8 @@
     {
       "id": "wire_drawing",
       "field": "mechanics",
-      "column": 1,
       "lane": "power",
+      "column": 3,
       "needs": [
         "steamworks"
       ],
@@ -587,8 +603,8 @@
     {
       "id": "arbor_light",
       "field": "lunar",
-      "lane": "power",
-      "column": 5,
+      "lane": "logistics",
+      "column": 6,
       "needs": [
         "phase_analysis",
         "coppice"
@@ -605,9 +621,10 @@
     },
     {
       "id": "magnetic_separation",
-      "field": "materials",
-      "column": 3,
       "rank": 1,
+      "field": "materials",
+      "lane": "power",
+      "column": 4,
       "needs": [
         "milling",
         "wire_drawing"
@@ -646,7 +663,7 @@
     {
       "id": "gear_hobbing",
       "field": "mechanics",
-      "column": 3,
+      "column": 5,
       "needs": [
         "bearings"
       ],
@@ -665,8 +682,8 @@
     {
       "id": "timberworks",
       "field": "materials",
-      "lane": "mechanics",
-      "column": 5,
+      "lane": "power",
+      "column": 7,
       "needs": [
         "coppice",
         "wire_drawing"
@@ -685,6 +702,7 @@
     {
       "id": "optics",
       "field": "precision",
+      "lane": "mechanics",
       "column": 7,
       "needs": [
         "glassworks",

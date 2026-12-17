@@ -40,7 +40,9 @@ public final class LocatorTableEntity extends AssemblyBed {
     private long paidAt = -100, handedAt = -100;
     private long pickedAt = -100;
     private @Nullable KitReach reach;
-    private @Nullable BlockPos tool;
+    // Bits address the truss's canonically sorted members. Only a
+    // change of crew is synchronized, not another per-head motion clock.
+    private int tools, truss;
     private long @Nullable [] paths;
     private long retryStock;
     private int shortSlot = -1;
@@ -157,7 +159,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     }
 
     private void clear(ServerLevel server, Phase next) {
-        tool = null;
+        disengage();
         if (phase == next && product == Items.AIR && direction == output(server)) return;
         int before = signal();
         phase = next;
@@ -274,7 +276,7 @@ public final class LocatorTableEntity extends AssemblyBed {
             return Phase.PARTS;
         }
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
-        tool = null;
+        disengage();
         track(server, bridge);
         var ticket = die.collect(server, worldPosition, ports, reach);
         if (ticket.missing() != 0) {
@@ -349,7 +351,7 @@ public final class LocatorTableEntity extends AssemblyBed {
             clear(server, jig.blank() ? Phase.NO_DIE : Phase.UNSAFE);
             return;
         }
-        int old = signal(), stored = charge, prior = issue;
+        int old = signal(), stored = charge, prior = issue, priorTools = tools, priorTruss = truss;
         Phase before = phase;
         busy = true;
         try {
@@ -363,10 +365,10 @@ public final class LocatorTableEntity extends AssemblyBed {
             issue = -1;
             if (changed) {
                 shortSlot = -1;
-                tool = null;
+                disengage();
             }
             phase = align(server, jig, feed);
-            if (phase != Phase.PARTS) tool = null;
+            if (phase != Phase.PARTS) disengage();
             if (!active(server)) return;
             if (phase == Phase.SLIDE) {
                 setChanged();
@@ -374,31 +376,42 @@ public final class LocatorTableEntity extends AssemblyBed {
                 publish(server);
                 changed = true;
             }
-            if (changed || phase != before || issue != prior || stored != charge) show(server);
+            if (changed || phase != before || issue != prior || stored != charge
+                    || tools != priorTools || truss != priorTruss) show(server);
             if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
         } finally {
             busy = false;
         }
     }
 
-    void engaged(BlockPos at) { tool = at; }
+    void disengage() { tools = truss = 0; }
 
-    /// Follow only the head selected for this kit. A second, full return
-    /// bin on the same bridge is irrelevant when another head is cutting.
-    @Nullable PreassemblyHeadEntity engaged(ServerLevel server) {
-        if (phase != Phase.PARTS || reach == null || tool == null || !isEmpty() || !active(server)
-                || !(TransportBlockEntity.present(server, tool) instanceof PreassemblyHeadEntity head)
-                || head.phase(server.getGameTime()) == PreassemblyHeadEntity.Phase.WAIT
-                || !KitReach.live(server, tool.below())
-                || KitTrussBlock.SHAPE.read(server, worldPosition.above()) != reach.view()) return null;
-        return head;
+    void engaged(BlockPos at) {
+        if (reach == null) return;
+        var members = reach.view().parts();
+        int bit = members.indexOf(at);
+        if (bit < 0) return;
+        if (tools == 0) truss = members.hashCode();
+        tools |= 1 << bit;
+    }
+
+    /// Never let an idle or blocked spare on a neighbouring rail stand
+    /// in for the heads that are actually assigned to this order.
+    public @Nullable ToolStroke stroke(long now) {
+        if (level == null || tools == 0 || phase != Phase.PARTS) return null;
+        if (level instanceof ServerLevel server && (!active(server) || !isEmpty())) return null;
+        var bridge = worldPosition.above();
+        var view = KitTrussBlock.SHAPE.read(level, bridge);
+        if (!view.active() || !bridge.equals(view.owner()) || view.parts().hashCode() != truss
+                || (level instanceof ServerLevel && (reach == null || reach.view() != view))) return null;
+        return ToolStroke.read(level, now, view.parts(), tools);
     }
 
     Component read() {
         if (isLocked()) return Component.translatable("status.veilmatics.power_probe.unloaded");
         if (phase == Phase.PARTS && level instanceof ServerLevel server) {
-            var head = engaged(server);
-            if (head != null) return head.read(server);
+            var cut = stroke(server.getGameTime());
+            if (cut != null) return cut.status();
         }
         var text = phase == Phase.PARTS && issue >= 0
                 ? Component.translatable(KEY + "parts", issue + 1, stencil[issue].getDefaultInstance().getHoverName())
@@ -441,6 +454,8 @@ public final class LocatorTableEntity extends AssemblyBed {
                 .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         phase = Phase.values()[Math.clamp(input.getIntOr("status", 0), 0, Phase.values().length - 1)];
         issue = Math.clamp(input.getIntOr("missing", -1), -1, SLOTS - 1);
+        tools = input.getIntOr("heads", 0);
+        truss = input.getIntOr("truss", 0);
         direction = Direction.from3DDataValue(input.getIntOr("ramp", Direction.NORTH.ordinal()));
     }
 
@@ -450,6 +465,10 @@ public final class LocatorTableEntity extends AssemblyBed {
         tag.putInt("spring", charge);
         tag.putInt("status", phase.ordinal());
         tag.putInt("missing", issue);
+        if (tools != 0) {
+            tag.putInt("heads", tools);
+            tag.putInt("truss", truss);
+        }
         tag.putLong("paid", paidAt);
         tag.putLong("handoff", handedAt);
         if (pickedAt >= 0) tag.putLong("pickup", pickedAt);

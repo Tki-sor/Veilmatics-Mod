@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:fluid_pipe",
+    "B": "veilmatics:precision_bearing",
+    "D": "minecraft:bucket",
+    "A": "veilmatics:machine_casing",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:control_circuit",
+    "P": "veilmatics:power_cable"
+  },
+  "pattern": [
+    " F ",
+    "BDA",
+    "SCP"
+  ],
+  "result": {
+    "id": "veilmatics:bucket_dock",
+    "count": 1
+  }
+}

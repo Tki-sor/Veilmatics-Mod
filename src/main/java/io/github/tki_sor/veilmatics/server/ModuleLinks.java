@@ -53,7 +53,7 @@ final class ModuleLinks {
             case POWER -> ports.type() != PortStencil.PUMP;
             case WATER -> ports.type() != PortStencil.FURNACE;
             case FUEL -> ports.type() == PortStencil.BLAST;
-            case SHAFT -> ports.type() == PortStencil.HOIST;
+            case SHAFT -> ports.type() == PortStencil.HOIST || ports.type() == PortStencil.PAN;
             case MEDIUM -> ports.type() == PortStencil.ELECTROLYSIS;
             default -> false;
         };
@@ -230,6 +230,16 @@ final class ModuleLinks {
         var back = side.getOpposite();
         if (a.getBlock() instanceof FreightDispatcherBlock) return dispatch(a, side, b);
         if (b.getBlock() instanceof FreightDispatcherBlock) return dispatch(b, back, a);
+        // Only a mounted mine head can feed a lift. A side pan has its own
+        // inlet: rotating its shell must not silently steal another well's brine.
+        if (a.getBlock() instanceof HydroHoistBlock && b.getBlock() instanceof PoweredMineBlock)
+            return terminal(aPorts, Role.SHAFT, side);
+        if (b.getBlock() instanceof HydroHoistBlock && a.getBlock() instanceof PoweredMineBlock)
+            return terminal(bPorts, Role.SHAFT, back);
+        if (a.getBlock() instanceof CrystalPanBlock && b.getBlock() instanceof HydroHoistBlock)
+            return terminal(aPorts, Role.SHAFT, side);
+        if (b.getBlock() instanceof CrystalPanBlock && a.getBlock() instanceof HydroHoistBlock)
+            return terminal(bPorts, Role.SHAFT, back);
         if (a.getBlock() instanceof CanopyOpticBlock) return canopy(a, side, b, bPorts);
         if (b.getBlock() instanceof CanopyOpticBlock) return canopy(b, back, a, aPorts);
         if (a.getBlock() instanceof PhaseLensBlock) return optics(side, b, bPorts);

@@ -131,7 +131,8 @@ final class TechnologyPlot {
         int offset=(int)Math.round(w.inlet()*endRadius/17.);
         int y2=map.screenY(w.to().y())+offset;
         if (x2<map.left || x1>map.left+map.width || x2<=x1) return;
-        if (Math.min(y1,y2)>map.top+map.height+5 || Math.max(y1,y2)+(w.bypass()<0?0:STEP*map.z)<map.top-5) return;
+        int y=map.screenY(w.rail());
+        if (Math.min(y,Math.min(y1,y2))>map.top+map.height+5 || Math.max(y,Math.max(y1,y2))<map.top-5) return;
         boolean powered=view.known(w.from().id());
         boolean closing=clock.closing(w.from().id());
         boolean active=w.to().id().equals(view.project());
@@ -140,7 +141,6 @@ final class TechnologyPlot {
                 powered ? kind==1 ? 0xff4b9392 : MINT : kind==2 ? COPPER : FUTURE;
         int x=map.screenX(w.channel());
         int stem=w.bypass()>=0?map.screenX(w.bypass()):x1;
-        int y=w.bypass()>=0?map.screenY(w.from().y()+STEP-28):y1;
         if (stem!=x1) {
             wire(x1,y1,stem,y1,color);
             wire(stem,y1,stem,y,color);
@@ -150,9 +150,10 @@ final class TechnologyPlot {
         wire(x,y2,x2,y2,color);
         // Real joins receive copper/rivet terminals. Unrelated crossings
         // are separated by a one-pixel clearance along the topmost trace.
-        if (w.branch() && map.z>=.55) {
-            int fork=stem==x1?x:stem;
-            g.fill(fork-1,y1-1,fork+2,y1+2,color);
+        if (map.z>=.55) {
+            if (w.split()) g.fill(stem-1,y1-1,stem+2,y1+2,color);
+            if (w.junction()) g.fill(x-1,y-1,x+2,y+2,color);
+            if (w.tap() && y2!=y) g.fill(x-1,y2-1,x+2,y2+2,color);
         }
         if (x2-x>=8 && kind>0 && map.z>=.58) {
             g.fill(x2-5,y2-1,x2-3,y2+2,color);

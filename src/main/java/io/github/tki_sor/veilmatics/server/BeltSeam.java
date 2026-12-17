@@ -31,7 +31,7 @@ public final class BeltSeam {
 
     private static boolean supported(PortStencil type) {
         return type != null && switch (type) {
-            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, WIRE, RIFFLE, CRUSHER, HOIST, COPPICE, BLAST, JIG, LOCATOR,
+            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, WIRE, RIFFLE, CRUSHER, HOIST, PAN, COPPICE, BLAST, JIG, LOCATOR,
                     RETORT, PLATING, PICKER, TWIN -> true;
             default -> false;
         };

@@ -21,12 +21,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -52,6 +55,10 @@ public final class DieTicketTest {
 
     private static final Identifier TWIN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_parallel_cuts");
 
+    private static final Identifier SAG = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_shared_breaker");
+
+    private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -64,11 +71,13 @@ public final class DieTicketTest {
             registry.register(LATE, t -> supply(t, LATE));
             registry.register(LOOP, t -> supply(t, LOOP));
             registry.register(TWIN, t -> supply(t, TWIN));
+            registry.register(SAG, t -> supply(t, SAG));
+            registry.register(COPY, DieTicketTest::copyStock);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -120,11 +129,81 @@ public final class DieTicketTest {
         t.succeed();
     }
 
+    /// A full reserve is not an instruction to do nothing at a new
+    /// post. The turned line must make and then replace its own belts.
+    private static void copyStock(GameTestHelper t) {
+        var level = t.getLevel();
+        var jig = new BlockPos(4, 2, 5);
+        var bed = jig.west();
+        var base = t.absolutePos(jig);
+        var worker = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "fitters"));
+        worker.setPos(Vec3.atBottomCenterOf(base.south()));
+        WorkshopReach.update(worker.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
+        t.setBlock(jig, JIG_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(bed, LOCATOR_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, EAST));
+        t.setBlock(bed.above(), AssemblyGantryBlock.fit(level, t.absolutePos(bed.above())));
+        t.setBlock(jig.north(), DIE_DRUM.get().defaultBlockState().setValue(DieDrumBlock.FACING, SOUTH));
+        t.setBlock(bed.west(), WORKS_CRATE.get());
+        t.setBlock(jig.east(), WORKS_CRATE.get());
+        for (var pos : List.of(bed, jig)) {
+            var block = t.getBlockState(pos);
+            var at = t.absolutePos(pos);
+            var ports = MachinePorts.resolve(level, at, block).with(FEED, WEST).with(PRODUCT, EAST).with(POWER, DOWN);
+            if (pos.equals(bed)) ports = ports.with(REAGENT, NORTH).with(MEDIUM, SOUTH);
+            ports.write(level, at, block);
+        }
+        var belt = BELT_ITEM.get();
+        var old = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
+        old.setItem(0, new ItemStack(belt, 12));
+        var drum = t.getBlockEntity(jig.north(), DieDrumEntity.class);
+        drum.restock(level, worker, new KitDocketItem.Bill(List.of(new KitOrder(belt, 12))));
+        t.assertTrue(drum.restocking(), "Original reserve is active");
+        var pin = base.north().west(2);
+        var crop = ModuleDrawing.capture(worker, pin, base.above());
+        t.assertTrue(crop.parts.stream().anyMatch(part -> part.shape().is(DIE_DRUM.get())
+                && part.note().equals(ModuleRule.Note.EMPTY)), "Never link a partial copy to an unrelated chest");
+        var drawing = ModuleDrawing.capture(worker, pin, base.above().east());
+        var bag = worker.getInventory();
+        int slot = 9;
+        for (var cost : drawing.bill) bag.setItem(slot++, new ItemStack(cost.item(), cost.count()));
+        var copy = new BlockPos(9, 2, 5);
+        var turned = t.absolutePos(copy);
+        worker.setPos(Vec3.atBottomCenterOf(turned.west()));
+        var placement = new ModulePlacement(worker, drawing, turned.east().north(2), Rotation.CLOCKWISE_90);
+        t.assertValueEqual(placement.issue, ModuleIssue.CLEAR, "Copy includes its own industrial crate");
+        placement.build();
+        var head = t.getBlockEntity(copy.east(), DieDrumEntity.class);
+        var fresh = t.getBlockEntity(copy.south(), BarrelBlockEntity.class);
+        var stock = t.getBlockEntity(copy.north(2), BarrelBlockEntity.class);
+        t.assertTrue(head.restocking() && head.line() == 0 && head.shutters() == 0 && fresh.isEmpty()
+                && stock.isEmpty() && bag.isEmpty(), "Fresh receipt, no duplicated items, all shells paid for");
+        var power = copy.north().west().below();
+        t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
+        for (var pos : List.of(copy.north().below(), copy.below()))
+            t.setBlock(pos, PowerCableBlock.connections(level, t.absolutePos(pos), POWER_CABLE.get().defaultBlockState(), Set.of()));
+        stock.setItem(0, new ItemStack(Items.CHERRY_PLANKS, 4));
+        stock.setItem(1, new ItemStack(Items.SPRUCE_PLANKS, 5));
+        stock.setItem(2, new ItemStack(Items.COPPER_INGOT, 3));
+        stock.setItem(3, new ItemStack(SHAFT_ITEM.get(), 6));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(head.phase() == DieDrumEntity.Phase.READY
+                        && fresh.countItem(belt) == 12, "First twelve from the new line"))
+                .thenExecute(() -> t.assertValueEqual(fresh.removeItem(0, 6).getCount(), 6, "A builder took six belts"))
+                .thenWaitUntil(() -> t.assertTrue(fresh.countItem(belt) == 12 && stock.isEmpty(),
+                        "Only the missing six were replaced"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(old.countItem(belt), 12, "Original warehouse intact");
+                    int left = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                            3 * JigTableEntity.WORK_J, "Exactly three batches");
+                }).thenSucceed();
+    }
+
     /// A real Analyzer needs one shaft and a cable. Both tools draw from
     /// the same stack of copper and the same terminal. Two of three plates
     /// must be left for the parent; the third can go into the cable die.
     private static void parallel(GameTestHelper t, BlockPos bed, BlockPos bay, BlockPos jig, BlockPos power,
-                                 BarrelBlockEntity store, BarrelBlockEntity out) {
+                                 BarrelBlockEntity store, BarrelBlockEntity out, boolean sag) {
         var level = t.getLevel();
         var other = bay.north();
         t.setBlock(other, WORKS_CRATE.get());
@@ -142,7 +221,28 @@ public final class DieTicketTest {
         var table = t.getBlockEntity(jig, JigTableEntity.class);
         table.setSample(level, new ItemStack(product));
         var sent = PreassemblyHeadEntity.Phase.SENT;
-        t.startSequence().thenWaitUntil(() -> {
+        var seq = t.startSequence();
+        if (sag) {
+            // Half of the last dual stroke is all that remains in the cell.
+            // One arm finishes; the other must retain its 1.5 kJ spring.
+            t.assertTrue(EnergyBuffer.storeJ(level, t.absolutePos(power), t.getBlockState(power), 3500), "Prime 3.5 kJ");
+            seq.thenWaitUntil(() -> t.assertTrue(one.phase(level.getGameTime()) == sent
+                    && two.phase(level.getGameTime()) == PreassemblyHeadEntity.Phase.POWER, "One head coasts to a stop"))
+                    .thenExecute(() -> {
+                        var crew = t.getBlockEntity(bed, LocatorTableEntity.class).stroke(level.getGameTime());
+                        t.assertTrue(crew != null && crew.assigned() == 2 && crew.running() == 1
+                                && crew.draw() == JigTableEntity.STEP_J, "Real brownout at two sockets");
+                        t.assertValueEqual(two.charge(), 1500, "Do not waste the other spring");
+                    }).thenIdle(21).thenExecute(() -> {
+                        var crew = t.getBlockEntity(bed, LocatorTableEntity.class).stroke(level.getGameTime());
+                        t.assertTrue(crew != null && crew.assigned() == 1 && crew.part() == two.part()
+                                && crew.phase() == PreassemblyHeadEntity.Phase.POWER && crew.draw() == 0,
+                                "Show the partly wound head, not the empty one");
+                        t.assertTrue(EnergyBuffer.storeJ(level, t.absolutePos(power), t.getBlockState(power), 2500),
+                                "Only 500 J left for the head and 2 kJ for the complete kit");
+                    }).thenWaitUntil(() -> t.assertTrue(two.phase(level.getGameTime()) == sent,
+                            "The same head finishes and unloads"));
+        } else seq.thenWaitUntil(() -> {
             long now = level.getGameTime();
             t.assertTrue(one.phase(now) == sent && two.phase(now) == sent && one.last() == two.last(),
                     "Shaft and cable must land on one stroke: " + one.phase(now) + "/" + two.phase(now));
@@ -151,10 +251,15 @@ public final class DieTicketTest {
             t.assertValueEqual(store.countItem(IRON_PLATE.get()), 2, "Parent material reserved");
             t.assertValueEqual(store.countItem(Items.COPPER_INGOT), 0, "Each tool debits once");
             var condition = ModuleBench.read(level, t.absolutePos(bed));
+            var crew = t.getBlockEntity(bed, LocatorTableEntity.class).stroke(level.getGameTime());
+            t.assertTrue(crew != null && crew.running() == 2 && crew.other() != Items.AIR,
+                    "The operator sees two distinct orders at one bridge");
+            t.assertValueEqual(crew.draw(), 2 * JigTableEntity.STEP_J, "Meter both active heads");
             t.assertValueEqual(condition.stop(), ModuleBench.Stop.PREPARING, "Follow the loaded tools");
             t.assertValueEqual(condition.supply(), 0, "Do not flag a missing blank while it is being cut");
             t.assertValueEqual(condition.items(), 0, "No phantom final products");
-        }).thenWaitUntil(() -> t.assertValueEqual(out.countItem(product), 1, "Analyzer delivered"))
+        });
+        seq.thenWaitUntil(() -> t.assertValueEqual(out.countItem(product), 1, "Analyzer delivered"))
                 .thenIdle(24).thenExecute(() -> {
                     var shaft = SHAFT_ITEM.get();
                     var cable = POWER_CABLE_ITEM.get();
@@ -162,7 +267,7 @@ public final class DieTicketTest {
                     t.assertValueEqual(store.countItem(cable) + spare.countItem(cable), 7, "Seven spare cables");
                     t.assertValueEqual(store.countItem(IRON_PLATE.get()), 0, "The final die used both plates");
                     int left = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));
-                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                    t.assertValueEqual((sag ? 6000 : Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY) - left,
                             3 * JigTableEntity.WORK_J, "Pay for both tools and exactly one Analyzer");
                 }).thenSucceed();
     }
@@ -192,7 +297,7 @@ public final class DieTicketTest {
         t.setBlock(jig.north(), DIE_DRUM.get().defaultBlockState().setValue(DieDrumBlock.FACING, SOUTH));
         t.setBlock(bay, WORKS_CRATE.get());
         t.setBlock(bed.west().above(), KITTING_RAIL.get());
-        t.setBlock(bay.above(), raw || task == TWIN ? PREASSEMBLY_HEAD.get() : STOCK_GRIP.get());
+        t.setBlock(bay.above(), raw || task == TWIN || task == SAG ? PREASSEMBLY_HEAD.get() : STOCK_GRIP.get());
         t.setBlock(jig.east(), Blocks.BARREL);
         t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
                 .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
@@ -201,8 +306,8 @@ public final class DieTicketTest {
         var store = t.getBlockEntity(bay, BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
         var drum = t.getBlockEntity(jig.north(), DieDrumEntity.class);
-        if (task == TWIN) {
-            parallel(t, bed, bay, jig, power, store, out);
+        if (task == TWIN || task == SAG) {
+            parallel(t, bed, bay, jig, power, store, out, task == SAG);
             return;
         }
         for (var side : List.of(NORTH, SOUTH)) {

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "P": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "B": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "GPG",
+    "SIS",
+    " B "
+  ],
+  "result": {
+    "id": "veilmatics:crystal_pan",
+    "count": 1
+  }
+}
