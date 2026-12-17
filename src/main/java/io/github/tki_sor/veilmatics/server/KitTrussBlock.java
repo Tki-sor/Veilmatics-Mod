@@ -62,8 +62,10 @@ public class KitTrussBlock extends PipeBlock implements PowerProbeItem.LocalRead
 
     static BlockState socket(BlockState state, Direction side, @Nullable BlockState other) {
         if (side == Direction.DOWN && state.getBlock() instanceof AssemblyGantryBlock) return state;
+        boolean chute = side==Direction.DOWN && state.getBlock() instanceof AssemblyOutfeedBlock && BeltCrown.goodBed(other);
+        if (side==Direction.DOWN && state.getBlock() instanceof AssemblyOutfeedBlock) state=state.setValue(AssemblyOutfeedBlock.BELT,chute);
         boolean connected = other != null && (side == Direction.DOWN && docks(state)
-                ? WorksCrateBlock.accepts(other) || other.getBlock() instanceof PalletRackBlock
+                ? chute || WorksCrateBlock.accepts(other) || other.getBlock() instanceof PalletRackBlock
                 : join(state, side, other));
         return state.setValue(PROPERTY_BY_DIRECTION.get(side), connected);
     }

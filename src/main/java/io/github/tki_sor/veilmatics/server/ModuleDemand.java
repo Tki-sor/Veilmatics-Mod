@@ -72,8 +72,8 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
                     1, BucketDockBlock.cycleTicks(job));
         }
         if (block instanceof OpticalPolisherBlock)
-            return batch(OpticalPolisherBlock.WATTS, ContentRegistry.LENS_BLANK.get(),
-                    OpticalPolisherBlock.blanks(note.number(0)), OpticalPolisherBlock.CYCLE);
+            return batch(OpticalPolisherBlock.WATTS*(1+Math.clamp(note.number(1),0,OpticalLine.MAX_SPINDLES)), ContentRegistry.LENS_BLANK.get(),
+                    note.number(1)==0?OpticalPolisherBlock.blanks(note.number(0)):Math.clamp(note.number(2),0,4*(1+OpticalLine.MAX_SPINDLES)), OpticalPolisherBlock.CYCLE);
         if (block instanceof PlatingBathBlock)
             return batch(PlatingBathBlock.WATTS, ContentRegistry.ETCHED_CRYSTAL.get(), 1, PlatingBathBlock.CYCLE);
         if (block instanceof CrystalRetortBlock) {

@@ -1,0 +1,856 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "shell": "veilmatics:block/dynamo_enamel",
+    "steel": "veilmatics:block/runner_steel",
+    "rib": "veilmatics:block/shaft_pillow",
+    "copper": "veilmatics:block/dynamo_copper",
+    "contact": "veilmatics:block/wire_die",
+    "lamp": "veilmatics:block/dynamo_pilot",
+    "particle": "veilmatics:block/dynamo_enamel"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        28,
+        225,
+        0
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "Rear saddle flange",
+      "from": [
+        2,
+        3,
+        14
+      ],
+      "to": [
+        14,
+        13,
+        16
+      ],
+      "faces": {
+        "east": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            3,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            3,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            13,
+            3
+          ]
+        },
+        "down": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            13,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            13,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#rib",
+          "uv": [
+            1,
+            1,
+            13,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Beveled lower casting",
+      "from": [
+        3,
+        3,
+        9
+      ],
+      "to": [
+        13,
+        7,
+        14
+      ],
+      "faces": {
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            8,
+            7
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            8,
+            7
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            13,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            13,
+            8
+          ]
+        },
+        "north": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            13,
+            7
+          ]
+        },
+        "south": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            13,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bevel pinion chamber",
+      "from": [
+        4,
+        7,
+        8
+      ],
+      "to": [
+        12,
+        12,
+        15
+      ],
+      "faces": {
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            9,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            9,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            10,
+            8
+          ]
+        },
+        "north": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            10,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            1,
+            10,
+            6
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bronze split line",
+      "from": [
+        3.6,
+        6.7,
+        8
+      ],
+      "to": [
+        12.4,
+        7.3,
+        13.7
+      ],
+      "faces": {
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            6.699999999999999,
+            1.5999999999999996
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            6.699999999999999,
+            1.5999999999999996
+          ]
+        },
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            9.8,
+            6.699999999999999
+          ]
+        },
+        "down": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            9.8,
+            6.699999999999999
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            9.8,
+            1.5999999999999996
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            1,
+            9.8,
+            1.5999999999999996
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bearing retainer",
+      "from": [
+        4,
+        4,
+        6
+      ],
+      "to": [
+        12,
+        11.8,
+        8
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            4,
+            9.8
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            4,
+            9.8
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            10,
+            4
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            10,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            10,
+            9.8
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            10,
+            9.8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Stepped output bush",
+      "from": [
+        5.3,
+        5.3,
+        3
+      ],
+      "to": [
+        10.7,
+        10.7,
+        6.2
+      ],
+      "faces": {
+        "east": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            6.2,
+            8.399999999999999
+          ]
+        },
+        "west": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            6.2,
+            8.399999999999999
+          ]
+        },
+        "up": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            8.399999999999999,
+            6.2
+          ]
+        },
+        "down": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            8.399999999999999,
+            6.2
+          ]
+        },
+        "north": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            8.399999999999999,
+            8.399999999999999
+          ]
+        },
+        "south": {
+          "texture": "#rib",
+          "uv": [
+            3,
+            3,
+            8.399999999999999,
+            8.399999999999999
+          ]
+        }
+      }
+    },
+    {
+      "name": "Output journal",
+      "from": [
+        6.48,
+        7.08,
+        0
+      ],
+      "to": [
+        9.52,
+        8.92,
+        4.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "name": "Top segment",
+      "from": [
+        6.98,
+        8.92,
+        0
+      ],
+      "to": [
+        9.02,
+        9.51,
+        4.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bottom segment",
+      "from": [
+        6.98,
+        6.49,
+        0
+      ],
+      "to": [
+        9.02,
+        7.08,
+        4.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5.5,
+            5
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5.5
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "name": "Left mounting stud",
+      "from": [
+        3,
+        4.1,
+        12.8
+      ],
+      "to": [
+        4.4,
+        5.5,
+        14.2
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.3999999999999986,
+            2.4000000000000004
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.3999999999999986,
+            2.4000000000000004
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.3999999999999986
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.3999999999999986
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.4000000000000004
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.4000000000000004
+          ]
+        }
+      }
+    },
+    {
+      "name": "Right mounting stud",
+      "from": [
+        11.6,
+        10.5,
+        12.8
+      ],
+      "to": [
+        13,
+        11.9,
+        14.2
+      ],
+      "faces": {
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.3999999999999986,
+            2.4000000000000004
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.3999999999999986,
+            2.4000000000000004
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.3999999999999986
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.3999999999999986
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.4000000000000004
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            1,
+            3.4000000000000004,
+            2.4000000000000004
+          ]
+        }
+      }
+    },
+    {
+      "name": "Inspection cap",
+      "from": [
+        6.1,
+        12,
+        9.5
+      ],
+      "to": [
+        10.8,
+        12.6,
+        13.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.0,
+            4.6
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.0,
+            4.6
+          ]
+        },
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.700000000000001,
+            8.0
+          ]
+        },
+        "down": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.700000000000001,
+            8.0
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.700000000000001,
+            4.6
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            1,
+            4,
+            5.700000000000001,
+            4.6
+          ]
+        }
+      }
+    }
+  ]
+}

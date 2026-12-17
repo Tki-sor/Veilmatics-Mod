@@ -39,15 +39,21 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     public static boolean drains(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RiffleBlock || block instanceof PlatingBathBlock || block instanceof GlassKilnBlock || block instanceof OpticalPolisherBlock || block instanceof TimberMillBlock || block instanceof MagneticSeparatorBlock
+        return block instanceof RecoverySluiceBlock && state.getValue(RecoverySluiceBlock.OUTLET) == RecoverySluiceBlock.Outlet.END
+                || block instanceof RiffleBlock || block instanceof PlatingBathBlock || block instanceof GlassKilnBlock || block instanceof OpticalPolisherBlock || block instanceof TimberMillBlock || block instanceof MagneticSeparatorBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock
                 || block instanceof ContinuousCasterBlock || block instanceof ChillRollBlock
                 || block instanceof ExhaustTurbineBlock;
     }
 
-    private static boolean joins(@Nullable BlockState state) {
+    public static boolean drains(BlockState state, Direction outlet) {
+        return drains(state) && (!(state.getBlock() instanceof RecoverySluiceBlock)
+                || state.getValue(RecoverySluiceBlock.FACING).getOpposite() == outlet);
+    }
+
+    private static boolean joins(@Nullable BlockState state, Direction outlet) {
         return state != null && (state.getBlock() instanceof RefluxStillBlock
-                || state.getBlock() instanceof WashGalleryBlock || drains(state));
+                || state.getBlock() instanceof WashGalleryBlock || drains(state, outlet));
     }
 
     public static BlockState connections(Level level, BlockPos pos, BlockState state) {
@@ -56,7 +62,7 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     static BlockState fitted(BlockState state, Function<BlockPos, @Nullable BlockState> blocks, BlockPos pos) {
         for (var side : FluidPipeBlock.SIDES)
-            state = state.setValue(PROPERTY_BY_DIRECTION.get(side), joins(blocks.apply(pos.relative(side))));
+            state = state.setValue(PROPERTY_BY_DIRECTION.get(side), joins(blocks.apply(pos.relative(side)), side.getOpposite()));
         return state;
     }
 
@@ -66,7 +72,7 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                                Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
-        return state.setValue(PROPERTY_BY_DIRECTION.get(side), joins(neighbor));
+        return state.setValue(PROPERTY_BY_DIRECTION.get(side), joins(neighbor, side.getOpposite()));
     }
 
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {

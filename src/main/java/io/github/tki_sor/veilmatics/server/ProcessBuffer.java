@@ -67,6 +67,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Nullable KilnCharge kiln;
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
+    int opticalSeats; // Live load for the service gauge; derived again on the next drive window.
     int latheWidth; // Work already invoiced on this many spindles. Contents still belong to the intake.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;

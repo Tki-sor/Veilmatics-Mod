@@ -103,6 +103,25 @@ public final class RiffleBlock extends MineralMillBlock {
         return true;
     }
 
+    /// The head drains the wash bed. Rinse added along the mats leaves at the
+    /// open end of the last mat, never through the head or a dry side branch.
+    @Override void discharge(ServerLevel level, BlockPos pos, BlockState state, Cuts cuts, int wash) {
+        int stages = sluices(cuts.program());
+        int rinse = Math.min(wash, stages * RecoverySluiceBlock.RINSE_MB);
+        RefluxStillBlock.collect(level, pos, wash - rinse);
+        if (rinse == 0) return;
+        var route = RecoverySluiceBlock.LINE.read(level, pos);
+        if (RecoverySluiceBlock.length(route, at -> PowerCableBlock.loaded(level, at)) != stages) return;
+        for (var mat : route.parts()) {
+            var end = PowerCableBlock.loaded(level, mat);
+            if (end != null && end.getValue(RecoverySluiceBlock.OUTLET) == RecoverySluiceBlock.Outlet.END) {
+                var side = end.getValue(RecoverySluiceBlock.FACING).getOpposite();
+                RefluxStillBlock.collectFace(level, mat, side, rinse);
+                return;
+            }
+        }
+    }
+
     @Override void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
         super.stroke(level, pos, state, tank, ports);
         var view = RecoverySluiceBlock.LINE.read(level, pos);

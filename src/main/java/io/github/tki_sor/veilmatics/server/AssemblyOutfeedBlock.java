@@ -16,16 +16,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /// A rail terminus with a real drop well, never a pickup jaw.
 public final class AssemblyOutfeedBlock extends KitTrussBlock implements EntityBlock {
-    public static final BooleanProperty AWAY = BooleanProperty.create("away");
+    public static final BooleanProperty AWAY = BooleanProperty.create("away"), BELT = BooleanProperty.create("belt");
     private static final VoxelShape COLLAR = Shapes.or(box(1, 2, 2, 4, 10, 14),
             box(12, 2, 2, 15, 10, 14), box(4, 2, 2, 12, 5, 4), box(4, 2, 12, 12, 5, 14));
     public AssemblyOutfeedBlock(Properties p) {
         super(p, true);
-        registerDefaultState(defaultBlockState().setValue(AWAY, false));
+        registerDefaultState(defaultBlockState().setValue(AWAY, false).setValue(BELT,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(AWAY);
+        builder.add(AWAY,BELT);
     }
     @Override public AssemblyOutfeedEntity newBlockEntity(BlockPos p, BlockState s) { return new AssemblyOutfeedEntity(p, s); }
     @Override protected VoxelShape getShape(BlockState s, BlockGetter level, BlockPos p, CollisionContext c) {

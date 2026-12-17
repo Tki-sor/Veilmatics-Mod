@@ -589,7 +589,22 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     }
 
     private record Shaft(Drive water, @Nullable BlockPos motor, @Nullable BlockState motorState,
-                         @Nullable Direction towardLoad) {
+                         @Nullable Direction towardLoad, RotorTakeoffBlock.@Nullable Link takeoff) {
+        Shaft(Drive water,@Nullable BlockPos motor,@Nullable BlockState motorState,@Nullable Direction towardLoad){
+            this(water,motor,motorState,towardLoad,null);
+        }
+        static Shaft takeoff(ServerLevel l,BlockPos p,BlockState s,Direction towardLoad){
+            if(s.getValue(RotorTakeoffBlock.FACING)!=towardLoad)return CROOKED;
+            var link=RotorTakeoffBlock.resolve(l,p,towardLoad);
+            return link==null?NONE:new Shaft(Drive.NO_SHAFT,link.crank(),l.getBlockState(link.crank()),link.crankOut(),link);
+        }
+        private Drive steamTurn(ServerLevel level,int cost,DriveIntent intent){
+            var result=SteamEngineBlock.turn(level,motor,towardLoad,cost,intent);
+            if(takeoff!=null && result==Drive.CRANK_READY && (intent==DriveIntent.RUN||intent==DriveIntent.RUN_STORED)
+                    && TransportBlockEntity.present(level,takeoff.collector()) instanceof AlternatorBlock.CoilBuffer collector)
+                collector.mechanicalWork(level,takeoff.collector(),cost);
+            return result;
+        }
         static final Shaft NONE = new Shaft(Drive.NO_SHAFT);
         static final Shaft CROOKED = new Shaft(Drive.MISALIGNED);
         static final Shaft OPEN = new Shaft(Drive.CLUTCH);
@@ -620,13 +635,13 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
 
         Drive lift(ServerLevel level, BlockPos source, DriveIntent intent) {
-            return steam() ? SteamEngineBlock.turn(level, motor, towardLoad, 1, intent)
+            return steam() ? steamTurn(level,1,intent)
                     : ElectricMotorBlock.lift(level, motor, towardLoad, source, intent);
         }
 
         Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
                      @Nullable SlotChange plate, DriveIntent intent) {
-            if (steam()) return SteamEngineBlock.turn(level, motor, towardLoad, upgraded ? 1 : 2, intent);
+            if (steam()) return steamTurn(level,upgraded?1:2,intent);
             return motor == null ? Drive.NO_SHAFT
                     : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
         }
@@ -637,6 +652,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             var cursor = pos.relative(side, i);
             var state = PowerCableBlock.loaded(level, cursor);
             if (state == null || !PowerCableBlock.activePosition(level, cursor)) return Shaft.NONE;
+            if (state.getBlock() instanceof RotorTakeoffBlock)
+                return Shaft.takeoff(level,cursor,state,side.getOpposite());
             if (state.getBlock() instanceof SteamEngineBlock)
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (!state.is(ContentRegistry.SHAFT.get()) || state.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y)
@@ -675,6 +692,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 side = exit;
                 continue;
             }
+            if (state.getBlock() instanceof RotorTakeoffBlock)
+                return Shaft.takeoff(level,cursor,state,side.getOpposite());
             if (state.getBlock() instanceof SteamEngineBlock)
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))

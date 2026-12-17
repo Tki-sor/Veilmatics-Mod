@@ -178,8 +178,10 @@ final class WaterModules implements ModuleRule {
                 if (s.inside(next) || s.level().isOutsideBuildHeight(next)) continue;
                 var adjacent = PowerCableBlock.loaded(s.level(), next);
                 if (adjacent == null || adjacent.getBlock() instanceof WashGalleryBlock
+                        && (unit instanceof WashGalleryBlock || unit instanceof RefluxStillBlock
+                        || WashGalleryBlock.drains(s.state(), side))
                         || unit instanceof WashGalleryBlock && (adjacent.getBlock() instanceof RefluxStillBlock
-                        || WashGalleryBlock.drains(adjacent))) blocked |= bit(side);
+                        || WashGalleryBlock.drains(adjacent, side.getOpposite()))) blocked |= bit(side);
             }
         }
         return blocked;

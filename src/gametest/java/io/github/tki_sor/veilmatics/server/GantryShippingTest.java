@@ -23,13 +23,68 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class GantryShippingTest {
     private static final Identifier ID = Identifier.fromNamespaceAndPath("veilmatics", "gantry_freight");
+    private static final Identifier BELT_ID = Identifier.fromNamespaceAndPath("veilmatics","gantry_belt");
     @SubscribeEvent public static void functions(RegisterEvent e) {
-        e.register(Registries.TEST_FUNCTION, r -> r.register(ID, GantryShippingTest::run));
+        e.register(Registries.TEST_FUNCTION, r -> {r.register(ID,GantryShippingTest::run);r.register(BELT_ID,GantryShippingTest::belt);});
     }
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e) {
         var key=ResourceKey.create(Registries.TEST_FUNCTION,ID);
         e.registerTest(ID,new FunctionGameTestInstance(key,new TestData<>(e.registerEnvironment(ID),
                 Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),430,0,true)));
+        e.registerTest(BELT_ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,BELT_ID),
+                new TestData<>(e.registerEnvironment(BELT_ID),Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),440,0,true)));
+    }
+    private static void belt(GameTestHelper t) {
+        var l=t.getLevel();
+        var bed=t.absolutePos(new BlockPos(4,2,4)); var die=bed.east(); var start=bed.above();
+        var s1=start.south(); var s2=s1.above(); var end=s2.east();
+        var s=LOCATOR_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE,EAST);
+        var j=JIG_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE,EAST);
+        l.setBlockAndUpdate(bed,s); l.setBlockAndUpdate(die,j);
+        l.setBlockAndUpdate(start,AssemblyGantryBlock.fit(l,start));
+        for (var b:List.of(s1,s2)) l.setBlockAndUpdate(b,KITTING_RAIL.get().defaultBlockState());
+        l.setBlockAndUpdate(end,ASSEMBLY_OUTFEED.get().defaultBlockState());
+        // A second overhead branch gives the productive shipper a real sibling
+        // without making its finished-goods bin available as a source of blanks.
+        var another=start.west(); l.setBlockAndUpdate(another,STOCK_GRIP.get().defaultBlockState());
+        MachinePorts.resolve(l,bed,s).with(FEED,WEST).with(PRODUCT,EAST).with(POWER,DOWN).write(l,bed,s);
+        MachinePorts.resolve(l,die,j).with(FEED,WEST).with(PRODUCT,EAST).with(POWER,DOWN).write(l,die,j);
+        var boiler=die.below().east();
+        l.setBlockAndUpdate(boiler,STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING,WEST).setValue(SteamGeneratorBlock.CHARGE,7));
+        l.setBlockAndUpdate(die.below(),PowerCableBlock.connections(l,die.below(),POWER_CABLE.get().defaultBlockState(),Set.of()));
+        var jig=(JigTableEntity)l.getBlockEntity(die);
+        var endBE=(AssemblyOutfeedEntity)l.getBlockEntity(end);
+
+        var shaft=SHAFT_ITEM.get();
+        jig.setSample(l,new ItemStack(shaft));
+        var sheet=JigPattern.find(l,shaft,null);
+        for(int i=0;i<9;i++) if (!sheet.empty(i)) jig.setItem(i,new ItemStack(sheet.choices(i).getFirst()));
+
+        var foot=end.below();var output=foot.east();
+        l.setBlockAndUpdate(foot,BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST));
+        l.setBlockAndUpdate(output,WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING,UP));
+        var box=(Container)l.getBlockEntity(output);
+        for(int i=0;i<box.getContainerSize();i++) box.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        var belt=(TransportBlockEntity)l.getBlockEntity(foot);
+        t.assertTrue(l.getBlockState(end).getValue(AssemblyOutfeedBlock.BELT),"A real level belt opens the chute");
+        int[] phase={0};long[] jam={0};
+        t.succeedWhen(()->{
+            long now=l.getGameTime();
+            if(phase[0]==0 && belt.cargo().is(shaft) && endBE.aboard()==3) {
+                jam[0]=now;phase[0]=1;
+            }
+            if(phase[0]==1 && now-jam[0]>26) {
+                t.assertTrue(belt.cargo().getCount()==1 && endBE.aboard()==3 && box.countItem(shaft)==0,
+                        "One real shaft backs up on the belt; its other three stay in the car");
+                var saved=endBE.saveWithoutMetadata(l.registryAccess());
+                endBE.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,l.registryAccess(),saved));
+                endBE.onLoad();box.removeItemNoUpdate(0);box.setChanged();phase[0]=2;
+            }
+            t.assertTrue(phase[0]==2 && endBE.stowed() && belt.cargo().isEmpty() && box.countItem(shaft)==4,
+                    "Belt takes all four individually, no duplicates; stage "+phase[0]+", cargo "+endBE.aboard());
+            t.assertTrue(EnergyBuffer.storedJ(l,boiler,l.getBlockState(boiler))==28000-JigTableEntity.WORK_J,
+                    "One authentic manufacturing stroke only");
+        });
     }
     private static void run(GameTestHelper t) {
         var l=t.getLevel();

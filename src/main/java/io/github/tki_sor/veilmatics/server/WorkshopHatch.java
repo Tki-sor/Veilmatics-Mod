@@ -528,6 +528,11 @@ final class WorkshopHatch {
         if (tank != null && tank.hatch != null && !tank.hatch.tray(role).isEmpty()) return null;
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
+        if (tank.getBlockState().getBlock() instanceof SwageBlock && level.getBlockState(target).getBlock() instanceof FormingDieBlock) {
+            var face = MachinePorts.resolve(level,machine,tank.getBlockState()).side(role);
+            if (!FormingDieBlock.attached(level.getBlockState(target),face)) return refused(tank,role,target,OutletWait.FACE);
+            return throughTool(level,tank,target,face,role,item);
+        }
         if (role == PRODUCT && tank.getBlockState().getBlock() instanceof BlastFoundryBlock) {
             var first = level.getBlockState(target);
             if (first.getBlock() instanceof CastingTroughBlock || first.getBlock() instanceof CastingDiverterBlock)
@@ -569,17 +574,21 @@ final class WorkshopHatch {
     private static @Nullable Container mould(ServerLevel level, ProcessBuffer tank, BlockPos valve,
                                              BlockState state, Item item) {
         var side = CastingDiverterBlock.branch(state);
+        return throughTool(level,tank,valve,side,PRODUCT,item);
+    }
+    private static @Nullable Container throughTool(ServerLevel level, ProcessBuffer tank, BlockPos valve,
+                                                  Direction side, Role role, Item item) {
         var out = valve.relative(side);
         if (!TransportBlockEntity.available(level, out) || !ComparatorOutput.canNotify(level, out))
-            return refused(tank, PRODUCT, valve, OutletWait.UNLOADED);
+            return refused(tank, role, valve, OutletWait.UNLOADED);
         var crate = MechanicalPressBlock.inventory(level, out);
         if (crate != null) return crate;
         var receiver = endpoint(level, valve, out);
         if (receiver instanceof TransportBlockEntity line && line.getBlockState().getBlock() instanceof TransportBlock.Belt) {
             var result = line.intake(level, valve, item);
-            return result == OutletWait.QUEUED ? tank.workshop().main : refused(tank, PRODUCT, valve, result);
+            return result == OutletWait.QUEUED ? tank.workshop().tray(role) : refused(tank, role, valve, result);
         }
-        return refused(tank, PRODUCT, valve, absent(level, out));
+        return refused(tank, role, valve, absent(level, out));
     }
 
     private static @Nullable Container tap(ServerLevel level, ProcessBuffer tank, BlockPos first,
@@ -658,7 +667,13 @@ final class WorkshopHatch {
             var outlet = level.getBlockState(target);
             boolean mould = role == PRODUCT && owner.getBlockState().getBlock() instanceof BlastFoundryBlock
                     && outlet.getBlock() instanceof CastingDiverterBlock;
-            if (mould) {
+            boolean forming = owner.getBlockState().getBlock() instanceof SwageBlock && outlet.getBlock() instanceof FormingDieBlock;
+            if (forming) {
+                if (!FormingDieBlock.attached(outlet,face)) { tray.held(level,face,OutletWait.FACE); continue; }
+                origin = target;
+                target = origin.relative(face);
+                if (!TransportBlockEntity.available(level,target)) { tray.held(level,face,OutletWait.UNLOADED); continue; }
+            } else if (mould) {
                 if (outlet.getValue(CastingTroughBlock.FACING) != face) {
                     tray.held(level, face, OutletWait.FACE);
                     continue;
@@ -673,10 +688,10 @@ final class WorkshopHatch {
             }
             var endpoint = endpoint(level, origin, target);
             var stock = tray.getItem(0);
-            if (mould && endpoint instanceof TransportBlockEntity line) {
+            if ((mould || forming) && endpoint instanceof TransportBlockEntity line) {
                 var result = line.takeCast(level, origin, output, tray);
                 if (!tray.isEmpty()) tray.held(level, face, result);
-            } else if (!mould && endpoint instanceof ProcessBuffer receiver) {
+            } else if (!mould && !forming && endpoint instanceof ProcessBuffer receiver) {
                 var result = admission(level, receiver, face.getOpposite(), stock, true);
                 if (result == Admission.OPEN) tray.removeItem(0, 1);
                 else tray.held(level, face, why(result));

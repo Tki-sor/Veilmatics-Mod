@@ -199,7 +199,7 @@ final class WaterDrawing {
             case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0) + part.note().number(2)) * WaterSketch.MINUTE / GlassRun.CYCLE;
             case TimberMillBlock saw -> TimberMillBlock.water(part.note().number(0))
                     * WaterSketch.MINUTE / TimberMillBlock.CYCLE;
-            case OpticalPolisherBlock lap -> OpticalPolisherBlock.WATER_MB * WaterSketch.MINUTE / OpticalPolisherBlock.CYCLE;
+            case OpticalPolisherBlock lap -> OpticalLine.wash(part.note().number(1)) * WaterSketch.MINUTE / OpticalPolisherBlock.CYCLE;
             case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));

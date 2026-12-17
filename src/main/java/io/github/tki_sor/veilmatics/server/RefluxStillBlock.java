@@ -116,6 +116,14 @@ public final class RefluxStillBlock extends Block implements EnergyBuffer.Host, 
     /// layout instead of walking every neighboring roller: a nearby idle
     /// spur or another drive's frame must never receive this coolant.
     static void collect(ServerLevel level, BlockPos site, int spentMb, int rack) {
+        collect(level, site, spentMb, rack, null);
+    }
+    static void collectFace(ServerLevel level, BlockPos site, Direction outlet, int spentMb) {
+        collect(level, site, spentMb, 0, outlet);
+    }
+
+    private static void collect(ServerLevel level, BlockPos site, int spentMb, int rack,
+                                @org.jspecify.annotations.Nullable Direction outlet) {
         int limit = Reflux.capture(spentMb, Reflux.TIERS, 0);
         if (limit == 0) return;
         RefluxDrive best = null;
@@ -123,6 +131,7 @@ public final class RefluxStillBlock extends Block implements EnergyBuffer.Host, 
         sites: for (int slot = 0; slot < ToolRackBlock.size(rack); slot++) {
             var seat = slot == 0 ? site : site.offset(ToolRackBlock.x(rack, slot), 0, ToolRackBlock.z(rack, slot));
             for (var side : FluidPipeBlock.SIDES) {
+                if (outlet != null && outlet != side) continue;
                 var next = seat.relative(side);
                 var state = PowerCableBlock.loaded(level, next);
                 if (state == null || !(state.getBlock() instanceof WashGalleryBlock)) continue;

@@ -78,6 +78,11 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     int passes(int program) { return 1; }
     abstract void delivered(ServerLevel level, int program);
 
+    /// Spent water exists only after the ore, products and water have all committed.
+    void discharge(ServerLevel level, BlockPos pos, BlockState state, Cuts cuts, int wash) {
+        if (WashGalleryBlock.drains(state)) RefluxStillBlock.collect(level, pos, wash);
+    }
+
     /// Ordinary mills draw from an internal jacket. A line terminal may
     /// require a live network before charging and a fresh claim at hand-off.
     boolean connected(ServerLevel level, BlockPos pos, MachinePorts ports, int program) { return true; }
@@ -219,7 +224,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             if (!settle(level, pos, state, ports, recipe, live)) return;
             if (water != null) water.commit();
         }
-        if (wash > 0 && WashGalleryBlock.drains(state)) RefluxStillBlock.collect(level, pos, wash);
+        if (wash > 0) discharge(level, pos, state, cuts, wash);
         delivered(level, recipe);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);

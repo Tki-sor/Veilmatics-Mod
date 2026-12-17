@@ -50,7 +50,8 @@
     },
     {
       "when": {
-        "down": "true"
+        "down": "true",
+        "belt": "false"
       },
       "apply": {
         "model": "veilmatics:block/assembly_outfeed_skirt"
@@ -62,6 +63,14 @@
       },
       "apply": {
         "model": "veilmatics:block/assembly_outfeed_car"
+      }
+    },
+    {
+      "when": {
+        "belt": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/assembly_outfeed_chute"
       }
     }
   ]

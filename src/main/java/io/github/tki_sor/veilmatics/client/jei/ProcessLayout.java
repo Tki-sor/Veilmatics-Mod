@@ -76,6 +76,7 @@ enum ProcessLayout {
     MAGNETIC(MagnetPlate::paint, MagnetPlate::slots, MagnetPlate::new),
     RECOVERY_SLUICE(SluicePocketPlate::paint, SluicePocketPlate::slots, SluicePocketPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
+    FORMING_DIE(FormingPlate::paint, FormingPlate::slots, FormingPlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     WINCH(WinchPlate::sheet, WinchPlate::slots, WinchPlate::new),
@@ -226,6 +227,7 @@ enum ProcessLayout {
             case "mining/magnet" -> MAGNETIC;
             case "mining/riffle_iron", "mining/riffle_copper",
                     "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
+            case "mining/form_strip", "mining/form_blank" -> FORMING_DIE;
             case "mining/swage_iron", "mining/swage_copper" -> TWIN_DIE;
             case "warehousing/drop_gauge" -> WINCH;
             case "warehousing/replenishment" -> HOIST;

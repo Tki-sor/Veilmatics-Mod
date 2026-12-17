@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    " S ",
+    "IAI"
+  ],
+  "result": {
+    "id": "veilmatics:forming_die",
+    "count": 1
+  }
+}

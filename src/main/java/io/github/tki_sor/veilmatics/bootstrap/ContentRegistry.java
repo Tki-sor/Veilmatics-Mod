@@ -117,11 +117,13 @@ import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
+import io.github.tki_sor.veilmatics.server.FormingDieBlock;
 import io.github.tki_sor.veilmatics.server.WireMillBlock;
 import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
 import io.github.tki_sor.veilmatics.server.AlternatorBlock;
 import io.github.tki_sor.veilmatics.server.RotorBedBlock;
 import io.github.tki_sor.veilmatics.server.FieldCoilBlock;
+import io.github.tki_sor.veilmatics.server.RotorTakeoffBlock;
 import io.github.tki_sor.veilmatics.server.StripPayoffBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -556,6 +558,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHAFT_ALTERNATOR_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_ALTERNATOR);
     public static final DeferredBlock<RotorBedBlock> ROTOR_BED = BLOCKS.registerBlock("rotor_bed", RotorBedBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROTOR_BED_ITEM = ITEMS.registerSimpleBlockItem(ROTOR_BED);
+    public static final DeferredBlock<RotorTakeoffBlock> ROTOR_TAKEOFF = BLOCKS.registerBlock("rotor_takeoff", RotorTakeoffBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROTOR_TAKEOFF_ITEM = ITEMS.registerSimpleBlockItem(ROTOR_TAKEOFF);
     public static final DeferredBlock<FieldCoilBlock> FIELD_COIL = BLOCKS.registerBlock("field_coil", FieldCoilBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FIELD_COIL_ITEM = ITEMS.registerSimpleBlockItem(FIELD_COIL);
     public static final DeferredBlock<StripPayoffBlock> STRIP_PAYOFF = BLOCKS.registerBlock(
@@ -565,6 +569,9 @@ public final class ContentRegistry {
             "winding_head", WindingHeadBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WINDING_HEAD_ITEM = ITEMS.registerSimpleBlockItem(WINDING_HEAD);
 
+    public static final DeferredBlock<FormingDieBlock> FORMING_DIE = BLOCKS.registerBlock(
+            "forming_die", FormingDieBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FORMING_DIE_ITEM = ITEMS.registerSimpleBlockItem(FORMING_DIE);
     public static final DeferredBlock<SwageBlock> SWAGE_MILL = BLOCKS.registerBlock(
             "swage_mill", SwageBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SWAGE_MILL_ITEM = ITEMS.registerSimpleBlockItem(SWAGE_MILL);

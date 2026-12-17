@@ -23,12 +23,12 @@ final class OpticalLine {
     private record Cut(List<Seat> seats,Batch batch) {}
     private OpticalLine() {}
 
-    private static List<Bed> beds(ServerLevel l,BlockPos master,BlockState s,MachinePorts ports) {
+    private static List<Bed> beds(ServerLevel l,BlockPos master,BlockState s,MachinePorts ports,java.util.function.Predicate<BlockPos> included) {
         var result=new ArrayList<Bed>(); result.add(new Bed(master,s,ports));
         for (var start:Direction.Plane.HORIZONTAL) {
             var direction=start; var p=master;
             while (result.size()<=MAX_SPINDLES) {
-                p=p.relative(direction); var st=PowerCableBlock.loaded(l,p);
+                p=p.relative(direction); if (!included.test(p)) break; var st=PowerCableBlock.loaded(l,p);
                 if (!OpticalSpindleBlock.takes(st,direction) || !l.isAreaLoaded(p,1)) break;
                 boolean used=false;
                 for (var bed:result) if (bed.pos.equals(p)) { used=true; break; }
@@ -38,6 +38,22 @@ final class OpticalLine {
             }
         }
         return result;
+    }
+    static int wash(int extra) { return OpticalPolisherBlock.WATER_MB+Math.clamp(extra,0,MAX_SPINDLES)*EXTRA_WATER; }
+
+    /// A construction bill describes only the shaft sections in this drawing;
+    /// credit, sample stacks and previously earned products are never copied.
+    static ModuleRule.Note sketch(ModuleRule.Source source) {
+        var line=beds(source.level(),source.pos(),source.live(),source.ports(),source::inside);
+        int base=0,total=0;boolean known=true;
+        for (var bed:line) {
+            var t=ProcessBuffer.get(source.level(),bed.pos,false);
+            int pattern=t==null?0:t.recipe() & (OpticalPolisherBlock.CROWN|OpticalPolisherBlock.QUARTZ);
+            if (bed.pos.equals(source.pos())) base=pattern;
+            var n=OpticalPolisherBlock.blanks(pattern);
+            known&=n>0;total+=n;
+        }
+        return line.size()==1?ModuleRule.Note.of(base):ModuleRule.Note.of(base,line.size()-1,known?total:0);
     }
     private static void signal(ServerLevel l,Bed bed,int mode,int program,int progress,MachinePorts.@Nullable Role fault) {
         MineralMillBlock.report(l,bed.pos,bed.ports,mode,program,progress,fault);
@@ -83,7 +99,8 @@ final class OpticalLine {
         if (!masterWorked && why!=null) signal(l,master,mode,0,progress,why);
     }
     static boolean run(OpticalPolisherBlock mill,ServerLevel l,BlockPos p,BlockState s,ProcessBuffer drive,MachinePorts ports) {
-        var beds=beds(l,p,s,ports);
+        var beds=beds(l,p,s,ports,at->true);
+        drive.opticalSeats=0;
         if (beds.size()==1) return false;
         for (int i=1;i<beds.size();i++) {
             var t=ProcessBuffer.get(l,beds.get(i).pos,false);
@@ -91,8 +108,9 @@ final class OpticalLine {
         }
         if (l.hasNeighborSignal(p)) { for (var b:beds) signal(l,b,PAUSED,0,0,null); return true; }
         var cut=plan(mill,l,beds,true); int n=cut.seats.size();
+        drive.opticalSeats=n;
         if (n==0) return true;
-        int water=OpticalPolisherBlock.WATER_MB+(n-1)*EXTRA_WATER;
+        int water=wash(n-1);
         int energy=n*OpticalPolisherBlock.WORK_J; int before=drive.joules();
         int progress=Math.min(before,energy)*100/energy;
         if (drive.waterMb()<water) { group(l,beds.getFirst(),cut,DRY,progress,WATER,false); return true; }
@@ -106,7 +124,7 @@ final class OpticalLine {
         }
         // A power draw can synchronously rewire a line, close a gate or replace
         // an inventory. Rebuild the exact paid set before touching physical stock.
-        if (l.hasNeighborSignal(p) || !beds.equals(beds(l,p,s,ports))) return true;
+        if (l.hasNeighborSignal(p) || !beds.equals(beds(l,p,s,ports,at->true))) return true;
         try (var waterBill=ProcessBuffer.reserveWater(l,p,water)) {
             if (waterBill==null) return true;
             var live=plan(mill,l,beds,false);

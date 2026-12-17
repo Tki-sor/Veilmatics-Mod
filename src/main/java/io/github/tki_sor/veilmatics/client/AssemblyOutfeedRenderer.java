@@ -32,7 +32,7 @@ public final class AssemblyOutfeedRenderer implements BlockEntityRenderer<Assemb
                 () -> (BlockEntityRendererProvider<AssemblyOutfeedEntity, State>)AssemblyOutfeedRenderer::new);
     }
     public static final class State extends BlockEntityRenderState {
-        boolean draw, upright, moving, fetching, axisX, riser;
+        boolean draw, upright, moving, fetching, axisX, riser, ontoBelt;
         boolean showCar = true, showGoods = true;
         SolidView eye;
         float x,y,z,lower, stagedX,stagedY,stagedZ;
@@ -44,6 +44,7 @@ public final class AssemblyOutfeedRenderer implements BlockEntityRenderer<Assemb
         var motion = unit.pose(unit.getLevel().getGameTime(),0);
         var bounds = new AABB(unit.waypoint(motion.segment())).minmax(new AABB(unit.waypoint(motion.next())));
         if (unit.fetching()) bounds = bounds.minmax(new AABB(unit.waypoint(0)));
+        else if(unit.ontoBelt() && motion.next()==unit.length()) bounds=bounds.minmax(new AABB(unit.getBlockPos().below()));
         return bounds.inflate(.25);
     }
     @Override public void extractRenderState(AssemblyOutfeedEntity unit, State s, float pt, Vec3 eye,
@@ -63,6 +64,7 @@ public final class AssemblyOutfeedRenderer implements BlockEntityRenderer<Assemb
         s.y = 10.7F + 16*(a.getY()-p.getY() + (b.getY()-a.getY())*t);
         s.z = 8 + 16*(a.getZ()-p.getZ() + (b.getZ()-a.getZ())*t);
         s.fetching = unit.fetching();
+        s.ontoBelt = unit.ontoBelt();
         s.lower = !s.fetching && step == unit.length() ? t : 0;
         var railA = a; var railB = b;
         if (a.equals(b) && step > 0) railA = unit.waypoint(step-1);
@@ -130,7 +132,7 @@ public final class AssemblyOutfeedRenderer implements BlockEntityRenderer<Assemb
         if (s.parcel != null && s.showGoods) {
             pose.pushPose();
             if (s.fetching) pose.translate(s.stagedX,s.stagedY,s.stagedZ);
-            else pose.translate(0,-9.4F*s.lower,0);
+            else pose.translate(0,-(s.ontoBelt?19.7F:9.4F)*s.lower,0);
             CarriedPart.bed(s.parcel,pose,out,light,4.65F,1F,s.upright);
             pose.popPose();
         }

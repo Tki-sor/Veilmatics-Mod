@@ -38,10 +38,10 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock || b instanceof DraughtDuctBlock || b instanceof OpticalSpindleBlock
-                || b instanceof AlternatorBlock || b instanceof RotorBedBlock || b instanceof FieldCoilBlock
+                || b instanceof AlternatorBlock || b instanceof RotorBedBlock || b instanceof RotorTakeoffBlock || b instanceof FieldCoilBlock
                 || b instanceof WireMillBlock || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
                 || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock || b instanceof CastingDiverterBlock
-                || b instanceof SwageBlock || b instanceof ThermopileBlock
+                || b instanceof FormingDieBlock || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof RecoverySluiceBlock || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
                 || b instanceof SteamDuctBlock || b instanceof ReturnCasingBlock || b instanceof DraftStackBlock
@@ -88,7 +88,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SampleTrackBlock)
             return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
-        if (b instanceof FieldCoilBlock || live.is(Blocks.BARREL) || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
+        if (b instanceof RotorTakeoffBlock || b instanceof FieldCoilBlock || live.is(Blocks.BARREL) || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
         return keep(live, HORIZONTAL_FACING);
     }
 
@@ -106,6 +106,26 @@ final class FactoryModules implements ModuleRule {
         if (source.live().getBlock() instanceof SalvageBenchBlock)
             return SalvageBenchBlock.valid(SalvageBenchBlock.selection(source.level(), source.pos()));
         var element = source.live().getBlock();
+        if (element instanceof SwageBlock) {
+            var ports = MachinePorts.resolve(source.level(),source.pos(),source.live());
+            for (var die : SwageBlock.Die.values()) {
+                var face = ports.side(die.output);
+                if (!face.getAxis().isHorizontal()) continue;
+                var position = source.pos().relative(face);
+                var tool = PowerCableBlock.loaded(source.level(),position);
+                if (tool == null || FormingDieBlock.attached(tool,face) && !source.inside(position)) return false;
+            }
+        } else if (element instanceof FormingDieBlock) {
+            var inward = source.live().getValue(FormingDieBlock.FACING);
+            var position = source.pos().relative(inward);
+            var press = PowerCableBlock.loaded(source.level(),position);
+            if (press == null) return false;
+            if (press.getBlock() instanceof SwageBlock) {
+                var ports = MachinePorts.resolve(source.level(),position,press);
+                if ((ports.side(MachinePorts.Role.PRODUCT) == inward.getOpposite() || ports.side(MachinePorts.Role.BYPRODUCT) == inward.getOpposite())
+                        && !source.inside(position)) return false;
+            }
+        }
         boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
         boolean crusher = element instanceof OreCrusherBlock;
         boolean sluice = element instanceof RiffleBlock || element instanceof RecoverySluiceBlock;
@@ -182,6 +202,7 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean removable(Source source) {
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof FormingDieBlock) return !state.getValue(FormingDieBlock.ACTIVE) && complete(source);
         if (state.getBlock() instanceof CellDockBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof CellDockEntity dock
                     && dock.getBlockState() == state && dock.clearForRemoval();
@@ -241,11 +262,7 @@ final class FactoryModules implements ModuleRule {
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
                     ? Note.of(buffer.recipe() & BucketDockBlock.PROGRAM) : Note.EMPTY;
         }
-        if (b instanceof OpticalPolisherBlock) {
-            // Throughput estimate only, never paste the previous stock or work.
-            return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
-                    ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
-        }
+        if (b instanceof OpticalPolisherBlock && source.ports()!=null) return OpticalLine.sketch(source);
         if (b instanceof GlassKilnBlock || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock || b instanceof DraughtDuctBlock || b instanceof WindingHeadBlock)
             return WetBlueprint.rolls(source);
         if (b instanceof ContinuousCasterBlock) {
@@ -339,6 +356,10 @@ final class FactoryModules implements ModuleRule {
                 mask |= bit(front.getClockWise()) | bit(front.getCounterClockWise());
             return mask;
         }
+        if (b instanceof FormingDieBlock) {
+            var face = shell.getValue(FormingDieBlock.FACING);
+            return bit(face) | bit(face.getOpposite());
+        }
         if (b instanceof MeteredFeederBlock) {
             var front = shell.getValue(HORIZONTAL_FACING);
             return bit(front) | bit(front.getOpposite());
@@ -348,6 +369,13 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        if (state.getBlock() instanceof OpticalSpindleBlock) {
+            var out=state.getValue(OpticalSpindleBlock.OUT);
+            var next=site.pos().relative(out);
+            var mate=site.planned(next);
+            if (mate==null && !site.inside(next)) mate=PowerCableBlock.loaded(site.level(),next);
+            return state.setValue(OpticalSpindleBlock.COUPLED,OpticalSpindleBlock.takes(mate,out));
+        }
         if (state.getBlock() instanceof DraftStackBlock)
             return DraftStackBlock.fitted(state,site.pos(),p -> {
                 var part = site.planned(p);

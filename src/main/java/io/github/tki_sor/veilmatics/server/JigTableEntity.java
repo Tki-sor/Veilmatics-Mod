@@ -658,7 +658,7 @@ public final class JigTableEntity extends AssemblyBed {
         var real = batch.split(count);
         dispatched(count);
         phase = Phase.SENT;
-        shipment.head().launch(server, shipment.route(), real, consigned!=null);
+        shipment.head().launch(server, shipment.route(), real, consigned!=null, shipment.belt());
         observe(server, count);
     }
 

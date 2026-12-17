@@ -49,7 +49,7 @@ final class MachineRecipes {
             case WATER_EXCHANGE -> List.of(BucketPlate.card(true, false), BucketPlate.card(false, false),
                     BucketPlate.card(true, true), BucketPlate.card(false, true));
             case POLISHING -> List.of(PolishingPlate.card(OpticalPolisherBlock.CROWN),
-                    PolishingPlate.card(OpticalPolisherBlock.QUARTZ));
+                    PolishingPlate.card(OpticalPolisherBlock.QUARTZ),PolishingPlate.ganged());
             case PLATING -> List.of(PlatingPlate.card());
             case GLASSWORKS -> GlassPlate.cards();
             case REFLUX -> RefluxPlate.cards();

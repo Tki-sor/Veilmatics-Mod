@@ -27,13 +27,13 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
     private Item icon = Items.AIR;
     private long path, since;
     private int steps;
-    private boolean rolling, fetching, labeledOnly;
+    private boolean rolling, fetching, labeledOnly, beltDrop;
 
     public AssemblyOutfeedEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.ASSEMBLY_SHUTTLE.get(), pos, state);
     }
 
-    record Quote(AssemblyOutfeedEntity head, long route, int capacity) {}
+    record Quote(AssemblyOutfeedEntity head, long route, int capacity, boolean belt) {}
     record Address(BlockPos head, PalletRackEntity rack, int committed) {}
     /// A written order may name a warehouse by its real brass label. Never
     /// guess between two identical addresses or include somebody's locked stock.
@@ -73,10 +73,11 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
                     || !head.cargo.isEmpty() || level.hasNeighborSignal(pos)) continue;
             var crate = FreightBay.find(level, pos.below());
             if (address!=null && (!(crate instanceof PalletRackEntity rack) || rack.tag()!=product.getItem())) continue;
-            int room = crate == null ? 0 : FreightBay.capacity(crate, product);
+            boolean belt = crate==null && address==null && head.beltReady(level,product);
+            int room = belt ? product.getMaxStackSize() : crate==null ? 0 : FreightBay.capacity(crate,product);
             if (room == 0) continue;
             if (!clear(level, reach, e.getValue())) continue;
-            var offer = new Quote(head,e.getValue(),room);
+            var offer = new Quote(head,e.getValue(),room,belt);
             // A brass rack label is already the player's admission rule.
             // Give an explicitly matched product its own branch before
             // considering a nearer unlabelled catch-all, not another GUI.
@@ -108,9 +109,10 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         return common - KitReach.length(lhs ^ rhs);
     }
 
-    void launch(ServerLevel level, long route, ItemStack actual, boolean addressed) {
+    void launch(ServerLevel level, long route, ItemStack actual, boolean addressed, boolean belt) {
         cargo = actual;
         labeledOnly = addressed;
+        beltDrop = belt;
         path = route;
         since = level.getGameTime();
         steps = length();
@@ -151,8 +153,10 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
                 Math.clamp((elapsed-whole*TRAVEL) / dt, 0F, 1F));
     }
     public boolean fetching() { return fetching; }
+    public boolean ontoBelt() { return beltDrop; }
     public boolean rolling() { return rolling; }
     boolean stowed() { return cargo.isEmpty(); }
+    int aboard() { return cargo.getCount(); }
 
     private boolean connected(ServerLevel level) {
         var shape = KitTrussBlock.SHAPE.read(level, worldPosition);
@@ -164,6 +168,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         int n = length();
         if (fetching && steps == 0) return true;
         if (!fetching && steps == n) {
+            if (beltDrop) return beltReady(level,cargo);
             var box = FreightBay.find(level, worldPosition.below());
             return box != null && (!labeledOnly || box instanceof PalletRackEntity rack && rack.tag()==cargo.getItem())
                     && FreightBay.landing(box, cargo) >= 0;
@@ -212,18 +217,41 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
             wake(level, rolling ? dwell() : 16);
             return;
         }
+        if (beltDrop) {
+            if (!(TransportBlockEntity.present(level,worldPosition.below()) instanceof TransportBlockEntity belt)
+                    || !belt.fromDropHead(level,worldPosition,cargo,false)) { waitAt(level); return; }
+            var one=cargo.split(1);
+            if (!belt.fromDropHead(level,worldPosition,one,true)) {
+                if (isRemoved()) Block.popResource(level,worldPosition,one);
+                else if (cargo.isEmpty()) cargo=one;
+                else cargo.grow(1);
+                if (!isRemoved()) waitAt(level);
+                return;
+            }
+            if (isRemoved()) return;
+            if (!cargo.isEmpty()) {
+                since=now; rolling=false; setChanged(); update(level); wake(level,LOWER);
+                return;
+            }
+            finish(level); return;
+        }
         var crate = FreightBay.find(level, worldPosition.below());
         int slot = crate == null ? -1 : FreightBay.landing(crate, cargo);
         if (slot < 0 || crate == null) { waitAt(level); return; }
         var merged = cargo.copyWithCount(cargo.getCount() + crate.getItem(slot).getCount());
         cargo = ItemStack.EMPTY;
-        path = 0;
-        steps = 0;
-        rolling = false;
-        setChanged();
         crate.setItem(slot, merged);
         crate.setChanged();
-        if (!isRemoved()) { park(level,true); update(level); }
+        if (!isRemoved()) finish(level);
+    }
+    private boolean beltReady(ServerLevel level, ItemStack parcel) {
+        return getBlockState().getValue(AssemblyOutfeedBlock.BELT)
+                && TransportBlockEntity.present(level,worldPosition.below()) instanceof TransportBlockEntity belt
+                && belt.fromDropHead(level,worldPosition,parcel,false);
+    }
+    private void finish(ServerLevel level) {
+        cargo=ItemStack.EMPTY; path=0; steps=0; rolling=fetching=beltDrop=labeledOnly=false;
+        setChanged(); park(level,true); update(level);
     }
     private int dwell() {
         return fetching && steps == 0 ? LATCH : !fetching && steps == length() ? LOWER : TRAVEL;
@@ -252,7 +280,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (!cargo.isEmpty()) return Component.translatable(KEY + (rolling ? fetching ? "collecting" : "rolling" : "held"), cargo.getCount(), cargo.getHoverName());
         var shape = KitTrussBlock.SHAPE.read(level, worldPosition);
         if (!shape.active()) return KitReach.describe(level, shape);
-        return Component.translatable(KEY + (FreightBay.find(level, worldPosition.below()) == null ? "crate" : "ready"));
+        return Component.translatable(KEY + (getBlockState().getValue(AssemblyOutfeedBlock.BELT) ? "belt" : FreightBay.find(level, worldPosition.below()) == null ? "crate" : "ready"));
     }
     @Override public void preRemoveSideEffects(BlockPos p, BlockState s) {
         if (level instanceof ServerLevel server && !cargo.isEmpty()) {
@@ -279,6 +307,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
             o.store("parcel", ItemStack.OPTIONAL_CODEC, cargo);
             o.putBoolean("fetching", fetching);
             if (labeledOnly) o.putBoolean("labeled", true);
+            if (beltDrop) o.putBoolean("belt_drop",true);
             o.putLong("rail", path);
             o.putInt("stop", steps);
         }
@@ -292,6 +321,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (!cargo.isEmpty()) {
             t.putString("icon", BuiltInRegistries.ITEM.getKey(cargo.getItem()).toString());
             t.putBoolean("fetching", fetching);
+            if (beltDrop) t.putBoolean("belt_drop",true);
             t.putLong("rail", path); t.putInt("stop", steps);
             t.putBoolean("move", rolling); t.putLong("since", since);
         }
@@ -303,12 +333,14 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         path = i.getLongOr("rail", 0);
         steps = Math.clamp(i.getIntOr("stop", 0), 0, length());
         if (i.getBooleanOr("display", false)) {
+            beltDrop=i.getBooleanOr("belt_drop",false);
             icon = i.read("icon", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
             rolling = i.getBooleanOr("move", false);
             since = i.getLongOr("since", 0);
         } else {
             cargo = i.read("parcel", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
             labeledOnly = !cargo.isEmpty() && i.getBooleanOr("labeled", false);
+            beltDrop = !labeledOnly && !cargo.isEmpty() && i.getBooleanOr("belt_drop",false);
             rolling = false;
         }
     }

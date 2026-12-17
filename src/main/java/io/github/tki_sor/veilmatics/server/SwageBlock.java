@@ -37,6 +37,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// can share a face, and neither outlet can hold the other one hostage.
 public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final int FORM_J = io.github.tki_sor.veilmatics.simulation.press.RollPass.WORK_J;
     public static final int WORK_J = 500, CYCLE = PowerWindow.TICKS, PIECES = 9;
     private static final VoxelShape BED = Block.box(0, 0, 0, 16, 14, 16);
 
@@ -113,6 +114,12 @@ public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer
             this.bar = bar;
         }
 
+        public Item product(boolean formed) {
+            if (!formed) return bar;
+            return this == IRON ? io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.IRON_BLANK.get()
+                    : io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.COPPER_STRIP.get();
+        }
+
         public Die other() { return this == IRON ? COPPER : IRON; }
 
         public int filled(int display) { return this == IRON ? display % 10 : display / 10; }
@@ -147,10 +154,16 @@ public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer
             report(level, pos, unit, ports, jam != null ? JAMMED : NO_STOCK, lastCopper, false, jam);
             return;
         }
-        var power = GridWork.advance(level, pos, state, WORK_J, CYCLE);
+        var face = ports.side(ready.output);
+        var mount = pos.relative(face);
+        boolean formed = FormingDieBlock.attached(PowerCableBlock.loaded(level,mount),face);
+        int work = formed ? WORK_J + FORM_J : WORK_J;
+        int before = unit.joules();
+        var power = GridWork.pulse(level, pos, state, work, WORK_J);
         if (!ports.holds(level, pos, state) || unit.isRemoved() || level.hasNeighborSignal(pos)) return;
         if (power != GridWork.READY) {
-            report(level, pos, unit, ports, UNPOWERED, lastCopper, false, POWER);
+            boolean advanced = unit.joules() > before;
+            report(level, pos, unit, ports, advanced ? RUNNING : UNPOWERED, lastCopper, false, advanced ? null : POWER);
             return;
         }
 
@@ -158,11 +171,13 @@ public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer
         // the draw. If the load is no longer valid, retain payment, not stock.
         var live = load(level, pos, ports, ready);
         if (live == null || !discharge(level, pos, ports, ready, live)
-                || !ports.holds(level, pos, state) || unit.isRemoved() || unit.joules() < WORK_J) return;
-        GridWork.spend(level, pos, state, WORK_J);
+                || !ports.holds(level, pos, state) || unit.isRemoved() || unit.joules() < work
+                || formed != FormingDieBlock.attached(PowerCableBlock.loaded(level,mount),face)) return;
+        GridWork.spend(level, pos, state, work);
         live.release();
         if (!ports.holds(level, pos, state) || unit.isRemoved()) return;
-        WorkshopMeter.observe(unit, level.getGameTime(), ready.bar, 1, true);
+        WorkshopMeter.observe(unit, level.getGameTime(), ready.product(formed), 1, true);
+        if (formed) FormingDieBlock.strike(level,mount,face);
         report(level, pos, unit, ports, RUNNING, ready == Die.COPPER, true, null);
     }
 
@@ -177,7 +192,8 @@ public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer
 
     private static boolean discharge(ServerLevel level, BlockPos site, MachinePorts ports, Die die, Batch plan) {
         var outlet = site.relative(ports.side(die.output));
-        return ComparatorOutput.canNotify(level, outlet) && plan.publish(site, die.output, outlet, die.bar, 1);
+        boolean formed = FormingDieBlock.attached(PowerCableBlock.loaded(level,outlet),ports.side(die.output));
+        return ComparatorOutput.canNotify(level, outlet) && plan.publish(site, die.output, outlet, die.product(formed), 1);
     }
 
     private static void report(ServerLevel level, BlockPos site, ProcessBuffer unit, MachinePorts ports, int mode,

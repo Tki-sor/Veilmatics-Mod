@@ -17,7 +17,7 @@
   ],
   "sources": {
     "etched_crystal": ["electrolysis_cell", "plating_bath"],
-    "copper_strip": ["roll_stand", "casting_trough"],
+    "copper_strip": ["roll_stand", "casting_trough", "forming_die"],
     "silica_plate": ["crystal_retort"]
   },
   "nodes": [
@@ -216,7 +216,8 @@
       },
       "cycles": 4,
       "unlocks": [
-        "roll_stand"
+        "roll_stand",
+        "forming_die"
       ]
     },
     {
@@ -725,6 +726,7 @@
       "unlocks": [
         "gear_lathe",
         "indexing_head",
+        "rotor_takeoff",
         "steel_gear"
       ]
     },

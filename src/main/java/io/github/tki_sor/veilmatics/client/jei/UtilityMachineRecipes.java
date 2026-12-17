@@ -183,6 +183,7 @@ final class UtilityMachineRecipes {
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
                 SluicePocketPlate.recipe(true), SluicePocketPlate.recipe(false),
+                FormingPlate.recipe(true), FormingPlate.recipe(false),
                 SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card(), LodePlate.card());
     }
 

@@ -48,6 +48,13 @@ public final class SluicePocketTests {
         for(var pos:new BlockPos[]{p.above(),p.north(),p.south(),a.below()}) l.setBlockAndUpdate(pos,Blocks.BARREL.defaultBlockState());
         l.setBlockAndUpdate(b.below(),Blocks.HOPPER.defaultBlockState());
         tray(l,a,WEST);tray(l,b,NORTH);
+        // Unpowered stills retain their collected volume. A side arm on a terminal mat cannot collect.
+        var hg=p.below();var tg=b.south();var side=b.east();
+        for(var g:new BlockPos[]{hg,tg,side}) l.setBlockAndUpdate(g,WashGalleryBlock.connections(l,g,WASH_GALLERY.get().defaultBlockState()));
+        var headStill=hg.west();var tailStill=tg.south();var wrongStill=side.east();
+        for(var g:new BlockPos[]{headStill,tailStill,wrongStill}) l.setBlockAndUpdate(g,REFLUX_STILL.get().defaultBlockState());
+        t.assertTrue(l.getBlockState(tg).getValue(WashGalleryBlock.NORTH) && !l.getBlockState(side).getValue(WashGalleryBlock.WEST),
+                "Only the terminal lip connects the return arm; screenshot and transfer use the same face");
         var s=l.getBlockState(p);var ports=MachinePorts.resolve(l,p,s).with(FEED,UP).with(PRODUCT,NORTH).with(BYPRODUCT,SOUTH).with(POWER,WEST).with(WATER,DOWN);
         t.assertTrue(ports.holds(l,p,s)||ports.write(l,p,s),"reconfigure station ends");
         t.assertValueEqual(l.getBlockState(a).getValue(RecoverySluiceBlock.OUTLET),RecoverySluiceBlock.Outlet.RIGHT,"turn in the actual direction of flow");
@@ -84,6 +91,8 @@ public final class SluicePocketTests {
             t.assertValueEqual(start,EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),"full last pocket blocks entire wash before drawing power");
             t.assertValueEqual(ProcessBuffer.water(l,p),500,"jam does not drain water");
             t.assertValueEqual(bin(l,a.below()).countItem(Items.IRON_NUGGET),0,"first pocket does not pay early");
+            for (var g:new BlockPos[]{headStill,tailStill,wrongStill})
+                t.assertValueEqual(((RefluxDrive)l.getBlockEntity(g)).pendingMb(),0,"No unearned rinse recovery from a jammed batch");
             pockets.clearContent();
         }).thenWaitUntil(()->t.assertTrue(pockets.countItem(Items.IRON_NUGGET)==1,"end hopper takes its actual recovered metal"))
         .thenExecute(()->{
@@ -94,12 +103,18 @@ public final class SluicePocketTests {
             }
             t.assertValueEqual(ProcessBuffer.water(l,p),0,"250 mB wash + two 125 mB sluices");
             t.assertValueEqual(start-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),2000,"same actual 2 kJ cycle");
+            t.assertValueEqual(((RefluxDrive)l.getBlockEntity(headStill)).pendingMb(),100,"40% of 250 mB base wash");
+            t.assertValueEqual(((RefluxDrive)l.getBlockEntity(tailStill)).pendingMb(),100,"40% of the two real 125 mB rinses");
+            t.assertValueEqual(((RefluxDrive)l.getBlockEntity(wrongStill)).pendingMb(),0,"No capture at the side wall");
             l.removeBlock(a,false);water(t,p,250);bin(l,p.above()).setItem(0,new ItemStack(Items.RAW_IRON,1));
         }).thenWaitUntil(()->t.assertTrue(bin(l,p.above()).countItem(Items.RAW_IRON)==0,"unextended shake table still washes original raw ore"))
         .thenExecute(()->{
             t.assertValueEqual(pockets.countItem(Items.IRON_NUGGET),1,"detached catcher does not recover from a second batch");
             t.assertValueEqual(ProcessBuffer.water(l,p),0,"no water charge for the detached branch");
             t.assertValueEqual(start-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),4000,"two real cycles");
+            t.assertValueEqual(((RefluxDrive)l.getBlockEntity(tailStill)).pendingMb(),100,"No drain from a disconnected arm");
+            t.assertValueEqual(((RefluxDrive)l.getBlockEntity(headStill)).pendingMb(),200,"Unextended ore uses only the head drain");
+            System.out.println("RECOVERY_SLUICE_RETURN head=100mB tail=100mB side=0mB from 500mB; unpowered towers retain their share; no jam/drain duplication");
             System.out.println("RECOVERY_SLUICE_PASS crushedCu=1 yields=11Cu+3Fe+2Fe caught=barrel+hopper water=500mB heat=2000J turn=right; dry-before-500 blocked-before-work; unextended-raw=250mB/2000J");
         }).thenSucceed();
     }

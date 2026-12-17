@@ -37,7 +37,7 @@ public final class HydraulicLoomTests {
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
             BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups"),
-            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral"), GLASS = id("wet_tube_draw"), HOOD = id("hooded_glass_run"), THROAT = id("glass_mold_face"), VENT = id("glass_flue_outlet");
+            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral"), GLASS = id("wet_tube_draw"), HOOD = id("hooded_glass_run"), THROAT = id("glass_mold_face"), VENT = id("glass_flue_outlet"), GANG = id("optical_lane_stop");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -59,15 +59,46 @@ public final class HydraulicLoomTests {
             r.register(HOOD, HydraulicLoomTests::hooded);
             r.register(THROAT, HydraulicLoomTests::throat);
             r.register(VENT, t -> hooded(t,true));
+            r.register(GANG, HydraulicLoomTests::opticalStop);
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD, GLASS, HOOD, THROAT, VENT))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD, GLASS, HOOD, THROAT, VENT, GANG))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
+    }
+
+    private static void opticalStop(GameTestHelper t) {
+        var k=new BlockPos(4,3,4); var l=t.getLevel(); var p=t.absolutePos(k);
+        var left=k.east(); var bend=left.south(); var glass=bin(t,k.south());
+        var front=bin(t,k.north()); var one=bin(t,left.below()); var two=bin(t,bend.below());
+        var inA=bin(t,left.above()); var inB=bin(t,bend.above());
+        glass.setItem(0,new ItemStack(Items.GLASS));glass.setItem(1,new ItemStack(Items.AMETHYST_SHARD));
+        inA.setItem(0,new ItemStack(SILICA_PLATE.get()));inB.setItem(0,new ItemStack(SILICA_PLATE.get()));
+        for (int i=0;i<two.getContainerSize();i++) two.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        t.setBlock(k,OPTICAL_POLISHER.get()); var main=l.getBlockState(p);
+        t.assertTrue(MachinePorts.resolve(l,p,main).with(REAGENT,SOUTH).write(l,p,main),"share the real input bin");
+        var spindle=OPTICAL_SPINDLE.get().defaultBlockState();
+        t.setBlock(left,spindle.setValue(OpticalSpindleBlock.IN,WEST).setValue(OpticalSpindleBlock.OUT,SOUTH));
+        t.setBlock(bend,spindle.setValue(OpticalSpindleBlock.IN,NORTH).setValue(OpticalSpindleBlock.OUT,EAST));
+        t.assertTrue(l.getBlockState(t.absolutePos(left)).getValue(OpticalSpindleBlock.COUPLED),"physical shaft mates through the bend");
+        fit(t,k.west(),lane(1,Kind.WATER,3));
+        t.assertTrue(fill(new PipeTap(l,p.west(),null,1),false,750,true)==750,"two occupied beds paid from the physical common main");
+        t.setBlock(k.below(),POWER_CABLE.get());
+        var battery=k.below().west();var pos=t.absolutePos(battery);
+        t.setBlock(battery,POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,EAST));
+        t.assertTrue(EnergyBuffer.storeJ(l,pos,l.getBlockState(pos),16000),"prime the finite test battery");
+        t.succeedWhen(()->{
+            t.assertTrue(front.countItem(LENS_BLANK.get())==2 && one.countItem(LENS_BLANK.get())==4
+                    && glass.isEmpty() && inA.isEmpty() && inB.countItem(SILICA_PLATE.get())==1
+                    && two.countItem(LENS_BLANK.get())==0 && ProcessBuffer.water(l,p)==0
+                    && EnergyBuffer.storedJ(l,pos,l.getBlockState(pos))==0,"jammed last bed never reserves another bed's stock or power");
+            t.setBlock(bend,Blocks.AIR); t.assertTrue(!l.getBlockState(t.absolutePos(left)).getValue(OpticalSpindleBlock.COUPLED),
+                    "end clutch retracts after dismantling without losing the last bed's inventory");
+        });
     }
 
     private static void throat(GameTestHelper t) {

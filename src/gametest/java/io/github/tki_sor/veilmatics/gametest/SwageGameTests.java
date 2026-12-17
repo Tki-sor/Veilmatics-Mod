@@ -39,6 +39,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class SwageGameTests {
     private static final Identifier MIXED = id("swage_belt"), BLOCK = id("swage_blocked");
+    private static final Identifier FORM = id("swage_optional_dies");
     private static final Identifier CHAIN = id("swage_wash_house");
     private static final BlockPos CELL = new BlockPos(6, 3, 6);
     private static final BlockPos BOILER = CELL.below().west(2);
@@ -52,13 +53,14 @@ public final class SwageGameTests {
         event.register(Registries.TEST_FUNCTION, r -> {
             r.register(MIXED, SwageGameTests::mixed);
             r.register(BLOCK, SwageGameTests::pause);
+            r.register(FORM, SwageGameTests::form);
             r.register(CHAIN, SwageGameTests::chain);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(MIXED);
-        for (var id : List.of(MIXED, BLOCK, CHAIN)) {
+        for (var id : List.of(MIXED, BLOCK, CHAIN, FORM)) {
             var data = new TestData<>(group, id("workshop_test"), 695, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -143,6 +145,38 @@ public final class SwageGameTests {
             t.assertValueEqual(copper.countItem(Items.COPPER_INGOT), 1, "单线铜锭");
             debit(t, CELL, 2, 0);
         }).thenSucceed();
+    }
+
+    private static void form(GameTestHelper t) {
+        var l=t.getLevel();
+        var head=CELL.north(2);
+        drive(t,head);
+        t.setBlock(CELL.below().north(), POWER_CABLE.get()); t.setBlock(head.below(), POWER_CABLE.get());
+        t.setBlock(CELL, RIFFLE_TABLE.get().defaultBlockState().setValue(RiffleBlock.FACING,Direction.NORTH)
+                .setValue(PoweredMineBlock.SORTING_ROUTE,PoweredMineBlock.SortingRoute.IRON_FRONT));
+        var site=t.absolutePos(CELL);var state=t.getBlockState(CELL);
+        MachinePorts.resolve(l,site,state).with(BYPRODUCT,Direction.NORTH).write(l,site,state);
+        var stock=store(t,CELL.south());var shared=store(t,CELL.north());
+        var iron=store(t,head.north(2));var copper=store(t,head.east(3));
+        var die=FORMING_DIE.get().defaultBlockState();
+        t.setBlock(head.north(),die.setValue(io.github.tki_sor.veilmatics.server.FormingDieBlock.FACING,Direction.SOUTH));
+        t.setBlock(head.east(),die.setValue(io.github.tki_sor.veilmatics.server.FormingDieBlock.FACING,Direction.EAST));
+        t.setBlock(head.east(2),BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.EAST));
+        stock.setItem(0,new ItemStack(Items.RAW_IRON,3));stock.setItem(1,new ItemStack(Items.RAW_COPPER,3));feed(t,1500);
+        t.startSequence().thenWaitUntil(()->t.assertValueEqual(iron.countItem(IRON_BLANK.get()),2,"real pressed ore blanks"))
+             .thenExecute(()->{
+                 t.assertValueEqual(copper.countItem(COPPER_STRIP.get()),0,"unfitted tool did not publish");
+                 t.setBlock(head.east(),die.setValue(io.github.tki_sor.veilmatics.server.FormingDieBlock.FACING,Direction.WEST));
+             }).thenWaitUntil(()->t.assertValueEqual(copper.countItem(COPPER_STRIP.get()),2,"formed copper ended on a real belt"))
+             .thenExecute(()->{
+                 t.assertValueEqual(shared.countItem(Items.IRON_NUGGET),6,"unspent iron in input");
+                 t.assertValueEqual(shared.countItem(Items.COPPER_NUGGET),6,"unspent copper in input");
+                 t.assertValueEqual(EnergyBuffer.storedJ(l,t.absolutePos(BOILER),t.getBlockState(BOILER)),10000,"all six washes and four forms charged");
+                 t.assertTrue(stock.isEmpty()&&t.getBlockEntity(CELL,ProcessBuffer.class).waterMb()==0,"six ores and 1500mB");
+                 store(t,head.east());shared.setItem(20,new ItemStack(Items.COPPER_NUGGET,3));
+             }).thenWaitUntil(()->t.assertValueEqual(t.getBlockEntity(head.east(),BarrelBlockEntity.class).countItem(Items.COPPER_INGOT),1,"restored ingot outlet without touching iron die"))
+             .thenExecute(()->{t.assertValueEqual(EnergyBuffer.storedJ(l,t.absolutePos(BOILER),t.getBlockState(BOILER)),9500,"normal outlet charges 500J");
+                 System.out.println("FORMING_DIES: 6 real ores/1500mB -> 2 copper strips off the belt and 2 iron blanks; detach copper tool -> 1 ordinary ingot/500J");}).thenSucceed();
     }
 
     private static void chain(GameTestHelper t) {

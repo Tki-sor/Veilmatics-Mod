@@ -99,6 +99,7 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         try{
             if(need>0 && SteamEngineBlock.turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.RUN)!=MechanicalPressBlock.Drive.CRANK_READY)return 0;
             buffer.store(credit+need*OUT_PER_TOOTH-quoted);
+            buffer.electricAt=l.getGameTime();
             buffer.paid(l,p,s,need);
             if(!s.getValue(LIT)&&l.getBlockState(p)==s){
                 l.setBlock(p,s.setValue(LIT,true),Block.UPDATE_CLIENTS);
@@ -108,24 +109,51 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         }finally{buffer.busy=false;}
     }
     public static final class CoilBuffer extends EnergyBuffer{
-        boolean busy;long last=Long.MIN_VALUE;
-        private int travel, phase, advertised, visible;
+        boolean busy;long electricAt=Long.MIN_VALUE;
+        private int travel, phase, publishedPhase, advertised, visible;
         private long sent=Long.MIN_VALUE, observed=Long.MIN_VALUE, changed;
         CoilBuffer(BlockPos p,BlockState s){super(p,s);}
-        void paid(ServerLevel l,BlockPos p,BlockState s,int teeth){
-            long now=l.getGameTime();
-            phase=(phase+teeth)%1200;travel+=teeth;last=now;
-            if(sent==Long.MIN_VALUE||now<sent||now-sent>=10){
-                int rate=Math.min(20,travel);travel=0;sent=now;
-                if(!s.getValue(LIT)||rate!=advertised||now-changed>=80){
-                    changed=now;advertised=rate;l.sendBlockUpdated(p,s,s,Block.UPDATE_CLIENTS);
-                }
+        private GearMeter gearMeter;
+        void mechanicalWork(ServerLevel level, BlockPos at, int teeth) {
+            if(gearMeter==null)gearMeter=new GearMeter();
+            gearMeter.record(level.getGameTime(),teeth*CrankTravel.TOOTH_J);
+            paid(level,at,getBlockState(),teeth);
+        }
+        int mechanicalW(long now){return gearMeter==null?0:gearMeter.watts(now);}
+        /// Record real ram strokes and lift movements, not a machine's nominal rating.
+        private static final class GearMeter {
+            private final int[] energy=new int[10];
+            private final long[] times=new long[10];
+            void record(long t,int joules){
+                int i=Math.floorMod(t,10);
+                if(times[i]!=t){times[i]=t;energy[i]=0;}
+                energy[i]+=joules;
             }
+            int watts(long now){
+                int sum=0;
+                for(int i=0;i<10;i++)if(now>=times[i]&&now-times[i]<10)sum+=energy[i];
+                return 2*sum;
+            }
+        }
+        void paid(ServerLevel l,BlockPos p,BlockState s,int teeth){
+            if(teeth<=0)return;
+            long now=l.getGameTime();
+            phase=(phase+teeth)%1200;travel+=teeth;
+            if(sent==Long.MIN_VALUE || now<sent || now-sent>=10)publish(l,p,s,now);
+            else if(!l.getBlockTicks().hasScheduledTick(p,s.getBlock()))
+                l.scheduleTick(p,s.getBlock(),(int)(10-(now-sent)));
             setChanged();
         }
+        void publish(ServerLevel l,BlockPos p,BlockState s,long now){
+            if(travel<=0)return;
+            publishedPhase=phase;advertised=Math.min(travel,120);travel=0;sent=changed=now;
+            l.sendBlockUpdated(p,s,s,Block.UPDATE_CLIENTS);
+        }
+        /// Animate only travel that a real load already purchased. The final
+        /// position remains the paid shaft tooth, not a free extra revolution.
         public float turns(long now,float partial){
-            if(!getBlockState().getValue(LIT)||advertised==0)return phase/10f;
-            return phase/10f+(float)Math.clamp(now-changed+partial,0,80)*advertised/100f;
+            float fraction=(float)Math.clamp((now-changed+partial)/10.0,0,1);
+            return (publishedPhase-advertised*(1-fraction))/10f;
         }
         public int visibleDrums(Level world,Direction front,long now){
             if(observed!=Long.MIN_VALUE&&now>=observed&&now-observed<5)return visible;
@@ -140,18 +168,29 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         @Override protected void saveAdditional(ValueOutput out){super.saveAdditional(out);out.putInt("turn",phase);}
         @Override protected void loadAdditional(ValueInput in){
             super.loadAdditional(in);phase=Math.clamp(in.getIntOr("turn",0),0,1199);
-            advertised=Math.clamp(in.getIntOr("pace",0),0,20);changed=in.getLongOr("since",0);
+            publishedPhase=phase;advertised=Math.clamp(in.getIntOr("arc",0),0,120);changed=in.getLongOr("since",0);
         }
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
         @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries){
-            var n=new CompoundTag();n.putInt("joules",joules());n.putInt("turn",phase);n.putInt("pace",advertised);n.putLong("since",changed);return n;
+            var n=new CompoundTag();n.putInt("joules",joules());n.putInt("turn",publishedPhase);n.putInt("arc",advertised);n.putLong("since",changed);return n;
         }
     }
     @Override protected void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource random){
-        if(!s.getValue(LIT))return;
-        var entity=TransportBlockEntity.present(l,p);long now=l.getGameTime();
-        if(entity instanceof CoilBuffer b && b.last!=Long.MIN_VALUE && now>=b.last && now-b.last<12)l.scheduleTick(p,this,(int)(12-(now-b.last)));
-        else {if(entity instanceof CoilBuffer b){b.advertised=0;b.travel=0;b.sent=Long.MIN_VALUE;} l.setBlock(p,s.setValue(LIT,false),Block.UPDATE_CLIENTS);}
+        if(!(TransportBlockEntity.present(l,p) instanceof CoilBuffer b))return;
+        long now=l.getGameTime();
+        int next=12;
+        if(b.travel>0){
+            if(now<b.sent || now-b.sent>=10)b.publish(l,p,s,now);
+            else next=(int)(10-(now-b.sent));
+        }
+        if(s.getValue(LIT)){
+            if(b.electricAt!=Long.MIN_VALUE && now>=b.electricAt && now-b.electricAt<12){
+                next=Math.min(next,(int)(12-(now-b.electricAt)));
+                l.scheduleTick(p,this,next);return;
+            }
+            l.setBlock(p,s.setValue(LIT,false),Block.UPDATE_CLIENTS);
+        }
+        if(b.travel>0)l.scheduleTick(p,this,next);
     }
     @Override protected void affectNeighborsAfterRemoval(BlockState s,ServerLevel l,BlockPos p,boolean moved){MachinePorts.removed(l,p);}
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){

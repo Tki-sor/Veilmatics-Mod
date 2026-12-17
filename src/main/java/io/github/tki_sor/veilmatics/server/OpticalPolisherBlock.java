@@ -61,6 +61,8 @@ public final class OpticalPolisherBlock extends MineralMillBlock {
         return material == ContentRegistry.SILICA_PLATE.get() || material == Items.GLASS;
     }
 
+    public static int waterForBeds(int activeBeds) { return activeBeds<=0?0:OpticalLine.wash(activeBeds-1); }
+
     public static int blanks(int program) {
         return switch (program & (CROWN | QUARTZ)) {
             case CROWN -> 2;
@@ -101,6 +103,12 @@ public final class OpticalPolisherBlock extends MineralMillBlock {
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var tank = ProcessBuffer.get(level, pos, false);
+        if (tank!=null && tank.opticalSeats>1) {
+            int energy=WORK_J*tank.opticalSeats;
+            return Component.translatable("status.veilmatics.optical_polisher.train",tank.opticalSeats,
+                    EngineeringUnits.volume(tank.waterMb()),EngineeringUnits.volume(OpticalLine.wash(tank.opticalSeats-1)),
+                    EngineeringUnits.energy(Math.min(energy,tank.joules()),energy));
+        }
         return Component.translatable("status.veilmatics.optical_polisher.read",
                 EngineeringUnits.volume(tank == null ? 0 : tank.waterMb()), tank == null ? 0 : progress(tank));
     }

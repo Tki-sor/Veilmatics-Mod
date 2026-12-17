@@ -88,7 +88,7 @@ final class IntakeShell implements BlockStateModel {
 
     private static boolean coupledStage(BlockState stage, BlockState neighbour, Direction side) {
         if (neighbour.getBlock() instanceof WashGalleryBlock)
-            return stage.getBlock() instanceof RefluxStillBlock || WashGalleryBlock.drains(stage);
+            return stage.getBlock() instanceof RefluxStillBlock || WashGalleryBlock.drains(stage, side);
         if (!(stage.getBlock() instanceof ImpulseTurbineBlock)) return false;
         if (neighbour.getBlock() instanceof ReturnCasingBlock)
             return ReturnCasingBlock.open(neighbour,side.getOpposite());

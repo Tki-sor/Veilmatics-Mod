@@ -719,6 +719,23 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         return taken;
     }
 
+    /// A drop head feeds the center of a horizontal belt, never a ramp, lift,
+    /// or side of an unrelated machine. Publish the one real part only after
+    /// its carrier has withdrawn it; use the same arriving pose as a chute.
+    boolean fromDropHead(ServerLevel l, BlockPos head, ItemStack part, boolean insert) {
+        if (part.isEmpty() || (insert && part.getCount()!=1) || !flatBelt() || !cargo.isEmpty()
+                || !worldPosition.above().equals(head) || !available(l,worldPosition)
+                || l!=getLevel() || isRemoved() || present(l,worldPosition)!=this
+                || !(l.getBlockState(head).getBlock() instanceof AssemblyOutfeedBlock)
+                || !ComparatorOutput.canNotify(l,worldPosition)) return false;
+        if (insert) {
+            cargo=part;
+            entrySide=Direction.UP;
+            publish(l);
+        }
+        return true;
+    }
+
     boolean receivePick(ServerLevel level, BlockPos arm, Direction output, ItemStack one, boolean commit) {
         if (!(getBlockState().getBlock() instanceof TransportBlock.Belt) || !output.getAxis().isHorizontal()
                 || !available(level, worldPosition) || present(level, worldPosition) != this

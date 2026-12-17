@@ -27,6 +27,8 @@ import io.github.tki_sor.veilmatics.simulation.HydraulicLift;
 import io.github.tki_sor.veilmatics.simulation.PressureBank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import io.github.tki_sor.veilmatics.server.SwageBlock;
+import io.github.tki_sor.veilmatics.server.FormingDieBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -93,7 +95,7 @@ final class ResearchScene {
             case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
-            case "rotor_bed", "field_coil" -> "shaft_alternator";
+            case "rotor_bed", "field_coil", "rotor_takeoff" -> "shaft_alternator";
             case "winding_head", "strip_payoff" -> "wire_mill";
             case "annealing_roll", "cooling_hood", "exhaust_duct" -> "glass_kiln";
             case "lens_blank" -> "optical_polisher";
@@ -168,11 +170,12 @@ final class ResearchScene {
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
-            case "shaft_alternator", "rotor_bed", "field_coil" -> new Layout(-23,26,4,1.62f,3,.06f);
+            case "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff" -> new Layout(-23,26,4,1.62f,3,.06f);
             case "strip_payoff" -> new Layout(-22, 31, 3, 1, 1);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
             case "surplus_coil" -> new Layout(-25, 35, 3, 1, 2, .04f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
+            case "forming_die" -> new Layout(-34, 33, 2, 1, 2);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
             case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
             case "hoist_frame" -> new Layout(35, 14, 3, 2, 1);
@@ -202,7 +205,7 @@ final class ResearchScene {
         };
         stand = switch (exhibit) {
             case "continuous_caster" -> new BenchStand(2, 2, -.78);
-            case "gear_lathe" -> new BenchStand(2, 2, -.5);
+            case "gear_lathe", "forming_die" -> new BenchStand(2, 2, -.5);
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> name.equals("strip_payoff") ? new BenchStand(3, 1, -.50) : new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
@@ -314,6 +317,18 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "forming_die" -> {
+                // True default ports: iron goes north and copper goes east; both beds face the ram.
+                var block = ContentRegistry.FORMING_DIE.get().defaultBlockState();
+                var stroke = Math.floorMod((int) tick, 6 * SwageBlock.CYCLE);
+                var press = ContentRegistry.SWAGE_MILL.get().defaultBlockState().setValue(SwageBlock.FACING, Direction.NORTH);
+                machine(canvas,press,-.5f,0,.5f,tick);
+                machine(canvas,block.setValue(FormingDieBlock.FACING,Direction.SOUTH)
+                        .setValue(FormingDieBlock.ACTIVE,!WorkshopMotion.reduced() && stroke < 4),-.5f,0,-.5f,tick);
+                machine(canvas,block.setValue(FormingDieBlock.FACING,Direction.WEST)
+                        .setValue(FormingDieBlock.ACTIVE,!WorkshopMotion.reduced() && stroke >= 30 && stroke < 34),.5f,0,.5f,tick);
+                return;
+            }
             case "recovery_sluice" -> {
                 sluice(canvas,tick);
                 return;
@@ -452,6 +467,8 @@ final class ResearchScene {
                 canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.SOUTH),-.5,0,1,1);
                 canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.DOWN),.5,1,0,1);
                 canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.UP),.5,-1,0,1);
+                canvas.block(ContentRegistry.ROTOR_TAKEOFF.get().defaultBlockState()
+                        .setValue(BlockStateProperties.FACING,Direction.UP),-.5,1,0,1);
                 machine(canvas,ContentRegistry.STEAM_ENGINE.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.EAST),-1.5f,0,0,tick);
                 var rotor=new HydroKinetics.State();rotor.show=rotor.close=rotor.alternator=true;rotor.gear=2;rotor.turns=tick/22f;
                 rotor.yaw=-90;rotor.lightCoords=LightCoordsUtil.FULL_BRIGHT;

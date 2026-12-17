@@ -59,6 +59,7 @@ import org.jspecify.annotations.Nullable;
 public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, HydroKinetics.State> {
     private static final Direction[] FACES = Direction.values();
     private final DeckIcons stock;
+    private final RotorTakeoffWorks takeoff = new RotorTakeoffWorks();
 
     private HydroKinetics(BlockEntityRendererProvider.Context context) {
         stock = new DeckIcons(context.itemModelResolver());
@@ -80,7 +81,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         RunLight.Lens rollBearing = RunLight.OFF.still();
         RunLight.@Nullable Lens rollStop;
         float contactA, contactB;
-        int gear;
+        int gear, takeoffs;
         Port inlet = Port.REAR, outlet = Port.FRONT;
         Port brush = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
@@ -103,7 +104,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         }
         if (entity instanceof AlternatorBlock.CoilBuffer) {
             var back=entity.getBlockState().getValue(AlternatorBlock.FACING).getOpposite();
-            return cell.expandTowards(back.getStepX()*AlternatorBlock.MAX_DRUMS,0,back.getStepZ()*AlternatorBlock.MAX_DRUMS);
+            return cell.expandTowards(back.getStepX()*AlternatorBlock.MAX_DRUMS,0,back.getStepZ()*AlternatorBlock.MAX_DRUMS).inflate(1);
         }
         if (entity instanceof RollStandBlock.Spindle) return cell.expandTowards(0, -.625, 0);
         return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
@@ -149,6 +150,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (entity instanceof AlternatorBlock.CoilBuffer generator) {
             var front=block.getValue(AlternatorBlock.FACING);state.yaw=yaw(front);state.gear=generator.visibleDrums(world,front,now);
             state.turns=WorkshopMotion.reduced()?0:generator.turns(now,partial);
+            state.takeoffs=state.close ? takeoff.mask(generator,world,front,state.gear,now) : 0;
         } else if (entity instanceof RefluxDrive still) {
             state.yaw = yaw(block.getValue(RefluxStillBlock.FACING));
             state.turns = still.angle(now, partial);
@@ -370,7 +372,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         poses.scale(1f/16, 1f/16, 1f/16);
         if (state.alternator) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (p,sink) -> AlternatorWheel.draw(p,sink,state));
+                    (p,sink) -> {
+                        AlternatorWheel.draw(p,sink,state);
+                        RotorTakeoffWorks.draw(p,sink,state);
+                    });
         } else if (state.rolls) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> RollWorks.draw(p, sink, state));
