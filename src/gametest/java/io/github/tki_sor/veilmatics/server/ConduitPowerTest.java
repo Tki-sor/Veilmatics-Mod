@@ -316,12 +316,56 @@ public final class ConduitPowerTest {
         test.assertValueEqual(LoomDrawing.read(drawing.note(ModuleRule.Note.EMPTY)),drawing,"Signal survives blueprint round-trip");
     }
 
+    /// At the end of a fifteen-cell run, a correctly oriented vanilla repeater
+    /// regenerates the signal using its own scheduled delay. A side pin stays dark.
+    private static void repeater(GameTestHelper test) {
+        var level = test.getLevel();
+        var blocks = net.minecraft.world.level.block.Blocks.REPEATER;
+        var facing = net.minecraft.world.level.block.DiodeBlock.FACING;
+        var source = new BlockPos(0,6,1);
+        for (int x=1;x<=8;x++) mount(test,new BlockPos(x,6,1),wire(1,3,8,WEST,x==8?SOUTH:EAST));
+        mount(test,new BlockPos(8,6,2),wire(1,3,8,NORTH,SOUTH));
+        for (int x=8;x>=3;x--) mount(test,new BlockPos(x,6,3),wire(1,3,8,x==8?NORTH:EAST,WEST));
+        var relay = new BlockPos(2,6,3);
+        var tail = test.absolutePos(relay.east());
+        test.setBlock(relay.below(),net.minecraft.world.level.block.Blocks.STONE);
+        test.setBlock(relay,blocks.defaultBlockState().setValue(facing,NORTH));
+        mount(test,relay.west(),wire(1,3,8,EAST,SOUTH));
+        mount(test,relay.west().south(),wire(1,3,8,NORTH,SOUTH));
+        var far = test.absolutePos(relay.west().south());
+        test.setBlock(source,net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+        SignalLanes.settle(level);
+        test.assertValueEqual(Conduits.get(level,tail).signal(0),1,"Full strength reaches fifteen cells, no farther");
+        test.assertValueEqual(level.getSignal(tail,EAST),0,"Insulated line cannot drive a repeater's side");
+        var seated=blocks.defaultBlockState().setValue(facing,EAST)
+                .setValue(net.minecraft.world.level.block.RepeaterBlock.DELAY,2);
+        test.setBlock(relay,seated);
+        test.assertValueEqual(level.getSignal(tail,EAST),1,"Rear pin can read the selected conductor");
+        test.assertTrue(!level.hasNeighborSignal(tail.north()),"No adjacent redstone block is energized by the carrier");
+        // Toggle at the source so the repeater receives a real on-edge after installation.
+        test.setBlock(source,net.minecraft.world.level.block.Blocks.AIR);
+        SignalLanes.settle(level);
+        test.startSequence()
+                .thenExecuteAfter(9,()->{
+                    test.setBlock(source,net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+                    SignalLanes.settle(level);
+                    test.assertValueEqual(Conduits.get(level,far).signal(0),0,"The repeater's configured delay is respected");
+                })
+                .thenExecuteAfter(8,()->{
+                    test.assertValueEqual(Conduits.get(level,far).signal(0),14,"Distant factory receives the regenerated signal");
+                    test.setBlock(source,net.minecraft.world.level.block.Blocks.AIR);
+                })
+                .thenExecuteAfter(12,()->test.assertValueEqual(Conduits.get(level,far).signal(0),0,
+                        "Breaking the distant source releases the receiving line"))
+                .thenSucceed();
+    }
+
     private static void check(GameTestHelper test) {
         crossing(test);
         parallel(test);
         sameFace(test);
         controls(test);
         restock(test);
-        test.succeed();
+        repeater(test);
     }
 }

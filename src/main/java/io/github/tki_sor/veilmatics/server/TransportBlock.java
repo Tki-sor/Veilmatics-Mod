@@ -323,6 +323,10 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     }
 
     public static final class Belt extends Horizontal {
+        @Override protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction pin) {
+            return state.getValue(UNDER) ? SignalLanes.toRepeater(level, pos, pin) : 0;
+        }
+
         public Belt(Properties properties) {
             super(properties.dynamicShape());
             registerDefaultState(defaultBlockState().setValue(SLOPE, Slope.FLAT)

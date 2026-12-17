@@ -59,7 +59,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         RAW_IRON, RAW_COPPER, ETCHED_CRYSTAL, IRON_INGOT, COPPER_INGOT, IRON_NUGGET, COPPER_NUGGET,
         CHARCOAL, AMETHYST_SHARD, IRON_PLATE, BUCKET, WATER_BUCKET, MOON_CELL, CHARGED_MOON_CELL,
         STEEL_PLATE, MOON_STEEL, POWER_CABLE, SHAFT, MOON_DRIVE, RAW_IRON_BLOCK, RAW_COPPER_BLOCK, BELT, COAL,
-        RESONANT_FLUX, COBBLESTONE, ARCANE_CHIP, LAVA_BUCKET;
+        RESONANT_FLUX, COBBLESTONE, ARCANE_CHIP, LAVA_BUCKET, FLUID_PIPE, STEAM_DUCT, SIGNAL_WIRE;
 
         Item item() {
             return switch (this) {
@@ -90,6 +90,9 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
                 case COBBLESTONE -> Blocks.COBBLESTONE.asItem();
                 case ARCANE_CHIP -> ContentRegistry.ARCANE_CHIP.get();
                 case LAVA_BUCKET -> Items.LAVA_BUCKET;
+                case FLUID_PIPE -> ContentRegistry.FLUID_PIPE_ITEM.get();
+                case STEAM_DUCT -> ContentRegistry.STEAM_DUCT_ITEM.get();
+                case SIGNAL_WIRE -> ContentRegistry.SIGNAL_WIRE.get();
             };
         }
 
@@ -109,14 +112,13 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
             if (!main.isEmpty() || !state.getValue(SMART)) return null;
             ItemStack sample = player.getOffhandItem();
             if (sample.isEmpty() || !sample.getComponentsPatch().isEmpty()) return null;
-            if (sample.is(POWER_CABLE.item())) return POWER_CABLE;
-            if (sample.is(SHAFT.item())) return SHAFT;
-            if (sample.is(RAW_IRON_BLOCK.item())) return RAW_IRON_BLOCK;
-            if (sample.is(RAW_COPPER_BLOCK.item())) return RAW_COPPER_BLOCK;
-            if (sample.is(BELT.item())) return BELT;
-            if (sample.is(COBBLESTONE.item())) return COBBLESTONE;
-            if (sample.is(ARCANE_CHIP.item())) return ARCANE_CHIP;
-            if (sample.is(Items.LAVA_BUCKET)) return LAVA_BUCKET;
+            // A block sample belongs in the off hand so configuring the sensor
+            // never places a piece of the blueprint over its stockroom.
+            for (Material material : values()) {
+                Item item = material.item();
+                if ((item instanceof BlockItem || material == ARCANE_CHIP || material == LAVA_BUCKET)
+                        && sample.is(item)) return material;
+            }
             return null;
         }
 

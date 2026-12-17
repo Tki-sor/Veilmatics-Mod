@@ -33,6 +33,10 @@ public final class ConduitBlock extends BaseEntityBlock {
     public static final BooleanProperty DECK = BooleanProperty.create("deck");
     public static final IntegerProperty TREAD = IntegerProperty.create("tread", 0, 2);
 
+    @Override protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction pin) {
+        return SignalLanes.toRepeater(level, pos, pin);
+    }
+
     public static int tread(BlockState state) {
         if (state.getBlock() instanceof ServiceDeckBlock)
             return state.getValue(ServiceDeckBlock.AXIS) == Direction.Axis.X ? 1 : 2;

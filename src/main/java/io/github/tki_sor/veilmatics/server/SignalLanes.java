@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DiodeBlock;
@@ -59,11 +60,27 @@ public final class SignalLanes {
         return s.isSignalSource() || s.is(Blocks.REDSTONE_BLOCK);
     }
 
+    private static boolean rearPin(BlockState state, Direction fromWire) {
+        return state.is(Blocks.REPEATER) && state.getValue(DiodeBlock.FACING) == fromWire.getOpposite();
+    }
+
+    /// A repeater may read its back pin, never its side lock. No dust, solid block
+    /// or neighbouring machine receives ordinary redstone from a composite carrier.
+    static int toRepeater(BlockGetter view, BlockPos pos, Direction pin) {
+        if (!(view instanceof Level level) || pin.getAxis().isVertical()) return 0;
+        var toward = pin.getOpposite();
+        var target = PowerCableBlock.loaded(level, pos.relative(toward));
+        if (target == null || !rearPin(target, toward)) return 0;
+        var lanes = Conduits.get(level, pos);
+        if (lanes == null || !lanes.hasSignal()) return 0;
+        return output(lanes, toward);
+    }
+
     static int contact(List<LoomPart> parts, LoomPart p, Direction face, BlockState other) {
         if (LoomLinks.entry(parts, LoomPart.Kind.SIGNAL, face) != p.id()) return 0;
         if (p.accepts(face) && source(other, face)) return 2;
         if (other.getBlock() instanceof BlastStoveBlock.Jacket && other.getValue(BlastStoveBlock.FACING) != face.getOpposite()) return 0;
-        return p.sends(face) && receiver(other) ? 1 : 0;
+        return p.sends(face) && (receiver(other) || rearPin(other, face)) ? 1 : 0;
     }
 
     /// No steady-state tick. Native neighbour updates and wiring edits wake
@@ -142,7 +159,7 @@ public final class SignalLanes {
                 var peer=PowerCableBlock.loaded(level,near);
                 if (peer==null) continue;
                 if (Conduits.is(peer)) wake(level,near);
-                else if (receiver(peer)) level.neighborChanged(near,state.getBlock(),null);
+                else if (receiver(peer) || rearPin(peer, face)) level.neighborChanged(near,state.getBlock(),null);
             }
         }
 
@@ -170,12 +187,15 @@ public final class SignalLanes {
         if (block == null || !Conduits.is(block) || !(level.getBlockEntity(near) instanceof ConduitHost host)) return false;
         var lanes = host.conduits();
         if (!lanes.hasSignal()) return false;
+        return output(lanes, face.getOpposite()) > 0;
+    }
+
+    private static int output(LoomContents lanes, Direction toward) {
         var parts = lanes.parts();
-        var toward = face.getOpposite();
         int id = LoomLinks.entry(parts, LoomPart.Kind.SIGNAL, toward);
         for (int i = 0; i < parts.size(); i++)
-            if (parts.get(i).id()==id && parts.get(i).sends(toward) && lanes.signal(i)>0) return true;
-        return false;
+            if (parts.get(i).id()==id && parts.get(i).sends(toward)) return lanes.signal(i);
+        return 0;
     }
     private static int upstream(List<LoomPart> here, LoomPart wire, Direction face, LoomContents peer) {
         var parts = peer.parts();

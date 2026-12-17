@@ -33,6 +33,10 @@ public final class SleevedPierBlock extends PierColumnBlock implements EntityBlo
 
     public SleevedPierBlock(Properties settings) { super(settings); }
 
+    @Override protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction pin) {
+        return SignalLanes.toRepeater(level, pos, pin);
+    }
+
     static BlockState convert(BlockState old, boolean wired) {
         var type = wired ? ContentRegistry.SLEEVED_PIER.get() : ContentRegistry.PIER_COLUMN.get();
         return type.withPropertiesOf(old);
