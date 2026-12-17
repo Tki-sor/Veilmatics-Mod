@@ -499,6 +499,13 @@ public final class DieTicketTest {
         t.assertTrue(run != null && run.pages().size() == 3, "Two levels of parts and the final order");
         t.assertTrue(run.pages().getFirst().total() == 4 && run.pages().get(1).total() == 6
                         && run.order().total() == 2, "Pool the common shafts before rounding a batch");
+        var stock = DocketRun.plan(estimate, bag, -1, Set.of(BELT_ITEM.get())).run();
+        t.assertTrue(stock != null && stock.pages().size() == 2
+                        && stock.pages().getFirst().rows().getFirst().item() == SHAFT_ITEM.get()
+                        && stock.pages().getFirst().total() == 4,
+                "Take spare belts from another line while still making the splitter shafts");
+        t.assertTrue(DocketRun.plan(estimate, bag, -1, Set.of(BELT_ITEM.get(), SHAFT_ITEM.get())).problem()
+                        == DocketRun.Problem.SIMPLE, "No redundant slips for externally supplied parts");
         bag.setItem(0, new ItemStack(SPLITTER_ITEM.get(), 2));
         t.assertTrue(DocketRun.plan(estimate, bag, -1).problem() == DocketRun.Problem.EMPTY,
                 "Do not print blank orders");

@@ -15,20 +15,20 @@ final class StockPass {
     static final StockPass DIRECT = new StockPass();
 
     private final @Nullable StockPass parent;
-    private final @Nullable BlockState rollers;
+    private final @Nullable BlockState processor;
     private final Item blank, product;
     private final boolean paused;
 
     private StockPass() {
         parent = null;
-        rollers = null;
+        processor = null;
         blank = product = Items.AIR;
         paused = false;
     }
 
-    private StockPass(StockPass parent, @Nullable BlockState rollers, Item blank, Item product, boolean held) {
+    private StockPass(StockPass parent, @Nullable BlockState processor, Item blank, Item product, boolean held) {
         this.parent = parent;
-        this.rollers = rollers;
+        this.processor = processor;
         this.blank = blank;
         this.product = product;
         paused = held || parent.paused;
@@ -52,9 +52,16 @@ final class StockPass {
         return null;
     }
 
+    StockPass alloy(BlockState furnace, boolean held) {
+        return new StockPass(this, furnace, ContentRegistry.IRON_PLATE.get(), ContentRegistry.STEEL_PLATE.get(), held);
+    }
+
     private Item apply(Item item, boolean reserved) {
-        if (rollers == null) return !reserved && item == blank ? product : item;
-        var formed = RollStandBlock.product(rollers, item);
+        if (processor == null) return !reserved && item == blank ? product : item;
+        // Belts allow unrelated cargo past a raised die. A furnace does
+        // not: its fuel and coolant slots are never part of a plate order.
+        if (processor.getBlock() instanceof AlloyFurnaceBlock) return item == blank ? product : Items.AIR;
+        var formed = RollStandBlock.product(processor, item);
         return formed == null ? item : formed;
     }
 
@@ -67,10 +74,11 @@ final class StockPass {
     /// Actual selection always runs forwards over the available stock.
     Item input(Item output) {
         if (parent == null) return output;
-        if (rollers == null) return parent.input(output == product ? blank : output);
-        Item iron = rollers.getValue(RollStandBlock.FINISH) ? ContentRegistry.IRON_BLANK.get() : Items.IRON_INGOT;
-        if (RollStandBlock.product(rollers, iron) == output) return parent.input(iron);
-        if (RollStandBlock.product(rollers, Items.COPPER_INGOT) == output) return parent.input(Items.COPPER_INGOT);
+        if (processor == null || processor.getBlock() instanceof AlloyFurnaceBlock)
+            return parent.input(output == product ? blank : output);
+        Item iron = processor.getValue(RollStandBlock.FINISH) ? ContentRegistry.IRON_BLANK.get() : Items.IRON_INGOT;
+        if (RollStandBlock.product(processor, iron) == output) return parent.input(iron);
+        if (RollStandBlock.product(processor, Items.COPPER_INGOT) == output) return parent.input(Items.COPPER_INGOT);
         return parent.input(output);
     }
 

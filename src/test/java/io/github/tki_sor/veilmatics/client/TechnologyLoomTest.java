@@ -64,6 +64,23 @@ public final class TechnologyLoomTest {
                 require(cross.stream().filter(p -> p.bypass() >= 0).map(Path::rail).distinct().count() == 2);
             }
         }
-        System.out.println("Research loom: 84 occlusion and merge layouts plus split and empty routes passed");
+        // Twelve independent rows, adjacent forks and a repeated long
+        // prerequisite crossing occupied columns in a 144-node catalogue.
+        var atlas = new java.util.ArrayList<Pin>();
+        for (int x=0;x<12;x++) {
+            for (int y=0;y<12;y++) {
+                var inputs = new java.util.ArrayList<String>();
+                if (x>0) inputs.add((x-1)+":"+y);
+                if (x>1) inputs.add((x-2)+":"+((y+1)%12));
+                if (x>3 && y%3==0) inputs.add("0:"+((y+5)%12));
+                atlas.add(pin(x+":"+y,x,y,inputs.toArray(String[]::new)));
+            }
+        }
+        var routes = verify(atlas);
+        for (var path:routes) if (path.bypass()>=0) {
+            int clearance = Math.floorMod(path.rail(), STEP);
+            require(clearance>=48 && STEP-clearance>=30);
+        }
+        System.out.println("Research loom: 84 junction layouts plus a 144-node industrial network passed");
     }
 }

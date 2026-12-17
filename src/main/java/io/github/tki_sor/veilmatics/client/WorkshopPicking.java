@@ -94,6 +94,7 @@ public final class WorkshopPicking {
             boolean crown = tool.is(ContentRegistry.ROLL_STAND_ITEM.get()) || tool.is(ContentRegistry.CASING_PRESS_ITEM.get());
             if (hit == null && (crown || tool.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
                     || tool.is(ContentRegistry.LOADING_YOKE_ITEM.get())
+                    || tool.is(ContentRegistry.DISPATCH_MAST_ITEM.get())
                     || tool.is(ContentRegistry.PHASE_LENS_ITEM.get())
                     || tool.is(ContentRegistry.CELL_RACK_ITEM.get()) || tool.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))) {
                 var deck = lowerFace(ray, point, p -> loaded(level, p)

@@ -16,8 +16,8 @@ final class TechnologyPlot {
             TEXT = 0xffe2eee9, SOFT = 0xffa2bac0, DIM = 0xff7998a2, EDGE = 0xff36535d,
             MINT = 0xff6ce1cf, COPPER = 0xffefae69, AMBER = 0xffffbe60;
     // Below this scale the nearest row would collide with the baseline.
-    private static final double LABEL_Z = .43;
-    private static final int FUTURE = 0xff548e9c, PAPER = 0xff091922;
+    private static final double LABEL_Z = .45;
+    private static final int FUTURE = 0xff436b78, PAPER = 0xff091922;
     private final TechnologyChart chart;
     private final Viewport map;
     private final Font font;
@@ -137,8 +137,8 @@ final class TechnologyPlot {
         boolean closing=clock.closing(w.from().id());
         boolean active=w.to().id().equals(view.project());
         int color = active ? COPPER : closing ? 0xff4b9392 :
-                kind==0 ? powered ? 0xff30565b : 0xff233842 :
-                powered ? kind==1 ? 0xff4b9392 : MINT : kind==2 ? COPPER : FUTURE;
+                kind==0 ? powered ? 0xff29454d : 0xff1c3039 :
+                powered ? kind==1 ? 0xff416d71 : MINT : kind==2 ? COPPER : FUTURE;
         int x=map.screenX(w.channel());
         int stem=w.bypass()>=0?map.screenX(w.bypass()):x1;
         if (stem!=x1) {
@@ -150,7 +150,7 @@ final class TechnologyPlot {
         wire(x,y2,x2,y2,color);
         // Real joins receive copper/rivet terminals. Unrelated crossings
         // are separated by a one-pixel clearance along the topmost trace.
-        if (map.z>=.55) {
+        if (map.z>=.48 && kind>0) {
             if (w.split()) g.fill(stem-1,y1-1,stem+2,y1+2,color);
             if (w.junction()) g.fill(x-1,y-1,x+2,y+2,color);
             if (w.tap() && y2!=y) g.fill(x-1,y2-1,x+2,y2+2,color);
@@ -243,19 +243,27 @@ final class TechnologyPlot {
             g.fill(x+radius,y-radius-1,x+radius+2,y-radius+5,AMBER);
         } else if (clock.order(n.id())>0) {
             String order=Integer.toString(clock.order(n.id()));
-            if (map.z>.45) {
-                int px=x+radius-font.width(order)+3,py=y-radius-2;
-                g.fill(px-2,py-1,px+font.width(order)+1,py+9,PAPER);
-                g.text(font,order,px,py,COPPER,false);
-            } else g.fill(x+radius-2,y-radius,x+radius+1,y-radius+3,COPPER);
+            // Keep the serial outside the device, clear of the outlet in
+            // the middle of the rim. Small overviews use a copper notch.
+            if (map.z>=.5) {
+                int px=x+radius+2,py=y-Math.max(11,radius+1);
+                float scale=(float)Math.clamp((map.z*(PITCH*.5-20)-radius-3)/font.width(order),.75,1.);
+                var p=g.pose();
+                p.pushMatrix();
+                p.translate(px,py);
+                p.scale(scale,scale);
+                g.fill(-1,-1,font.width(order)+1,9,PAPER);
+                g.text(font,order,0,0,COPPER,false);
+                p.popMatrix();
+            } else g.fill(x+radius,y-radius,x+radius+2,y-radius+3,COPPER);
         }
         boolean abbreviated = map.z < LABEL_Z;
         if (!abbreviated) {
             var caption=clock.caption(n,font);
             String title=caption.text();
             int tint=hovered?TEXT:chosen || active?COPPER:flash>.1?MINT:dim?0xff88a8b1:known?MINT:free?TEXT:SOFT;
-            int span=(int)Math.round(map.z*(PITCH-39))-4;
-            float textScale=(float)Math.clamp(Math.min(span/(double)Math.max(1,caption.width()),map.z*1.55),.71,1);
+            int span=(int)Math.floor(map.z*(PITCH-40))-5;
+            float textScale=(float)Math.clamp(Math.min(span/(double)Math.max(1,caption.width()),map.z*1.60),.80,1);
             int capacity=(int)(span/textScale);
             if (caption.width()>capacity) {
                 title=font.plainSubstrByWidth(title,capacity-font.width("…"))+"…";

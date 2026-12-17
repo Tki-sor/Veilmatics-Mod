@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /// even a diagram of a full, running line only holds settings, material
 /// requirements and relative positions. There is no tag/component fallback.
 final class ModuleDrawing {
-    private static final List<ModuleRule> RULES = List.of(new CasingModules(), new RestockModules(), new FreightModules(), new LiftModules(), new AssemblyModules(),
+    private static final List<ModuleRule> RULES = List.of(new RailModules(), new CasingModules(), new RestockModules(), new FreightModules(), new LiftModules(), new AssemblyModules(),
             new WaterModules(), new PowerModules(), new SolarModules(), new StructureModules(), new BlastModules(),
             new HoistModules(), new FactoryModules(), new KilnModules());
 
@@ -119,7 +119,7 @@ final class ModuleDrawing {
     }
 
     static @Nullable ModuleRule rule(BlockState state) {
-        if (state.isAir() || !state.is(Blocks.BARREL)
+        if (state.isAir() || !state.is(Blocks.BARREL) && !RailModules.track(state)
                 && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Veilmatics.MOD_ID)) return null;
         for (var rule : RULES) if (rule.matches(state)) return rule;
         return null;

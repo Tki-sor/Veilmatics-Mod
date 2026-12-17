@@ -9,6 +9,9 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -37,12 +40,20 @@ public final class PowerCableBlock extends PipeBlock {
         super(4.0F, properties);
         var isolated = defaultBlockState();
         for (var side : SIDES) isolated = isolated.setValue(PROPERTY_BY_DIRECTION.get(side), false);
-        registerDefaultState(isolated);
+        registerDefaultState(isolated.setValue(RailSleeper.PLATED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST);
+        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST, RailSleeper.PLATED);
+    }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return RailSleeper.shape(state, super.getShape(state, level, pos, context));
+    }
+
+    @Override protected boolean propagatesSkylightDown(BlockState state) {
+        return !state.getValue(RailSleeper.PLATED) && super.propagatesSkylightDown(state);
     }
 
     static boolean isConsumer(BlockState state) {
@@ -354,10 +365,17 @@ public final class PowerCableBlock extends PipeBlock {
     public static int transfer(ServerLevel level, BlockPos consumer, @Nullable Direction inlet,
                                int requestJ, int nominalJ, boolean commit) {
         if (requestJ <= 0 || nominalJ <= 0 || !activePosition(level, consumer)) return 0;
+        return dispatch(level, consumer, inlet, requestJ, nominalJ, commit).finish();
+    }
+
+    /// Storage needs the very same mount mask used when choosing its sources.
+    /// Do not scan six neighbours again, or light a coil fitted during a draw.
+    static PowerDispatch dispatch(ServerLevel level, BlockPos consumer, @Nullable Direction inlet,
+                                  int requestJ, int nominalJ, boolean commit) {
         var start = Link.load(consumer, level.getBlockState(consumer));
         var flow = new PowerDispatch(level, consumer, requestJ, nominalJ, commit);
         route(level, start, commit ? Request.DRAW : Request.CHECK, inlet, consumer, null, flow);
-        return flow.finish();
+        return flow;
     }
 
     record Link(BlockPos pos, @Nullable Link previous, int length, BlockState state, boolean lower) {
@@ -589,7 +607,7 @@ public final class PowerCableBlock extends PipeBlock {
         boolean directAccumulatorCooling = false;
         boolean directCableCooling = false;
         boolean probingLoad = request == Request.PROBE && isConsumer(start.state);
-        boolean surplus = flow == null && start.state.getBlock() instanceof MoonResonatorBlock
+        boolean surplus = flow == null && SurplusCoilBlock.host(start.state)
                 && SurplusCoilBlock.mounts(level, start.pos) != 0;
         boolean partial = request == Request.PROBE && !(start.state.getBlock() instanceof ElectricMotorBlock);
         boolean noContact = probingLoad;
@@ -689,10 +707,8 @@ public final class PowerCableBlock extends PipeBlock {
                 }
                 Direction output = side.getOpposite();
                 if (flow != null) {
-                    if (steamInlet == null || !(start.state.getBlock() instanceof PowerAccumulatorBlock)
-                            || chargingSource(state)) {
-                        if (flow.visit(tail, pos, state, output)) return tail.supplied(level, pos, state, false);
-                    }
+                    /// PowerDispatch applies the owner's actual inlet policy at both ends of a span.
+                    if (flow.visit(tail, pos, state, output)) return tail.supplied(level, pos, state, false);
                     continue;
                 }
                 if (surplus && !SurplusCoilBlock.accepts(state)) continue;
@@ -717,7 +733,7 @@ public final class PowerCableBlock extends PipeBlock {
                 } else if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
                             : SteamGeneratorBlock.canDraw(level, pos, output);
-                } else if (steamInlet != null && !steamDriven(state)) {
+                } else if (!surplus && steamInlet != null && !steamDriven(state)) {
                     /// 测蓄能器背口时只辨认朝向，不向其他电源试取电。
                     if (request == Request.PROBE && !sawNonSteamPort && supplyPort(level, pos, state, side))
                         sawNonSteamPort = true;

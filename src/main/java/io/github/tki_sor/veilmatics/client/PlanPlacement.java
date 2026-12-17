@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.PalletFrameBlock;
+import io.github.tki_sor.veilmatics.server.SurplusCoilBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.StockGateBlock;
@@ -330,6 +331,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.CANOPY_OPTIC_ITEM.get())
                 || held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get())
                 || held.is(ContentRegistry.LOADING_YOKE_ITEM.get())
+                || held.is(ContentRegistry.DISPATCH_MAST_ITEM.get())
                 || held.is(ContentRegistry.PHASE_LENS_ITEM.get()) || held.is(ContentRegistry.SAMPLE_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()) || held.is(ContentRegistry.CELL_RACK_ITEM.get())
@@ -376,7 +378,7 @@ public final class PlanPlacement {
                     || base.is(ContentRegistry.COPPICE_BED.get()));
         if (held.is(ContentRegistry.LOADING_YOKE_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.WAYSIDE_LOADER.get());
-        if (held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get()))
+        if (held.is(ContentRegistry.WAYSIDE_LOADER_ITEM.get()) || held.is(ContentRegistry.DISPATCH_MAST_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.SHUTTLE_DOCK.get());
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
@@ -386,7 +388,7 @@ public final class PlanPlacement {
                     || (base.is(ContentRegistry.FREIGHT_GATE.get()) || base.is(ContentRegistry.ROPE_LOADER.get()))
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
         if (held.is(ContentRegistry.FUEL_BALANCER_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPLITTER.get());
-        if (held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())) return base.is(ContentRegistry.MOON_RESONATOR.get());
+        if (held.is(ContentRegistry.SURPLUS_COIL_ITEM.get())) return SurplusCoilBlock.host(base);
         if (held.is(ContentRegistry.CAPACITOR_BANK_ITEM.get()))
             return base.is(ContentRegistry.CAPACITOR_BANK.get()) || base.is(ContentRegistry.POWER_ACCUMULATOR.get());
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))

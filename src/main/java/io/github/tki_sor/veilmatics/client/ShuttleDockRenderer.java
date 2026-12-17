@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.DispatchMastBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
@@ -46,20 +47,23 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
         boolean active, loading, stroke, wayside, paired, flexible;
-        int flag, signal;
+        int flag, signal, span, aspect;
+        float lift;
     }
 
     @Override public State createRenderState() { return new State(); }
 
     @Override public AABB getRenderBoundingBox(ShuttleDockEntity station) {
         var d = station.face();
-        return new AABB(station.getBlockPos()).expandTowards(d.getStepX(), 1, d.getStepZ());
+        return new AABB(station.getBlockPos()).expandTowards(d.getStepX(), 2, d.getStepZ());
     }
 
     @Override public void extractRenderState(ShuttleDockEntity station, State s, float sub,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
         s.active = s.stroke = false;
+        s.span = 0;
+        s.lift = 0;
         s.item.clear();
         s.size = s.distance = s.height = s.latch = 0;
         var level = station.getLevel();
@@ -69,7 +73,12 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.signal = station.signal();
         s.flexible = station.flexible();
         s.loading = station.limit() != 0;
-        s.wayside = level.getBlockState(station.getBlockPos().above()).getBlock()
+        var cap = level.getBlockState(station.getBlockPos().above());
+        if (cap.getBlock() instanceof DispatchMastBlock && cap.getValue(DispatchMastBlock.FACING) == station.face()) {
+            s.span = 1 + cap.getValue(DispatchMastBlock.SPAN);
+            s.aspect = cap.getValue(DispatchMastBlock.ASPECT);
+        }
+        s.wayside = cap.getBlock()
                 instanceof io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
         s.paired = s.wayside && level.getBlockState(station.getBlockPos().above(2)).getBlock()
                 instanceof io.github.tki_sor.veilmatics.server.LoadingYokeBlock;
@@ -82,6 +91,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         float time = station.stroke(level.getGameTime(), sub);
         if (time >= 1) return;
         if (station.state() == ShuttleDockEntity.State.DEPART || station.state() == ShuttleDockEntity.State.PARTIAL) {
+            s.lift = (float)Math.sin(Math.PI * time);
             s.latch = 1.75f * (float)Math.sin(Math.PI * Math.min(time * 1.5, 1));
             return;
         }
@@ -129,6 +139,37 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         box(p,mesh,light,x-1,9,20.8F,x+1,12,21.4F,0xFFEDD9BE,0xFFC1BAB1);
     }
 
+    /// At danger the striped arm lies across the end of the line. The
+    /// lamp records the reason for a hold; a release lifts the arm once.
+    private static void mast(PoseStack poses, SubmitNodeCollector out, State state) {
+        int lamp = switch (state.aspect) {
+            case DispatchMastBlock.OCCUPIED -> 0xFFFF4F36;
+            case DispatchMastBlock.BROKEN -> 0xFFFFB832;
+            case DispatchMastBlock.CLEAR -> 0xFF68F7B4;
+            default -> 0xFF435867;
+        };
+        int l = state.lightCoords, brass = 0xFFEBAC62, base = 0xFF414655;
+        var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
+        out.submitCustomGeometry(poses, metal, (p, mesh) -> {
+            for (int i = 0; i < state.span; ++i)
+                box(p, mesh, l, .2f + i, 21, -1, .9f + i, 21.65f, 1, brass, base);
+            box(p, mesh, l, -5.7f, 23.6f, 1.5f, -1.3f, 27f, 3.5f, base, 0xFF28323B);
+            int lit = state.aspect == DispatchMastBlock.IDLE ? l : 0xF000F0;
+            box(p, mesh, lit, -4.85f, 24, 3.5f, -2.15f, 26.3f, 4, lamp, lamp);
+        });
+        poses.pushPose();
+        poses.translate(-3.5f, 27.5f, 4.5f);
+        poses.rotateDegrees(Axis.ZP, 54 * state.lift);
+        out.submitCustomGeometry(poses, metal, (p, mesh) -> {
+            box(p, mesh, l, -1, -1.25f, -.5f, 10.5f, 1.25f, .5f, 0xFFDF472D, 0xFFA72F26);
+            for (float x = 2.7f; x < 8; x += 4.6f)
+                box(p, mesh, l, x, -1.28f, -.56f, x + 1.7f, 1.28f, .56f, 0xFFF6E4BA, 0xFFCFB384);
+            box(p, mesh, l, -1.5f, -1.5f, -.5f, 1.5f, 1.5f, 1, brass, 0xFFA86D42);
+            box(p, mesh, l, -.75f, -.75f, 1, .75f, .75f, 1.5f, base, 0xFF25313B);
+        });
+        poses.popPose();
+    }
+
     static void render(State s, PoseStack poses, SubmitNodeCollector out) {
         if (!s.active) return;
         poses.pushPose();
@@ -137,6 +178,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         poses.scale(1/16F, 1/16F, 1/16F);
         // Local +X points to the other side for the opposing dock. Keep
         // the two sliding claws on separate lanes underneath the crossbeam.
+        if (s.span > 0) mast(poses, out, s);
         if (s.paired) lane(poses);
         var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
         out.submitCustomGeometry(poses, metal, (p, mesh) -> {

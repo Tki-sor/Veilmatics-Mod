@@ -10,7 +10,7 @@ import java.util.Map;
 /// Orthogonal wiring for the research desk. Solved once in drawing coordinates,
 /// independently of screen scale, selected technology, progress and item models.
 final class TechnologyLoom {
-    static final int PITCH = 114, STEP = 77;
+    static final int PITCH = 126, STEP = 90;
     record Pin(String id, int x, int y, List<String> inputs) {}
     record Path(String source, String destination, int channel, int bypass, int rail,
                 int inlet, boolean junction, boolean tap, boolean split) {}
@@ -25,7 +25,7 @@ final class TechnologyLoom {
     /// on their relative order. This keeps ordering local to each gap.
     private static final class Bus {
         final int entry;
-        int top, bottom, x;
+        int top, bottom, x, lane;
         final List<Integer> outlets = new ArrayList<>();
 
         Bus(int y) {
@@ -77,9 +77,22 @@ final class TechnologyLoom {
                 }
                 lines.add(slot, next);
             }
-            double interval = Math.min(10., 34. / Math.max(1, lines.size() - 1));
-            for (int i = 0; i < lines.size(); i++)
-                lines.get(i).x = column - PITCH / 2 + (int)Math.round(interval * (i - .5 * (lines.size() - 1)));
+            // Two runs with disjoint vertical extents can share a lane.
+            // Keep the chosen left-to-right order only where the buses meet;
+            // otherwise tall catalogues needlessly squeeze every riser.
+            int last = 0;
+            for (int i = 0; i < lines.size(); i++) {
+                Bus bus = lines.get(i);
+                for (int j = 0; j < i; j++) {
+                    Bus other = lines.get(j);
+                    if (other.bottom+5 >= bus.top && bus.bottom+5 >= other.top)
+                        bus.lane = Math.max(bus.lane,other.lane+1);
+                }
+                last = Math.max(last,bus.lane);
+            }
+            double interval = Math.min(13., 40. / Math.max(1,last));
+            for (Bus bus:lines)
+                bus.x = column - PITCH / 2 + (int)Math.round(interval * (bus.lane-.5*last));
         }
     }
 
@@ -94,14 +107,16 @@ final class TechnologyLoom {
         // Bypass occupied cells through a free strip above or below. Adjacent
         // rows can choose the very same strip, so reserve its full interval.
         int rail = source.y, best = Integer.MAX_VALUE;
-        for (int center : new int[]{source.y + STEP - 31, source.y - 31}) {
-            for (int offset : new int[]{0, -5, 5}) {
+        // Leave 48 units under the previous row for its captions, 30
+        // above the next row for major rims. Never route through a label.
+        for (int center : new int[]{source.y + STEP - 36, source.y - 36}) {
+            for (int offset : new int[]{0, -6, 6}) {
                 int y = center + offset;
                 int score = Math.abs(offset) * 12 + Math.abs(y - source.y);
                 for (var pin : sinks)
                     if (pin.x > first) score += Math.abs(y - pin.y);
                 for (var run : others)
-                    if (run.first <= end && first <= run.end && Math.abs(y - run.y) < 4)
+                    if (run.first <= end && first <= run.end && Math.abs(y - run.y) < 6)
                         score += 100_000;
                 if (score < best) { best = score; rail = y; }
             }

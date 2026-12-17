@@ -241,7 +241,11 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         pressed = -1;
         if (key < 0 || key != hit(event.x(), event.y())) return true;
         if (spread != null && margin != null) {
-            if (key >= 0x600) margin.press(key);
+            if (key >= 0x600) {
+                if (spread.editable() && event.isLeftMouse() && margin.toggleStock(key))
+                    spread = new DocketSpread(margin.arrange(), pack);
+                else margin.pressPage(key);
+            }
             else if (event.isLeftMouse() && spread.click(key, bench.getMenu().containerId, margin)) spread = null;
             return true;
         }

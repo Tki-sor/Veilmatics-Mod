@@ -156,6 +156,14 @@
         "model": "veilmatics:block/fluid_pipe_span",
         "x": 90
       }
+    },
+    {
+      "when": {
+        "sleeper": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_sleeper"
+      }
     }
   ]
 }

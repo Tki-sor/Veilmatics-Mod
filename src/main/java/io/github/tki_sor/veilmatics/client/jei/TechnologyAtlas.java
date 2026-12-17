@@ -162,7 +162,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "power_grid/capacitor" -> "capacitor_storage";
             case "resonance/surplus_cell" -> "surplus_charging";
-            case "warehousing/wayside_loader", "warehousing/loading_yoke", "warehousing/casing_press" -> "plant_restock";
+            case "warehousing/wayside_loader", "warehousing/loading_yoke", "warehousing/dispatch_mast", "warehousing/casing_press" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
             case "casting/steel", "casting/iron", "casting/copper" -> "casting";
             case "gearwork/steel" -> "gear_hobbing";
@@ -203,7 +203,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return 10;
         }
         return switch (card.id().getPath()) {
-            case "warehousing/loading_yoke", "warehousing/wayside_loader", "warehousing/restock", "warehousing/casing_press", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+            case "warehousing/dispatch_mast", "warehousing/loading_yoke", "warehousing/wayside_loader", "warehousing/restock", "warehousing/casing_press", "warehousing/district_freight", "warehousing/sample_sorter", "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
                     "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
                     "mining/hoist_iron", "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span",
                     "power_grid/capacitor", "resonance/surplus_cell" -> 100;

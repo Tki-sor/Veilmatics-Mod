@@ -54,6 +54,18 @@ public final class ShuttleDockEntity extends BlockEntity {
         super(ContentRegistry.SHUTTLE_DOCK_ENTITY.get(), pos, block);
     }
 
+    int dial() { return dial; }
+    boolean stowed() { return received == null && visit == null && wallet == 0; }
+
+    /// Only a newly placed buffer may inherit the surveyor's settings.
+    boolean prime(int order, boolean partial, @Nullable Item article) {
+        if (!stowed() || state != State.RAIL || !sample.isEmpty() || order != RailBill.clamp(order)) return false;
+        sample = article == null ? ItemStack.EMPTY : new ItemStack(article);
+        dial = order;
+        flexible = partial;
+        return true;
+    }
+
     public State state() { return state; }
     public boolean flexible() { return flexible; }
     public int signal() { return signal; }
@@ -203,7 +215,7 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     /// The second block is the first one that may bend or climb away.
     /// A neighboring parallel line must never be mistaken for a departure.
-    private static boolean appearsAtGrade(RailShape shape, Direction facing) {
+    static boolean appearsAtGrade(RailShape shape, Direction facing) {
         return switch (shape) {
             case ASCENDING_NORTH -> facing == Direction.NORTH;
             case ASCENDING_SOUTH -> facing == Direction.SOUTH;
@@ -222,7 +234,8 @@ public final class ShuttleDockEntity extends BlockEntity {
         return TransportBlockEntity.available(server, rail.above())
                 && TransportBlockEntity.available(server, worldPosition.above())
                 && server.getBlockState(rail.above()).getCollisionShape(server, rail.above()).isEmpty()
-                && server.getBlockState(worldPosition.above()).getCollisionShape(server, worldPosition.above()).isEmpty();
+                && (server.getBlockState(worldPosition.above()).getBlock() instanceof DispatchMastBlock
+                    || server.getBlockState(worldPosition.above()).getCollisionShape(server, worldPosition.above()).isEmpty());
     }
 
     /// Commit exactly once. Cart mutations do not notify blocks. Publish the
@@ -477,7 +490,8 @@ public final class ShuttleDockEntity extends BlockEntity {
     /// a paid water stroke or an obstructed exit is not a short order.
     private void launch(ServerLevel server, MinecartChest cart, Direction facing, BlockPos rail,
                         int n, int meter, boolean partial, BooleanSupplier stillBlocked) {
-        if (!exitClear(server, rail, facing, cart)) {
+        if (!DispatchMastBlock.permits(server, worldPosition.above(), rail, facing, cart, false)
+                || !exitClear(server, rail, facing, cart)) {
             show(server, State.JAM, n, meter, false);
             return;
         }
@@ -491,7 +505,8 @@ public final class ShuttleDockEntity extends BlockEntity {
                 || dial != setting || !roomAbove(server, rail)
                 || server.hasNeighborSignal(worldPosition) || !aligned(cart, rail, facing)
                 || !exitClear(server, rail, facing, cart) || count(cart) != n
-                || partial && (!flexible || !stillBlocked.getAsBoolean())) return;
+                || partial && (!flexible || !stillBlocked.getAsBoolean())
+                || !DispatchMastBlock.permits(server, worldPosition.above(), rail, facing, cart, true)) return;
         received = null;
         wallet = 0;
         moved = server.getGameTime();
@@ -633,6 +648,12 @@ public final class ShuttleDockEntity extends BlockEntity {
     }
 
     private void show(ServerLevel server, State next, int count, int reading, boolean force) {
+        if (next != State.JAM && next != State.DEPART && next != State.PARTIAL && (next != state || next == State.FREE)) {
+            var head = worldPosition.above();
+            var cap = PowerCableBlock.loaded(server, head);
+            if (cap != null && cap.getBlock() instanceof DispatchMastBlock)
+                DispatchMastBlock.reset(server, head, cap);
+        }
         boolean notify = reading != signal;
         if (!notify && state == next && count == progress && !force) return;
         state = next;

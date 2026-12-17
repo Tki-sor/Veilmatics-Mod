@@ -136,9 +136,10 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5")
+        event.registrar("6")
                 .playToServer(DocketRun.Stamp.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
-                        DocketRun.Stamp::menuId, DocketRun.STREAM, DocketRun.Stamp::run, DocketRun.Stamp::new),
+                        DocketRun.Stamp::menuId, DocketRun.STREAM, DocketRun.Stamp::run,
+                        ITEM.apply(ByteBufCodecs.list(TOOLS)), DocketRun.Stamp::supplied, DocketRun.Stamp::new),
                         (request, context) -> {
                             if (context.player() instanceof ServerPlayer worker) PickingEntity.printRun(worker, request);
                         })

@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -51,7 +53,32 @@ final class AssemblyArrivals extends StockInlets<ServerLevel> {
 
     @Override protected boolean segment(ServerLevel level, BlockPos pos, Direction flow, boolean up, boolean here, int depth) {
         var state = PowerCableBlock.loaded(level, pos);
-        if (state == null || !pointsAlong(state, flow, up)) return true;
+        if (state == null) return true;
+        if (!up && flow.getAxis().isHorizontal() && state.getBlock() instanceof AlloyFurnaceBlock
+                && TransportBlockEntity.present(level, pos) instanceof ProcessBuffer chamber && !chamber.isRemoved()) {
+            var ports = MachinePorts.resolve(level, pos, state);
+            if (ports.side(Role.PRODUCT) != flow) return true;
+            if (++visited > LIMIT) return false;
+            // Plate in the charging tray, committed hot blank and finished
+            // plate on the discharge lip are three distinct locations.
+            // Residual fuel heat on its own is never a plate.
+            var steel = ContentRegistry.STEEL_PLATE.get();
+            int units = chamber.staged(Role.FEED, ContentRegistry.IRON_PLATE.get())
+                    + chamber.staged(Role.PRODUCT, steel) + (state.getValue(AlloyFurnaceBlock.PROGRESS) > 0 ? 1 : 0);
+            if (units > 0) add(path.arriving(steel, false), units, here);
+            var inlet = ports.side(Role.FEED);
+            if (!inlet.getAxis().isHorizontal() || inlet == flow || depth == DemandFeederEntity.REACH) return true;
+            var upstream = pos.relative(inlet);
+            var feeder = PowerCableBlock.loaded(level, upstream);
+            if (feeder == null || !feeder.is(ContentRegistry.BELT.get())
+                    || ConveyorGeometry.slope(feeder) != TransportBlock.Slope.FLAT) return true;
+            var downstream = path;
+            path = path.alloy(state, false);
+            boolean complete = segment(level, upstream, inlet.getOpposite(), false, here, depth + 1);
+            path = downstream;
+            return complete;
+        }
+        if (!pointsAlong(state, flow, up)) return true;
         if (!(TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity belt)
                 || !TransportBlockEntity.available(level, pos)) return true;
         if (++visited > LIMIT) return false;
@@ -63,7 +90,10 @@ final class AssemblyArrivals extends StockInlets<ServerLevel> {
             path = through;
         }
         var item = belt.plainCargo();
-        if (item != null && item != Items.AIR) add(path.arriving(item, belt.sealedCargo()), 1, here);
+        if (item != null && item != Items.AIR) {
+            var incoming = path.arriving(item, belt.sealedCargo());
+            if (incoming != Items.AIR) add(incoming, 1, here);
+        }
         boolean complete = depth == DemandFeederEntity.REACH || scan(level, pos, state, here, depth + 1);
         // A branch without rolls must not inherit its neighbor's recipe.
         path = downstream;

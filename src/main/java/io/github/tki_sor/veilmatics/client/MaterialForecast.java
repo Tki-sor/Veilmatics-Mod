@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 
@@ -17,7 +18,9 @@ record MaterialForecast(List<Material> inputs, int batches, int spare, int unkno
                         List<Job> jobs, BigInteger cuts) {
     record Part(Item product, BigInteger amount) {}
     record Material(KitQuote.Choice options, BigInteger amount, List<Part> where) {}
-    record Job(Item product, BigInteger batches, BigInteger output, BigInteger spare, List<Part> where) {}
+    record Job(Item product, BigInteger batches, BigInteger output, BigInteger spare, List<Part> where) {
+        boolean supplied() { return batches.signum() == 0; }
+    }
 
     BigInteger energy() {
         return cuts.add(BigInteger.valueOf(batches)).multiply(BigInteger.valueOf(AssemblyClock.BATCH_J));
@@ -34,7 +37,7 @@ record MaterialForecast(List<Material> inputs, int batches, int spare, int unkno
     }
 
     static MaterialForecast calculate(KitQuote quote, Inventory inventory, boolean unpack, int focus,
-                                      boolean tooling) {
+                                      boolean tooling, Set<Item> supplied) {
         Map<KitQuote.Choice, Map<Item, BigInteger>> needs = new LinkedHashMap<>();
         int batches = 0, spare = 0, unknown = 0;
         var rows = quote.bill().rows();
@@ -63,9 +66,14 @@ record MaterialForecast(List<Material> inputs, int batches, int spare, int unkno
         var cuts = BigInteger.ZERO;
         if (tooling) for (var die : quote.tools()) {
             var part = new KitQuote.Choice(List.of(die.product()));
-            var requests = needs.remove(part);
+            var requests = needs.get(part);
             if (requests == null) continue;
             var order = total(part, requests);
+            if (supplied.contains(die.product())) {
+                jobs.add(new Job(die.product(), BigInteger.ZERO, order.amount(), BigInteger.ZERO, order.where()));
+                continue;
+            }
+            needs.remove(part);
             var lot = BigInteger.valueOf(die.yield());
             var runs = order.amount().subtract(BigInteger.ONE).divide(lot).add(BigInteger.ONE);
             var made = lot.multiply(runs);

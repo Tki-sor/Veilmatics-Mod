@@ -132,7 +132,8 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         }
         if (type == PortStencil.ROLLER)
             return level.getBlockEntity(pos) instanceof CaseRollerEntity roller && roller.releaseStop(this);
-        if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);
+        if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT)
+                || state.getBlock() instanceof AlloyFurnaceBlock && old.side(Role.FEED) != side(Role.FEED);
         if (!ProcessBuffer.tracksRefusal(state)
                 || !(level.getBlockEntity(pos) instanceof ProcessBuffer unit) || unit.mode() != ProcessBuffer.JAMMED)
             return false;

@@ -2,7 +2,9 @@ package io.github.tki_sor.veilmatics.server;
 
 import java.util.function.Supplier;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +17,15 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class WorkshopBlockItem extends BlockItem {
     private WorkshopBlockItem(Block block, Properties properties) {
         super(block, properties);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        if (context.isSecondaryUseActive()) {
+            var fitted = RailSleeper.fit(context);
+            if (fitted != null) return fitted;
+        }
+        return super.useOn(context);
     }
 
     @Override

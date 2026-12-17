@@ -26,7 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/// A small shunt on the resonator, not another source or a second inlet.
+/// A shunt on a charger, not another source or a second inlet.
 /// All six mounts share the same charging path, energy and dispatch priority.
 public final class SurplusCoilBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
@@ -66,12 +66,16 @@ public final class SurplusCoilBlock extends Block implements PowerProbeItem.Loca
 
     private static boolean mount(Level level, BlockPos origin) {
         var base = PowerCableBlock.loaded(level, origin);
-        return base != null && base.getBlock() instanceof MoonResonatorBlock;
+        return base != null && host(base);
+    }
+
+    public static boolean host(BlockState base) {
+        return base.getBlock() instanceof MoonResonatorBlock || base.getBlock() instanceof PowerAccumulatorBlock;
     }
 
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                                 Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
-        return side == state.getValue(FACING) && !(neighbor.getBlock() instanceof MoonResonatorBlock)
+        return side == state.getValue(FACING) && !host(neighbor)
                 ? state.setValue(LIT, false) : state;
     }
 
@@ -103,25 +107,49 @@ public final class SurplusCoilBlock extends Block implements PowerProbeItem.Loca
     }
 
     static void indicate(ServerLevel level, BlockPos host, int mask) {
-        boolean lit = PowerCircuit.actualW(level, host) > 0;
+        display(level, host, mask, PowerCircuit.actualW(level, host) > 0, 0);
+    }
+
+    /// An accumulator can stop scheduling when it reaches the target. Only
+    /// its lit coils need a final check after the current input window.
+    static void charged(ServerLevel level, BlockPos host, int mask, int duration) {
+        display(level, host, mask, true, duration);
+    }
+
+    private static void display(ServerLevel level, BlockPos host, int mask, boolean lit, int duration) {
         for (; mask != 0; mask &= mask - 1) {
             var side = SIDES[Integer.numberOfTrailingZeros(mask)];
             var pos = host.relative(side);
             var part = PowerCableBlock.loaded(level, pos);
             if (part != null && part.getBlock() instanceof SurplusCoilBlock
-                    && part.getValue(FACING) == side.getOpposite() && part.getValue(LIT) != lit)
+                    && part.getValue(FACING) == side.getOpposite() && part.getValue(LIT) != lit) {
                 level.setBlock(pos, part.setValue(LIT, lit), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+                if (duration > 0) level.scheduleTick(pos, part.getBlock(), duration + 1);
+            }
         }
+    }
+
+    @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!state.getValue(LIT)) return;
+        var host = pos.relative(state.getValue(FACING));
+        var base = PowerCableBlock.loaded(level, host);
+        if (base != null && base.getBlock() instanceof MoonResonatorBlock) return;
+        int left = base != null && base.getBlock() instanceof PowerAccumulatorBlock
+                ? PowerAccumulatorBlock.inputTicks(level, host) : 0;
+        if (left > 0) level.scheduleTick(pos, this, left + 1);
+        else level.setBlock(pos, state.setValue(LIT, false), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var host = pos.relative(state.getValue(FACING));
         var base = PowerCableBlock.loaded(level, host);
         if (base == null) return Component.translatable(STATUS + "unloaded");
-        if (!(base.getBlock() instanceof MoonResonatorBlock resonator)) return Component.translatable(STATUS + "mount");
-        int watts = PowerCircuit.actualW(level, host);
+        if (!host(base)) return Component.translatable(STATUS + "mount");
+        int watts = base.getBlock() instanceof PowerAccumulatorBlock
+                ? PowerAccumulatorBlock.inputW(level, host) : PowerCircuit.actualW(level, host);
         return watts > 0 ? Component.translatable(STATUS + "charging", EngineeringUnits.power(watts))
-                : Component.translatable(STATUS + "idle", resonator.readStatus(level, host, base));
+                : Component.translatable(STATUS + "idle",
+                        ((PowerProbeItem.LocalReadout) base.getBlock()).readStatus(level, host, base));
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,

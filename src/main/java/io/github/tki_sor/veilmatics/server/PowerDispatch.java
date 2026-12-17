@@ -26,6 +26,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int rating;
     private final int priority;
     private final boolean windOnly, steamOnly, surplusOnly;
+    final int coilMask;
     private final boolean charging;
     private final boolean commit;
     private @Nullable Long2IntOpenHashMap preview, lowerPreview;
@@ -80,11 +81,13 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         /// storage inlet and background priority on both sides of the span.
         var client = destination instanceof SpanMastBlock ? PowerCableBlock.loaded(level, inventoryOwner) : null;
         this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
-        this.steamOnly = destination instanceof PowerAccumulatorBlock
+        boolean accumulator = destination instanceof PowerAccumulatorBlock
                 || client != null && client.getBlock() instanceof PowerAccumulatorBlock;
-        this.surplusOnly = (destination instanceof MoonResonatorBlock
-                || client != null && client.getBlock() instanceof MoonResonatorBlock)
-                && SurplusCoilBlock.mounts(level, inventoryOwner) != 0;
+        this.coilMask = accumulator || destination instanceof MoonResonatorBlock
+                || client != null && client.getBlock() instanceof MoonResonatorBlock
+                ? SurplusCoilBlock.mounts(level, inventoryOwner) : 0;
+        this.surplusOnly = coilMask != 0;
+        this.steamOnly = accumulator && !surplusOnly;
         this.priority = windOnly || steamOnly || surplusOnly ? -1 : 0;
         this.commit = commit;
     }

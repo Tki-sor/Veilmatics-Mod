@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.GlassRun;
+import io.github.tki_sor.veilmatics.simulation.RailBill;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 import net.minecraft.world.item.Item;
@@ -42,6 +43,8 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof ShuttleDockBlock)
+            return power(RailBill.JOULES * Electrical.TICKS_PER_SECOND / RailBill.PERIOD);
         if (block instanceof CharcoalKilnBlock) {
             int chambers = Integer.bitCount(KilnCycle.sockets(note.number(0)));
             return batch(0, net.minecraft.world.item.Items.CHARCOAL, 1 + chambers, KilnCycle.TICKS);

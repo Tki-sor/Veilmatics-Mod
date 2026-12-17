@@ -93,7 +93,9 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
     }
 
     private void remember() {
-        if (!selected.isEmpty() && map.z > 0)
+        // A transient view from a search, a filter or a JEI jump must not
+        // replace the player's zoomed view, or turn into the next default.
+        if (!selected.isEmpty() && map.z > 0 && map.manual)
             memory = new Bookmark(selected,map.targetX,map.targetY,map.targetZoom);
     }
 
@@ -134,11 +136,18 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
             map.begin(chart.find(request),List.of());
         } else if (saved!=null && chart.find(saved.id)!=null) {
             if (!same) select(saved.id);
+            if (!same) map.manual=true;
             map.set(saved.x,saved.y,saved.zoom,true);
         } else {
             var frontier=chart.nodes().stream().filter(n->!state.known(n.id())&&available(n,state)).toList();
             var focus=chart.find(state.project());
-            if (focus==null) focus=frontier.isEmpty()?chart.nodes().getFirst():frontier.getFirst();
+            if (focus==null) {
+                // Prefer the player's furthest reachable stage over a
+                // skipped starter branch at the opposite end of the chart.
+                var choices=frontier.isEmpty()?chart.nodes():frontier;
+                focus=choices.getFirst();
+                for (var n:choices) if (n.x()>focus.x()) focus=n;
+            }
             select(focus.id());
             map.begin(focus,frontier);
         }
@@ -176,6 +185,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         if (key.isEmpty()) return;
         var hits = chart.nodes().stream().filter(n->n.matches(key)).toList();
         if (!hits.isEmpty()) {
+            remember();
+            map.manual=false;
             select(hits.getFirst().id());
             map.frame(hits);
         }
@@ -205,6 +216,8 @@ public final class TechnologyScreen extends Screen implements WorkshopSurface {
         if (!list.contains(chart.find(selected)))
             select(list.stream().filter(n->!state.known(n.id()) && available(n,state)).findFirst()
                     .orElseGet(()->list.stream().filter(n->!state.known(n.id())).findFirst().orElse(list.getFirst())).id());
+        remember();
+        map.manual=false;
         map.frame(list);
 
     }

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +80,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
         boolean descending = fuel && flow.getAxis().isHorizontal()
                 && TransportBlockEntity.available(level, pos) && level.isEmptyBlock(pos);
         if (descending) pos = pos.below();
-        boolean processing = false, flat = false;
+        boolean processing = false, flat = false, tempered = false;
         for (int n = 0; n <= DemandFeederEntity.REACH; n++) {
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
             var node = TransportBlockEntity.present(level, pos);
@@ -94,7 +95,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                     || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.
-                if (processing && !(node instanceof AssemblyBed)) {
+                if (processing && (tempered || !(node instanceof AssemblyBed))) {
                     if (pass == null || pass == StockPass.DIRECT || !AssemblyCall.sink(level, node)) return MISSING;
                     if (node.isRemoved() || !ComparatorOutput.canNotify(level, pos)) return UNKNOWN;
                     return new SupplyLine(node, flow, n, traffic, pass);
@@ -103,6 +104,26 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 return new SupplyLine(node, flow, n, traffic);
             }
             if (n == DemandFeederEntity.REACH) return MISSING;
+            // Follow the configured charge and discharge, not the front
+            // texture. Only the one-plate lane qualifies, never a firebox
+            // or coolant spur. This does not enable transfers by itself.
+            if (purpose == Purpose.FEEDER && !tempered && flat && !descending && pass != null
+                    && node instanceof ProcessBuffer chamber && !node.isRemoved()
+                    && chamber.getBlockState().getBlock() instanceof AlloyFurnaceBlock) {
+                if (!level.isAreaLoaded(pos, 1)) return UNKNOWN;
+                var ports = MachinePorts.resolve(level, pos, chamber.getBlockState());
+                if (ports.side(Role.FEED) != flow.getOpposite()) return MISSING;
+                flow = ports.side(Role.PRODUCT);
+                if (!flow.getAxis().isHorizontal() || flow == ports.side(Role.FEED)) return MISSING;
+                pass = pass.alloy(chamber.getBlockState(), level.hasNeighborSignal(pos));
+                processing = tempered = true;
+                flat = false;
+                pos = pos.relative(flow);
+                var exit = PowerCableBlock.loaded(level, pos);
+                if (exit == null) return UNKNOWN;
+                if (!WorksCrateBlock.accepts(exit) && !exit.is(ContentRegistry.BELT.get())) return MISSING;
+                continue;
+            }
             if (!(node instanceof TransportBlockEntity belt) || belt.isRemoved()) {
                 // A roof over a down-ramp occupies the exact cell where
                 // we would normally look for an air gap. Do not mistake

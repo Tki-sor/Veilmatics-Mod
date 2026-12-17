@@ -12,6 +12,7 @@ import io.github.tki_sor.veilmatics.simulation.RelayGear;
 import io.github.tki_sor.veilmatics.simulation.Reflux;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.simulation.VaneWindow;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
@@ -38,9 +39,13 @@ final class WaterModules implements ModuleRule {
                 || b instanceof PipePickupBlock;
     }
 
+    @Override public List<Cost> extras(BlockState shell, Note note) {
+        return RailSleeper.cost(shell);
+    }
+
     @Override public BlockState shell(BlockState live) {
         var b = live.getBlock();
-        if (b instanceof FluidPipeBlock) return keep(live, FluidPipeBlock.JOINT);
+        if (b instanceof FluidPipeBlock) return keep(live, FluidPipeBlock.JOINT, RailSleeper.PLATED);
         if (b instanceof SaddlePipeBlock) return keep(live, SaddlePipeBlock.OVER);
         if (b instanceof ShuttleValveBlock) return keep(live, ShuttleValveBlock.COMMON,
                 ShuttleValveBlock.REST, ShuttleValveBlock.SHIFT);

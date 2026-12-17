@@ -12,6 +12,25 @@
           "name": "veilmatics:power_cable"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:mill_floor",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:power_cable",
+            "state": {
+              "sleeper": "true"
+            }
+          }
+        }
+      ]
     }
   ]
 }

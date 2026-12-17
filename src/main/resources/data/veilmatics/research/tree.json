@@ -741,6 +741,7 @@
         "wayside_loader",
         "empty_canister",
         "loading_yoke",
+        "dispatch_mast",
         "casing_press"
       ]
     },

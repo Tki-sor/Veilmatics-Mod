@@ -161,6 +161,7 @@ import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.WaysideLoaderBlock;
 import io.github.tki_sor.veilmatics.server.LoadingYokeBlock;
+import io.github.tki_sor.veilmatics.server.DispatchMastBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
@@ -823,6 +824,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<LoadingYokeBlock> LOADING_YOKE = BLOCKS.registerBlock(
             "loading_yoke", LoadingYokeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LOADING_YOKE_ITEM = ITEMS.registerSimpleBlockItem(LOADING_YOKE);
+    public static final DeferredBlock<DispatchMastBlock> DISPATCH_MAST = BLOCKS.registerBlock(
+            "dispatch_mast", DispatchMastBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DISPATCH_MAST_ITEM = ITEMS.registerSimpleBlockItem(DISPATCH_MAST);
     public static final DeferredBlock<WaysideLoaderBlock> WAYSIDE_LOADER = BLOCKS.registerBlock(
             "wayside_loader", WaysideLoaderBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WAYSIDE_LOADER_ITEM = ITEMS.registerSimpleBlockItem(WAYSIDE_LOADER);

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/dispatch_mast"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/dispatch_mast",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/dispatch_mast",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/dispatch_mast",
+      "y": 270
+    }
+  }
+}

@@ -85,6 +85,7 @@ final class AssemblyCall {
             // that can actually get through this gate.
             if (filter != Items.AIR && !stack.is(filter)) continue;
             var formed = pass.offer(stack.getItem());
+            if (formed == Items.AIR) continue;
             int amount = stack.getCount();
             if (pass != StockPass.DIRECT) {
                 var from = StockCarouselEntity.owner(source, slot);

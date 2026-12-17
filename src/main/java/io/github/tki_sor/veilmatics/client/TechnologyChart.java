@@ -146,20 +146,16 @@ final class TechnologyChart {
             if (immediate) tick(1);
         }
 
-        void fit(boolean now) { set(maxX * .5, maxY * .5 + 6, overview(), now); }
+        void fit(boolean now) { manual=true; set(maxX * .5, maxY * .5 + 6, overview(), now); }
 
-        // Crop to the workshop frontier, not the centre of an empty page.
-        // At 560 × 340 GUI pixels this shows about five rows with legible icons.
+        // A stage, not a contact sheet: show several branches at a readable
+        // size. The available GUI pixels already include the user's scale.
         double startingZoom() {
-            double readable = Math.clamp(Math.min(width / (3.*PITCH + 75), height / (4.*STEP + 78)), .63, .86);
-            // Snap down at most six percentage points to finish a column.
-            // A 560-wide screen now opens with four complete labels, not
-            // three plus a clipped sliver of the turbines at the right.
-            int gaps = Math.min(maxX / PITCH, (int)Math.ceil((width / readable - 96) / PITCH));
-            double whole = width / (double)(Math.max(1,gaps)*PITCH + 96);
-            if (whole >= Math.max(.62,readable-.06)) readable = Math.min(readable,whole);
-            return Math.max(overview(), readable);
+            double room = Math.min(width / 410.,height / 345.);
+            return Math.max(overview(),Math.clamp(.58+room*.17,.65,.75));
         }
+
+        boolean manual;
 
         void begin(Node n, List<Node> ready) {
             double scale=startingZoom();
@@ -181,7 +177,7 @@ final class TechnologyChart {
         }
 
         void reveal(Node n) {
-            int r=n.radius(z)+5;
+            int r=Math.max(n.radius(z)+5, (int)Math.ceil(43*z));
             double dx=screenX(n.x), dy=screenY(n.y);
             if (dx>=left+r && dx<=left+width-r && dy>=top+r && dy<=top+height-r-11) return;
             show(n);
@@ -201,7 +197,7 @@ final class TechnologyChart {
         }
 
         private void follow(double u, double v, double scale, boolean immediate) {
-            double marginX=Math.min(maxX*.5,Math.max(0,width*.5/scale-48));
+            double marginX=Math.min(maxX*.5,Math.max(0,width*.5/scale-47));
             double marginY=Math.min(maxY*.5,Math.max(0,height*.5/scale-45));
             set(Math.clamp(u,marginX,maxX-marginX),
                     Math.clamp(v,marginY,maxY-marginY)+5,scale,immediate);
@@ -217,9 +213,10 @@ final class TechnologyChart {
         int screenY(double worldY) { return centerY() + (int)Math.round((worldY - y) * z); }
         boolean contains(double u, double v) { return u >= left && u < left + width && v >= top && v < top + height; }
 
-        void pan(double dx, double dy) { set(x - dx / z, y - dy / z, z, true); }
+        void pan(double dx, double dy) { manual=true; set(x - dx / z, y - dy / z, z, true); }
 
         void zoom(double u, double v, double notches) {
+            manual = true;
             double aim = Math.clamp(targetZoom * Math.pow(1.19, notches), minZoom, 2.15);
             // Anchor in actual displayed coordinates, not the previous animation target.
             set(x + (u-centerX()) * (1/z - 1/aim), y + (v-centerY()) * (1/z - 1/aim), aim, false);
@@ -241,9 +238,16 @@ final class TechnologyChart {
 
         private void limit() {
             targetZoom = Math.clamp(targetZoom, minZoom, 2.15);
-            double roomX = width * .33 / targetZoom, roomY = height * .33 / targetZoom;
-            targetX = Math.clamp(targetX, -roomX, maxX + roomX);
-            targetY = Math.clamp(targetY, -roomY, maxY + roomY);
+            // Allow enough overscan for cursor zoom without letting a pan
+            // strand the chart off the page. Centre any fully visible axis.
+            targetX = bounded(targetX,width,maxX,47);
+            targetY = bounded(targetY-5,height,maxY,44)+5;
+        }
+
+        private double bounded(double value, int pixels, int end,int border) {
+            if ((end+2.*border)*targetZoom <= pixels) return end*.5;
+            double margin = Math.min(end*.5, pixels*.35/targetZoom - border);
+            return Math.clamp(value,margin,end-margin);
         }
     }
 }

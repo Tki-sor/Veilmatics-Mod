@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "G": "veilmatics:steel_gear",
+    "S": "veilmatics:shaft",
+    "W": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "GWW",
+    "S  ",
+    "C  "
+  ],
+  "result": {
+    "id": "veilmatics:dispatch_mast",
+    "count": 1
+  }
+}

@@ -125,6 +125,7 @@ final class ResearchScene {
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
             case "restock_gauge" -> new Layout(-15, 30, 5, 1.62f, 1.1f, .15f);
             case "casing_press" -> new Layout(-45, 31, 3, 1.76f, 1, .16f);
+            case "dispatch_mast" -> new Layout(24, 26, 7, 2.2f, 2, -.1f);
             case "loading_yoke" -> new Layout(-38, 29, 5, 3, 5, -.1f);
             case "wayside_loader" -> new Layout(-20, 33, 5, 1.75f, 3, -.12f);
             case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
@@ -197,6 +198,7 @@ final class ResearchScene {
             case "bucket_dock" -> new BenchStand(5, 3, -.5);
             case "restock_gauge" -> new BenchStand(5, 1, -1);
             case "casing_press" -> new BenchStand(3, 1, -1);
+            case "dispatch_mast" -> new BenchStand(7, 2, -1);
             case "loading_yoke" -> new BenchStand(5, 5, -1);
             case "wayside_loader" -> new BenchStand(5, 3, -1);
             case "freight_dispatcher" -> new BenchStand(7, 2, -1);
@@ -247,7 +249,7 @@ final class ResearchScene {
             case "bucket_dock" -> FreightPreview.waterFrame();
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
-            case "wayside_loader", "loading_yoke" -> 20;
+            case "dispatch_mast", "wayside_loader", "loading_yoke" -> 20;
             case "cell_dock" -> 10;
             case "glass_kiln" -> 0;
             case "cell_rack" -> BankPreview.HANDOFF + 2;
@@ -331,6 +333,7 @@ final class ResearchScene {
             case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
+            case "dispatch_mast" -> new FreightPreview(canvas, icons).semaphore(tick);
             case "loading_yoke" -> new FreightPreview(canvas, icons).tandem(tick);
             case "wayside_loader" -> new FreightPreview(canvas, icons).siding(tick);
             case "freight_dispatcher" -> new FreightPreview(canvas, icons).dispatch(tick);

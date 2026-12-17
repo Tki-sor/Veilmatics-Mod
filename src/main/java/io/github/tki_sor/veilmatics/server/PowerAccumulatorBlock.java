@@ -92,9 +92,18 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
     /// 计划刻留给充电。放电只记上次成功交付的游戏刻，不需要方块实体轮询。
     public static final class OutputClock extends EnergyBuffer {
         private long lastOutput = -1;
+        /// Intake is a momentary indication, never stored energy or a reason
+        /// to schedule another charge. Output and inter-card transfers do not count.
+        private long intakeUntil;
+        private int intakeJ;
 
         public OutputClock(BlockPos pos, BlockState state) {
             super(ContentRegistry.ACCUMULATOR_CLOCK.get(), pos, state);
+        }
+
+        private int inputTicks(long now) {
+            long left = intakeUntil - now;
+            return left > 0 && left <= CHARGE_INTERVAL ? (int) left : 0;
         }
 
         boolean ready(long now) {
@@ -147,6 +156,17 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         if (chunk == null) return null;
         var entity = commit ? level.getBlockEntity(pos) : chunk.getBlockEntities().get(pos);
         return entity instanceof OutputClock clock && !clock.isRemoved() ? clock : null;
+    }
+
+    static int inputTicks(ServerLevel level, BlockPos pos) {
+        var clock = clock(level, pos, false);
+        if (clock == null) return 0;
+        return clock.inputTicks(level.getGameTime());
+    }
+
+    static int inputW(ServerLevel level, BlockPos pos) {
+        var clock = clock(level, pos, false);
+        return clock != null && clock.inputTicks(level.getGameTime()) > 0 ? clock.intakeJ * 20 / CHARGE_INTERVAL : 0;
     }
 
     static BlockState layout(BlockState live) {
@@ -213,7 +233,8 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         /// line can be waiting on a remote fuel delivery or switch.
         if (!PowerCableBlock.supplyPort(level, inlet, level.getBlockState(inlet), rear)) return;
         int nominal = Electrical.CHARGE_W / 2;
-        int amount = PowerCableBlock.transfer(level, pos, rear, Math.min(room, nominal), nominal, true);
+        var flow = PowerCableBlock.dispatch(level, pos, rear, Math.min(room, nominal), nominal, true);
+        int amount = flow.finish();
         if (amount <= 0) {
             level.scheduleTick(pos, this, BUSY_RETRY, TickPriority.VERY_LOW);
             return;
@@ -221,9 +242,14 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         var live = level.getBlockState(pos);
         if (clock.isRemoved() || !live.is(this)) return;
         int paid = clock.joules() + amount;
-        if (paid > goal && bank != null
-                && bank.move(level, paid, true, j -> update(level, pos, live, clock, j))) return;
-        update(level, pos, live, clock, paid);
+        boolean stored = paid > goal && bank != null
+                && bank.move(level, paid, true, j -> update(level, pos, live, clock, j));
+        if (!stored && !update(level, pos, live, clock, paid)) return;
+        if (flow.coilMask != 0) {
+            clock.intakeJ = amount;
+            clock.intakeUntil = level.getGameTime() + CHARGE_INTERVAL;
+            SurplusCoilBlock.charged(level, pos, flow.coilMask, CHARGE_INTERVAL);
+        } else clock.intakeUntil = 0;
     }
 
     /// The accumulator keeps the fractional tail. A single burst is at

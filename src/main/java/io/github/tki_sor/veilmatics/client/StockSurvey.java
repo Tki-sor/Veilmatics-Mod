@@ -1,6 +1,10 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
+import io.github.tki_sor.veilmatics.server.CellEnvelope;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.server.CasingDie;
 import io.github.tki_sor.veilmatics.server.CasingPressBlock;
 import io.github.tki_sor.veilmatics.server.RollStandBlock;
@@ -117,6 +121,31 @@ public final class StockSurvey extends StockInlets<ClientLevel> {
             // A feeder needs at least one belt; a freight gate may unload
             // against the side of the barrel itself. Neither feeds a drop.
             if (up || !flow.getAxis().isHorizontal() || depth > 1 && !dock[depth - 1]) return true;
+            if (state.getBlock() instanceof AlloyFurnaceBlock && depth < DemandFeederEntity.REACH
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer furnace) {
+                var front = state.getValue(AlloyFurnaceBlock.FACING);
+                int ports = furnace.outlets();
+                if (CellEnvelope.port(front, flow) != Port.product(ports)) return true;
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    if (side == flow || CellEnvelope.port(front, side) != Port.residue(ports)) continue;
+                    var inlet = pos.relative(side);
+                    var belt = PowerCableBlock.loaded(level, inlet);
+                    if (belt == null || !pointsAlong(belt, side.getOpposite(), false)
+                            || ConveyorGeometry.slope(belt) != TransportBlock.Slope.FLAT) return true;
+                    if (++visited > LIMIT) return false;
+                    dock[depth] = true;
+                    joins[depth] = Vec3.atCenterOf(pos);
+                    int before = links.size();
+                    if (!segment(level, inlet, side.getOpposite(), false, here, depth + 1)) return false;
+                    if (links.size() > before) {
+                        boolean held = !ChunkView.loaded(level, pos, 1) || level.hasNeighborSignal(pos)
+                                || furnace.mode() == ProcessBuffer.JAMMED;
+                        links.add(new Link(joins[depth], next, held ? COPPER : MINT));
+                    }
+                    break;
+                }
+                return true;
+            }
             boolean caution;
             if (depth > 1 && state.getBlock() instanceof DemandFeederBlock
                     && state.getValue(DemandFeederBlock.FACING) == flow

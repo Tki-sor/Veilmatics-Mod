@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -67,9 +68,13 @@ final class PowerModules implements ModuleRule {
         return false;
     }
 
+    @Override public List<Cost> extras(BlockState shell, Note note) {
+        return RailSleeper.cost(shell);
+    }
+
     @Override public BlockState shell(BlockState live) {
         var block = live.getBlock();
-        if (block instanceof PowerCableBlock) return block.defaultBlockState();
+        if (block instanceof PowerCableBlock) return keep(live, RailSleeper.PLATED);
         if (block instanceof PowerDisconnectBlock) return PowerDisconnectBlock.layout(live);
         if (block instanceof FeederGovernorBlock) return keep(live, AXIS, FeederGovernorBlock.LIMIT);
         if (block instanceof ThermalBreakerBlock)

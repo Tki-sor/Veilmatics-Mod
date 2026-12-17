@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.client.BeltDrawing;
 import io.github.tki_sor.veilmatics.client.BucketPointer;
 import io.github.tki_sor.veilmatics.client.CameraController;
 import io.github.tki_sor.veilmatics.client.ClientEntry;
+import io.github.tki_sor.veilmatics.server.RailSleeper;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.client.PlanPlacement;
 import io.github.tki_sor.veilmatics.client.WorkshopMode;
@@ -46,6 +47,9 @@ abstract class PlacementMixin {
         if (!(stack.getItem() instanceof BlockItem item)) return;
         boolean belt = item instanceof TransportBlock.BeltItem && hand == InteractionHand.MAIN_HAND;
         if (!belt && !CameraController.planning()) return;
+        // An in-place retrofit targets the selected layer, not the face above.
+        if (player.isSecondaryUseActive() && hit.getBlockPos().getY() == CameraController.layer()
+                && RailSleeper.preview(player.level(), hit.getBlockPos(), stack) != null) return;
 
         var context = new BlockPlaceContext(player, hand, stack, hit);
         if (!context.canPlace()) return;

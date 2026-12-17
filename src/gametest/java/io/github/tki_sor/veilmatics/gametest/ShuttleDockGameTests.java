@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.DispatchMastBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity.State;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -55,12 +56,18 @@ public final class ShuttleDockGameTests {
     private static final Identifier EQUAL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_same");
     private static final Identifier SEVERED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_apart");
     private static final Identifier FULL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "siding_swap");
+    private static final Identifier SAFE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "dispatch_guard");
+    private static final Identifier BLIND = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "dispatch_gap");
+    private static final Identifier BEND = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "dispatch_curve");
     private static final BlockPos A = new BlockPos(2, 2, 4);
     private static final BlockPos B = A.east(6);
     private ShuttleDockGameTests() {}
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(SAFE, t -> dispatch(t, false, false));
+            registry.register(BLIND, t -> dispatch(t, true, false));
+            registry.register(BEND, t -> dispatch(t, false, true));
             registry.register(PAIR, t -> pair(t, false, false, false));
             registry.register(EQUAL, t -> pair(t, true, false, false));
             registry.register(SEVERED, t -> pair(t, false, true, false));
@@ -77,7 +84,7 @@ public final class ShuttleDockGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { LOAD, SHORT, BLOCK, SEALED, TOPUP, RESERVE, PASS, PAIR, EQUAL, SEVERED, FULL }) {
+        for (var id : new Identifier[] { LOAD, SHORT, BLOCK, SEALED, TOPUP, RESERVE, PASS, PAIR, EQUAL, SEVERED, FULL, SAFE, BLIND, BEND }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 360, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -103,6 +110,64 @@ public final class ShuttleDockGameTests {
         t.setBlock(p.north(), POWER_CABLE.get());
         t.setBlock(p, SHUTTLE_DOCK.get().defaultBlockState().setValue(ShuttleDockBlock.FACING, out));
         return t.getBlockEntity(p, ShuttleDockEntity.class);
+    }
+
+    private static void dispatch(GameTestHelper t, boolean gap, boolean curve) {
+        var level = t.getLevel();
+        var ew = Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST);
+        int end = curve ? 3 : 5;
+        for (int i = 1; i <= end; i++) {
+            var p = A.east(i);
+            t.setBlock(p.below(), Blocks.STONE);
+            t.setBlock(p, ew);
+        }
+        var obstruction = A.east(4);
+        var far = B;
+        if (curve) {
+            var corner = A.east(3);
+            for (int i = 1; i < 4; ++i) {
+                var p = corner.south(i);
+                t.setBlock(p.below(), Blocks.STONE);
+                t.setBlock(p, Blocks.RAIL);
+            }
+            t.setBlock(corner, ew.setValue(RailBlock.SHAPE, RailShape.SOUTH_WEST));
+            obstruction = corner.south(2);
+            far = corner.south(4);
+        }
+        var target = obstruction;
+        var a = dock(t, A, Direction.EAST);
+        t.setBlock(far, SHUTTLE_DOCK.get().defaultBlockState()
+                .setValue(ShuttleDockBlock.FACING, curve ? Direction.NORTH : Direction.WEST));
+        t.setBlock(A.above(), DISPATCH_MAST.get().defaultBlockState().setValue(DispatchMastBlock.FACING, Direction.EAST));
+        var wagon = new MinecartChest(EntityTypes.CHEST_MINECART, level);
+        wagon.setPos(Vec3.atBottomCenterOf(t.absolutePos(A.east())).add(0, .08, 0));
+        wagon.setItem(0, new ItemStack(Items.COPPER_INGOT, 16));
+        t.assertTrue(level.addFreshEntity(wagon), "Outbound train waiting");
+        var stopped = new MinecartChest(EntityTypes.CHEST_MINECART, level);
+        stopped.setPos(Vec3.atBottomCenterOf(t.absolutePos(target)).add(0, .08, 0));
+        if (gap) t.setBlock(target, Blocks.AIR);
+        else t.assertTrue(level.addFreshEntity(stopped), "Cart occupies a rail away from the platform");
+        t.runAfterDelay(36, () -> {
+            t.assertValueEqual(a.state(), State.JAM, "Hold until the line is clear");
+            t.assertValueEqual(energy(t, A), 28_000, "No repeated charge while held");
+            t.assertValueEqual(t.getBlockState(A.above()).getValue(DispatchMastBlock.ASPECT),
+                    gap ? DispatchMastBlock.BROKEN : DispatchMastBlock.OCCUPIED, "Distinct track and occupancy indications");
+            if (gap) t.setBlock(target, ew);
+            else stopped.discard();
+            t.setBlock(target.above(), Blocks.STONE);
+        });
+        t.runAfterDelay(56, () -> {
+            t.assertValueEqual(energy(t, A), 28_000, "Low ceiling prevents release");
+            t.assertValueEqual(t.getBlockState(A.above()).getValue(DispatchMastBlock.ASPECT),
+                    DispatchMastBlock.BROKEN, "Roof obstruction");
+            t.setBlock(target.above(), Blocks.AIR);
+        });
+        t.runAfterDelay(80, () -> {
+            t.assertValueEqual(energy(t, A), 28_000 - RailBill.JOULES, "One launch upon release");
+            t.assertValueEqual(wagon.countItem(Items.COPPER_INGOT), 16, "Cargo conserved");
+            t.assertTrue(wagon.getX() > t.absolutePos(A).getX()+2, "Cart passed the second rail");
+            t.succeed();
+        });
     }
 
     private static void sealed(GameTestHelper t) {

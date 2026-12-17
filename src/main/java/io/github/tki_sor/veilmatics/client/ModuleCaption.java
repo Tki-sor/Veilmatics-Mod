@@ -165,6 +165,7 @@ final class ModuleCaption {
             case ROLL_CUT -> "roll_cut";
             case ROLL_LIMIT -> "roll_limit";
             case ROLL_PATH -> "roll_path";
+            case RAIL_ROOM -> "rail_room";
             case RANGE -> "reach";
             case UNLOADED -> "chunk";
             case PROTECTED -> "protected";

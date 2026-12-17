@@ -552,6 +552,44 @@ final class FreightPreview {
         if (!servicing || work > RailBill.PERIOD - 1) stock(copper, 0, .02f, 1, 0);
     }
 
+    /// The first wagon must run out of the four-rail sight section before
+    /// the waiting train is released. Nothing on the mast drives a wagon.
+    void semaphore(float tick) {
+        float frame = tick % 76;
+        float front = 1 + Math.clamp((frame - 15) * .15f, 0, 2);
+        float rear = -2 + Math.clamp((frame - 35) * .138f, 0, 5);
+        var rail = net.minecraft.world.level.block.Blocks.RAIL.defaultBlockState()
+                .setValue(RailBlock.SHAPE, RailShape.EAST_WEST);
+        for (int x = -2; x <= 3; x++) c.block(rail, x, 0, 0, 1);
+        c.block(SHUTTLE_DOCK.get().defaultBlockState().setValue(TransportBlock.FACING, WEST), -3, 0, 0, 1);
+        c.block(DISPATCH_MAST.get().defaultBlockState().setValue(TransportBlock.FACING, WEST), -3, 1, 0, 1);
+        c.block(POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, NORTH)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY), -3, 0, 1, 1);
+        start(3, 0, 0);
+        var station = new ShuttleDockRenderer.State();
+        station.active = station.loading = true;
+        station.yaw = -WEST.toYRot();
+        station.lightCoords = LIGHT;
+        station.span = 1;
+        station.aspect = frame < 35 ? 1 : frame < 45 ? 3 : 0;
+        station.lift = (float)Math.sin(Math.PI * Math.clamp((frame - 35) / 10, 0, 1));
+        station.latch = 1.75f * station.lift;
+        station.flag = frame < 35 ? 0xFFDF553D : 0xFF60DAC3;
+        ShuttleDockRenderer.render(station, c.pose(), c.out());
+        c.pose().popPose();
+        var pose = c.pose();
+        pose.pushPose();
+        pose.translate(0, -.5f, -1);
+        pose.scale(1/16f, 1/16f, 1/16f);
+        c.out().submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p, mesh) -> {
+            if (frame < 33) ShuttleDockRenderer.wagon(p, mesh, LIGHT, 16 * front);
+            if (frame < 72) ShuttleDockRenderer.wagon(p, mesh, LIGHT, 16 * rear);
+        });
+        pose.popPose();
+        if (frame < 33) stock(STEEL_PLATE.get(), -front, .31f, 0, 0);
+        if (frame < 72) stock(COPPER_STRIP.get(), -rear, .31f, 0, 0);
+    }
+
     void tandem(float tick) {
         var q = io.github.tki_sor.veilmatics.simulation.TandemBill.DEFAULT;
         float time = tick % q.period() - 14;

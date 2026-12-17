@@ -59,6 +59,8 @@ final class DocketSpread {
         return count;
     }
 
+    boolean editable() { return outstanding == 0 && !received && !stale; }
+
     void tick() {
         if (outstanding > 0 && run != null) {
             if (copies(run) > before) {
@@ -86,7 +88,7 @@ final class DocketSpread {
         }
         before = copies(run);
         outstanding = 60;
-        ClientPacketDistributor.sendToServer(new DocketRun.Stamp(id, run));
+        ClientPacketDistributor.sendToServer(new DocketRun.Stamp(id, run, source.stockedParts()));
         return false;
     }
 

@@ -265,8 +265,12 @@ public final class ProcessBuffer extends EnergyBuffer {
     public int outlets() {
         if (!(level instanceof ServerLevel server) || !thermalOutlet(getBlockState())) return outlets;
         var front = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
-        var outlet = MachinePorts.resolved(server, worldPosition, Role.PRODUCT, front);
-        return CellEnvelope.port(front, outlet).pack(CellMotion.Port.RIGHT, false);
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        // A tempering furnace has no byproduct. Use those same three bits
+        // for its charge face so the probe follows custom turns, too.
+        var feed = getBlockState().getBlock() instanceof AlloyFurnaceBlock
+                ? CellEnvelope.port(front, ports.side(Role.FEED)) : CellMotion.Port.RIGHT;
+        return CellEnvelope.port(front, ports.side(Role.PRODUCT)).pack(feed, false);
     }
 
     public int assemblyTicks() { return assemblyTicks; }

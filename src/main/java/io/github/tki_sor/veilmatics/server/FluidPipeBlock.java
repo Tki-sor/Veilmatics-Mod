@@ -4,6 +4,9 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -85,10 +88,18 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         super(4.0F, properties);
         var isolated = defaultBlockState().setValue(JOINT, Joint.AUTO).setValue(SPAN, false);
         for (var side : SIDES) isolated = isolated.setValue(PROPERTY_BY_DIRECTION.get(side), false);
-        registerDefaultState(isolated);
+        registerDefaultState(isolated.setValue(RailSleeper.PLATED, false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST, JOINT, SPAN);
+        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST, JOINT, SPAN, RailSleeper.PLATED);
+    }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return RailSleeper.shape(state, super.getShape(state, level, pos, context));
+    }
+
+    @Override protected boolean propagatesSkylightDown(BlockState state) {
+        return !state.getValue(RailSleeper.PLATED) && super.propagatesSkylightDown(state);
     }
 
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {

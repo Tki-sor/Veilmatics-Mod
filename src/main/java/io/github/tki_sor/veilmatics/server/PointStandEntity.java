@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
@@ -37,6 +38,16 @@ public final class PointStandEntity extends BlockEntity {
 
     public PointStandEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.POINT_STAND_ENTITY.get(), pos, state);
+    }
+
+    int control() { return mode; }
+    @Nullable Item ticket() { return sample.isEmpty() ? null : sample.getItem(); }
+    boolean stowed() { return inbound == null && !crossing; }
+    boolean prime(int setting, @Nullable Item article) {
+        if (!stowed() || !sample.isEmpty() || setting < MATCH || setting > LEVER) return false;
+        mode = setting;
+        sample = article == null ? ItemStack.EMPTY : new ItemStack(article);
+        return true;
     }
 
     public int signal() {

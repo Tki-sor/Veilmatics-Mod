@@ -259,7 +259,7 @@ public final class PickingEntity extends BlockEntity {
         var run = request.run();
         // A stale preview must not buy a different run after a recipe reload.
         var price = KitQuote.price(worker.level(), request.menuId(), run.order());
-        var computed = DocketRun.plan(price, null, -1);
+        var computed = DocketRun.plan(price, null, -1, java.util.Set.copyOf(request.supplied()));
         if (!run.equals(computed.run()) || !PaperCopy.issueRun(worker, run)) {
             worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.run.recheck"));
             return;

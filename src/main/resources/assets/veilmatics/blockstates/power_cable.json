@@ -6,6 +6,14 @@
     {"when": {"south": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "y": 180}},
     {"when": {"west": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "y": 270}},
     {"when": {"up": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "x": 270}},
-    {"when": {"down": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "x": 90}}
+    {"when": {"down": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "x": 90}},
+    {
+      "when": {
+        "sleeper": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_sleeper"
+      }
+    }
   ]
 }

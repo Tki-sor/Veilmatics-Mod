@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -35,7 +36,8 @@ public record DocketRun(List<Bill> pages) implements TooltipComponent {
                 return new DocketRun(bills);
             }, DocketRun::pages);
 
-    public record Stamp(int menuId, DocketRun run) implements CustomPacketPayload {
+    public record Stamp(int menuId, DocketRun run, List<Item> supplied) implements CustomPacketPayload {
+        public Stamp { supplied = List.copyOf(supplied); }
         static final Type<Stamp> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "print_run"));
         @Override public Type<Stamp> type() { return TYPE; }
     }
@@ -71,6 +73,13 @@ public record DocketRun(List<Bill> pages) implements TooltipComponent {
     /// demand before rounding to whole batches, including otherwise shared
     /// parts. A tag (e.g. planks) remains a choice, never another order.
     public static Plan plan(KitQuote quote, @Nullable Inventory inventory, int focus) {
+        return plan(quote, inventory, focus, Set.of());
+    }
+
+    /// A factory may already have a specialized line for one of the
+    /// intermediate products. That item becomes a raw input at every level,
+    /// never a credit for owning it or an instruction to create free stock.
+    public static Plan plan(KitQuote quote, @Nullable Inventory inventory, int focus, Set<Item> supplied) {
         var products = new ArrayList<KitOrder>();
         var need = new HashMap<Item, BigInteger>();
         for (int i = 0; i < quote.bill().rows().size(); i++) {
@@ -92,7 +101,7 @@ public record DocketRun(List<Bill> pages) implements TooltipComponent {
         var pieces = new HashMap<Item, KitOrder>();
         for (var die : quote.tools()) {
             var amount = need.remove(die.product());
-            if (amount == null) continue;
+            if (amount == null || supplied.contains(die.product())) continue;
             var lot = BigInteger.valueOf(die.yield());
             var batches = amount.subtract(BigInteger.ONE).divide(lot).add(BigInteger.ONE);
             var output = batches.multiply(lot);

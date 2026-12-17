@@ -43,6 +43,9 @@ public final class ModuleBuildTest {
     private static final Identifier FLOOR = id("module_floor");
     private static final Identifier TURN = id("module_paid_turn");
     private static final Identifier EDGE = id("module_seams");
+    private static final Identifier POINTS = id("module_yard_points");
+    private static final Identifier SLOPE = id("module_yard_bend");
+    private static final Identifier YARD = id("module_yard");
     private static final Identifier GIRDER = id("module_girder");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -59,13 +62,16 @@ public final class ModuleBuildTest {
             r.register(FLOOR, ModuleBuildTest::floor);
             r.register(QUOTES, ModuleBuildTest::quotes);
             r.register(EDGE, ModuleBuildTest::edge);
+            r.register(POINTS, ModuleBuildTest::points);
+            r.register(SLOPE, ModuleBuildTest::excursion);
+            r.register(YARD, ModuleBuildTest::yard);
             r.register(GIRDER, ModuleBuildTest::girder);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(BLUEPRINT, TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, GRIPPERS, CASES, SECTION, GIRDER)) {
+        for (var key : List.of(BLUEPRINT, TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, GRIPPERS, CASES, SECTION, GIRDER, YARD, POINTS, SLOPE)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -741,6 +747,183 @@ public final class ModuleBuildTest {
 
     /// An arm outside the cut stays behind. Before the quote only the
     /// selected steel touches; afterwards the destination supplies the rest.
+    /// Fold a working pair of sidings through 90 degrees. Only the
+    /// calibration survives. A wagon and a load are not building stock.
+    private static void yard(GameTestHelper t) {
+        var l = t.getLevel();
+        var here = new BlockPos(2,2,3);
+        var there = new BlockPos(7,2,4);
+        var a = t.absolutePos(here);
+        var b = t.absolutePos(there);
+        var p = worker(t,a.east(2).south(2));
+        for (int k = -1; k <= 1; k++) {
+            t.setBlock(here.east(k).below(), Blocks.STONE);
+            t.setBlock(there.south(k).below(), Blocks.STONE);
+        }
+        t.setBlock(here, Blocks.DETECTOR_RAIL);
+        t.setBlock(here.east(), Blocks.POWERED_RAIL);
+        t.setBlock(here.west(), Blocks.RAIL);
+        for (var side : List.of(NORTH,SOUTH)) {
+            var stop = here.relative(side);
+            var face = side.getOpposite();
+            t.setBlock(stop, SHUTTLE_DOCK.get().defaultBlockState().setValue(ShuttleDockBlock.FACING,face));
+            t.setBlock(stop.above(), WAYSIDE_LOADER.get().defaultBlockState()
+                    .setValue(WaysideLoaderBlock.FACING,face).setValue(WaysideLoaderBlock.RESERVE,side == NORTH ? 1 : 3));
+            t.setBlock(stop.above(2), LOADING_YOKE.get().defaultBlockState().setValue(WaysideLoaderBlock.FACING,face));
+            var terminal = (ShuttleDockEntity)l.getBlockEntity(a.relative(side));
+            terminal.set(l,true,new ItemStack(side == NORTH ? Items.COPPER_NUGGET : Items.IRON_INGOT));
+            if (side == SOUTH) for (int i=0; i<6; i++) terminal.set(l,false,ItemStack.EMPTY);
+        }
+        var session = new ModuleSession();
+        var pin = a.north().west();
+        var corner = a.south().east().above(2);
+        var half = command(session,p,1,ModuleNet.Action.CAPTURE,0,0,0,pin,corner.north());
+        t.assertValueEqual(half.issue(),ModuleIssue.SPLIT,"A single half of the coupled beam cannot be saved");
+        var plan = ModuleDrawing.capture(p,pin,corner);
+        t.assertTrue(plan.drawWatts == 1000 && plan.bill.size() == 6 && plan.parts.size() == 9,
+                "Two 500 W terminals, two heads, two beams, ordinary/powered/detector rails");
+        supply(p,plan);
+        var capture = command(session,p,2,ModuleNet.Action.CAPTURE,0,0,0,pin,corner);
+        t.assertValueEqual(capture.issue(),ModuleIssue.CLEAR,"Pay for physical track, not cargo");
+        var dst = b.east().north();
+        var id = capture.ticket();
+        t.setBlock(there.above(2), Blocks.STONE);
+        var low = command(session,p,3,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(low.issue(),ModuleIssue.RAIL_ROOM,"Crossbar clearance");
+        t.setBlock(there.above(2), Blocks.AIR);
+        var free = command(session,p,4,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(free.issue(),ModuleIssue.CLEAR,"Clear bay");
+        t.setBlock(there.below(),Blocks.AIR);
+        var noBed = command(session,p,5,ModuleNet.Action.BUILD,id,4,1,dst,dst);
+        t.assertTrue(noBed.issue() != ModuleIssue.CLEAR && l.isEmptyBlock(b)
+                && p.getInventory().countItem(Items.DETECTOR_RAIL)==1,"A vanished sleeper must veto the entire purchase");
+        t.setBlock(there.below(),Blocks.STONE);
+        p.setPos(Vec3.atBottomCenterOf(b.west(2).south(2)));
+        var review = command(session,p,6,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(review.issue(),ModuleIssue.CLEAR,"Repaired bed");
+        var made = command(session,p,7,ModuleNet.Action.BUILD,id,6,1,dst,dst);
+        t.assertTrue(made.issue() == ModuleIssue.CLEAR && p.getInventory().isEmpty(),"Pay exactly once: "+made.issue());
+        t.assertTrue(LoadingYokeBlock.coupled(l,b.east(),WEST)
+                && l.getBlockState(b).getValue(net.minecraft.world.level.block.DetectorRailBlock.SHAPE)
+                    == net.minecraft.world.level.block.state.properties.RailShape.NORTH_SOUTH
+                && !l.getBlockState(b).getValue(net.minecraft.world.level.block.DetectorRailBlock.POWERED),
+                "Straight, quiescent detector in the turned gauge");
+        var ne = (ShuttleDockEntity)l.getBlockEntity(b.east());
+        var sw = (ShuttleDockEntity)l.getBlockEntity(b.west());
+        t.assertTrue(ne.ticket() == Items.COPPER_NUGGET && ne.limit() == 16 && sw.ticket() == Items.IRON_INGOT
+                && sw.limit() == 0 && WaysideLoaderBlock.reserve(l.getBlockState(b.east().above())) == 8
+                && WaysideLoaderBlock.reserve(l.getBlockState(b.west().above())) == 32
+                && sw.badge().isEmpty() && sw.stowed() && ne.stowed(),"Calibrations without an outstanding visit");
+        var built = command(session,p,8,ModuleNet.Action.CAPTURE,0,0,0,dst,b.west().south().above(2));
+        t.assertValueEqual(built.issue(),ModuleIssue.CLEAR,"Turned yard can itself be surveyed");
+        var train = new net.minecraft.world.entity.vehicle.minecart.MinecartChest(
+                net.minecraft.world.entity.EntityTypes.CHEST_MINECART,l);
+        train.setPos(Vec3.atBottomCenterOf(b).add(0,.08,0));
+        t.assertTrue(l.addFreshEntity(train),"New train");
+        var job = ModuleService.Job.RECOVER;
+        t.assertValueEqual(serve(session,p,built.ticket(),job,0).result(),ModuleService.Result.BUSY,
+                "Occupied track must not be pulled up under a wagon");
+        train.discard();
+        var take = serve(session,p,built.ticket(),job,0);
+        t.assertValueEqual(take.result(),ModuleService.Result.READY,"Clear berth");
+        var done = serve(session,p,built.ticket(),job,take.serial());
+        t.assertTrue(done.result()==ModuleService.Result.DONE && done.count()==9
+                && p.getInventory().countItem(Items.DETECTOR_RAIL)==1
+                && p.getInventory().countItem(LOADING_YOKE_ITEM.get())==2
+                && p.getInventory().countItem(Items.COPPER_NUGGET)==0,"No copied goods, no dropped rails");
+        t.succeed();
+    }
+
+    private static void points(GameTestHelper t) {
+        var l = t.getLevel();
+        var here = new BlockPos(2,2,4);
+        var there = new BlockPos(7,2,4);
+        var a = t.absolutePos(here);
+        var b = t.absolutePos(there);
+        var p = worker(t,a.east(2).south(2));
+        for (var tile : List.of(here, there))
+            for (int z = -1; z <= 1; z++) for (int x=-1;x<=1;x++)
+                t.setBlock(tile.offset(x,-1,z), Blocks.STONE);
+        var rail = Blocks.RAIL.defaultBlockState();
+        t.setBlock(here.south(),POINT_STAND.get().defaultBlockState().setValue(PointStandBlock.FACING,NORTH));
+        t.setBlock(here.north(),rail);
+        t.setBlock(here,rail);
+        t.setBlock(here.west(),rail);
+        t.setBlock(here.east(),rail);
+        // Vanilla's isolated fourth rail can keep its default north/south
+        // shape until a train line extends it. Set both short arms explicitly.
+        var arms = rail.setValue(net.minecraft.world.level.block.RailBlock.SHAPE,
+                net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST);
+        t.setBlock(here.east(),arms);
+        t.setBlock(here.west(),arms);
+        var stand = (PointStandEntity)l.getBlockEntity(a.south());
+        stand.set(l,true,new ItemStack(Items.COAL, 12));
+        stand.set(l,false,ItemStack.EMPTY);
+        var origin = a.west().north();
+        var end = a.east().south();
+        var plan = ModuleDrawing.capture(p,origin,end);
+        supply(p,plan);
+        var id = new ModuleSession();
+        var cut = command(id,p,1,ModuleNet.Action.CAPTURE,0,0,0,origin,end);
+        t.assertValueEqual(cut.issue(), ModuleIssue.CLEAR, "Point and arms in the drawing");
+        p.setPos(Vec3.atBottomCenterOf(b.west(2).south(2)));
+        var dst = b.west().south();
+        var review = command(id,p,2,ModuleNet.Action.REVIEW,cut.ticket(),0,3,dst,dst);
+        t.assertValueEqual(review.issue(),ModuleIssue.CLEAR,"A turned flat T");
+        var made = command(id,p,3,ModuleNet.Action.BUILD,cut.ticket(),2,3,dst,dst);
+        t.assertTrue(made.issue()==ModuleIssue.CLEAR && p.getInventory().isEmpty(),"One selector and four tracks");
+        var copy = (PointStandEntity)l.getBlockEntity(b.east());
+        t.assertTrue(copy.control()==1 && copy.ticket()==Items.COAL && copy.stowed()
+                && l.getBlockState(b.east()).getValue(PointStandBlock.FACING)==WEST,
+                "Alternation and optional filter; no approaching train");
+        copy.advance(l);
+        t.assertFalse(l.getBlockState(b.east()).getValue(PointStandBlock.ALARM),"Converted switch fits the rotated T");
+        t.succeed();
+    }
+
+    private static void excursion(GameTestHelper t) {
+        var l = t.getLevel();
+        var here = new BlockPos(2,2,3);
+        var there = new BlockPos(7,2,3);
+        var a = t.absolutePos(here);
+        var b = t.absolutePos(there);
+        var p = worker(t,a.east(2).south(2));
+        t.setBlock(here.below(),Blocks.STONE);
+        t.setBlock(here.east(),Blocks.STONE);
+        t.setBlock(here.west().below(),Blocks.STONE);
+        t.setBlock(here.east().south(),Blocks.STONE);
+        t.setBlock(here.west(),Blocks.RAIL);
+        t.setBlock(here,Blocks.POWERED_RAIL);
+        t.setBlock(here.east().above(),Blocks.RAIL);
+        t.setBlock(here.east().south().above(),Blocks.RAIL);
+        var src = a.west();
+        var corner = a.east().above().south();
+        var plan = ModuleDrawing.capture(p,src,corner);
+        supply(p,plan);
+        var id = new ModuleSession();
+        var cut = command(id,p,1,ModuleNet.Action.CAPTURE,0,0,0,src,corner);
+        t.assertTrue(cut.issue()==ModuleIssue.CLEAR && plan.parts.size()==4,"Do not buy terrain");
+        var pin = b.north();
+        t.setBlock(there.below(), Blocks.STONE);
+        t.setBlock(there.south(), Blocks.STONE);
+        t.setBlock(there.north().below(), Blocks.STONE);
+        t.setBlock(there.south().west(), Blocks.STONE);
+        p.setPos(Vec3.atBottomCenterOf(b.east().south(2)));
+        var preview = command(id,p,2,ModuleNet.Action.REVIEW,cut.ticket(),0,1,pin,pin);
+        t.assertValueEqual(preview.issue(),ModuleIssue.CLEAR,"Adjacent sleepers under high turn");
+        var made = command(id,p,3,ModuleNet.Action.BUILD,cut.ticket(),2,1,pin,pin);
+        t.assertTrue(made.issue()==ModuleIssue.CLEAR && p.getInventory().isEmpty(),"Turned incline paid");
+        var shape = net.minecraft.world.level.block.state.properties.RailShape.ASCENDING_SOUTH;
+        t.assertValueEqual(l.getBlockState(b).getValue(net.minecraft.world.level.block.PoweredRailBlock.SHAPE),
+                shape,"Straight powered incline rotates with the upper bend");
+        for(var cell:preview.cells()){
+            var actual=l.getBlockState(pin.offset(cell.offset(preview.span(),CLOCKWISE_90)));
+            t.assertTrue(RailModules.track(actual) && new RailModules().shell(actual)==cell.shape(),
+                    "Track deviated from preview at "+cell.key()+" -> "+actual+" expected "+cell.shape());
+        }
+        t.succeed();
+    }
+
     private static void girder(GameTestHelper t) {
         var origin = new BlockPos(2,2,2);
         var pin = new BlockPos(7,2,4);

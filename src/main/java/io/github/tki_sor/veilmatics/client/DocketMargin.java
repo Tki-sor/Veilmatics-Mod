@@ -7,6 +7,9 @@ import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -31,12 +34,13 @@ final class DocketMargin {
     private int focus = -1, sheet, ticks, mode = DIRECT;
     private boolean subtract = true;
     private MaterialForecast forecast;
+    private final Set<Item> supplied = new HashSet<>();
 
     DocketMargin(KitQuote quote, Inventory pack, ItemStack[] products) {
         this.quote = quote;
         this.pack = pack;
         this.products = products;
-        forecast = MaterialForecast.calculate(quote, pack, subtract, focus, mode != DIRECT);
+        forecast = MaterialForecast.calculate(quote, pack, subtract, focus, mode != DIRECT, supplied);
     }
 
     private static Component tr(String key, Object... args) {
@@ -51,7 +55,25 @@ final class DocketMargin {
     void tick() { ticks++; }
     int focus() { return focus; }
     boolean supportsRun() { return !quote.tools().isEmpty(); }
-    DocketRun.Plan arrange() { return DocketRun.plan(quote, subtract ? pack : null, focus); }
+    DocketRun.Plan arrange() { return DocketRun.plan(quote, subtract ? pack : null, focus, supplied); }
+
+    void pressPage(int id) {
+        if (id == PREV || id == NEXT) press(id);
+    }
+
+    List<Item> stockedParts() {
+        return forecast.jobs().stream().filter(MaterialForecast.Job::supplied).map(MaterialForecast.Job::product).toList();
+    }
+
+    boolean toggleStock(int id) {
+        if (mode != JOBS || id < PART || id - PART >= forecast.jobs().size()) return false;
+        var part = forecast.jobs().get(id - PART).product();
+        if (!supplied.add(part)) supplied.remove(part);
+        int page = sheet;
+        calculate();
+        sheet = Math.min(page, pages() - 1);
+        return true;
+    }
 
     void showRun() {
         mode = JOBS;
@@ -69,7 +91,7 @@ final class DocketMargin {
     void turn(int step) { sheet = Math.floorMod(sheet + step, pages()); }
 
     private void calculate() {
-        forecast = MaterialForecast.calculate(quote, pack, subtract, focus, mode != DIRECT);
+        forecast = MaterialForecast.calculate(quote, pack, subtract, focus, mode != DIRECT, supplied);
         sheet = 0;
     }
 
@@ -79,6 +101,7 @@ final class DocketMargin {
     }
 
     void press(int id) {
+        if (toggleStock(id)) return;
         switch (id) {
             case CARRY -> {
                 subtract = !subtract;
@@ -159,11 +182,19 @@ final class DocketMargin {
             boolean job = mode == JOBS;
             boolean any = !job && list.get(index).options().alternatives().size() > 1;
             var icon = job ? forecast.jobs().get(index).product() : example(list.get(index));
-            var quantity = job ? forecast.jobs().get(index).batches() : list.get(index).amount();
+            boolean stock = job && forecast.jobs().get(index).supplied();
+            var quantity = stock ? forecast.jobs().get(index).output()
+                    : job ? forecast.jobs().get(index).batches() : list.get(index).amount();
             g.fill(a + 1, b + 1, a + 47, b + 22, over == PART + index ? STEEL : BLUE);
-            if (any || job) g.fill(a + 2, b + 1, a + 18, b + 3, ORANGE);
+            if (stock) {
+                // The raised edge becomes a shelf. The amount is the number
+                // of pieces to fetch, not the number of manufacturing cycles.
+                g.fill(a + 2, b + 20, a + 46, b + 22, GREEN);
+                g.fill(a + 2, b + 17, a + 4, b + 20, GREEN);
+                g.fill(a + 44, b + 17, a + 46, b + 20, GREEN);
+            } else if (any || job) g.fill(a + 2, b + 1, a + 18, b + 3, ORANGE);
             g.item(icon.getDefaultInstance(), a + 2, b + 4);
-            center(g, Component.literal(amount(quantity)), a + 19, b + 7, 27, any || job ? ORANGE : INK);
+            center(g, Component.literal(amount(quantity)), a + 19, b + 7, 27, stock ? GREEN : any || job ? ORANGE : INK);
         }
         int unknown = forecast.unknown();
         if (size() == 0) center(g, tr(unknown > 0 ? "noFormula"
@@ -202,7 +233,8 @@ final class DocketMargin {
         } else if (mode == JOBS) {
             var job = forecast.jobs().get(key - PART);
             content.add(tr("itemCount", job.product().getDefaultInstance().getHoverName(), job.output().toString()));
-            content.add(tr("prepLeft", job.batches().toString(), job.spare().toString()));
+            if (!job.supplied()) content.add(tr("prepLeft", job.batches().toString(), job.spare().toString()));
+            content.add(tr(job.supplied() ? "run.make" : "run.useStock").copy().withColor(job.supplied() ? ORANGE : GREEN));
             addUses(content, job.where());
         } else {
             var input = forecast.inputs().get(key - PART);

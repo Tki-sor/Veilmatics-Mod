@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.RailSleeper;
 import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -833,6 +834,20 @@ public final class WorkshopPlan {
             cells = draft;
             return;
         }
+        if (!confirmed() && anchors.isEmpty()) {
+            var inlay = sleeper(mc);
+            if (inlay != null) {
+                shown = running = false;
+                pipeTrail = null;
+                pipeFault = PipeTrail.Conflict.NONE;
+                pipeCrossings = 0;
+                pipeQuote = null;
+                track = null;
+                overflow = false;
+                cells = inlay;
+                return;
+            }
+        }
         var previous = pipeTrail;
         var path = confirmed() ? locked : trace(endpoint());
         if (!java.util.Objects.equals(previous, pipeTrail)) shown = false;
@@ -981,7 +996,25 @@ public final class WorkshopPlan {
         return pos.getX() != other.getX() ? Direction.Axis.X : Direction.Axis.Z;
     }
 
+    /// In-place fittings occupy a live support, never the adjacent air cell.
+    private static List<Cell> sleeper(Minecraft mc) {
+        if (!mc.player.isSecondaryUseActive() || !CameraController.projectionReady()
+                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || CameraController.planning() && hit.getBlockPos().getY() != CameraController.layer()) return null;
+        var held = mc.player.getMainHandItem();
+        var fit = RailSleeper.preview(mc.level, hit.getBlockPos(), held);
+        if (fit == null) return null;
+        if (fit.installed()) return List.of();
+        var valid = held.isComponentsPatchEmpty() && mc.level.getWorldBorder().isWithinBounds(fit.pos())
+                && mc.level.isUnobstructed(fit.state(), fit.pos(), net.minecraft.world.phys.shapes.CollisionContext.empty());
+        var status = !mc.player.isWithinBlockInteractionRange(fit.pos(), 0) ? Status.FAR
+                : valid ? Status.READY : Status.BLOCKED;
+        return List.of(new Cell(fit.pos(), fit.state(), status));
+    }
+
     private static List<Cell> follow(Minecraft mc) {
+        var inlay = sleeper(mc);
+        if (inlay != null) return inlay;
         if (!CameraController.projectionReady() || !(mc.hitResult instanceof BlockHitResult hit)
                 || hit.getType() != HitResult.Type.BLOCK) return List.of();
         var stack = mc.player.getMainHandItem();

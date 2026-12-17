@@ -80,6 +80,7 @@ enum ProcessLayout {
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
+    MAST("rail_yard", DeparturePlate::slots, DeparturePlate::new),
     YOKE("rail_yard", TwinArmPlate::slots, TwinArmPlate::new),
     WAYSIDE("rail_yard", SidingPlate::slots, SidingPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
@@ -225,6 +226,7 @@ enum ProcessLayout {
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/loading_yoke" -> YOKE;
+            case "warehousing/dispatch_mast" -> MAST;
             case "warehousing/wayside_loader" -> WAYSIDE;
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;

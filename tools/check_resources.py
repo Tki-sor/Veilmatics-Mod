@@ -22,7 +22,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "casing_press", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "wayside_loader", "loading_yoke", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "restock_gauge", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "order_rack", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "casing_press", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "wayside_loader", "loading_yoke", "dispatch_mast", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "bucket_dock", "freight_dispatcher", "restock_gauge", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "order_rack", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -138,12 +138,15 @@ def check_cable():
     parts = load(ASSETS / "blockstates/power_cable.json")["multipart"]
     rotations = {"north": (0, 0), "east": (0, 90), "south": (0, 180),
                  "west": (0, 270), "up": (270, 0), "down": (90, 0)}
-    validate_terms("power_cable", parts, dict.fromkeys(rotations, ("false", "true")))
-    for flags in product(("false", "true"), repeat=len(rotations)):
-        state = dict(zip(rotations, flags))
+    terms = dict.fromkeys((*rotations, "sleeper"), ("false", "true"))
+    validate_terms("power_cable", parts, terms)
+    for flags in product(("false", "true"), repeat=len(terms)):
+        state = dict(zip(terms, flags))
         active = [p["apply"] for p in parts if applies(p, state)]
         actual = [(p["model"], p.get("x", 0), p.get("y", 0)) for p in active]
-        expected = [(model, 0, 0)] + [(model + "_arm", *rotations[d]) for d in state if state[d] == "true"]
+        expected = [(model, 0, 0)] + [(model + "_arm", *rotations[d]) for d in rotations if state[d] == "true"]
+        if state["sleeper"] == "true":
+            expected.append(("veilmatics:block/rail_sleeper", 0, 0))
         require(sorted(actual) == sorted(expected), f"Wrong copper cable connections at {state}")
 
     joint, = load(ASSETS / "models/block/power_cable.json")["elements"]
@@ -876,13 +879,14 @@ def check_blockstates():
         *(rotation("penstock_cap", *branches[side]) for side in ("up", "down") if not faces[side]),
         *([rotation("penstock_brake")] if shut or powered else [])
     ], shut=boolean, powered=boolean, **{side: boolean for side in branches})
-    compare("fluid_pipe", lambda joint, span, **faces: [
+    compare("fluid_pipe", lambda joint, span, sleeper, **faces: ([
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [
         rotation("fluid_pipe"),
         *(rotation("fluid_pipe_arm" if faces[side] else "fluid_pipe_stop", *angles)
           for side, angles in branches.items())
-    ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
+    ]) + ([rotation("rail_sleeper")] if sleeper else []), sleeper=boolean, span=boolean,
+            joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
     compare("cistern", lambda: [rotation("cistern")])
@@ -1009,6 +1013,7 @@ def check_blockstates():
     horizontal("freight_gate", lambda: ["freight_gate"])
     horizontal("shuttle_dock", lambda: ["shuttle_dock"])
     horizontal("loading_yoke", lambda: ["loading_yoke"])
+    horizontal("dispatch_mast", lambda aspect, span: ["dispatch_mast"], aspect=range(4), span=range(4))
     horizontal("wayside_loader", lambda reserve: ["wayside_loader", f"wayside_stop_{reserve}"], reserve=range(6))
     horizontal("rope_turn", lambda: ["rope_turn"])
     compare("freight_hub", lambda: [rotation("freight_hub")])
@@ -1460,6 +1465,7 @@ def check_recipes(client_files):
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "loading_yoke": ("veilmatics:loading_yoke", 2),
+        "dispatch_mast": ("veilmatics:dispatch_mast", 1),
         "shuttle_dock": ("veilmatics:shuttle_dock", 2),
         "ropeway_station": ("veilmatics:ropeway_station", 2),
         "rope_mast": ("veilmatics:rope_mast", 2),
@@ -1646,6 +1652,8 @@ def check_recipes(client_files):
                                 "minecraft:amethyst_shard": 1, "minecraft:glass": 2}),
         "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
                                 "minecraft:rail": 2, "veilmatics:steel_plate": 1}),
+        "dispatch_mast": Counter({"veilmatics:control_circuit": 1, "veilmatics:shaft": 1,
+                                  "veilmatics:steel_gear": 1, "veilmatics:copper_strip": 2}),
         "loading_yoke": Counter({"veilmatics:iron_plate": 2, "veilmatics:shaft": 1,
                                   "veilmatics:steel_gear": 1, "veilmatics:copper_strip": 2}),
         "wayside_loader": Counter({"veilmatics:shaft": 2, "veilmatics:control_circuit": 1,
@@ -1881,8 +1889,12 @@ def check_loot(client_files):
         checked += 1
 
     for name in BLOCKS:
-        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace", "picker_arm"):
+        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace", "picker_arm",
+                        "power_cable", "fluid_pipe"):
             verify(name, {})
+    for line in ("power_cable", "fluid_pipe"):
+        verify(line, {"sleeper": "false"})
+        verify(line, {"sleeper": "true"}, "veilmatics:mill_floor")
     verify("picker_arm", {"rotary": "false"})
     verify("picker_arm", {"rotary": "true"}, "veilmatics:rotary_gripper")
     for progress, upgraded in product(range(10), ("true", "false")):

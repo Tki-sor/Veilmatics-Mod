@@ -12,6 +12,25 @@
           "name": "veilmatics:fluid_pipe"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:mill_floor",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:fluid_pipe",
+            "state": {
+              "sleeper": "true"
+            }
+          }
+        }
+      ]
     }
   ]
 }

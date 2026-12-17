@@ -390,8 +390,8 @@ final class ModuleLinks {
                     || (PipeCut.pipe(s.state()) || ports != null && FluidPipeBlock.hasTerminal(s.state())
                     && FluidPipeBlock.terminal(s.state(), side, ports))
                     && FluidPipeBlock.inlet(s.level(), to, other, side.getOpposite())
-                    || feeds(s.state(), ports, side, other, neighborPorts)
-                    || feeds(other, neighborPorts, side.getOpposite(), s.state(), ports)
+                    || feeds(s.level(), to, s.state(), ports, side, other, neighborPorts)
+                    || feeds(s.level(), s.pos(), other, neighborPorts, side.getOpposite(), s.state(), ports)
                     || b instanceof SteamDuctBlock && SteamDuctBlock.socket(s.level(), to, other, side.getOpposite())
                     || b instanceof CraneRailBlock && other.getBlock() instanceof CraneRailBlock)
                 connected |= bit(side);
@@ -402,7 +402,7 @@ final class ModuleLinks {
     /// A sleeve can touch two sources or two consumers, but the receipt must
     /// not claim a connection. Compare the faces only; an idle or open switch
     /// remains wired. No circuit walk, energy draw or search beyond one cell.
-    private static boolean feeds(BlockState from, @Nullable MachinePorts outlet, Direction face,
+    private static boolean feeds(ServerLevel level, BlockPos target, BlockState from, @Nullable MachinePorts outlet, Direction face,
                                  BlockState to, @Nullable MachinePorts inlet) {
         var direction = face.getOpposite();
         if (from.getBlock() instanceof FlywheelStarterBlock)
@@ -415,7 +415,11 @@ final class ModuleLinks {
             if (!PowerCableBlock.isSource(from)) return false;
             if (outlet != null ? !terminal(outlet, Role.POWER_OUT, face)
                     : !PowerCableBlock.supplyPort(from, direction)) return false;
-            if (to.getBlock() instanceof PowerAccumulatorBlock && !PowerCableBlock.chargingSource(from)) return false;
+            if (SurplusCoilBlock.host(to)) {
+                if (SurplusCoilBlock.mounts(level, target) != 0) {
+                    if (!SurplusCoilBlock.accepts(from)) return false;
+                } else if (to.getBlock() instanceof PowerAccumulatorBlock && !PowerCableBlock.chargingSource(from)) return false;
+            }
             if (from.getBlock() instanceof SpanMastBlock && to.getBlock() instanceof SpanMastBlock) return false;
         }
         if (to.getBlock() instanceof SupplyYokeBlock)
