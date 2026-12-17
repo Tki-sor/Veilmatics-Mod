@@ -164,7 +164,8 @@ final class ModuleLinks {
         if (BeltSeam.sample(a)) {
             if (BeltSeam.sample(b)) return side.getAxis().isHorizontal()
                     && (a.getBlock() instanceof SampleCarouselBlock) != (b.getBlock() instanceof SampleCarouselBlock);
-            if (b.getBlock() instanceof TransportBlock) return BeltSeam.sends(b, back);
+            if (b.getBlock() instanceof TransportBlock) return BeltSeam.sends(b, back)
+                    || a.getBlock() instanceof SampleCarouselBlock && BeltSeam.returnTrack(b, side);
             if (b.getBlock() instanceof FreightGateBlock) return b.getValue(FreightGateBlock.FACING) == back;
             return b.getBlock() instanceof PickerArmBlock && exits(b, bPorts, back);
         }

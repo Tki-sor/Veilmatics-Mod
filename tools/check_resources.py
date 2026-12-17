@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed",
-          "industrial_analyzer", "sample_carousel", "mill_floor", "bay_panel", "azimuth_tile",
+          "industrial_analyzer", "sample_carousel", "phase_lens", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
           "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
@@ -612,6 +612,7 @@ def check_blockstates():
     horizontal("bander", lambda: ["bander"])
     horizontal("blueprint_bench", lambda: ["blueprint_bench"])
     horizontal("industrial_analyzer", lambda: ["industrial_analyzer"])
+    compare("phase_lens", lambda: [rotation("phase_lens")])
     compare("sample_carousel", lambda: [rotation("sample_carousel")])
     horizontal("picking_bench", lambda: ["picking_bench"])
     horizontal("pallet_rack", lambda bays: [
@@ -1392,6 +1393,9 @@ def check_recipes(client_files):
         "mill_floor": Counter({"minecraft:stone": 6, "veilmatics:iron_plate": 2}),
         "azimuth_tile": Counter({"veilmatics:mill_floor": 8, "minecraft:copper_ingot": 1}),
         "bay_panel": Counter({"veilmatics:mill_floor": 4, "veilmatics:steel_plate": 1}),
+        "phase_lens": Counter({"veilmatics:copper_strip": 2, "veilmatics:silica_plate": 1,
+                               "veilmatics:moon_steel": 2, "veilmatics:control_circuit": 1,
+                               "veilmatics:iron_plate": 1}),
         "sample_carousel": Counter({"veilmatics:steel_plate": 2, "veilmatics:belt": 2,
                                      "veilmatics:machine_casing": 1, "veilmatics:control_circuit": 1,
                                      "veilmatics:precision_bearing": 1}),

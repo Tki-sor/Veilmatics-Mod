@@ -28,13 +28,14 @@ import org.jspecify.annotations.Nullable;
 /// Four physical pockets around one indexing head. Only the chosen analyzer
 /// receives the real part; the rotating plate never credits work or energy.
 public final class SampleCarouselEntity extends BlockEntity implements WorldlyContainer, SampleIntake {
-    public enum Mode { IDLE, TURNING, PAUSED, NO_BENCH, BLOCKED, SURPLUS, UNLOADED }
+    public enum Mode { IDLE, TURNING, PAUSED, NO_BENCH, BLOCKED, SURPLUS, UNLOADED, RETURNING, QUEUED, RETURN_BLOCKED }
     private static final int[] SLOTS = {0, 1, 2, 3};
     private static final Direction[] OUTLETS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private static final String KEY = "status.veilmatics.sample_carousel.";
     private final ItemStack[] tray = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
     private Mode mode = Mode.IDLE;
     private int phase, nextBench, nextSlot;
+    private int lastFill;
     private int active = -1, turn;
     private long started;
     private int receiving = -1;
@@ -189,8 +190,13 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
     }
 
     private void changed(ServerLevel server) {
-        setChanged();
+        server.blockEntityChanged(worldPosition);
         var state = getBlockState();
+        int fill = occupied();
+        if (fill != lastFill) {
+            lastFill = fill;
+            ComparatorOutput.updateTransport(server, worldPosition, state.getBlock());
+        }
         server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
     }
 
@@ -200,7 +206,8 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
 
     @Override public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel server && !isEmpty()) schedule(server, 1);
+        lastFill = occupied();
+        if (level instanceof ServerLevel server && lastFill > 0) schedule(server, 1);
     }
 
     /// Prefer a shorter queue. A tie visits the next bench clockwise,
@@ -220,6 +227,30 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         return chosen;
     }
 
+    private @Nullable TransportBlockEntity outfeed(ServerLevel server, int port) {
+        var side = OUTLETS[port];
+        var target = worldPosition.relative(side);
+        if (!(TransportBlockEntity.present(server, target) instanceof TransportBlockEntity belt)
+                || !BeltSeam.returnTrack(belt.getBlockState(), side)) return null;
+        return belt;
+    }
+
+    /// Recheck at the lip. While the disk was turning, another player
+    /// could have resumed this order, reversed the belt or filled its slot.
+    private boolean deliver(ServerLevel server, ResearchLedger ledger, int port, ItemStack cargo) {
+        if (cargo.isEmpty()) return false;
+        if (mode == Mode.RETURNING) {
+            if (ledger.reserved(cargo.getItem())) return false;
+            var belt = outfeed(server, port);
+            if (belt == null || !belt.receivePick(server, worldPosition, OUTLETS[port], cargo, true)) return false;
+            ledger.dispatch.landed(cargo);
+            return true;
+        }
+        var lab = neighbor(server, port);
+        return lab != null && serving(lab) && unfilled(server, ledger, cargo.getItem()) > 0
+                && lab.receiveFromBelt(server, cargo, true);
+    }
+
     void step(ServerLevel server) {
         if (isRemoved() || isEmpty()) return;
         var ledger = ResearchLedger.get(server);
@@ -236,13 +267,11 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             }
             phase = (phase + turn) & 3;
             int port = (phase + active) & 3;
-            var lab = neighbor(server, port);
-            var cargo = tray[active];
-            if (lab != null && serving(lab) && !cargo.isEmpty()
-                    && unfilled(server, ledger, cargo.getItem()) > 0 && lab.receiveFromBelt(server, cargo, true)) {
+            if (deliver(server, ledger, port, tray[active])) {
                 tray[active] = ItemStack.EMPTY;
+                entered[active] = -100;
             }
-            nextBench = (port + 1) & 3;
+            if (mode != Mode.RETURNING) nextBench = (port + 1) & 3;
             nextSlot = (active + 1) & 3;
             active = -1;
             turn = 0;
@@ -253,12 +282,17 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
             }
         }
 
-        boolean requested = false;
-        int destination = -1;
+        boolean requested = false, blockedReturn = false;
+        int destination = -1, surplus = -1;
         for (int offset : SLOTS) {
             int slot = (nextSlot + offset) & 3;
             var piece = tray[slot];
-            if (piece.isEmpty() || ledger.request(piece.getItem()) == null) continue;
+            if (piece.isEmpty()) continue;
+            if (ledger.requested(piece.getItem()) == 0) {
+                ledger.dispatch.landed(piece);
+                if (surplus < 0 && !ledger.reserved(piece.getItem())) surplus = slot;
+                continue;
+            }
             requested = true;
             if (unfilled(server, ledger, piece.getItem()) == 0) continue;
             ledger.dispatch.park(server, this, piece);
@@ -267,15 +301,35 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
                 if (destination >= 0) active = slot;
             }
         }
+        // Give the benches priority, but make room on a full tray even
+        // if a continuous stream of fresh samples is crossing the disk.
+        if (surplus >= 0 && (destination < 0 || vacant() < 0)) {
+            for (int offset : SLOTS) {
+                int port = (surplus + phase + offset) & 3;
+                var belt = outfeed(server, port);
+                if (belt == null) continue;
+                if (!belt.receivePick(server, worldPosition, OUTLETS[port], tray[surplus], false)) {
+                    blockedReturn = true;
+                    continue;
+                }
+                active = surplus;
+                destination = port;
+                break;
+            }
+        }
         if (destination < 0) {
+            if (!requested) {
+                waitAt(server, blockedReturn ? Mode.RETURN_BLOCKED : surplus >= 0 ? Mode.SURPLUS : Mode.QUEUED);
+                return;
+            }
             boolean attached = false;
             for (int i : SLOTS) if (neighbor(server, i) != null) { attached = true; break; }
-            waitAt(server, !attached ? Mode.NO_BENCH : requested ? Mode.BLOCKED : Mode.SURPLUS);
+            waitAt(server, attached ? Mode.BLOCKED : Mode.NO_BENCH);
             return;
         }
         turn = turns(active + phase, destination);
         started = now;
-        mode = Mode.TURNING;
+        mode = active == surplus ? Mode.RETURNING : Mode.TURNING;
         changed(server);
         schedule(server, travelTicks(turn));
     }
@@ -343,7 +397,7 @@ public final class SampleCarouselEntity extends BlockEntity implements WorldlyCo
         int fallback = -1;
         for (int i : SLOTS) {
             if (tray[i].isEmpty()) continue;
-            if (ledger.requested(tray[i].getItem()) == 0) return i;
+            if (!ledger.reserved(tray[i].getItem())) return i;
             if (fallback < 0 || i != active) fallback = i;
         }
         return fallback;

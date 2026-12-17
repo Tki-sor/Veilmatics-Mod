@@ -42,7 +42,7 @@ public final class ResearchLedger extends SavedData {
             () -> new ResearchLedger(Book.EMPTY), Book.CODEC.xmap(ResearchLedger::new, ResearchLedger::book));
 
     public record Sample(String tech, Item item, int joules) {}
-    private record Station(long time, @Nullable Sample sample, int charged, int watts, boolean paused,
+    private record Station(long time, @Nullable Sample sample, int charged, int watts, int rated, boolean paused,
                            boolean supplied, @Nullable Technology project, int[] slides) {}
 
     private static final Comparator<Station> LEAD = Comparator
@@ -52,6 +52,7 @@ public final class ResearchLedger extends SavedData {
     private final Set<String> known = new LinkedHashSet<>();
     private final List<Technology> awards = new ArrayList<>();
     private final List<String> queue = new ArrayList<>();
+    private @Nullable Set<Item> queuedParts;
     private final Map<String, Map<String, BigInteger>> receipts = new LinkedHashMap<>();
     private final Map<Item, BigInteger> need = new LinkedHashMap<>();
     private final Map<GlobalPos, Station> stations = new HashMap<>();
@@ -230,9 +231,30 @@ public final class ResearchLedger extends SavedData {
     }
 
     private void controlsChanged() {
+        queuedParts = null;
         revision++;
         changed = true;
         setDirty();
+    }
+
+    /// Never send stock for a queued study down the scrap return. Rebuild
+    /// the unpaid part index once per change of plan, not once per carousel.
+    boolean reserved(Item part) {
+        if (need.containsKey(part)) return true;
+        if (queue.isEmpty()) return false;
+        if (queuedParts == null) {
+            queuedParts = new HashSet<>();
+            for (var id : queue) {
+                var tech = TechTree.find(id);
+                if (tech == null || known.contains(id)) continue;
+                var paid = receipts.getOrDefault(id, Map.of());
+                for (var cost : tech.costs()) {
+                    var count = paid.getOrDefault(ResearchView.key(cost.item()), BigInteger.ZERO);
+                    if (count.compareTo(cost.total()) < 0) queuedParts.add(cost.item());
+                }
+            }
+        }
+        return queuedParts.contains(part);
     }
 
     public int requested(Item item) {
@@ -326,7 +348,7 @@ public final class ResearchLedger extends SavedData {
         // Reserve live stock across a global pause. A locally disabled or
         // unpowered bench, on the other hand, must not starve its neighbors.
         boolean supplied = held ? paused : sample == null || watts > 0;
-        var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), held,
+        var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), bench.ratedWatts(), held,
                 supplied, technology, slides);
         recount(bench, reading, current && old.supplied);
         stations.put(key, reading);
@@ -387,14 +409,19 @@ public final class ResearchLedger extends SavedData {
     private Meter meter(ServerLevel level) {
         expire(level.getServer().overworld().getGameTime());
         int loaded = stations.size();
-        if (technology == null) return loaded == 0 ? Meter.IDLE : new Meter(Status.IDLE, loaded, 0, 0, 0);
-        if (loaded == 0) return new Meter(paused ? Status.PAUSED : Status.NO_LAB, 0, 0, 0, 0);
-        long energy = 0, watts = 0, demand = 0;
+        if (loaded == 0) return technology == null ? Meter.IDLE
+                : new Meter(paused ? Status.PAUSED : Status.NO_LAB, 0, 0, 0, 0);
+        long energy = 0, watts = 0, demand = 0, rated = 0;
+        if (technology == null) {
+            for (var station : stations.values()) rated += station.rated;
+            return new Meter(Status.IDLE, loaded, 0, 0, 0, 0, 0, 0, 0, List.of(), rated);
+        }
         int busy = 0, held = 0, waiting = 0, offline = 0;
         boolean needsMaterial = !paused && awaitingSamples();
         var processing = new HashMap<Item, List<Station>>();
         int[] present = new int[ingredients.size()];
         for (var station : stations.values()) {
+            rated += station.rated;
             if (station.project == technology)
                 for (int i = 0; i < present.length; i++) present[i] += station.slides[i];
             if (paused || station.paused) held++;
@@ -422,7 +449,7 @@ public final class ResearchLedger extends SavedData {
                 if (paused || bench.paused) continue;
                 // The tail of a partial sample may need less than one
                 // half-second at rated power. That is not a brownout.
-                long requestedW = Math.min(ResearchView.ANALYZER_W, (SAMPLE_J - bench.charged) * 2);
+                long requestedW = Math.min(bench.rated, (SAMPLE_J - bench.charged) * 2);
                 demand += requestedW;
                 if (bench.watts > 0) {
                     watts += bench.watts;
@@ -434,7 +461,7 @@ public final class ResearchLedger extends SavedData {
         }
         var status = paused || held == loaded ? Status.PAUSED : busy > 0 ? Status.WORKING
                 : offline > 0 ? Status.OFFLINE : waiting > 0 ? Status.MISSING : Status.PAUSED;
-        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand, supply);
+        return new Meter(status, loaded, busy, watts, energy, waiting, offline, held, demand, supply, rated);
     }
 
     ResearchNetwork.Snapshot snapshot(ServerLevel level) {

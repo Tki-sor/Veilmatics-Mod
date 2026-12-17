@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.card;
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.stack;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import static io.github.tki_sor.veilmatics.research.ResearchView.SAMPLE_J;
+import static io.github.tki_sor.veilmatics.server.SampleCarouselEntity.rotation;
 import static io.github.tki_sor.veilmatics.server.SampleCarouselEntity.travelTicks;
 import static io.github.tki_sor.veilmatics.server.SampleCarouselEntity.turns;
 import static mezz.jei.api.recipe.RecipeIngredientRole.CRAFTING_STATION;
@@ -136,6 +137,7 @@ final class SampleBankPlate extends ProcessPlate {
         } else {
             tip.add(say("hub"));
             tip.add(say("stack"));
+            tip.add(say("return"));
         }
     }
 
@@ -227,9 +229,8 @@ final class SampleBankPlate extends ProcessPlate {
         int active = 0;
         while (active < N && tick >= run.parts[active].arrive) active++;
         var stroke = run.parts[Math.min(N - 1, active)];
-        float progress = Math.clamp((tick - stroke.leave) / (stroke.arrive - stroke.leave), 0, 1);
-        float swivel = Math.min(1, progress * 1.6f);
-        double angle = stroke.from + stroke.quarters * swivel * swivel * (3 - 2 * swivel);
+        double angle = stroke.from + rotation(stroke.quarters, tick - stroke.leave);
+        float push = Math.clamp((tick - stroke.arrive + 3) / 3, 0, 1);
         for (int i = 0; i < N; i++) {
             int x = MX + 21 * DX[i], y = MY + 21 * DY[i];
             int color = active < N && i == stroke.lane ? GOLD : RIM;
@@ -246,7 +247,7 @@ final class SampleBankPlate extends ProcessPlate {
             g.fill(x - 5, y - 5, x + 6, y + 6, i == active ? GOLD : STEEL);
             g.fill(x - 4, y - 4, x + 5, y + 5, INK);
             if (i < active) continue;
-            float reach = i == active ? 11 + 22 * Math.max(0, (progress - .625f) / .375f) : 11;
+            float reach = i == active ? 11 + 22 * push : 11;
             icon(g, specimen, MX + reach * dx, MY + reach * dy, 12);
         }
         g.fill(MX - 4, MY - 4, MX + 5, MY + 5, CU);

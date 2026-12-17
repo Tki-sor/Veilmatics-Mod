@@ -23,6 +23,8 @@ public final class TechnologyGuide {
     public interface Handbook {
         boolean crafting(ItemStack stack);
         boolean forItem(ItemStack stack, String project, boolean unlock);
+        @Nullable Component example(Item item);
+        boolean demonstrate(Item item);
         @Nullable Item pointingAt(Screen screen);
         boolean contains(String techId);
         boolean open(String techId);
@@ -46,6 +48,14 @@ public final class TechnologyGuide {
     /// industrial chapter. Keep recipe-viewer types behind the optional bridge.
     public static boolean forItem(ItemStack stack, String project, boolean unlock) {
         return handbook != null && !stack.isEmpty() && handbook.forItem(stack, project, unlock);
+    }
+
+    public static @Nullable Component example(ItemStack stack) {
+        return handbook == null || stack.isEmpty() ? null : handbook.example(stack.getItem());
+    }
+
+    public static boolean demonstrate(ItemStack stack) {
+        return handbook != null && !stack.isEmpty() && handbook.demonstrate(stack.getItem());
     }
 
     public static boolean canOpen(String techId) {

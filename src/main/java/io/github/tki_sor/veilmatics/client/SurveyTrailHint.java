@@ -3,9 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -25,13 +23,15 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jspecify.annotations.Nullable;
 
-/// 同一取样器的翻页回执与物品同步都到达后，借用手册卡片的末行指路。
+/// 取样器的服务端回执与物品同步均到达后显示实勘记录，不从地形推断未勘探区。
 @EventBusSubscriber(modid = "veilmatics", value = Dist.CLIENT)
 public final class SurveyTrailHint {
     private static final String MINE = "status.veilmatics.powered_mine.";
     private static final String SAMPLE = "message.veilmatics.geologic_sampler.";
     private static @Nullable SurveyTrailHint active;
-    private final GeologicSamplerItem.Trail page;
+    private GeologicSamplerItem.@Nullable Trail page;
+    private @Nullable Component receipt;
+    private @Nullable SurveyDial dial;
     private final LocalPlayer owner;
     private final Level level;
     private final int slot;
@@ -39,10 +39,9 @@ public final class SurveyTrailHint {
     private boolean received;
     private @Nullable CustomData checked;
     private @Nullable ItemStack held;
-    private @Nullable BlockPos lastPosition;
-    private @Nullable Component line;
 
-    private SurveyTrailHint(Minecraft mc, GeologicSamplerItem.Trail page) {
+
+    private SurveyTrailHint(Minecraft mc, GeologicSamplerItem.@Nullable Trail page) {
         this.page = page;
         owner = mc.player;
         level = mc.level;
@@ -58,7 +57,7 @@ public final class SurveyTrailHint {
         if (event.getEntity() != mc.player || event.getLevel() != mc.level) return;
         boolean turning = mc.player.isSecondaryUseActive();
         if (turning) active = null;
-        if (!Fieldbook.active(mc) || !CameraController.inGame() || mc.player.isSpectator()
+        if (mc.level.dimension() != Level.OVERWORLD || !CameraController.inGame() || mc.player.isSpectator()
                 || WorkshopMode.combat() || CameraController.planning()
                 || mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.MISS) return;
         if (!turning) {
@@ -75,14 +74,14 @@ public final class SurveyTrailHint {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reply(ClientChatReceivedEvent.System event) {
-        if (active == null || !event.isOverlay()) return;
+        if (!event.isOverlay()) return;
         var message = event.getMessage();
         if (!(message.getContents() instanceof TranslatableContents key) || key.getFallback() != null) return;
-        if (!active.received && active.page.expected().equals(message)) {
+        if (active != null && !active.received && active.page != null && active.page.expected().equals(message)) {
             active.received = true;
             return;
         }
-        /// 切井和同点复勘可能不改工具数据。这些回执只撤下旧目标，不指定新目标。
+        /// 切井撤下旧目标；实勘只有与册内新页相符后才可指路。
         int fields = switch (key.getKey()) {
             case MINE + "main_selected", MINE + "rear_old_spent", MINE + "rear_marked_spent",
                     MINE + "rear_spent", SAMPLE + "not_spent" -> 0;
@@ -92,7 +91,14 @@ public final class SurveyTrailHint {
             case SAMPLE + "survey" -> 4;
             default -> -1;
         };
-        if (fields == key.getArgs().length && active.inHand(Minecraft.getInstance())) active = null;
+        if (fields != key.getArgs().length) return;
+        var mc = Minecraft.getInstance();
+        active = null;
+        if (fields < 2 || mc.player == null || mc.level == null || mc.level.dimension() != Level.OVERWORLD
+                || !mc.player.getMainHandItem().is(ContentRegistry.GEOLOGIC_SAMPLER.get())) return;
+        active = new SurveyTrailHint(mc, null);
+        active.receipt = message;
+        active.received = true;
     }
 
     @SubscribeEvent
@@ -113,7 +119,7 @@ public final class SurveyTrailHint {
 
     private boolean update(Minecraft mc) {
         int age = mc.gui.hud.getGuiTicks() - started;
-        if (age >= 1200 || !inHand(mc) || !Fieldbook.active(mc) || owner.isSpectator()
+        if (age >= 1200 || !inHand(mc) || owner.isSpectator()
                 || WorkshopMode.combat() || CameraController.planning()) return false;
         if (held == null) {
             if (age >= 10) return false;
@@ -122,26 +128,18 @@ public final class SurveyTrailHint {
             /// 原生翻页可能先发行动条，后一拍才同步主手记录。
             if (!received || checked == data) return true;
             checked = data;
-            if (!page.matches(tool)) return true;
+            if (receipt != null) {
+                page = GeologicSamplerItem.reported(tool, level, receipt);
+                if (page == null) return true;
+            } else if (page == null || !page.matches(tool)) return true;
+            dial = new SurveyDial(page.chart(level), page.selected());
             held = tool;
         }
-        var pos = owner.blockPosition();
-        if (!pos.equals(lastPosition) || age % 20 == 0) {
-            lastPosition = pos;
-            line = page.guide(level, pos);
-        }
-        return line != null;
+        if (dial != null) dial.refresh(owner);
+        return true;
     }
 
-    static boolean draw(Minecraft mc, GuiGraphicsExtractor g, int x, int y, int width, int color) {
-        if (active == null || active.line == null || !active.inHand(mc) || width <= 0) return false;
-        var text = active.line;
-        float scale = Math.min(1f, (float) width / Math.max(1, mc.font.width(text)));
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(scale, scale);
-        g.text(mc.font, text, 0, 0, color, false);
-        g.pose().popMatrix();
-        return true;
+    static @Nullable SurveyDial dial(Minecraft mc) {
+        return active != null && active.inHand(mc) ? active.dial : null;
     }
 }

@@ -18,6 +18,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +29,8 @@ import org.jspecify.annotations.Nullable;
 final class TechnologyAtlas implements TechnologyGuide.Handbook {
     private static @Nullable TechnologyAtlas live;
     private final IJeiRuntime runtime;
+    private record Example(Identifier page, Component title, int score) {}
+    private final Map<Item, Example> examples = new HashMap<>();
     private final Map<Identifier, Technology> projects = new HashMap<>();
     private final Map<String, Identifier> chapters = new HashMap<>();
     private final Map<String, Identifier> studies = new HashMap<>();
@@ -46,6 +49,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
                 Technology owner = subject(machine, card);
                 if (owner == null) continue;
                 projects.put(card.id(), owner);
+                if (machine != MachineRecipe.Machine.ANALYSIS) registerExamples(machine, card, owner);
                 if (machine == MachineRecipe.Machine.ANALYSIS) studies.put(owner.id(), card.id());
                 int rating = rank(machine, card, owner);
                 if (rating <= ranks.getOrDefault(owner.id(), -1)) continue;
@@ -53,6 +57,46 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
                 chapters.put(owner.id(), card.id());
             }
         }
+    }
+
+    /// A recipe makes a machine. An example shows it working. Index the real
+    /// equipment and products in JEI once; never infer an example from a tab
+    /// number, a translated title or an unrelated bill for the same study.
+    private void registerExamples(MachineRecipe.Machine machine, MachineRecipe card, Technology owner) {
+        var main = machine.blockItem().asItem();
+        if (machine != MachineRecipe.Machine.WAREHOUSING && machine != MachineRecipe.Machine.KITTING
+                && owner == TechTree.forItem(main)) offer(main, card, 110);
+        for (int index = 0; index < card.kept().size(); index++) {
+            for (var piece : card.kept().get(index).alternatives()) {
+                Item item = piece.asItem();
+                int rating = owner == TechTree.forItem(item) ? 100 : 55;
+                // Hundreds of die drawings share the same hardware. Prefer a
+                // familiar starter part to an arbitrary first datapack recipe.
+                if (machine == MachineRecipe.Machine.KITTING) {
+                    if (card.id().getPath().equals("kitting/shaft")) rating += 7;
+                    else if (card.id().getPath().equals("kitting/power_cable")) rating += 5;
+                }
+                offer(item, card, index == 0 ? rating + 20 : rating);
+            }
+        }
+        for (var result : card.outputs()) for (var piece : result.alternatives())
+            offer(piece.asItem(), card, machine == MachineRecipe.Machine.KITTING ? 40 : 65);
+    }
+
+    private void offer(Item item, MachineRecipe card, int score) {
+        if (TechTree.forItem(item) == null) return;
+        var previous = examples.get(item);
+        if (previous == null || previous.score < score) examples.put(item, new Example(card.id(), card.title(), score));
+    }
+
+    @Override public @Nullable Component example(Item item) {
+        var operation = examples.get(item);
+        return operation == null ? null : operation.title();
+    }
+
+    @Override public boolean demonstrate(Item item) {
+        var operation = examples.get(item);
+        return operation != null && Minecraft.getInstance().level != null && MachineBook.open(operation.page());
     }
 
     @Override public boolean crafting(ItemStack stack) {
@@ -100,13 +144,14 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
         String path = card.id().getPath();
         if (machine == MachineRecipe.Machine.ANALYSIS) return TechTree.find(path.substring(path.indexOf('/') + 1));
         String chapter = switch (path) {
-            case "conveying/belt_line", "warehousing/belt_spur" -> "handling";
+            case "conveying/belt_line", "warehousing/belt_spur", "warehousing/check_rail" -> "handling";
             case "warehousing/swing_picker" -> "motors";
             case "power_grid/span", "power_grid/relay" -> "storage";
-            case "warehousing/drop_gauge", "warehousing/rail_yard", "warehousing/check_rail" -> "cranes";
+            case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
             case "mining/hoist_iron", "mining/hoist_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
-            case "steam_power/expansion", "steam_power/header" -> "steam_bank";
+            case "steam_power/expansion" -> "steam_bank";
+            case "steam_power/header" -> "steamworks";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
             case "warehousing/die_table", "warehousing/paired_die" -> "assembly";
             default -> "";

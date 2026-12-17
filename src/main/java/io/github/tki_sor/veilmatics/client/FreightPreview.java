@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
+import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static net.minecraft.core.Direction.*;
+import static net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION;
 
 /// A single consignment rides each mechanism. Flight paths, winding drums and
 /// item clearances are the same solvers used for a live shipment.
@@ -197,7 +199,15 @@ final class FreightPreview {
         float t = tick % period;
         boolean returning = (int) (tick / period) % 2 != 0;
         float stroke = Math.clamp((t - 6) / RopeSpan.PERIOD, 0, SPAN.strokes());
-        var loader = ROPE_LOADER.get().defaultBlockState().setValue(RopeLoaderBlock.FACING, EAST);
+        /// The feeding mouth must face the arriving belt, away from the drive.
+        /// Route a charged buffer up into the drive instead of floating both over the deck.
+        var battery = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY);
+        var cable = POWER_CABLE.get().defaultBlockState()
+                .setValue(PROPERTY_BY_DIRECTION.get(WEST), true).setValue(PROPERTY_BY_DIRECTION.get(UP), true);
+        c.block(battery, 2, -.5, 0, 1);
+        c.block(cable, 1, -.5, 0, 1);
+        var loader = ROPE_LOADER.get().defaultBlockState().setValue(RopeLoaderBlock.FACING, WEST);
         c.block(loader, 2, .5, 0, 1);
         c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, UP), -2, -.5, 0, 1);
         for (int side = 1; side >= -1; side -= 2) {

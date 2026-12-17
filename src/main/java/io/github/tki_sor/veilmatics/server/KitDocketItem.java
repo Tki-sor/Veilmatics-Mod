@@ -14,6 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -151,6 +153,27 @@ public final class KitDocketItem extends Item {
 
     @Override public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         return Optional.ofNullable(stack.get(ContentRegistry.EQUIPMENT_BILL.get())).map(Read::new);
+    }
+
+    /// Sneaking bypasses the block's ordinary right-click in survival.
+    /// The server reads the actual paper and the active study, not a menu ID.
+    @Override public InteractionResult useOn(UseOnContext context) {
+        if (!context.isSecondaryUseActive() || context.getHand() != InteractionHand.MAIN_HAND)
+            return InteractionResult.PASS;
+        var level = context.getLevel();
+        var pos = context.getClickedPos();
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !state.is(ContentRegistry.DIE_DRUM.get())) return InteractionResult.PASS;
+        if (level instanceof ServerLevel server) {
+            if (!(context.getPlayer() instanceof ServerPlayer worker)
+                    || !(server.getBlockEntity(pos) instanceof DieDrumEntity drum)
+                    || !drum.allowed(server, worker)) return InteractionResult.FAIL;
+            var paper = worker.getMainHandItem();
+            var order = paper.get(ContentRegistry.EQUIPMENT_BILL.get());
+            if (!paper.is(this) || order == null) return InteractionResult.FAIL;
+            worker.sendOverlayMessage(drum.study(server, order));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {

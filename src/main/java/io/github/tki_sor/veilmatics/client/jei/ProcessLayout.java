@@ -66,6 +66,8 @@ enum ProcessLayout {
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
+    SURVEY(SurveyPlate::paint, SurveyPlate::slots, SurveyPlate::new),
+    PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
     FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
@@ -181,6 +183,8 @@ enum ProcessLayout {
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/freight" -> FREIGHT;
+            case "mining/survey" -> SURVEY;
+            case "moon_room/phase_lens" -> PHASE_LENS;
             case "warehousing/sample_bank" -> SAMPLE_BANK;
             case "warehousing/belt_spur" -> BELT_SPUR;
             case "warehousing/courier" -> PRISM;

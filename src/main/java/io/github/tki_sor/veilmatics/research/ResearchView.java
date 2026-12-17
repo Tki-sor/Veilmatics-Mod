@@ -26,10 +26,16 @@ public record ResearchView(long revision, Book book, Meter meter) {
     }
 
     public record Meter(Status status, int stations, int busy, long watts, long inFlightJ,
-                        int waiting, int offline, int held, long demandW, List<Supply> supply) {
+                        int waiting, int offline, int held, long demandW, List<Supply> supply, long ratedW) {
         public Meter { supply = List.copyOf(supply); }
 
         public static final Meter IDLE = new Meter(Status.IDLE, 0, 0, 0, 0);
+
+        public Meter(Status status, int stations, int busy, long watts, long inFlightJ,
+                     int waiting, int offline, int held, long demandW, List<Supply> supply) {
+            this(status, stations, busy, watts, inFlightJ, waiting, offline, held, demandW, supply,
+                    (long) stations * ANALYZER_W);
+        }
 
         public Meter(Status status, int stations, int busy, long watts, long inFlightJ) {
             this(status, stations, busy, watts, inFlightJ, 0, 0, 0, 0, List.of());
@@ -83,7 +89,7 @@ public record ResearchView(long revision, Book book, Meter meter) {
     public int waiting() { return meter.waiting(); }
     public int offline() { return meter.offline(); }
     public int held() { return meter.held(); }
-    public long ratedW() { return (long) stations() * ANALYZER_W; }
+    public long ratedW() { return meter.ratedW(); }
     public long demandW() { return meter.demandW(); }
     public int active(Item item) { return supply(item).active(); }
     public int stocked(Item item) { return supply(item).stocked(); }

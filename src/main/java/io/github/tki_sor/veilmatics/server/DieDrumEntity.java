@@ -37,6 +37,8 @@ public final class DieDrumEntity extends BlockEntity {
     private boolean issued, busy, inherited;
     private Phase phase = Phase.EMPTY;
     private Item sign = Items.AIR;
+    private String project = "";
+    private StudyFeed supply = StudyFeed.OPEN;
 
     public DieDrumEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DIE_HEAD.get(), pos, state);
@@ -49,6 +51,8 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     public Phase phase() { return phase; }
+    public StudyFeed supply() { return supply; }
+    public boolean studyOrder() { return !project.isEmpty(); }
     public int line() { return row; }
     public int length() { return size; }
     public int skipped() { return skipped; }
@@ -95,6 +99,7 @@ public final class DieDrumEntity extends BlockEntity {
 
     private void engage(ServerLevel server) {
         issued = false;
+        supply = StudyFeed.OPEN;
         if (bill == null || row >= size) {
             sign = Items.AIR;
             phase = bill == null ? Phase.EMPTY : Phase.DONE;
@@ -108,7 +113,23 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     Component mount(ServerLevel server, KitDocketItem.Bill sheet) {
+        return mount(server, sheet, "");
+    }
+
+    Component study(ServerLevel server, KitDocketItem.Bill sheet) {
         if (busy || bill != null && row < size) return read();
+        var book = ResearchLedger.get(server);
+        var topic = book.tech();
+        if (topic == null) return Component.translatable(KEY + "no_study");
+        var lines = sheet.rows().stream().filter(r -> book.requested(r.item()) > 0).toList();
+        if (lines.isEmpty()) return Component.translatable(KEY + "no_samples", topic.title());
+        mount(server, new KitDocketItem.Bill(lines), topic.id());
+        return Component.translatable(KEY + "following", topic.title(), lines.size());
+    }
+
+    private Component mount(ServerLevel server, KitDocketItem.Bill sheet, String topic) {
+        if (busy || bill != null && row < size) return read();
+        project = topic;
         inherited = false;
         bill = sheet;
         size = sheet.rows().size();
@@ -124,6 +145,7 @@ public final class DieDrumEntity extends BlockEntity {
         if (busy || bill == null) return read();
         if (unclip) {
             bill = null;
+            project = "";
             inherited = false;
             ticket = 0;
             size = row = skipped = 0;
@@ -146,12 +168,23 @@ public final class DieDrumEntity extends BlockEntity {
         if (server.hasNeighborSignal(worldPosition)) return Phase.STOP;
         if (issued) {
             if (table.dialGoal() != line.target() || table.product() != line.item()) return Phase.LOST;
-            if (table.dialFilled() < table.dialGoal()) return Phase.WORK;
+            supply = table.supply();
+            if (table.dialFilled() < table.dialGoal() && supply != StudyFeed.SETTLED)
+                return Phase.WORK;
             row++;
             engage(server);
             return phase;
         }
         if (server.getGameTime() - enteredAt < TURN) return Phase.TURN;
+        if (studyOrder()) {
+            supply = StudyFeed.demand(server, project, line.item());
+            if (supply == StudyFeed.SETTLED) {
+                row++;
+                engage(server);
+                return phase;
+            }
+            if (supply != StudyFeed.OPEN) return Phase.BUSY;
+        }
         if (table.booked()) return Phase.BUSY;
         // An issued die belongs to the old workshop, not to today's unlock
         // catalogue. Only a change of product needs a newly learned pattern.
@@ -170,7 +203,7 @@ public final class DieDrumEntity extends BlockEntity {
         // Only mint a new serial on handoff. A reload or another controller
         // must never silently re-issue a job whose outlet has been emptied.
         long serial = UUID.randomUUID().getLeastSignificantBits() | 1L;
-        if (!table.index(server, line, serial, inherited ? ticket : 0)) return Phase.BUSY;
+        if (!table.index(server, line, serial, inherited ? ticket : 0, project)) return Phase.BUSY;
         issued = true;
         ticket = serial;
         return Phase.WORK;
@@ -182,8 +215,10 @@ public final class DieDrumEntity extends BlockEntity {
         try {
             Phase old = phase;
             int prior = row;
+            var previous = supply;
+            supply = StudyFeed.OPEN;
             phase = inspect(server, bill.rows().get(row));
-            if (old != phase || prior != row) publish(server);
+            if (old != phase || prior != row || previous != supply) publish(server);
         } finally {
             busy = false;
         }
@@ -196,6 +231,13 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     public Component stage() {
+        if (supply == StudyFeed.SWITCHED) {
+            var original = TechTree.find(project);
+            if (original != null) return Component.translatable(KEY + "resume", original.title());
+        }
+        if (supply != StudyFeed.OPEN) return supply.label();
+        if (studyOrder() && phase == Phase.DONE && skipped == 0) return Component.translatable(KEY + "study_done");
+        if (studyOrder() && phase == Phase.WORK) return Component.translatable(KEY + "study_work");
         if (phase == Phase.RESEARCH) {
             var tech = TechTree.forItem(sign);
             if (tech != null) return Component.translatable(KEY + "research", tech.title());
@@ -206,9 +248,10 @@ public final class DieDrumEntity extends BlockEntity {
 
     Component read() {
         if (bill == null || row >= size) return skipped == 0
-                ? Component.translatable(KEY + (bill == null ? "empty" : "done"))
+                ? stage()
                 : Component.translatable(KEY + "skipped", skipped, size);
-        return Component.translatable(KEY + "row", row + 1, size, sign.getDefaultInstance().getHoverName(),
+        return Component.translatable(KEY + (studyOrder() ? "limit" : "row"), row + 1, size,
+                sign.getDefaultInstance().getHoverName(),
                 bill.rows().get(row).target(), stage());
     }
 
@@ -219,7 +262,7 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     ModuleRule.Note blueprint() {
-        return bill == null ? ModuleRule.Note.EMPTY : new ModuleRule.Note(
+        return bill == null || studyOrder() ? ModuleRule.Note.EMPTY : new ModuleRule.Note(
                 bill.rows().stream().map(KitOrder::target).toList(),
                 bill.rows().stream().map(row -> BuiltInRegistries.ITEM.getKey(row.item())).toList());
     }
@@ -246,6 +289,7 @@ public final class DieDrumEntity extends BlockEntity {
         super.saveAdditional(out);
         if (bill == null) return;
         out.store("sheet", KitDocketItem.Bill.CODEC, bill);
+        if (studyOrder()) out.putString("study", project);
         out.putInt("row", row);
         out.putInt("missed", skipped);
         out.putLong("signed", ticket);
@@ -258,6 +302,8 @@ public final class DieDrumEntity extends BlockEntity {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         enteredAt = input.getLongOr("turned", -100);
+        project = input.getStringOr("study", "");
+        supply = StudyFeed.read(input.getIntOr("supply", 0));
         phase = Phase.values()[Math.clamp(input.getIntOr("mode", 0), 0, Phase.values().length - 1)];
         if (input.getBooleanOr("cap", false)) {
             size = Math.clamp(input.getIntOr("n", 0), 0, KitOrder.LINES);
@@ -288,6 +334,8 @@ public final class DieDrumEntity extends BlockEntity {
         // The client needs the public plate, not an operator's full order.
         var out = new CompoundTag();
         out.putBoolean("cap", true);
+        if (studyOrder()) out.putString("study", project);
+        if (supply != StudyFeed.OPEN) out.putInt("supply", supply.ordinal());
         out.putInt("mode", phase.ordinal());
         out.putInt("i", row);
         out.putInt("n", size);

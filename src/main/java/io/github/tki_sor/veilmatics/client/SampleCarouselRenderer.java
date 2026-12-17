@@ -41,6 +41,7 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         final float[] entering = new float[4];
         final int[] fromX = new int[4], fromZ = new int[4];
         float quarters, extension;
+        boolean returning;
         int active;
         RunLight.Lens lamp;
     }
@@ -69,12 +70,13 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         state.active = working ? table.activeSlot() : -1;
         state.quarters = table.phase() + SampleCarouselEntity.rotation(turn, elapsed);
         state.extension = working ? ease((elapsed - total + 3) / 3) : 0;
+        state.returning = table.mode() == SampleCarouselEntity.Mode.RETURNING;
         state.lamp = switch (table.mode()) {
             case TURNING -> working ? RunLight.WORK.still() : RunLight.IDLE.still();
-            case BLOCKED -> RunLight.BLOCKED.at(tick, partial, state.blockPos);
-            case NO_BENCH, SURPLUS -> RunLight.FULL.still();
+            case BLOCKED, RETURN_BLOCKED -> RunLight.BLOCKED.at(tick, partial, state.blockPos);
+            case NO_BENCH, SURPLUS, RETURNING -> RunLight.FULL.still();
             case PAUSED, UNLOADED -> RunLight.OFF.still();
-            case IDLE -> RunLight.IDLE.still();
+            case IDLE, QUEUED -> RunLight.IDLE.still();
         };
         boolean near = state.blockPos.distToCenterSqr(camera) < 26 * 26;
         for (int i = 0; i < 4; i++) {
@@ -139,7 +141,9 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
         boolean upright = CarriedPart.upright(s.kinds[i], box);
         float enter = s.entering[i], span = 4.12F, height = 2.04F;
         float dx = 0, dz = -r;
-        if (enter > 0) {
+        float exit = s.returning && s.active == i ? s.extension : 0;
+        float blend = Math.max(enter, exit);
+        if (blend > 0) {
             float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
             boolean flat = upright || ConveyorMotion.laidFlat(w, h, d);
             float length = flat ? d : h;
@@ -148,10 +152,13 @@ public final class SampleCarouselRenderer implements BlockEntityRenderer<SampleC
             float end = 16 * (1.5F - ConveyorMotion.terminal(length * scale / 2));
             dx = enter * end * (s.fromX[i] * cs + s.fromZ[i] * sn);
             dz += enter * (r + end * (s.fromZ[i] * cs - s.fromX[i] * sn));
-            span += enter * (extent * scale * 16 - span);
-            height += enter * ((flat ? h : d) * scale * 16 - height);
+            // A return belt starts at the block seam, not the recessed
+            // stop of an incoming belt. Slide off the last 0.75 px of shoe.
+            dz -= .75F * exit;
+            span += blend * (extent * scale * 16 - span);
+            height += blend * ((flat ? h : d) * scale * 16 - height);
         }
-        poses.translate(dx, 7.02F + .108F * enter, dz);
+        poses.translate(dx, 7.02F + .108F * blend, dz);
         CarriedPart.bed(icon, poses, out, s.lightCoords, span, height, upright);
     }
 }

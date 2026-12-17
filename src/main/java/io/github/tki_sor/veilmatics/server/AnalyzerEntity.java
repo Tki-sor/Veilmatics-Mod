@@ -44,7 +44,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     private final int[] paid = new int[SLOTS.length];
     private Mode mode = Mode.IDLE;
     private ItemStack specimen = ItemStack.EMPTY;
-    private int progress, required, watts, held;
+    private int progress, required, watts, phaseWatts, held;
     private @Nullable Item requested;
     private long measured;
     private boolean processing;
@@ -59,6 +59,15 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     public int progressJ() { return progress; }
     public int requiredJ() { return required; }
     public int watts() { return watts; }
+
+    public int ratedWatts() {
+        return level != null && level.getBlockState(worldPosition.above()).getBlock() instanceof PhaseLensBlock
+                ? RATED_W + PhaseLensBlock.WATTS : RATED_W;
+    }
+
+    public int phaseAt(long tick) {
+        return inputAt(tick) == 0 ? 0 : phaseWatts;
+    }
     public long sampledAt() { return measured; }
     public int visibleCount() { return held; }
     public @Nullable Item nextSample() { return requested; }
@@ -77,7 +86,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     /// not a brownout if the supply met that smaller request in full.
     public boolean starvedAt(long tick) {
         int input = inputAt(tick);
-        return input > 0 && input < Math.min(STEP_J, required - progress) * 2;
+        return input > 0 && input < Math.min(ratedWatts() / 2, required - progress) * 2;
     }
 
     public boolean clearForRemoval() { return !processing && isEmpty(); }
@@ -292,15 +301,19 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         if (slot >= 0) {
             var order = plans[slot] != null ? plans[slot] : ledger.request(tray[slot].getItem());
             if (order == null) return;
-            int amount = PowerCableBlock.transfer(server, worldPosition, null,
-                    Math.min(STEP_J, order.joules() - paid[slot]), STEP_J, true);
+            int balance = order.joules() - paid[slot];
+            int grid = PowerCableBlock.transfer(server, worldPosition, null,
+                    Math.min(STEP_J, balance), STEP_J, true);
+            if (isRemoved()) return;
+            int optical = PhaseLensBlock.draw(server, worldPosition.above(), balance - grid);
+            int amount = grid + optical;
             if (isRemoved()) return;
             if (amount > 0) {
                 plans[slot] = order;
                 paid[slot] += amount;
                 setChanged();
             }
-            display(server, amount > 0 ? Mode.WORKING : Mode.OFFLINE, slot, amount);
+            display(server, amount > 0 ? Mode.WORKING : Mode.OFFLINE, slot, amount, optical);
             ledger.observe(server, this, order, paid[slot] - amount, amount * 2);
             return;
         }
@@ -318,6 +331,10 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     }
 
     private void display(ServerLevel level, Mode next, int i, int amount) {
+        display(level, next, i, amount, 0);
+    }
+
+    private void display(ServerLevel level, Mode next, int i, int amount, int optical) {
         var item = i < 0 ? ItemStack.EMPTY : tray[i];
         int prior = i < 0 ? 0 : paid[i] - amount;
         int count = 0;
@@ -332,6 +349,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         progress = prior;
         required = i < 0 ? 0 : plans[i] == null ? ResearchLedger.SAMPLE_J : plans[i].joules();
         watts = amount * 2;
+        phaseWatts = optical * 2;
         measured = level.getGameTime();
         var state = getBlockState();
         level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
@@ -370,6 +388,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
             progress = input.getIntOr("progress", 0);
             required = input.getIntOr("required", 0);
             watts = input.getIntOr("watts", 0);
+            phaseWatts = input.getIntOr("phase_w", 0);
             measured = input.getLongOr("measured", 0);
             held = Math.clamp(input.getIntOr("held", 0), 0, tray.length);
             requested = input.read("request", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(null);
@@ -397,6 +416,7 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         data.putInt("progress", progress);
         data.putInt("required", required);
         data.putInt("watts", watts);
+        if (phaseWatts > 0) data.putInt("phase_w", phaseWatts);
         data.putLong("measured", measured);
         data.putInt("held", held);
         if (requested != null) data.putString("request", BuiltInRegistries.ITEM.getKey(requested).toString());

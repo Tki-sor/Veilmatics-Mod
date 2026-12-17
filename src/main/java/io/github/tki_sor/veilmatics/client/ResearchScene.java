@@ -91,7 +91,11 @@ final class ResearchScene {
             default -> name;
         };
         reservoir = name.equals("cistern") ? new ReservoirPreview() : null;
-        analyzer = name.equals("industrial_analyzer") ? new AnalyzerPreview(icons) : null;
+        analyzer = switch (name) {
+            case "industrial_analyzer" -> AnalyzerPreview.starter(icons);
+            case "phase_lens" -> AnalyzerPreview.optics(icons, techId);
+            default -> null;
+        };
         layout = switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
@@ -129,6 +133,7 @@ final class ResearchScene {
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
+            case "phase_lens" -> new Layout(-22, 24, 2, 2.03f, 1, -.45f);
             case "industrial_analyzer" -> new Layout(-16, 29, 6, 2, 1, .09f);
             case "blast_foundry" -> new Layout(-31, 19, 1, 2, 1);
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
@@ -138,6 +143,7 @@ final class ResearchScene {
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "cistern" -> new BenchStand(2, 2, -1);
             case "geologic_sampler" -> new BenchStand(1.86, .62, -.67);
+            case "phase_lens" -> new BenchStand(2, 1, -.5);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
@@ -178,6 +184,7 @@ final class ResearchScene {
         return switch (exhibit) {
             case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
+            case "phase_lens" -> 9;
             case "industrial_analyzer" -> 5;
             case "picker_arm", "rotary_gripper", "river_pump" -> 3.5f;
             case "electric_motor", "mechanical_press", "steam_engine" -> 46;
@@ -204,7 +211,9 @@ final class ResearchScene {
             return;
         }
         if (analyzer != null) {
-            analyzer.draw(canvas, tick);
+            if (name.equals("phase_lens") && item.getItem() instanceof BlockItem lens)
+                analyzer.dual(canvas, tick, lens.getBlock().defaultBlockState());
+            else analyzer.draw(canvas, tick);
             return;
         }
         switch (exhibit) {
@@ -313,8 +322,8 @@ final class ResearchScene {
         var pose = c.pose();
         pose.pushPose();
         pose.translate((float) (.16 + .46 * sweep), (float) (.44 + .055 * sweep * sweep), 0);
-        pose.rotateDegrees(Axis.YP, 180);
-        CarriedPart.hold(probe, pose, c.out(), LightCoordsUtil.FULL_BRIGHT, .92f, .1f, 68);
+        pose.rotateDegrees(Axis.YP, 157);
+        CarriedPart.hold(probe, pose, c.out(), LightCoordsUtil.FULL_BRIGHT, .92f, .1f, 99);
         pose.popPose();
     }
 

@@ -27,6 +27,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
@@ -274,20 +275,29 @@ final class DrivePreview {
         MoonCarouselRenderer.draw(wheel, p, c.out());
         p.popPose();
 
+        int batch = MoonCellGeneratorBlock.PULSES_PER_CELL;
+        boolean live = load >= 0 && load < PowerWindow.TICKS * batch;
+        int reserve = live ? (batch - 1 - (int) (load / PowerWindow.TICKS)) * Electrical.STORAGE_STEP_J : 0;
+        float tail = live ? (1 - load % PowerWindow.TICKS / PowerWindow.TICKS) * Electrical.STORAGE_STEP_J : 0;
+        armature(c, eye, Direction.EAST, reserve, tail);
+    }
+
+    /// As on the live armature, the lamp reads the paid delivery and the
+    /// rotor finishes its last fractional turn during the current window.
+    static void armature(Canvas c, Vec3 eye, Direction face, int joules, float tail) {
+        int side = face.getStepX();
         var rotor = new HydroKinetics.State();
         rotor.blockPos = BlockPos.ZERO;
         rotor.lightCoords = LIGHT;
         rotor.show = rotor.close = rotor.armature = true;
-        rotor.yaw = -90;
-        rotor.eye = SolidView.facing(eye.x - 1, eye.y, eye.z, 1, 0).relativeTo(8, 8, 8);
-        int batch = MoonCellGeneratorBlock.PULSES_PER_CELL;
-        float turns = load / (PowerWindow.TICKS * batch);
-        rotor.live = turns >= 0 && turns < 1;
-        rotor.turns = rotor.live ? turns - 1 : 0;
-        int charge = rotor.live ? batch - 1 - (int) (load / PowerWindow.TICKS) : 0;
-        rotor.gear = charge * Electrical.STORAGE_STEP_J;
+        rotor.yaw = -90 * side;
+        rotor.eye = SolidView.facing(eye.x - 1, eye.y, eye.z, side, 0).relativeTo(8, 8, 8);
+        rotor.live = tail > 0;
+        rotor.turns = -(joules + tail) / Electrical.CELL_BATCH_J;
+        rotor.gear = joules;
         var generator = MOON_CELL_GENERATOR.get().defaultBlockState()
-                .setValue(MoonCellGeneratorBlock.FACING, Direction.EAST).setValue(MoonCellGeneratorBlock.CHARGE, charge);
+                .setValue(MoonCellGeneratorBlock.FACING, face)
+                .setValue(MoonCellGeneratorBlock.CHARGE, joules / Electrical.STORAGE_STEP_J);
         c.block(generator, -1, 0, 0, 1);
         moving(c, rotor, 1, 0, 0);
     }

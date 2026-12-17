@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -44,6 +45,10 @@ record SurveyNotes(List<Sample> samples, int page) {
 
         boolean sameCell(Sample other) {
             return geology == other.geology && dimension == other.dimension && x == other.x && z == other.z;
+        }
+
+        GeologicSamplerItem.Sample point() {
+            return new GeologicSamplerItem.Sample(x, z, material, grade, spentAtSample);
         }
 
         Component description() {
@@ -300,7 +305,40 @@ record SurveyNotes(List<Sample> samples, int page) {
         return new TrailPage(sample, notes.turned(current), notes.history(current, direction));
     }
 
+    /// A new reading can contain the shaft or reserve as an appended hint.
+    /// Match the leading result and the *same tool's* first page, never the
+    /// extra hints. A receipt alone cannot reveal another cell or an older seed.
+    static GeologicSamplerItem.@Nullable Trail reported(ItemStack stack, Level level, Component receipt) {
+        var notes = read(stack);
+        if (notes.samples.isEmpty() || notes.page != 0) return null;
+        var sample = notes.samples.getFirst();
+        if (sample.dimension != level.dimension()
+                || !(receipt.getContents() instanceof TranslatableContents actual)
+                || !(sample.description().getContents() instanceof TranslatableContents expected)
+                || !actual.getKey().equals(expected.getKey()) || actual.getFallback() != null) return null;
+        var got = actual.getArgs();
+        var fields = expected.getArgs();
+        if (got.length != fields.length) return null;
+        for (int i = 0; i < fields.length; i++) {
+            if (fields[i].equals(got[i])) continue;
+            if (!(fields[i] instanceof Number) || !fields[i].toString().equals(got[i])) return null;
+        }
+        return new TrailPage(sample, notes, receipt);
+    }
+
     private record TrailPage(Sample sample, SurveyNotes after, Component expected) implements GeologicSamplerItem.Trail {
+        @Override
+        public GeologicSamplerItem.Sample selected() {
+            return sample.point();
+        }
+
+        @Override
+        public List<GeologicSamplerItem.Sample> chart(Level level) {
+            return after.samples.stream()
+                    .filter(s -> s.dimension == level.dimension() && s.geology == sample.geology)
+                    .map(Sample::point).toList();
+        }
+
         @Override
         public boolean matches(ItemStack sampler) {
             return after.equals(read(sampler));
@@ -319,7 +357,7 @@ record SurveyNotes(List<Sample> samples, int page) {
         return Math.clamp((double) coordinate, first, first + DeepLodes.CELL_SIZE - 1);
     }
 
-    private static Component bearing(double dx, double dz) {
+    static Component bearing(double dx, double dz) {
         if (dx == 0 && dz == 0) return Component.translatable(MESSAGE + "inside");
         int octant = (int) Math.round(Math.atan2(dx, -dz) / (Math.PI / 4));
         var direction = Component.translatable(MESSAGE + "bearing." + BEARINGS[Math.floorMod(octant, BEARINGS.length)]);

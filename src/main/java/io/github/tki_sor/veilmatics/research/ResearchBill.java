@@ -108,12 +108,8 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
             var partial = current ? BigInteger.valueOf(Math.max(0, view.inFlightJ())).min(work) : BigInteger.ZERO;
             energy = energy.add(work.subtract(partial));
             if (measured) {
-                // A trailing sample cannot run on three machines at once,
-                // nor can they take the next technology before it is done.
-                // Use the mean power of active benches and round the final
-                // wave per project, but round seconds only once for the lot.
-                var waves = ceil(samples, lanes);
-                span = span.add(waves.multiply(lanes).multiply(SAMPLE).subtract(partial));
+                // No station may start the next project before this one settles.
+                span = span.add(waveBudget(view, samples, lanes).subtract(partial));
             }
         }
 
@@ -130,6 +126,25 @@ public record ResearchBill(List<String> projects, List<Row> rows, BigInteger jou
         BigInteger seconds = energy.signum() == 0 ? BigInteger.ZERO
                 : measured ? ceil(span, BigInteger.valueOf(view.watts())) : null;
         return new ResearchBill(pending, rows, energy, seconds);
+    }
+
+    /// Model complete mixed-power waves without iterating over the samples.
+    /// In the first second only dual-fed stations finish a slide; in the
+    /// second all finish one. One sample never gets split across two benches.
+    /// Fall back to measured mean throughput during brownouts and partial loads.
+    private static BigInteger waveBudget(ResearchView view, BigInteger samples, BigInteger lanes) {
+        long watts = view.watts();
+        long slow = (long) view.busy() * ResearchView.ANALYZER_W;
+        if (watts > slow && watts < 2 * slow && watts == view.demandW()
+                && watts % ResearchView.ANALYZER_W == 0) {
+            long perWave = watts / ResearchView.ANALYZER_W;
+            long fast = perWave - view.busy();
+            var cycles = samples.divideAndRemainder(BigInteger.valueOf(perWave));
+            long tail = cycles[1].longValueExact();
+            var seconds = cycles[0].shiftLeft(1).add(BigInteger.valueOf(tail == 0 ? 0 : tail <= fast ? 1 : 2));
+            return seconds.multiply(BigInteger.valueOf(watts));
+        }
+        return ceil(samples, lanes).multiply(lanes).multiply(SAMPLE);
     }
 
     private static BigInteger ceil(BigInteger value, BigInteger divisor) {

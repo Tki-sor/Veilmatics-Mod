@@ -24,7 +24,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock
+        return b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
                 || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
@@ -65,7 +65,7 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof RiffleBlock) return keep(live, HORIZONTAL_FACING, PoweredMineBlock.SORTING_ROUTE);
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
-        if (b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock) return live;
+        if (b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
         if (b instanceof CrystalBedBlock) return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);

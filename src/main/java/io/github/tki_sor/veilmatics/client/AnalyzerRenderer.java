@@ -19,6 +19,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
+import io.github.tki_sor.veilmatics.server.PhaseLensBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.Direction;
 
@@ -39,10 +41,14 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
         Direction facing;
         RunLight.Lens lamp;
         ItemStackRenderState sample;
-        float phase;
+        float phase, optical;
     }
 
     @Override public State createRenderState() { return new State(); }
+
+    @Override public AABB getRenderBoundingBox(AnalyzerEntity entity) {
+        return BlockEntityRenderer.super.getRenderBoundingBox(entity).expandTowards(0, .57, 0);
+    }
 
     @Override public boolean shouldRender(AnalyzerEntity entity, Vec3 camera) {
         return entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
@@ -64,6 +70,10 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
             case IDLE, PAUSED, UNLOADED -> RunLight.IDLE.still();
         };
         state.phase = phase(entity.progressJ(), entity.requiredJ(), entity.watts(), age);
+        int draw = entity.phaseAt(level.getGameTime());
+        state.optical = draw > 0 && state.blockPos.getY() < WorkshopCutaway.ceiling()
+                && level.getBlockState(state.blockPos.above()).getBlock() instanceof PhaseLensBlock
+                ? Math.min(1, (float) draw / PhaseLensBlock.WATTS) : 0;
     }
 
     /// Each ten-tick energy receipt pays for exactly one stretch of travel.
@@ -83,6 +93,7 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
 
     static void draw(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         double range = s.blockPos.distToCenterSqr(camera.pos);
+        if (s.optical > 0) aperture(s, poses, out, range < 24 * 24);
         var eye = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5, camera.pos.y - s.blockPos.getY() - .5,
                 camera.pos.z - s.blockPos.getZ() - .5, s.facing.getStepX(), s.facing.getStepZ());
         poses.pushPose();
@@ -127,6 +138,39 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
         if (s.sample != null) {
             poses.translate(8, 4.92f, slide);
             CarriedPart.rest(s.sample, poses, out, l, 4.06f, 1.23f);
+        }
+        poses.popPose();
+    }
+
+    /// The removable hood faces world X even when the workbench turns.
+    /// Keep both shutters in phase with the one real, paid sample. A lens
+    /// sitting above a grid-only bench must look exactly like a cold lens.
+    private static void aperture(State s, PoseStack poses, SubmitNodeCollector out, boolean near) {
+        var layer = RenderTypes.entitySolid(LiquidMesh.SPRITE);
+        float sweep = ease(Math.min(s.phase, 1 - s.phase) * 2);
+        float width = .12f + .28f * s.optical;
+        int light = RunLight.WORK.still().light(s.lightCoords);
+        poses.pushPose();
+        poses.scale(.0625f, .0625f, .0625f);
+        out.submitCustomGeometry(poses, layer, (pose, sink) -> {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                float x = 8 + sign * (4.35f - 2.7f * sweep);
+                LiquidMesh.cap(pose, sink, light, x-width, 24.68f, 6.1f, x+width, 9.9f, 0xff98e8d9);
+            }
+        });
+        if (near) {
+            /// Two tiny shafts meet at the central objective. Only the
+            /// measured secondary draw opens the iris, not its nominal rating.
+            float r = width * .28f;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                poses.pushPose();
+                poses.translate(8 + sign * 3, 17, 8);
+                poses.rotateDegrees(Axis.ZP, -sign * 65);
+                out.submitCustomGeometry(poses, layer, (pose, sink) ->
+                        LiquidMesh.volume(pose, sink, light, -r, -2.65f, -r, r, .32f, r,
+                                0xff98e8d9, 0xff69cfc6, 0xff49a79e));
+                poses.popPose();
+            }
         }
         poses.popPose();
     }

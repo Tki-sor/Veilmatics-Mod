@@ -6,11 +6,13 @@ import io.github.tki_sor.veilmatics.research.ResearchView;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
+import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import net.minecraft.client.Minecraft;
@@ -46,14 +48,22 @@ final class AnalyzerPreview {
     private final Item[] samples;
     private final DeckIcons icons;
 
-    AnalyzerPreview(DeckIcons icons) {
+    static AnalyzerPreview starter(DeckIcons icons) {
+        return new AnalyzerPreview(icons, "electrolysis", Electrical.STEAM_BATCH_J);
+    }
+
+    static AnalyzerPreview optics(DeckIcons icons, String experiment) {
+        return new AnalyzerPreview(icons, experiment, 2 * Math.min(Electrical.CELL_BATCH_J, Electrical.ACCUMULATOR_J));
+    }
+
+    private AnalyzerPreview(DeckIcons icons, String experiment, int supplyJ) {
         this.icons = icons;
-        var tech = TechTree.find("electrolysis");
+        var tech = TechTree.find(experiment);
         if (tech == null) tech = TechTree.all().getFirst();
         /// The starter experiment fits in a single fire. For a catalog with an
         /// enormous opening bill, show one representative of each material
         /// instead of narrowing the total or building a list of every sample.
-        int capacity = Electrical.STEAM_BATCH_J / ResearchView.SAMPLE_J;
+        int capacity = supplyJ / ResearchView.SAMPLE_J;
         boolean fullRun = tech.samples().compareTo(BigInteger.valueOf(capacity)) <= 0;
         var batch = new ArrayList<Item>(capacity);
         for (var cost : tech.costs()) {
@@ -62,6 +72,43 @@ final class AnalyzerPreview {
             if (batch.size() == capacity) break;
         }
         samples = batch.toArray(Item[]::new);
+    }
+
+    /// A compact, preloaded lab. Each power window takes half from the copper
+    /// bus and half from a cartridge. No fuel container obscures the objective.
+    void dual(Canvas c, float tick, BlockState lens) {
+        int scan = SCAN / 2;
+        float t = tick % (scan * samples.length);
+        int debit = AnalyzerEntity.RATED_W * PowerWindow.TICKS / Electrical.TICKS_PER_SECOND;
+        int used = (1 + (int) (t / PowerWindow.TICKS)) * debit;
+        float tail = debit * (1 - t % PowerWindow.TICKS / PowerWindow.TICKS);
+        int stored = (Electrical.ACCUMULATOR_J - used) / Electrical.STORAGE_STEP_J;
+
+        c.block(lab, .5, 0, 0, 1);
+        c.block(lens, .5, 1, 0, 1);
+        c.block(POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, WEST)
+                .setValue(PowerAccumulatorBlock.CHARGE, stored), -.5, 0, 0, 1);
+
+        var camera = ResearchScene.observer(c);
+        var p = c.pose();
+        p.pushPose();
+        p.translate(.5f, 1, 0);
+        DrivePreview.armature(c, camera.pos.subtract(0, 1.5, .5), WEST, Electrical.CELL_BATCH_J - used, tail);
+        p.popPose();
+        var stage = new AnalyzerRenderer.State();
+        stage.blockPos = BlockPos.ZERO;
+        stage.lightCoords = LIGHT;
+        stage.facing = NORTH;
+        stage.lamp = RunLight.WORK.still();
+        stage.phase = t % scan / scan;
+        stage.optical = 1;
+        stage.sample = icons.icon(samples[(int) t / scan], Minecraft.getInstance().level);
+        p.pushPose();
+        p.rotateDegrees(Axis.YP, 180);
+        p.translate(-1, -.5f, -.5f);
+        camera.pos = camera.pos.add(.5, 0, 0);
+        AnalyzerRenderer.draw(stage, p, c.out(), camera);
+        p.popPose();
     }
 
     void draw(Canvas c, float tick) {

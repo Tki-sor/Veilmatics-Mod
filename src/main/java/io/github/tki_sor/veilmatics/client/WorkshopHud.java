@@ -159,6 +159,21 @@ public final class WorkshopHud {
                 && !FactoryPorts.targets(WorkshopPicking.target())
                 && (!layout.plan() || next+18 < ceiling)
                 && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()));
+        if (aim && !layout.plan() && next + SurveyDial.HEIGHT < ceiling) {
+            var mc = Minecraft.getInstance();
+            var dial = SurveyTrailHint.dial(mc);
+            if (dial != null) {
+                int right = Math.min(headerRight(layout, next), headerRight(layout, next + SurveyDial.HEIGHT - 1));
+                int width = Math.min(154, right - 4);
+                var rect = layout.panel(4, next, width, SurveyDial.HEIGHT);
+                if (width >= 120 && !layout.coversAim(rect, CameraController.cursorX(), CameraController.cursorY())) {
+                    protect(rect);
+                    dial.draw(g, rect, mc.player);
+                    next += SurveyDial.HEIGHT + 1;
+                    aim = next + 18 < ceiling;
+                }
+            }
+        }
         if (aim && deck == null) target(g, layout, next, ceiling, FactoryPorts.targets(lockedPos), null);
         if (layout.plan()) {
             var mc = Minecraft.getInstance();

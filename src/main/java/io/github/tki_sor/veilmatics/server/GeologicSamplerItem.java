@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -31,8 +32,14 @@ public final class GeologicSamplerItem extends Item {
         super(properties.stacksTo(1));
     }
 
-    /// 翻页前对照当前工具的旧点；方向以同一页的服务端回执为准。
+    /// 实测历史只包含已记录的地格，不向界面提供矿藏种子。
+    public record Sample(int x, int z, DeepLodes.Material material, int grade, boolean spent) {}
+
+    public static Component bearing(int dx, int dz) { return SurveyNotes.bearing(dx, dz); }
+
     public interface Trail {
+        Sample selected();
+        List<Sample> chart(Level level);
         Component expected();
         boolean matches(ItemStack sampler);
         @Nullable Component guide(Level level, BlockPos observer);
@@ -40,6 +47,10 @@ public final class GeologicSamplerItem extends Item {
 
     public static @Nullable Trail preview(ItemStack sampler, Level level, BlockPos observer) {
         return SurveyNotes.preview(sampler, level, observer);
+    }
+
+    public static @Nullable Trail reported(ItemStack sampler, Level level, Component receipt) {
+        return SurveyNotes.reported(sampler, level, receipt);
     }
 
     /// 在红石矿等方块响应右键前取样，其他交互照常处理。

@@ -99,7 +99,15 @@ public final class BeltSeam {
         return state.getBlock() instanceof IndustrialAnalyzerBlock || state.getBlock() instanceof SampleCarouselBlock;
     }
 
+    /// A sample may leave the disk only through a level, outward-facing belt.
+    /// In particular an adjacent through line must never accept surplus.
+    static boolean returnTrack(BlockState state, Direction flow) {
+        return state.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.slope(state) == Slope.FLAT
+                && TransportBlock.output(state) == flow;
+    }
+
     private static int freight(BlockState state, Direction face) {
+        if (state.getBlock() instanceof SampleCarouselBlock && face.getAxis().isHorizontal()) return IN | OUT;
         if (sample(state) || state.getBlock() instanceof FreightHubBlock) return IN;
         if (state.getBlock() instanceof FreightGateBlock)
             return state.getValue(FreightGateBlock.FACING) == face ? OUT : CLOSED;
@@ -188,10 +196,14 @@ public final class BeltSeam {
         }
         var face = inlet ? flow : flow.getOpposite();
         int port = freight(state, face);
-        // The specimen tray accepts elevated approaches too. Only the
-        // freight hub's flush roller coupling requires a level belt.
-        if (sample(state))
-            return new End(inlet ? Fault.INPUT : Fault.NONE, IN);
+        // Both trays take samples from raised approaches. Only a level
+        // return can catch an outbound sample sliding off the carousel.
+        if (sample(state)) {
+            if (!inlet) return new End(Fault.NONE, IN);
+            if (state.getBlock() instanceof SampleCarouselBlock)
+                return new End(step.grade() == Slope.FLAT ? Fault.NONE : Fault.RAMP, OUT);
+            return new End(Fault.INPUT, IN);
+        }
         boolean roller = port != UNKNOWN;
         if (!roller) {
             if (!supported(state)) return End.FREE;

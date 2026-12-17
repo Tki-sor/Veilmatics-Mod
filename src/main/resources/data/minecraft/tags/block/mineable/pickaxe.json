@@ -60,6 +60,7 @@
     "veilmatics:bander",
     "veilmatics:blueprint_bench",
     "veilmatics:industrial_analyzer",
+    "veilmatics:phase_lens",
     "veilmatics:sample_carousel",
     "veilmatics:picking_bench",
     "veilmatics:dispatch_table",

@@ -439,6 +439,26 @@
         "freight_gate"
       ],
       "milestone": "SORTED"
+    },
+    {
+      "id": "phase_analysis",
+      "rank": 1,
+      "field": "lunar",
+      "lane": "materials",
+      "column": 4,
+      "needs": [
+        "resonance",
+        "circuits"
+      ],
+      "cost": {
+        "moon_steel": 1,
+        "induction_specimen": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "phase_lens"
+      ]
     }
   ]
 }

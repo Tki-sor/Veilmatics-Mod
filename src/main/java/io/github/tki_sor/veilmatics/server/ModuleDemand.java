@@ -46,6 +46,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
                     beds == 0 ? CrystalRetortBlock.PLATES : beds, ticks);
         }
         if (block instanceof BlastFoundryBlock) return power(BlastModules.plan(shell, note).watts());
+        if (block instanceof PhaseLensBlock) return power(PhaseLensBlock.WATTS);
         if (block instanceof IndustrialAnalyzerBlock) return power(AnalyzerEntity.RATED_W);
         if (block instanceof FreightHubBlock) return power(FreightHubEntity.RATED_W);
         if (block instanceof RollStandBlock) {

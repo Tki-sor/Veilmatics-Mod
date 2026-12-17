@@ -53,6 +53,7 @@ public final class TransportBlockEntity extends BlockEntity {
     private static final String STATUS = "status.veilmatics.transport.";
     private static final int CHECK_CHUTE_FIRST = -1;
     private ItemStack cargo = ItemStack.EMPTY;
+    private SampleDispatch.@Nullable Trip sampleTrip;
     private long readyAt;
     /// 改装时，已上带的货物仍按入带速度走完这一格。
     private int travelTicks = TransportBlock.INTERVAL;
@@ -638,7 +639,10 @@ public final class TransportBlockEntity extends BlockEntity {
     /// Retain the identity of the piece that actually reached this belt,
     /// not a preview copy, a proposed withdrawal or a part still in the claw.
     void sampleSent(ServerLevel server, SampleIntake lab) {
-        if (!isRemoved() && !cargo.isEmpty()) ResearchLedger.get(server).dispatch.sent(server, lab, cargo);
+        if (!isRemoved() && !cargo.isEmpty()) {
+            sampleTrip = ResearchLedger.get(server).dispatch.sent(server, lab, cargo);
+            if (sampleTrip != null) server.blockEntityChanged(worldPosition);
+        }
     }
 
     boolean takeBillet(ServerLevel server, BlockPos press) {
@@ -1392,6 +1396,8 @@ public final class TransportBlockEntity extends BlockEntity {
                     || turn == MergeGateBlock.Turn.NORMAL && next.prefersOtherInlet(server, this, output))
                 return Handoff.REJECTED;
             next.cargo = cargo;
+            next.sampleTrip = sampleTrip;
+            sampleTrip = null;
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
@@ -1580,6 +1586,10 @@ public final class TransportBlockEntity extends BlockEntity {
 
     private void publish(ServerLevel server) {
         if (isRemoved()) return;
+        if (sampleTrip != null && sampleTrip.cargo() != cargo) {
+            ResearchLedger.get(server).dispatch.release(sampleTrip);
+            sampleTrip = null;
+        }
         wakeInput();
         boolean occupied = !cargo.isEmpty();
         liftRefusals = 0;
@@ -1601,6 +1611,18 @@ public final class TransportBlockEntity extends BlockEntity {
         }
     }
 
+    @Override public void onLoad() {
+        super.onLoad();
+        if (sampleTrip != null && level instanceof ServerLevel server)
+            sampleTrip = ResearchLedger.get(server).dispatch.resume(server, worldPosition, sampleTrip);
+    }
+
+    @Override public void setRemoved() {
+        if (sampleTrip != null && level instanceof ServerLevel server)
+            ResearchLedger.get(server).dispatch.release(sampleTrip);
+        super.setRemoved();
+    }
+
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel server && !cargo.isEmpty()) {
@@ -1619,6 +1641,7 @@ public final class TransportBlockEntity extends BlockEntity {
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        sampleTrip = SampleDispatch.Trip.read(input, cargo);
         selector = getBlockState().getBlock() instanceof LotGateBlock
                 ? LotTicket.restore(input.getIntOr("lot_ticket", 0)).packed()
                 : getBlockState().getBlock() instanceof PairingDrumBlock
@@ -1645,6 +1668,7 @@ public final class TransportBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
+        if (sampleTrip != null && sampleTrip.cargo() == cargo) sampleTrip.save(output);
         if (getBlockState().getBlock() instanceof LotGateBlock) output.putInt("lot_ticket", ticket().packed());
         else if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
         else output.putInt("next_port", selector);
@@ -1664,6 +1688,10 @@ public final class TransportBlockEntity extends BlockEntity {
     @Override
     public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
+        if (sampleTrip != null) {
+            tag.remove("sample_target");
+            tag.remove("sample_departed");
+        }
         if (liftBlocked()) tag.putBoolean("lift_blocked", true);
         return tag;
     }

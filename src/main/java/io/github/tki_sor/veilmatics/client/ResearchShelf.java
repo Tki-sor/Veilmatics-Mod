@@ -23,7 +23,7 @@ final class ResearchShelf {
     private final ResearchPreview preview;
     private @Nullable Technology topic;
     private List<ItemStack> items = List.of();
-    private int x,y,width,top,bottom,pitch,columns,recipeWidth;
+    private int x,y,width,top,bottom,pitch,columns,recipeWidth,exampleWidth;
     private ItemStack selected = ItemStack.EMPTY;
 
     ResearchShelf(ResearchPreview preview) {
@@ -49,8 +49,16 @@ final class ResearchShelf {
                 && u >= x + width - recipeWidth && u < x + width;
     }
 
+    private boolean example(double u, double v) {
+        int end = x + width - recipeWidth;
+        return exampleWidth > 0 && v >= top && v < bottom && v >= y && v < y+15
+                && u >= end - exampleWidth && u < end;
+    }
+
     boolean click(MouseButtonEvent e) {
         if (topic == null || bottom <= top) return false;
+        if (e.isLeftMouse() && example(e.x(),e.y()))
+            return TechnologyGuide.demonstrate(selected);
         if (e.isLeftMouse() && recipe(e.x(),e.y()))
             return TechnologyGuide.forItem(selected,topic.id(),true);
         int index = slot(e.x(),e.y());
@@ -70,8 +78,10 @@ final class ResearchShelf {
         x = left;
         y = py;
         width = w;
-        // Up to six current releases fit one row even at 320 GUI pixels.
-        columns = Math.min(items.size(), Math.max(1, width / 17));
+        // Keep the longest current rack (assembly, seven devices) visible
+        // above the fixed action bar even on a 320 x 240 canvas. Use a
+        // second row rather than shrinking any hit area below 14 pixels.
+        columns = Math.min(items.size(), Math.max(1, width / 14));
         pitch = Math.min(26, width / columns);
         int end = y+16+pitch*((items.size()+columns-1)/columns);
         top = Math.max(clipStart, y);
@@ -97,18 +107,37 @@ final class ResearchShelf {
                 hover = new Fieldbook.Symbol(stack,new Rect2i(u,v,pitch,pitch));
             }
         }
-        String open = tr("part_recipe").getString();
-        recipeWidth = TechnologyGuide.available() && !selected.isEmpty() ? font.width(open)+17 : 0;
         if (y+15 <= top) return hover;
-        int free = width - recipeWidth - 4;
+        String open = tr("part_recipe").getString();
+        String demo = tr("part_example").getString();
+        var operation = TechnologyGuide.example(selected);
         String heading = tr("unlocks").getString();
         String name = selected.isEmpty() ? "" : selected.getHoverName().getString();
+        recipeWidth = TechnologyGuide.available() && !selected.isEmpty() ? font.width(open)+17 : 0;
+        exampleWidth = operation != null ? font.width(demo)+16 : 0;
+        // The equipment name matters more than repeating the section name.
+        // On small canvases retain both affordances as separate pictograms.
+        if (width - recipeWidth - exampleWidth < Math.min(55,font.width(name))+4) {
+            if (recipeWidth > 0) recipeWidth = 17;
+            if (exampleWidth > 0) exampleWidth = 16;
+        }
+        int free = width - recipeWidth - exampleWidth - 4;
         int offset = font.width(heading)+6;
-        g.text(font,heading,x,y+3,SOFT,false);
+        if (offset + font.width(name) <= free) g.text(font,heading,x,y+3,SOFT,false);
+        else offset = 0;
         if (!name.isEmpty() && free > offset+12) {
             if (font.width(name) > free-offset)
                 name = font.plainSubstrByWidth(name,free-offset-font.width("…"))+"…";
             g.text(font,name,x+offset,y+3,TEXT,false);
+        }
+        if (operation != null) {
+            int end = x+width-recipeWidth, start = end-exampleWidth;
+            boolean on = example(g.mouseX(),g.mouseY());
+            int ink = on ? TEXT : COPPER;
+            if (on) g.fill(start,y,end,y+15,EDGE);
+            for (int i=0;i<5;i++) g.fill(start+4+i,y+3+i,start+5+i,y+12-i,ink);
+            if (exampleWidth > 16) g.text(font,demo,start+12,y+3,ink,false);
+            if (on) g.setTooltipForNextFrame(tr("part_example_hint",operation),g.mouseX(),g.mouseY());
         }
         if (recipeWidth > 0) {
             int start = x+width-recipeWidth;
@@ -119,7 +148,7 @@ final class ResearchShelf {
                 int u=start+3+3*col,v=y+3+3*row;
                 g.fill(u,v,u+2,v+2,ink);
             }
-            g.text(font,open,start+14,y+3,ink,false);
+            if (recipeWidth > 17) g.text(font,open,start+14,y+3,ink,false);
             if (on) g.setTooltipForNextFrame(tr("part_recipe_hint",selected.getHoverName()),g.mouseX(),g.mouseY());
         }
         return hover;

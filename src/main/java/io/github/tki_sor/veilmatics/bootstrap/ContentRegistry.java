@@ -211,6 +211,7 @@ import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
+import io.github.tki_sor.veilmatics.server.PhaseLensBlock;
 import io.github.tki_sor.veilmatics.server.SampleCarouselBlock;
 import io.github.tki_sor.veilmatics.server.SampleCarouselEntity;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
@@ -861,6 +862,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BLUEPRINT_BENCH_ITEM = ITEMS.registerSimpleBlockItem(BLUEPRINT_BENCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlueprintEntity>> BLUEPRINT_ROLLER =
             ENTITIES.register("blueprint_roller", () -> new BlockEntityType<>(BlueprintEntity::new, true, BLUEPRINT_BENCH.get()));
+    public static final DeferredBlock<PhaseLensBlock> PHASE_LENS = BLOCKS.registerBlock(
+            "phase_lens", PhaseLensBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> PHASE_LENS_ITEM = ITEMS.registerSimpleBlockItem(PHASE_LENS);
     public static final DeferredBlock<IndustrialAnalyzerBlock> INDUSTRIAL_ANALYZER = BLOCKS.registerBlock(
             "industrial_analyzer", IndustrialAnalyzerBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> INDUSTRIAL_ANALYZER_ITEM = ITEMS.registerSimpleBlockItem(INDUSTRIAL_ANALYZER);

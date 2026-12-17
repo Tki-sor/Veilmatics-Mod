@@ -12,6 +12,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.StudyFeed;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
 import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -169,11 +170,11 @@ final class WorkcellLabels {
     }
 
     /// Opening stock is included in quota fulfilment, not production.
-    record Die(JigTableEntity.Phase stage, Item product, int slot, Item part, int joules,
+    record Die(JigTableEntity.Phase stage, StudyFeed supply, boolean study, Item product, int slot, Item part, int joules,
                int slide, int goal, int filled, int motor, @Nullable Clamp first) implements Indicator {
         static Die read(JigTableEntity jig, long now, @Nullable Clamp first) {
             int slot = jig.issue();
-            return new Die(jig.phase(), jig.product(), slot, slot < 0 ? Items.AIR : jig.print(slot),
+            return new Die(jig.phase(), jig.supply(), jig.studyOrder(), jig.product(), slot, slot < 0 ? Items.AIR : jig.print(slot),
                     jig.receivedJ(now), jig.slide(), jig.dialGoal(), jig.dialFilled(), jig.charge(), first);
         }
 
@@ -198,6 +199,7 @@ final class WorkcellLabels {
         }
 
         @Override public Component status(boolean pinned) {
+            if (supply != StudyFeed.OPEN) return supply.label();
             if (first != null) return tag("waiting_clamp");
             String key = "status.veilmatics.jig.";
             return switch (stage) {
@@ -214,7 +216,8 @@ final class WorkcellLabels {
             if (first != null) return first.status(pinned);
             if (product == Items.AIR) return null;
             var text = name(product).copy();
-            if (pinned && goal > 0) text.append("  ").append(tag("die_quota", filled, goal));
+            if (pinned && goal > 0) text.append("  ").append(study
+                    ? Component.translatable("status.veilmatics.jig.limit", filled, goal) : tag("die_quota", filled, goal));
             if (pinned && slide > 0) text.append(Component.translatable("status.veilmatics.jig.slide", slide));
             return text;
         }
@@ -313,6 +316,11 @@ final class WorkcellLabels {
             case STOP, RESEARCH -> ProcessBuffer.PAUSED;
             case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED -> ProcessBuffer.JAMMED;
         };
+        if (drum.supply() != StudyFeed.OPEN) mode = switch (drum.supply()) {
+            case FULL, LINE -> ProcessBuffer.JAMMED;
+            case PAUSED, SWITCHED -> ProcessBuffer.PAUSED;
+            default -> ProcessBuffer.IDLE;
+        };
         Component line = switch (drum.phase()) {
             case EMPTY -> tag("die_empty");
             case NO_TABLE -> tag("die_line");
@@ -320,7 +328,7 @@ final class WorkcellLabels {
             case LOST -> tag("die_lost");
             case UNSUPPORTED -> tag("die_check");
             case DONE -> drum.skipped() > 0 ? Component.translatable(key + "skipped", drum.skipped(), drum.length())
-                    : Component.translatable(key + "done");
+                    : drum.stage();
             default -> drum.stage();
         };
         var order = details && drum.line() >= 0 && drum.line() < drum.length() && drum.sign() != Items.AIR

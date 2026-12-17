@@ -175,7 +175,7 @@ final class UtilityMachineRecipes {
                 CrusherPlate.recipe(Feed.STONE), CrusherPlate.recipe(Feed.GRAVEL),
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
-                SwagePlate.recipe(true), SwagePlate.recipe(false));
+                SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card());
     }
 
     private static MachineRecipe mine(boolean iron, boolean sorted) {

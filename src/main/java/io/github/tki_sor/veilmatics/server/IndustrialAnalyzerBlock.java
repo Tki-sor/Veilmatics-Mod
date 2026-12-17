@@ -77,6 +77,7 @@ public final class IndustrialAnalyzerBlock extends BaseEntityBlock implements Po
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                    Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND || stack.is(ContentRegistry.POWER_PROBE.get())
+                || stack.is(ContentRegistry.PHASE_LENS_ITEM.get())
                 || !stack.isEmpty() && player.isSecondaryUseActive()) return InteractionResult.PASS;
         if (level instanceof ServerLevel server && player instanceof ServerPlayer worker) {
             if (!MachinePorts.permitted(worker, server, pos) || !hit.getBlockPos().equals(pos)

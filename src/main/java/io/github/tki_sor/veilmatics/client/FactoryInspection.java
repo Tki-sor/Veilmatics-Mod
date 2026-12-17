@@ -156,10 +156,10 @@ final class FactoryInspection {
         var device = level.getBlockEntity(pos);
         if (device instanceof SampleCarouselEntity table) {
             int signal = switch (table.mode()) {
-                case IDLE -> ProcessBuffer.IDLE;
-                case TURNING -> ProcessBuffer.RUNNING;
+                case IDLE, QUEUED -> ProcessBuffer.IDLE;
+                case TURNING, RETURNING -> ProcessBuffer.RUNNING;
                 case UNLOADED, PAUSED -> ProcessBuffer.PAUSED;
-                case SURPLUS, NO_BENCH, BLOCKED -> ProcessBuffer.JAMMED;
+                case SURPLUS, NO_BENCH, BLOCKED, RETURN_BLOCKED -> ProcessBuffer.JAMMED;
             };
             return new Row(signal, table.status(), null);
         }

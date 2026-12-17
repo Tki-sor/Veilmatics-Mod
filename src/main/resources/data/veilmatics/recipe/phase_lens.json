@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "L": "veilmatics:silica_plate",
+    "M": "veilmatics:moon_steel",
+    "C": "veilmatics:control_circuit",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "SLS",
+    "MCM",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:phase_lens",
+    "count": 1
+  }
+}

@@ -20,7 +20,7 @@ final class FabricationPreview {
 
     static ResearchScene.Layout layout(String name) {
         return name.equals("assembly_gantry") ? new ResearchScene.Layout(-24, 30, 3, 1.76F, 2)
-                : new ResearchScene.Layout(-14, 34, .99F, .65F, .69F);
+                : new ResearchScene.Layout(-14, 34, 1.13F, .78F, .81F, .04F);
     }
 
     static void draw(String name, BenchRenderer.Canvas canvas, float tick, DeckIcons icons) {

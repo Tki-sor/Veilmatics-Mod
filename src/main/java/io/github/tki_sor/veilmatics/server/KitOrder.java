@@ -83,7 +83,7 @@ public record KitOrder(Item item, int target) {
             FLOW_PLOTTER_ITEM, SPLIT_YOKE_ITEM, BLUEPRINT_BENCH_ITEM,
             // Finished components and trial pieces, not their raw ingredients
             MACHINE_CASING, PRECISION_BEARING, CONTROL_CIRCUIT, LOAD_SPECIMEN, INDUCTION_SPECIMEN,
-            SAMPLE_CAROUSEL_ITEM);
+            SAMPLE_CAROUSEL_ITEM, PHASE_LENS_ITEM);
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();
