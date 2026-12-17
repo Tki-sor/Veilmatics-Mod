@@ -62,11 +62,10 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
                     : batch(saw.ratedWatts(), net.minecraft.world.item.Items.PAPER, yield, TimberMillBlock.CYCLE);
         }
         if (block instanceof BucketDockBlock) {
-            return switch (note.number(0)) {
-                case BucketDockBlock.FILL -> batch(BucketDockBlock.WATTS, net.minecraft.world.item.Items.WATER_BUCKET, 1, BucketDockBlock.CYCLE);
-                case BucketDockBlock.POUR -> batch(BucketDockBlock.WATTS, net.minecraft.world.item.Items.BUCKET, 1, BucketDockBlock.CYCLE);
-                default -> power(BucketDockBlock.WATTS);
-            };
+            int job = note.number(0);
+            if ((job & (BucketDockBlock.FILL | BucketDockBlock.POUR)) == 0) return power(BucketDockBlock.WATTS);
+            return batch(BucketDockBlock.WATTS, BucketDockBlock.vessel(job, (job & BucketDockBlock.FILL) != 0),
+                    1, BucketDockBlock.cycleTicks(job));
         }
         if (block instanceof OpticalPolisherBlock)
             return batch(OpticalPolisherBlock.WATTS, ContentRegistry.LENS_BLANK.get(),

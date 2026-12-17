@@ -1,0 +1,131 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/cast_bed",
+    "bed": "veilmatics:block/wire_bed",
+    "deck": "veilmatics:block/cast_bed",
+    "well": "veilmatics:block/cast_well",
+    "roller": "veilmatics:block/cast_barrel",
+    "bronze": "veilmatics:block/kiln_rim",
+    "iron": "veilmatics:block/wire_die"
+  },
+  "elements": [
+    {
+      "name": "lining",
+      "from": [
+        4,
+        4,
+        0
+      ],
+      "to": [
+        12,
+        7,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#well",
+          "uv": [
+            5,
+            6,
+            11,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        }
+      }
+    },
+    {
+      "name": "cheek",
+      "from": [
+        2,
+        4,
+        0
+      ],
+      "to": [
+        4,
+        10,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            1,
+            4,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        }
+      }
+    },
+    {
+      "name": "cheek",
+      "from": [
+        12,
+        4,
+        0
+      ],
+      "to": [
+        14,
+        10,
+        2
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#bed",
+          "uv": [
+            2,
+            1,
+            4,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        }
+      }
+    }
+  ]
+}

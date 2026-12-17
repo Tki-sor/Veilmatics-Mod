@@ -107,6 +107,22 @@ public final class WaterSketchTest {
         check(Reflux.comparator(0) == 0 && Reflux.comparator(Reflux.HOLD_MB) == 15);
     }
 
+    private static void canisterLoop() {
+        var drawing = new WaterSketch(List.of(
+                part(0, Kind.FILL_DOCK, E, 30_000),
+                part(1, Kind.PIPE, W|N|E, 0),
+                part(2, Kind.FILL_CANISTER, W, 60_000),
+                new Node(3, Kind.TANK, S, S, 8_000, 5_000, 0)),
+                List.of(new Edge(0,1,5), new Edge(1,2,5), new Edge(1,3,2)));
+        var flipped = new BitSet();
+        var source = drawing.circuits(flipped).getFirst();
+        check(source.filling() == 90_000 && source.minimumDraw() == 4_000 && source.shortReservoir());
+        flipped.set(2);
+        var port = drawing.circuits(flipped).getFirst();
+        check(port.filling() == 30_000 && port.pouring() == 60_000 && port.minimumDraw() == 1_000);
+        check(!port.shortReservoir() && port.variable());
+    }
+
     private static void bucketLoop() {
         var drawing = new WaterSketch(List.of(
                 part(0, Kind.RIVER, E, 0),
@@ -137,6 +153,7 @@ public final class WaterSketchTest {
 
     public static void main(String[] args) {
         bucketLoop();
+        canisterLoop();
         reclaimedWater();
         crossing();
         sky();

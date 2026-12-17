@@ -69,11 +69,12 @@ final class CastingPlate extends ProcessPlate {
         var ingot = stack(Port.REAR, metal == COPPER ? Items.COPPER_INGOT : Items.IRON_INGOT, width);
         var core = stack(Port.BOTTOM, ContentRegistry.CONTINUOUS_CASTER_ITEM.get(), 1);
         var roll = stack(Port.LEFT, ContentRegistry.CHILL_ROLL_ITEM.get(), Math.max(1, width - 1));
+        var trough = stack(Port.REAR, ContentRegistry.CASTING_TROUGH_ITEM.get(), 1);
         var fuel = new MachineRecipe.Stack(Port.RIGHT, List.of(Items.COAL, Items.CHARCOAL), 1);
         return MachineRecipes.card(Machine.CASTING, page(metal), "cast." + page(metal),
                 metal == STEEL ? List.of(ingot, fuel) : List.of(ingot),
-                metal == STEEL ? List.of(core, roll, stack(Port.TOP, ContentRegistry.CARBON_HEAD_ITEM.get(), 1))
-                        : List.of(core, roll),
+                metal == STEEL ? List.of(core, roll, stack(Port.TOP, ContentRegistry.CARBON_HEAD_ITEM.get(), 1), trough)
+                        : List.of(core, roll, trough),
                 List.of(stack(Port.FRONT, ContinuousCasterBlock.plate(metal), width)),
                 new ProcessStats(ProcessStats.Power.GRID_IN, run.joules(), run.ticks(), 0),
                 List.of(MachineRecipes.waterInput(run.water())), DIRECT, metal == STEEL ? CARBON : ROLLS);
@@ -84,6 +85,8 @@ final class CastingPlate extends ProcessPlate {
         ProcessLayout.liquid(b, recipe.liquids().getFirst(), bucket, "cast.jacket", 35, 34, 16, 48);
         ProcessIndicators.stack(b, OUTPUT, recipe.outputs().getFirst(), 176, 48).setSlotName("cast.sheet");
         ProcessIndicators.retained(b, recipe.kept().getFirst(), 10, 96, DIRECT);
+        ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().getLast(), 176, 72,
+                text("cast.optional"), hint("casting_trough.pour"), hint("casting_trough.bend"));
         ProcessIndicators.stack(b, CRAFTING_STATION, recipe.kept().get(1), 176, 96,
                 text("cast.optional"), ROLLS).setSlotName("cast.roll");
         if (recipe.inputs().size() > 1) {
@@ -150,6 +153,7 @@ final class CastingPlate extends ProcessPlate {
         CrusherGauge.socket(g, 10, 35, SILVER);
         CrusherGauge.socket(g, 176, 48, MINT);
         CrusherGauge.socket(g, 10, 96, GOLD);
+        CrusherGauge.socket(g, 176, 72, GOLD);
         CrusherGauge.socket(g, 176, 96, GOLD);
         if (r.inputs().size() > 1) {
             CrusherGauge.socket(g, 10, 66, GOLD);

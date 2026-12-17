@@ -80,7 +80,8 @@ public final class JigTableBlock extends TransferTrayBlock implements PowerInlet
         if (level instanceof ServerLevel server && player instanceof ServerPlayer viewer) {
             JigTableEntity table = accessible(server, pos, player);
             if (table == null) return InteractionResult.FAIL;
-            viewer.sendOverlayMessage(table.setSample(server, held));
+            viewer.sendOverlayMessage(table.setSample(server, held,
+                    viewer.getOffhandItem().is(ContentRegistry.LOT_GATE_ITEM.get())));
         }
         return InteractionResult.SUCCESS;
     }

@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -127,7 +128,7 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
         return connected(level.getBlockState(spur), side);
     }
 
-    static boolean connected(@Nullable BlockState receiver, Direction side) {
+    public static boolean connected(@Nullable BlockState receiver, Direction side) {
         return goodBed(receiver) && TransportBlock.output(receiver) == side;
     }
 
@@ -184,12 +185,9 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
         if (bypass(level, pos)) return Component.translatable(key + "bypass", direction);
         if (!connected(level, pos, side)) return Component.translatable(key + "start", direction);
         var line = SupplyLine.follow(level, pos.below(), side);
-        if (!line.suppliesSamples()) return Component.translatable(key + "route", direction);
         var book = ResearchLedger.get(level);
-        if (book.tech() == null) return Component.translatable(key + "idle", direction);
-        if (book.paused()) return Component.translatable(key + "paused", direction);
         boolean waiting = false;
-        for (var part : book.requirements()) {
+        if (line.suppliesSamples() && book.tech() != null && !book.paused()) for (var part : book.requirements()) {
             int left = book.dispatch.uncovered(part, book.requested(part));
             if (left <= 0) continue;
             var lab = line.recipient(level, part);
@@ -200,6 +198,19 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
             if (lab.deficit(level, part) > line.count(part))
                 return Component.translatable(key + "needed", direction, part.getDefaultInstance().getHoverName(), left);
         }
+        var order = RestockCall.passing(level, line, Items.AIR);
+        if (order.callTarget() != null)
+            return Component.translatable(key + "refill", direction,
+                    order.sample().getDefaultInstance().getHoverName(), order.batch());
+        if (order == DemandFeederEntity.Pull.READY)
+            return Component.translatable(key + "stocked", direction);
+        if (order.phase() == DemandFeederEntity.Phase.HOLD)
+            return Component.translatable(key + "held", direction);
+        if (order.phase() == DemandFeederEntity.Phase.CLOSED || order == DemandFeederEntity.Pull.STRAY)
+            return Component.translatable(key + "full", direction);
+        if (!line.suppliesSamples()) return Component.translatable(key + "route", direction);
+        if (book.tech() == null) return Component.translatable(key + "idle", direction);
+        if (book.paused()) return Component.translatable(key + "paused", direction);
         return Component.translatable(key + (waiting ? "full" : "covered"), direction);
     }
 }

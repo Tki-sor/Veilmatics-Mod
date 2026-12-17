@@ -513,6 +513,25 @@ final class WorkshopHatch {
         if (tank != null && tank.hatch != null && !tank.hatch.tray(role).isEmpty()) return null;
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
+        if (role == PRODUCT && tank.getBlockState().getBlock() instanceof BlastFoundryBlock
+                && level.getBlockState(target).getBlock() instanceof CastingTroughBlock) {
+            var entry = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
+            if (!entry.getAxis().isHorizontal()) return refused(tank, role, target, OutletWait.FACE);
+            if (item != Items.IRON_INGOT && item != Items.COPPER_INGOT)
+                return refused(tank, role, target, OutletWait.RECIPE);
+            var route = CastingTroughBlock.trace(level, target, entry, null);
+            if (route.failure() != null) return refused(tank, role, target, route.failure());
+            if (!ComparatorOutput.canNotify(level, route.end()))
+                return refused(tank, role, target, OutletWait.UNLOADED);
+            var receiver = ProcessBuffer.get(level, route.end(), false);
+            if (receiver == null || !(receiver.getBlockState().getBlock() instanceof ContinuousCasterBlock))
+                return refused(tank, role, target, OutletWait.MISSING);
+            var decision = admission(level, receiver, route.inlet(), item.getDefaultInstance(), false);
+            if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
+            if (receiver.staged(FEED, item) + count > CastingRun.INTAKE)
+                return refused(tank, role, target, OutletWait.FULL);
+            return receiver.workshop().feed;
+        }
         var endpoint = endpoint(level, machine, target);
         if (endpoint instanceof TransportBlockEntity line) {
             var status = line.intake(level, machine, item);

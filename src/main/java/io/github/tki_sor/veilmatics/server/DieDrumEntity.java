@@ -44,6 +44,9 @@ public final class DieDrumEntity extends BlockEntity {
     private Item sign = Items.AIR;
     private String project = "";
     private @Nullable Direction warehouse;
+    // Count shipments made after engagement, not stock left in the
+    // receiving bay. Never infer intent from the operator's hand on reload.
+    private boolean extra;
     private int shutters, sector;
     private Item needed = Items.AIR;
     private int shortBy;
@@ -126,7 +129,11 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     Component mount(ServerLevel server, KitDocketItem.Bill sheet) {
-        return mount(server, sheet, "", null);
+        return mount(server, sheet, false);
+    }
+
+    Component mount(ServerLevel server, KitDocketItem.Bill sheet, boolean additional) {
+        return mount(server, sheet, "", null, additional);
     }
 
     Component restock(ServerLevel server, ServerPlayer viewer, KitDocketItem.Bill sheet) {
@@ -142,7 +149,7 @@ public final class DieDrumEntity extends BlockEntity {
             if (JigPattern.find(server, line.item(), null) == null)
                 return Component.translatable(KEY + "no_pattern", line.item().getDefaultInstance().getHoverName());
         }
-        mount(server, sheet, "", bin.side());
+        mount(server, sheet, "", bin.side(), false);
         return Component.translatable(KEY + "reserve", sheet.rows().size());
     }
 
@@ -153,12 +160,14 @@ public final class DieDrumEntity extends BlockEntity {
         if (topic == null) return Component.translatable(KEY + "no_study");
         var lines = sheet.rows().stream().filter(r -> book.requested(r.item()) > 0).toList();
         if (lines.isEmpty()) return Component.translatable(KEY + "no_samples", topic.title());
-        mount(server, new KitDocketItem.Bill(lines), topic.id(), null);
+        mount(server, new KitDocketItem.Bill(lines), topic.id(), null, false);
         return Component.translatable(KEY + "following", topic.title(), lines.size());
     }
 
-    private Component mount(ServerLevel server, KitDocketItem.Bill sheet, String topic, @Nullable Direction store) {
+    private Component mount(ServerLevel server, KitDocketItem.Bill sheet, String topic,
+                            @Nullable Direction store, boolean additional) {
         if (busy || bill != null && row < size) return read();
+        extra = additional;
         project = topic;
         warehouse = store;
         shutters = sector = 0;
@@ -179,6 +188,7 @@ public final class DieDrumEntity extends BlockEntity {
             bill = null;
             project = "";
             warehouse = null;
+            extra = false;
             shutters = sector = 0;
             inherited = false;
             ticket = 0;
@@ -304,7 +314,7 @@ public final class DieDrumEntity extends BlockEntity {
         // Only mint a new serial on handoff. A reload or another controller
         // must never silently re-issue a job whose outlet has been emptied.
         long serial = UUID.randomUUID().getLeastSignificantBits() | 1L;
-        if (!table.index(server, line, serial, inherited ? ticket : 0, project, warehouse, change)) return Phase.BUSY;
+        if (!table.index(server, line, serial, inherited ? ticket : 0, project, warehouse, change, extra)) return Phase.BUSY;
         issued = true;
         ticket = serial;
         return Phase.WORK;
@@ -344,6 +354,7 @@ public final class DieDrumEntity extends BlockEntity {
             if (original != null) return Component.translatable(KEY + "resume", original.title());
         }
         if (supply != StudyFeed.OPEN) return supply.label();
+        if (extra && phase == Phase.WORK) return Component.translatable(KEY + "delivering");
         if (restocking() && phase == Phase.WORK) return Component.translatable(KEY + "restocking");
         if (phase == Phase.DRY && needed != Items.AIR && shortBy > 0)
             return Component.translatable(KEY + "missing", needed.getDefaultInstance().getHoverName(), shortBy);
@@ -362,7 +373,8 @@ public final class DieDrumEntity extends BlockEntity {
                 ? stage()
                 : Component.translatable(KEY + "skipped", skipped, size);
         if (restocking() && phase == Phase.READY) return Component.translatable(KEY + "full", size);
-        return Component.translatable(KEY + (studyOrder() ? "limit" : restocking() ? "floor" : "row"), row + 1, size,
+        return Component.translatable(KEY + (studyOrder() ? "limit" : restocking() ? "floor" : extra ? "extra" : "row"),
+                row + 1, size,
                 sign.getDefaultInstance().getHoverName(),
                 bill.rows().get(row).target(), stage());
     }
@@ -374,8 +386,9 @@ public final class DieDrumEntity extends BlockEntity {
     }
 
     /// Never let a copied stock roll adopt an unrelated output chest.
-    /// A finite roll still uses the original one-number-per-item format.
-    /// A trailing zero (not a legal quantity) requests a fresh stock count.
+    /// A plain roll keeps its original one-number-per-item format. An
+    /// optional last field selects restocking (0) or an additional run (1).
+    /// Never copy a receipt, remaining quantity or reservation.
     ModuleRule.Note blueprint(ModuleRule.Source source) {
         if (bill == null || studyOrder()) return ModuleRule.Note.EMPTY;
         var limits = new java.util.ArrayList<Integer>(bill.rows().size() + 1);
@@ -388,14 +401,14 @@ public final class DieDrumEntity extends BlockEntity {
             var stock = StockSchedule.at(source.level(), jig, warehouse);
             if (stock == null || !stock.fits(bill)) return ModuleRule.Note.EMPTY;
             limits.add(0);
-        }
+        } else if (extra) limits.add(1);
         return new ModuleRule.Note(limits,
                 bill.rows().stream().map(row -> BuiltInRegistries.ITEM.getKey(row.item())).toList());
     }
 
-    private static boolean stockCopy(ModuleRule.Note note) {
+    private static boolean mode(ModuleRule.Note note, int marker) {
         int count = note.ids().size();
-        return count > 0 && note.numbers().size() == count + 1 && note.number(count) == 0;
+        return count > 0 && note.numbers().size() == count + 1 && note.number(count) == marker;
     }
 
     /// Use the turned plan's product port, not the drum's orientation or
@@ -403,7 +416,7 @@ public final class DieDrumEntity extends BlockEntity {
     /// loading a previously archived drawing.
     static boolean fitsPlan(ModuleRule.Site site) {
         var note = site.note();
-        if (!stockCopy(note)) return note.numbers().size() == note.ids().size();
+        if (!mode(note, 0)) return note.numbers().size() == note.ids().size() || mode(note, 1);
         var press = site.pos().relative(site.state().getValue(DieDrumBlock.FACING));
         var jig = site.planned(press);
         var ports = site.plannedPorts(press);
@@ -435,7 +448,7 @@ public final class DieDrumEntity extends BlockEntity {
         } catch (IllegalArgumentException invalid) {
             return false;
         }
-        if (stockCopy(note)) {
+        if (mode(note, 0)) {
             var press = worldPosition.relative(side());
             if (!(server.getBlockEntity(press) instanceof JigTableEntity jig)) return false;
             var planned = site.plannedPorts(press);
@@ -444,6 +457,7 @@ public final class DieDrumEntity extends BlockEntity {
             if (bin == null || !bin.fits(roll)) return false;
             warehouse = bin.side();
         }
+        extra = mode(note, 1);
         bill = roll;
         inherited = false;
         size = rows.size();
@@ -457,6 +471,7 @@ public final class DieDrumEntity extends BlockEntity {
         super.saveAdditional(out);
         if (bill == null) return;
         out.store("sheet", KitDocketItem.Bill.CODEC, bill);
+        if (extra) out.putBoolean("extra", true);
         if (studyOrder()) out.putString("study", project);
         if (warehouse != null) {
             out.putString("shelf", warehouse.getSerializedName());
@@ -477,6 +492,7 @@ public final class DieDrumEntity extends BlockEntity {
         enteredAt = input.getLongOr("turned", -100);
         project = input.getStringOr("study", "");
         warehouse = project.isEmpty() ? input.read("shelf", Direction.CODEC).orElse(null) : null;
+        extra = warehouse == null && project.isEmpty() && input.getBooleanOr("extra", false);
         shutters = input.getIntOr("shutters", 0) & ((1 << KitOrder.LINES) - 1);
         sector = input.getIntOr("sector", 0) & 7;
         supply = StudyFeed.read(input.getIntOr("supply", 0));
@@ -513,6 +529,7 @@ public final class DieDrumEntity extends BlockEntity {
         // The client needs the public plate, not an operator's full order.
         var out = new CompoundTag();
         out.putBoolean("cap", true);
+        if (extra) out.putBoolean("extra", true);
         if (studyOrder()) out.putString("study", project);
         if (warehouse != null) {
             out.putString("shelf", warehouse.getSerializedName());

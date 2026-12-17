@@ -5,6 +5,7 @@ public final class ProcessWater {
     /// The standing column and the delivery stroke must agree on the largest valid line.
     public static final int PIPE_LIMIT = 64;
     public static final int BUCKET_MB = 1_000;
+    public static final int CANISTER_MB = 4 * BUCKET_MB;
     public static final int CAPACITY_MB = 4 * BUCKET_MB;
     public static final int ELECTROLYSIS_MB = BUCKET_MB / 4;
     public static final int QUENCH_MB = BUCKET_MB / 4;

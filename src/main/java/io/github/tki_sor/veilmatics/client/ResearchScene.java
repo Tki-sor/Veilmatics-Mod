@@ -87,12 +87,13 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
-            case "chill_roll", "carbon_head" -> "continuous_caster";
+            case "chill_roll", "carbon_head", "casting_trough" -> "continuous_caster";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "winding_head" -> "wire_mill";
             case "annealing_roll" -> "glass_kiln";
             case "lens_blank" -> "optical_polisher";
+            case "empty_canister", "water_canister" -> "bucket_dock";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
@@ -146,7 +147,7 @@ final class ResearchScene {
             case "capacitor_bank" -> new Layout(29, 30, 2, 2, 2, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
-            case "continuous_caster", "chill_roll", "carbon_head" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
+            case "continuous_caster", "chill_roll", "carbon_head", "casting_trough" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
@@ -163,7 +164,7 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
-            case "bucket_dock" -> new Layout(-12, 39, 5, 1, 3, .03f);
+            case "empty_canister", "water_canister", "bucket_dock" -> new Layout(-12, 39, 5, 1, 3, .03f);
             case "optical_polisher", "lens_blank" -> new Layout(-26, 45, 1, 1, 1, .06f);
             case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
@@ -234,7 +235,7 @@ final class ResearchScene {
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
             case "restock_gauge" -> 20;
-            case "bucket_dock" -> FreightPreview.LAP - FreightPreview.CROSSING * .5f;
+            case "bucket_dock" -> FreightPreview.waterFrame(!name.equals(exhibit));
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "wayside_loader" -> 20;
@@ -276,7 +277,7 @@ final class ResearchScene {
         }
         switch (exhibit) {
             case "bucket_dock" -> {
-                new FreightPreview(canvas, icons).water(tick);
+                new FreightPreview(canvas, icons).water(tick, !name.equals(exhibit));
                 return;
             }
             case "optical_polisher" -> {
@@ -323,6 +324,9 @@ final class ResearchScene {
                     DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
             case "river_pump" -> DrivePreview.pumping(canvas, tick);
             case "continuous_caster" -> {
+                var chute = ContentRegistry.CASTING_TROUGH.get().defaultBlockState()
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+                canvas.block(chute, -.5, -.28, -.5, 1);
                 var roll = ContentRegistry.CHILL_ROLL.get().defaultBlockState();
                 canvas.block(roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST), .5, -.28, .5, 1);
                 canvas.block(roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), .5, -.28, -.5, 1);

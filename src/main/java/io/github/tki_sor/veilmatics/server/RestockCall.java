@@ -10,6 +10,8 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jspecify.annotations.Nullable;
 
 /// A call on a store, rather than a recipe. Each pull quotes real contents,
 /// the final belts and the sealed upstream parcels in one server operation.
@@ -37,7 +39,26 @@ final class RestockCall {
         return floor == 0 ? Integer.MAX_VALUE : Math.max(0, RestockGaugeEntity.count(source, part) - floor);
     }
 
-    static Pull request(ServerLevel level, BlockPos bay, Container bin, Container source, int cursor, Item filter) {
+    /// A sorter owns no buffer. Quote only what could be taken from the
+    /// passing mixed belt, never another component from the same work order.
+    /// An empty sample is used by the inspection tool to show the first gap.
+    static Pull passing(ServerLevel level, SupplyLine line, Item part) {
+        if (!(line.endpoint() instanceof FreightHubEntity hub)) return pick(level, line.endpoint(), part);
+        for (var belt : line.traffic())
+            if (belt.assemblyTarget() == null && belt.sampleTarget(level) == null) return Pull.STRAY;
+        var next = hub.pickStock(level, part);
+        return next == null ? Pull.IDLE : next;
+    }
+
+    static Pull pick(ServerLevel level, @Nullable BlockEntity end, Item part) {
+        if (!(end instanceof BarrelBlockEntity bin) || !WorksCrateBlock.accepts(bin.getBlockState()))
+            return Pull.IDLE;
+        var at = bin.getBlockPos();
+        if (FreightBay.find(level, at) != bin) return Pull.stopped(Phase.CLOSED);
+        return request(level, at, bin, null, 0, part);
+    }
+
+    static Pull request(ServerLevel level, BlockPos bay, Container bin, @Nullable Container source, int cursor, Item filter) {
         var goals = new LinkedHashMap<Item, Integer>();
         boolean paused = false;
         for (var side : SIDES) {
@@ -50,12 +71,21 @@ final class RestockCall {
             goals.merge(meter.item(), meter.goal(), Math::max);
         }
         if (goals.isEmpty()) return paused ? Pull.stopped(Phase.HOLD) : Pull.IDLE;
+        // A full shelf is the steady state of a supply line. Don't walk its
+        // belts or ask the outbound manifest again until a piece is removed.
+        boolean missing = false;
+        for (var row : goals.entrySet()) {
+            int gap = row.getValue() - RestockGaugeEntity.count(bin, row.getKey());
+            row.setValue(gap);
+            missing |= gap > 0;
+        }
+        if (!missing) return Pull.READY;
         var arrivals = new AssemblyArrivals(bay);
         if (!arrivals.inspectBin(level)) return Pull.stopped(Phase.CLOSED);
         Pull fallback = Pull.READY;
         for (var row : goals.entrySet()) {
             var part = row.getKey();
-            int shortfall = row.getValue() - RestockGaugeEntity.count(bin, part) - arrivals.waiting(part);
+            int shortfall = row.getValue() - arrivals.waiting(part);
             if (shortfall <= 0) {
                 row.setValue(0);
                 continue;
@@ -65,11 +95,12 @@ final class RestockCall {
                 fallback = Pull.stopped(Phase.CLOSED);
                 row.setValue(0);
             } else {
+                if (source == null) return new Pull(Phase.SENT, -1, part, -1, null, bay, Math.min(shortfall, room));
                 row.setValue(Math.min(shortfall, room));
                 fallback = Pull.shortage(part, -1);
             }
         }
-        if (fallback == Pull.READY) return fallback;
+        if (source == null || fallback == Pull.READY) return fallback;
         for (int n = 0; n < source.getContainerSize(); n++) {
             int slot = (cursor + n) % source.getContainerSize();
             var stock = source.getItem(slot);

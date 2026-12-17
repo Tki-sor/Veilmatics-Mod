@@ -42,7 +42,10 @@ public enum StudyFeed {
     static Quote quote(ServerLevel level, BlockPos pos, Direction flow, String project, Item part) {
         var need = demand(level, project, part);
         if (need != OPEN) return need.hold;
-        var line = SupplyLine.follow(level, pos, flow);
+        return intake(level, SupplyLine.follow(level, pos, flow), part);
+    }
+
+    static Quote intake(ServerLevel level, SupplyLine line, Item part) {
         if (!line.suppliesSamples()) return LINE.hold;
         var lab = line.recipient(level, part);
         if (lab == null) return FULL.hold;

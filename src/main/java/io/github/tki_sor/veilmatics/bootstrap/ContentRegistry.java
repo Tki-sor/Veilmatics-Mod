@@ -95,6 +95,7 @@ import io.github.tki_sor.veilmatics.server.CrystalPanBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.ContinuousCasterBlock;
 import io.github.tki_sor.veilmatics.server.ChillRollBlock;
+import io.github.tki_sor.veilmatics.server.CastingTroughBlock;
 import io.github.tki_sor.veilmatics.server.CarbonHeadBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
@@ -547,6 +548,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<ContinuousCasterBlock> CONTINUOUS_CASTER = BLOCKS.registerBlock(
             "continuous_caster", ContinuousCasterBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CONTINUOUS_CASTER_ITEM = ITEMS.registerSimpleBlockItem(CONTINUOUS_CASTER);
+    public static final DeferredBlock<CastingTroughBlock> CASTING_TROUGH = BLOCKS.registerBlock(
+            "casting_trough", CastingTroughBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CASTING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(CASTING_TROUGH);
     public static final DeferredBlock<ChillRollBlock> CHILL_ROLL = BLOCKS.registerBlock(
             "chill_roll", ChillRollBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CHILL_ROLL_ITEM = ITEMS.registerSimpleBlockItem(CHILL_ROLL);
@@ -944,6 +948,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<BucketDockBlock> BUCKET_DOCK = BLOCKS.registerBlock(
             "bucket_dock", BucketDockBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BUCKET_DOCK_ITEM = ITEMS.registerSimpleBlockItem(BUCKET_DOCK);
+    public static final DeferredItem<Item> EMPTY_CANISTER =
+            ITEMS.registerItem("empty_canister", Item::new, p -> p.stacksTo(8));
+    public static final DeferredItem<Item> WATER_CANISTER =
+            ITEMS.registerItem("water_canister", Item::new, p -> p.stacksTo(1));
     public static final DeferredBlock<OpticalPolisherBlock> OPTICAL_POLISHER = BLOCKS.registerBlock(
             "optical_polisher", OpticalPolisherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> OPTICAL_POLISHER_ITEM = ITEMS.registerSimpleBlockItem(OPTICAL_POLISHER);

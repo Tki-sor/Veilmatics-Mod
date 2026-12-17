@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -38,7 +39,19 @@ public final class BucketDockBlock extends MineralMillBlock {
     public static final int WATER_MB = ProcessWater.BUCKET_MB;
     public static final int WATTS = 1000, CYCLE = 2 * Electrical.TICKS_PER_SECOND;
     public static final int WORK_J = WATTS * CYCLE / Electrical.TICKS_PER_SECOND;
-    public static final int FILL = 1, POUR = 2;
+    public static final int FILL = 1, POUR = 2, CANISTER = 8, PROGRAM = FILL | POUR | CANISTER;
+
+    public static boolean large(int program) { return (program & CANISTER) != 0; }
+    public static int volumeMb(int program) { return large(program) ? ProcessWater.CANISTER_MB : WATER_MB; }
+    public static int cycleTicks(int program) { return large(program) ? CYCLE * 2 : CYCLE; }
+    public static int workJ(int program) { return large(program) ? WORK_J * 2 : WORK_J; }
+    @Override int passes(int program) { return large(program) ? 2 : 1; }
+
+    public static Item vessel(int program, boolean loaded) {
+        if (large(program)) return loaded ? ContentRegistry.WATER_CANISTER.get() : ContentRegistry.EMPTY_CANISTER.get();
+        return loaded ? Items.WATER_BUCKET : Items.BUCKET;
+    }
+
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
             Block.box(0, 0, 0, 16, 3, 16), Block.box(1, 3, 1, 15, 7, 15),
             Block.box(1, 7, 5, 4, 15, 11), Block.box(1, 13, 6, 10, 16, 10),
@@ -60,12 +73,15 @@ public final class BucketDockBlock extends MineralMillBlock {
     }
 
     @Override boolean accepts(Item material) {
-        return material == Items.BUCKET || material == Items.WATER_BUCKET;
+        return material == Items.BUCKET || material == Items.WATER_BUCKET
+                || material == ContentRegistry.EMPTY_CANISTER.get() || material == ContentRegistry.WATER_CANISTER.get();
     }
 
     @Override Cuts cuts(BlockState state, Item material) {
-        return material == Items.BUCKET ? new Cuts(FILL, Items.WATER_BUCKET, 1, null, 0)
-                : new Cuts(POUR, Items.BUCKET, 1, null, 0);
+        boolean bucket = material == Items.BUCKET || material == Items.WATER_BUCKET;
+        boolean fill = material == Items.BUCKET || material == ContentRegistry.EMPTY_CANISTER.get();
+        int recipe = (bucket ? 0 : CANISTER) | (fill ? FILL : POUR);
+        return new Cuts(recipe, vessel(recipe, fill), 1, null, 0);
     }
 
     @Override int strokeMark(int beforeJ, int endPercent) {
@@ -79,12 +95,12 @@ public final class BucketDockBlock extends MineralMillBlock {
     private static FluidLine line(ServerLevel level, BlockPos pos, MachinePorts ports, int program) {
         var face = ports.side(WATER);
         var root = pos.relative(face);
-        return program == FILL ? FluidLine.fromPump(level, root, face.getOpposite())
+        return (program & FILL) != 0 ? FluidLine.fromPump(level, root, face.getOpposite())
                 : FluidLine.makeup(level, root, face.getOpposite());
     }
 
     private static boolean ready(FluidLine pipe, int program) {
-        return !pipe.exhausted() && !pipe.hot() && (program == FILL ? pipe.available() : pipe.room()) >= WATER_MB;
+        return !pipe.exhausted() && !pipe.hot() && ((program & FILL) != 0 ? pipe.available() : pipe.room()) >= volumeMb(program);
     }
 
     @Override boolean connected(ServerLevel level, BlockPos pos, MachinePorts ports, int program) {
@@ -99,9 +115,10 @@ public final class BucketDockBlock extends MineralMillBlock {
         if (!ready(pipe, program)) return false;
         var stock = live.snapshot();
         try (var tx = Transaction.openRoot()) {
-            int moved = program == FILL ? pipe.draw(WATER_MB, tx) : pipe.supply(WATER_MB, tx);
-            if (moved != WATER_MB || !live.matches(stock) || !ports.holds(level, pos, state)
-                    || level.hasNeighborSignal(pos) || EnergyBuffer.storedJ(level, pos, state) < WORK_J) return false;
+            int volume = volumeMb(program);
+            int moved = (program & FILL) != 0 ? pipe.draw(volume, tx) : pipe.supply(volume, tx);
+            if (moved != volume || !live.matches(stock) || !ports.holds(level, pos, state)
+                    || level.hasNeighborSignal(pos) || EnergyBuffer.storedJ(level, pos, state) < workJ(program)) return false;
             super.settle(level, pos, state, ports, program, live);
             tx.commit();
         }
@@ -110,7 +127,7 @@ public final class BucketDockBlock extends MineralMillBlock {
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                      Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!ProcessBuffer.bucket(stack))
+        if (!accepts(stack.getItem()))
             return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
         if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer actor) || !MachinePorts.permitted(actor, server, pos)
@@ -135,25 +152,25 @@ public final class BucketDockBlock extends MineralMillBlock {
     /// The panel needs a single bucket's usable share, never a sum over
     /// unrelated tanks. Negative readings name the missing connection.
     static int allowance(ServerLevel level, BlockPos pos, MachinePorts ports, int recipe) {
-        int program = recipe & (FILL | POUR);
+        int program = recipe & PROGRAM;
         if (program == 0) return 0;
         var pipe = line(level, pos, ports, program);
         if (pipe.exhausted()) return -1;
-        if (program == FILL && !pipe.hasReserve()) return -2;
-        if (program == POUR && pipe.capacity() == 0) return -3;
-        return Math.min(WATER_MB, program == FILL ? pipe.available() : pipe.room());
+        if ((program & FILL) != 0 && !pipe.hasReserve()) return -2;
+        if ((program & POUR) != 0 && pipe.capacity() == 0) return -3;
+        return Math.min(volumeMb(program), (program & FILL) != 0 ? pipe.available() : pipe.room());
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var dock = ProcessBuffer.get(level, pos, false);
         var ports = MachinePorts.resolve(level, pos, state);
-        int program = dock == null ? 0 : dock.recipe() & (FILL | POUR);
+        int program = dock == null ? 0 : dock.recipe() & PROGRAM;
         if (program == 0) return Component.translatable("status.veilmatics.bucket_dock.ready");
         var pipe = line(level, pos, ports, program);
         if (pipe.exhausted()) return Component.translatable("status.veilmatics.bucket_dock.range");
-        if (program == FILL && !pipe.hasReserve()) return Component.translatable("status.veilmatics.bucket_dock.no_tower");
-        if (program == POUR && pipe.capacity() == 0) return Component.translatable("status.veilmatics.bucket_dock.no_outlet");
-        return Component.translatable(program == FILL ? "status.veilmatics.bucket_dock.fill" : "status.veilmatics.bucket_dock.pour",
-                EngineeringUnits.volume(program == FILL ? pipe.available() : pipe.room()), progress(dock));
+        if ((program & FILL) != 0 && !pipe.hasReserve()) return Component.translatable("status.veilmatics.bucket_dock.no_tower");
+        if ((program & POUR) != 0 && pipe.capacity() == 0) return Component.translatable("status.veilmatics.bucket_dock.no_outlet");
+        return Component.translatable((program & FILL) != 0 ? "status.veilmatics.bucket_dock.fill" : "status.veilmatics.bucket_dock.pour",
+                EngineeringUnits.volume((program & FILL) != 0 ? pipe.available() : pipe.room()), progress(dock));
     }
 }

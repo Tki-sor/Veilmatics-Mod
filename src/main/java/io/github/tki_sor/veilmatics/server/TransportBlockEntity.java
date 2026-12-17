@@ -992,15 +992,23 @@ public final class TransportBlockEntity extends BlockEntity {
         var part = plainCargo();
         int stops = SpurArmEntity.MAIN_STOP;
         if (sampleTrip == null && stockOrder == null && part != null) {
-            var project = ResearchLedger.get(level).tech();
-            if (project != null && present(level, worldPosition.relative(side)) instanceof TransportBlockEntity next
-                    && !next.hasCargo()) {
-                var lab = StudyFeed.quote(level, worldPosition, side, project.id(), part).endpoint();
-                if (lab != null) {
+            if (present(level, worldPosition.relative(side)) instanceof TransportBlockEntity next && !next.hasCargo()) {
+                var line = SupplyLine.follow(level, worldPosition, side);
+                var project = line.suppliesSamples() ? ResearchLedger.get(level).tech() : null;
+                var lab = project != null && StudyFeed.demand(level, project.id(), part) == StudyFeed.OPEN
+                        ? StudyFeed.intake(level, line, part).endpoint() : null;
+                // A live analysis request gets first refusal. An explicit
+                // shelf can take a different piece (or the spare) even while
+                // the factory has no research project selected.
+                var bay = lab == null ? RestockCall.passing(level, line, part).callTarget() : null;
+                if (lab != null || bay != null) {
                     ItemStack held = cargo;
                     var handoff = offer(level, side);
                     if (handoff == Handoff.ACCEPTED) {
-                        if (next.cargo == held) next.sampleSent(level, lab);
+                        if (next.cargo == held) {
+                            if (lab != null) next.sampleSent(level, lab);
+                            else if (bay != null) next.assemblySent(level, bay, !(line.endpoint() instanceof FreightHubEntity));
+                        }
                         if (!arm.isRemoved()) arm.delivered(level, true);
                         return true;
                     }

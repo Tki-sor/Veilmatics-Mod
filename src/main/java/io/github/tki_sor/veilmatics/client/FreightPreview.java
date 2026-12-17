@@ -284,12 +284,18 @@ final class FreightPreview {
     /// Two reusable buckets half a lap apart. Both cradles finish together,
     /// then the full bucket crosses the front run while its empty twin comes
     /// back on the far lane. One cycle always moves exactly one bucket.
-    static final int CROSSING = 3 * BeltTransfer.STANDARD_TICKS;
-    static final int LAP = BucketDockBlock.CYCLE + CROSSING;
+    private static final int CROSSING = 3 * BeltTransfer.STANDARD_TICKS;
 
-    void water(float tick) {
-        float t = tick % LAP;
-        int done = (int) (tick / LAP) % 8;
+    static float waterFrame(boolean bulk) {
+        return BucketDockBlock.cycleTicks(bulk ? BucketDockBlock.CANISTER : 0) + CROSSING * .5f;
+    }
+
+    void water(float tick, boolean bulk) {
+        int recipe = bulk ? BucketDockBlock.CANISTER : 0;
+        int cycle = BucketDockBlock.cycleTicks(recipe);
+        int lap = cycle + CROSSING;
+        float t = tick % lap;
+        int done = (int) (tick / lap) % (bulk ? 4 : 8);
         var camera = ResearchScene.observer(c);
         for (int side = 1; side >= -1; side -= 2) {
             boolean drawing = side > 0;
@@ -302,18 +308,18 @@ final class FreightPreview {
             s.facing = face;
             s.blockPos = BlockPos.ZERO;
             s.lightCoords = LIGHT;
-            s.active = t < BucketDockBlock.CYCLE;
+            s.active = t < cycle;
             s.pilot = (s.active ? RunLight.WORK : RunLight.IDLE).still();
-            s.recipe = s.active ? drawing ? BucketDockBlock.FILL : BucketDockBlock.POUR : 0;
-            s.phase = s.active ? t / BucketDockBlock.CYCLE : 0;
+            s.recipe = s.active ? recipe | (drawing ? BucketDockBlock.FILL : BucketDockBlock.POUR) : 0;
+            s.phase = s.active ? t / cycle : 0;
             BucketWorks.submit(s, c.pose(), c.out(), camera);
             c.pose().popPose();
 
             // A half-bucket mark would falsely imply a partial transfer.
             // Step the gauge at handoff, not at the first hint of movement.
             int sent = done + (s.active ? 0 : 1);
-            float level = (drawing ? 12 - sent : 4 + sent)
-                    * (float) BucketDockBlock.WATER_MB / ProcessWater.RESERVE_MB;
+            int received = (bulk ? 0 : ProcessWater.RESERVE_MB / 4) + sent * BucketDockBlock.volumeMb(recipe);
+            float level = (drawing ? ProcessWater.RESERVE_MB - received : received) / (float) ProcessWater.RESERVE_MB;
             c.block(SURGE_TANK.get().defaultBlockState(), -2 * side, 0, 0, 1);
             start(2 * side, 0, 0);
             var view = new SolidView(camera.pos.x - 2 * side, camera.pos.y, camera.pos.z);
@@ -327,7 +333,7 @@ final class FreightPreview {
             c.belt(belt.setValue(TransportBlock.FACING, face.getOpposite()), face.getOpposite(),
                     line.getOpposite(), side, 0, side);
             if (s.active) continue;
-            float u = (t - BucketDockBlock.CYCLE) / BeltTransfer.STANDARD_TICKS;
+            float u = (t - cycle) / BeltTransfer.STANDARD_TICKS;
             float x, z, yaw = -face.toYRot();
             if (u < 1) {
                 float arc = ConveyorMotion.turn(u);
@@ -344,7 +350,7 @@ final class FreightPreview {
                 z = -1 + ConveyorMotion.cornerOffset(1 - arc);
                 yaw += 90 * (1 + arc);
             }
-            stock(drawing ? Items.WATER_BUCKET : Items.BUCKET, x * side,
+            stock(BucketDockBlock.vessel(recipe, drawing), x * side,
                     ConveyorMotion.DECK - .495f, z * side, yaw);
         }
         // Both inner power sockets share one vertical feed through the plinth.

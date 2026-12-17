@@ -225,9 +225,22 @@ final class ModuleLinks {
                 || other.getBlock() instanceof RopeLoaderBlock && other.getValue(RopeLoaderBlock.FACING) == back;
     }
 
+    private static boolean pours(BlockState from, @Nullable MachinePorts origin, Direction side,
+                                 BlockState to, @Nullable MachinePorts target) {
+        if (!side.getAxis().isHorizontal()) return false;
+        if (from.getBlock() instanceof CastingTroughBlock) {
+            if (from.getValue(CastingTroughBlock.FACING) != side) return false;
+        } else if (!(from.getBlock() instanceof BlastFoundryBlock) || !terminal(origin, Role.PRODUCT, side)) return false;
+        if (to.getBlock() instanceof CastingTroughBlock)
+            return to.getValue(CastingTroughBlock.FACING) != side.getOpposite();
+        return to.getBlock() instanceof ContinuousCasterBlock && terminal(target, Role.FEED, side.getOpposite());
+    }
+
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof CastingTroughBlock || b.getBlock() instanceof CastingTroughBlock)
+            return pours(a, aPorts, side, b, bPorts) || pours(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof RestockGaugeBlock)
             return WorksCrateBlock.accepts(b) && a.getValue(RestockGaugeBlock.FACING) == side;
         if (b.getBlock() instanceof RestockGaugeBlock)
@@ -325,6 +338,7 @@ final class ModuleLinks {
     static int contacts(Source source) {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || state.getBlock() instanceof CastingTroughBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
                 || state.getBlock() instanceof FreightDispatcherBlock || state.getBlock() instanceof RestockGaugeBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
@@ -411,6 +425,7 @@ final class ModuleLinks {
     static int conflict(Site site, int seam) {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || state.getBlock() instanceof CastingTroughBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
                 || state.getBlock() instanceof FreightDispatcherBlock || state.getBlock() instanceof RestockGaugeBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
@@ -433,6 +448,8 @@ final class ModuleLinks {
             }
             if ((seam & bit(side)) != 0) continue; // Recreate a surveyed junction, never a new lateral tap.
             if (warehouse(state)
+                    || state.getBlock() instanceof CastingTroughBlock && state.getValue(CastingTroughBlock.FACING).getAxis() != side.getAxis()
+                    || far.getBlock() instanceof CastingTroughBlock && far.getValue(CastingTroughBlock.FACING).getAxis() != side.getAxis()
                     || foreign && state.getBlock() instanceof TransportBlock.Belt && TransportBlock.output(state) != side.getOpposite()
                     || output && far.getBlock() instanceof TransportBlock.Belt && TransportBlock.output(far) != side)
                 bad |= bit(side);

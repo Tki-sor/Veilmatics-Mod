@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "carbon_head", "capacitor_bank", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "carbon_head", "capacitor_bank", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
@@ -34,7 +34,7 @@ ITEMS = ("iron_plate", "iron_blank", "copper_strip", "copper_wire", "motor_coil"
          "induction_specimen",
          "precision_bearing",
          "silica_plate",
-         "lens_blank",
+         "lens_blank", "empty_canister", "water_canister",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
@@ -462,6 +462,16 @@ def check_blockstates():
     horizontal("indexing_head", lambda: ["indexing_head"])
     horizontal("continuous_caster", lambda: ["continuous_caster"])
     horizontal("chill_roll", lambda: ["chill_roll"])
+
+    def trough_lips(facing, inlets):
+        turn = DIRECTIONS.index(facing)
+        body = [rotation("casting_trough_bowl", y=90*turn)]
+        for i, bit in enumerate((0, 4, 1, 2)):
+            opened = not i or inlets & bit or (i == 2 and not inlets)
+            mouth = "casting_trough_open" if opened else "casting_trough_rim"
+            body.append(rotation(mouth, y=90*((turn + i) % 4)))
+        return body
+    compare("casting_trough", trough_lips, facing=DIRECTIONS, inlets=range(8))
     compare("carbon_head", lambda: [rotation("carbon_head")])
     horizontal("magnetic_separator", lambda: ["magnetic_separator"])
     horizontal("glass_kiln", lambda: ["glass_kiln"])
@@ -1269,6 +1279,8 @@ def check_recipes(client_files):
         ("veilmatics:motor_coil", {"veilmatics:wire_mill", "veilmatics:winding_head", "veilmatics:copper_wire"}),
         ("veilmatics:moon_steel", {"veilmatics:moon_infuser", "veilmatics:iron_plate"}),
         ("veilmatics:steel_plate", {"veilmatics:alloy_furnace", "veilmatics:iron_plate"}),
+        ("veilmatics:water_canister", {"veilmatics:empty_canister", "veilmatics:bucket_dock", "veilmatics:power_cable",
+                                      "veilmatics:surge_tank", "veilmatics:fluid_pipe", "veilmatics:steam_generator"}),
         ("veilmatics:silica_plate", {"veilmatics:crystal_retort", "veilmatics:power_cable",
                                    "veilmatics:steam_generator", "minecraft:sand", "minecraft:amethyst_shard"}),
         ("veilmatics:lens_blank", {"veilmatics:optical_polisher", "veilmatics:power_cable", "veilmatics:steam_generator",
@@ -1302,7 +1314,7 @@ def check_recipes(client_files):
               "picker_from_casing",
               "motor_from_casing",
               "press_from_casing",
-              "pipe_from_silica", "pump_from_gears", "tank_from_casing",
+              "pipe_from_silica", "pump_from_gears", "tank_from_casing", "empty_canister",
               "belt_from_bearing",
               "machine_casing",
               "control_circuit",
@@ -1334,6 +1346,7 @@ def check_recipes(client_files):
         "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "annealing_roll": ("veilmatics:annealing_roll", 4),
+        "casting_trough": ("veilmatics:casting_trough", 4),
         "wash_gallery": ("veilmatics:wash_gallery", 4),
         "pulp_screen": ("veilmatics:pulp_screen", 2),
         "cell_rack": ("veilmatics:cell_rack", 2),
@@ -1401,6 +1414,7 @@ def check_recipes(client_files):
         "freight_dispatcher": ("veilmatics:freight_dispatcher", 1),
         "restock_gauge": ("veilmatics:restock_gauge", 1),
         "bucket_dock": ("veilmatics:bucket_dock", 1),
+        "empty_canister": ("veilmatics:empty_canister", 2),
         "rope_loader": ("veilmatics:rope_loader", 1),
         "canopy_optic": ("veilmatics:canopy_optic", 4),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -1487,6 +1501,7 @@ def check_recipes(client_files):
                                        "veilmatics:steel_plate": 2, "veilmatics:power_cable": 1}),
         "chill_roll": Counter({"veilmatics:steel_plate": 1, "veilmatics:shaft": 1,
                                "veilmatics:copper_strip": 1, "veilmatics:fluid_pipe": 1}),
+        "casting_trough": Counter({"veilmatics:copper_strip": 2, "minecraft:smooth_stone": 3}),
         "carbon_head": Counter({"veilmatics:copper_strip": 2, "veilmatics:steel_gear": 1, "veilmatics:iron_plate": 1}),
         "gear_lathe": Counter({"veilmatics:precision_bearing": 2, "veilmatics:shaft": 1, "veilmatics:steel_plate": 2,
                                "veilmatics:power_cable": 1, "veilmatics:copper_strip": 2, "veilmatics:electric_motor": 1}),
@@ -1579,6 +1594,8 @@ def check_recipes(client_files):
                                 "veilmatics:control_circuit": 1, "veilmatics:electric_motor": 1,
                                 "veilmatics:machine_casing": 1}),
         "freight_gallery": Counter({"veilmatics:shaft": 2, "veilmatics:iron_plate": 3, "veilmatics:copper_strip": 1}),
+        "empty_canister": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:steel_plate": 2,
+                                   "veilmatics:copper_strip": 2, "minecraft:glass": 1}),
         "bucket_dock": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:precision_bearing": 1, "minecraft:bucket": 1,
                                 "veilmatics:machine_casing": 1, "veilmatics:shaft": 1,
                                 "veilmatics:control_circuit": 1, "veilmatics:power_cable": 1}),

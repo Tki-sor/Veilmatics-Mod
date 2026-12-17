@@ -306,7 +306,7 @@ public final class JigTableEntity extends AssemblyBed {
     /// outlet when accepting the paper. A downstream crane taking a part
     /// later does not reopen the job indefinitely.
     private Component order(ServerLevel server, KitDocketItem.Bill bill, long serial, String topic,
-                            @Nullable Direction warehouse) {
+                            @Nullable Direction warehouse, boolean extra) {
         if (busy || isLocked()) return read();
         if (blank() && bill.rows().size() == 1) {
             var set = program(server, bill.rows().getFirst().item(), null);
@@ -317,7 +317,10 @@ public final class JigTableEntity extends AssemblyBed {
         if (target == 0) return Component.translatable(KEY + "select");
         if (quota > 0 && !idle()) return read();
         var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
-        var bay = topic.isEmpty() ? FreightBay.find(server, worldPosition.relative(side)) : null;
+        // An additional delivery may ship existing slide stock, but never
+        // bills the recipient for goods already sitting in their warehouse.
+        // From this point the ordinary signed receipt tracks every new piece.
+        var bay = topic.isEmpty() && !extra ? FreightBay.find(server, worldPosition.relative(side)) : null;
         int before = 0;
         if (bay != null) for (int i = 0; i < bay.getContainerSize(); i++) {
             var stack = bay.getItem(i);
@@ -339,6 +342,7 @@ public final class JigTableEntity extends AssemblyBed {
         show(server);
         ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
         wake(server, 1);
+        if (extra) return Component.translatable(KEY + "additional", product.getDefaultInstance().getHoverName(), quota);
         return Component.translatable(KEY + "accepted", product.getDefaultInstance().getHoverName(), quota, stocked, left());
     }
 
@@ -398,7 +402,7 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     boolean index(ServerLevel server, KitOrder next, long serial, long previousTicket, String topic,
-                  @Nullable Direction warehouse, @Nullable JigPattern change) {
+                  @Nullable Direction warehouse, @Nullable JigPattern change, boolean extra) {
         if (serial == 0 || !active(server) || booked()) return false;
         if (change != null) {
             if (warehouse == null || !batch.isEmpty() || !change.current(server)
@@ -412,7 +416,7 @@ public final class JigTableEntity extends AssemblyBed {
             program(server, next.item(), null, this, previousTicket, false);
             if (next.item() != product || !active(server)) return false;
         }
-        order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial, topic, warehouse);
+        order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial, topic, warehouse, extra);
         return signed(serial);
     }
 
@@ -451,9 +455,13 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     Component setSample(ServerLevel server, ItemStack sample) {
+        return setSample(server, sample, false);
+    }
+
+    Component setSample(ServerLevel server, ItemStack sample, boolean extra) {
         if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
             var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
-            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0, "", null);
+            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0, "", null, extra);
         }
         if (quota > 0 && !idle()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);

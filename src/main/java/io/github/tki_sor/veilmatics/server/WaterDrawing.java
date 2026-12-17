@@ -81,9 +81,12 @@ final class WaterDrawing {
         }
         if (block instanceof BucketDockBlock) {
             int side = bit(ports.side(Role.WATER));
-            var kind = part.note().number(0) == BucketDockBlock.POUR ? Kind.POUR_DOCK : Kind.FILL_DOCK;
-            add(pos, new Node(slot, kind, side, side,
-                    BucketDockBlock.WATER_MB * WaterSketch.MINUTE / BucketDockBlock.CYCLE, 0, 0));
+            int recipe = part.note().number(0);
+            boolean fill = (recipe & BucketDockBlock.POUR) == 0;
+            var kind = BucketDockBlock.large(recipe) ? (fill ? Kind.FILL_CANISTER : Kind.POUR_CANISTER)
+                    : (fill ? Kind.FILL_DOCK : Kind.POUR_DOCK);
+            add(pos, new Node(slot, kind, side, side, BucketDockBlock.volumeMb(recipe) * WaterSketch.MINUTE
+                    / BucketDockBlock.cycleTicks(recipe), 0, 0));
             return;
         }
         if (block instanceof RelayPumpBlock

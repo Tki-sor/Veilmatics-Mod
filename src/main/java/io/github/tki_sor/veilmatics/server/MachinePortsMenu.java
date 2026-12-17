@@ -352,7 +352,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(PROCESS, buffer == null ? 0 : processWord(current.type(), buffer));
             if (state.getBlock() instanceof BucketDockBlock) {
                 // Pressure budget, not a local tank. Don't traverse the line every menu tick.
-                int direction = recipe() & (BucketDockBlock.FILL | BucketDockBlock.POUR);
+                int direction = recipe() & BucketDockBlock.PROGRAM;
                 if (level.getGameTime() >= nextReading || data.get(PROGRAM) != direction || rewired) {
                     nextReading = level.getGameTime() + 10;
                     data.set(PROGRAM, direction);

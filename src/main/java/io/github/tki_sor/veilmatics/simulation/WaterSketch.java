@@ -15,9 +15,10 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
     public static final int PUMP = ProcessWater.PUMP_MB * MINUTE / ProcessWater.PUMP_TICKS;
 
     public enum Kind {
-        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER, FILL_DOCK, POUR_DOCK;
+        PIPE, CROSSING, VALVE, TANK, SPRAY_TANK, RIVER, WORK, SUN, CONDITIONAL, TRANSFER, FILL_DOCK, POUR_DOCK, FILL_CANISTER, POUR_CANISTER;
 
-        public boolean dock() { return this == FILL_DOCK || this == POUR_DOCK; }
+        public boolean canister() { return this == FILL_CANISTER || this == POUR_CANISTER; }
+        public boolean dock() { return this == FILL_DOCK || this == POUR_DOCK || canister(); }
 
         public boolean bore() { return this == PIPE || this == CROSSING || this == VALVE; }
         public boolean store() { return this == TANK || this == SPRAY_TANK; }
@@ -41,7 +42,7 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
         /// Reversing a dock on paper means trying the other bucket, not
         /// changing a port or asserting that a truck will deliver anything.
         public boolean filling(BitSet toggled) {
-            return kind.dock() && (kind == Kind.FILL_DOCK) != toggled.get(slot);
+            return kind.dock() && (kind == Kind.FILL_DOCK || kind == Kind.FILL_CANISTER) != toggled.get(slot);
         }
 
         public int draw(Weather sky) {
@@ -93,8 +94,8 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
 
     public record Circuit(List<Integer> members, int bores, int pumps, int loads,
                           int tanks, int area, int capacity, int locked, boolean variable,
-                          int filling, int pouring) {
-        public boolean shortReservoir() { return filling > 0 && capacity - locked < ProcessWater.BUCKET_MB; }
+                          int filling, int pouring, int minimumDraw) {
+        public boolean shortReservoir() { return capacity - locked < minimumDraw; }
         public boolean tooLong() { return bores > ProcessWater.PIPE_LIMIT; }
     }
 
@@ -125,7 +126,7 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
         for (var entries : lists.values()) {
             int pipes = 0, pumps = 0, loads = 0, tanks = 0, capacity = 0, held = 0, area = 0;
             boolean conditional = false;
-            int filling = 0, pouring = 0;
+            int filling = 0, pouring = 0, minimumDraw = 0;
             for (int i : entries) {
                 var n = nodes.get(i);
                 if (n.kind.bore()) pipes++;
@@ -133,6 +134,10 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
                 if (n.kind.dock()) {
                     if (n.filling(thrown)) {
                         filling += n.rating;
+                        // The largest single withdrawal must fit above the
+                        // cutoff. Docks can alternate; do not sum their lots.
+                        minimumDraw = Math.max(minimumDraw, n.kind.canister()
+                                ? ProcessWater.CANISTER_MB : ProcessWater.BUCKET_MB);
                         loads++;
                     } else {
                         pouring += n.rating;
@@ -150,7 +155,7 @@ public record WaterSketch(List<Node> nodes, List<Edge> edges) {
             }
             if (pumps + loads + tanks > 0 || pouring > 0)
                 output.add(new Circuit(List.copyOf(entries), pipes, pumps, loads, tanks, area,
-                        capacity, held, conditional, filling, pouring));
+                        capacity, held, conditional, filling, pouring, minimumDraw));
         }
         return List.copyOf(output);
     }

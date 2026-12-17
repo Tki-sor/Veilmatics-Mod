@@ -133,7 +133,8 @@ public final class MachineRoleLabels {
     static @Nullable Component material(PortStencil machine, Role role, int program) {
         if (machine == PortStencil.BUCKET_DOCK && program != 0 && (role == Role.FEED || role == Role.PRODUCT)) {
             boolean filling = (program & io.github.tki_sor.veilmatics.server.BucketDockBlock.FILL) != 0;
-            return Component.translatable((role == Role.FEED) == filling ? "item.minecraft.bucket" : "item.minecraft.water_bucket");
+            var container = io.github.tki_sor.veilmatics.server.BucketDockBlock.vessel(program, (role == Role.PRODUCT) == filling);
+            return Component.translatable(container.getDescriptionId());
         }
         if (machine == PortStencil.POLISHER && role == Role.FEED && program != 0)
             return Component.translatable((program & io.github.tki_sor.veilmatics.server.OpticalPolisherBlock.QUARTZ) != 0

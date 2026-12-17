@@ -214,6 +214,19 @@ public final class FreightHubEntity extends RopePortEntity {
     /// Quote only stocked bridges reached from this yard. Keep the exact
     /// destination until the last belt; another bin may want the same part.
     @Nullable Pull storeRequest(ServerLevel level, List<ItemStack> trail, int depth, Container stock, int start) {
+        return destination(level, Items.AIR, (line, filter) ->
+                AssemblyCall.request(level, line, trail, depth, stock, start, filter));
+    }
+
+    @Nullable Pull pickStock(ServerLevel level, Item passing) {
+        return destination(level, passing, (line, filter) ->
+                RestockCall.pick(level, line.endpoint(), passing == Items.AIR ? filter : passing));
+    }
+
+    @FunctionalInterface
+    private interface Requisition { Pull choose(SupplyLine line, Item filter); }
+
+    private @Nullable Pull destination(ServerLevel level, Item passing, Requisition order) {
         if (!load.isEmpty() || isRemoved() || level.hasNeighborSignal(worldPosition)) return null;
         refresh(level);
         Pull offer = null;
@@ -222,13 +235,14 @@ public final class FreightHubEntity extends RopePortEntity {
             if (!FreightBay.online(level, outlet)
                     || !(TransportBlockEntity.present(level, outlet) instanceof FreightGateEntity gate)
                     || gate.isRemoved()) continue;
+            if (passing != Items.AIR && gate.sample() != Items.AIR && gate.sample() != passing) continue;
             var line = gate.lastMile(level);
             if (!AssemblyCall.sink(level, line.endpoint())) continue;
             if (gate.pieces() != 0 || level.hasNeighborSignal(outlet)) {
                 if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);
                 continue;
             }
-            var next = AssemblyCall.request(level, line, trail, depth, stock, start, gate.sample());
+            var next = order.choose(line, gate.sample());
             if (next.callTarget() != null) {
                 if (gate.room(level, next.sample().getDefaultInstance()) == 0) {
                     if (offer == null) offer = Pull.stopped(DemandFeederEntity.Phase.CLOSED);

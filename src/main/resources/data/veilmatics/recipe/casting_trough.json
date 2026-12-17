@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "C C",
+    "SSS"
+  ],
+  "result": {
+    "id": "veilmatics:casting_trough",
+    "count": 4
+  }
+}

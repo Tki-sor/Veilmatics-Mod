@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class BucketFace {
     private BucketFace() {}
 
-    public static void draw(GuiGraphicsExtractor g, int x, int y, boolean fill, float phase, boolean wet, int pilot) {
+    public static void draw(GuiGraphicsExtractor g, int x, int y, boolean fill, float phase, boolean wet, int pilot, boolean bulk) {
         int c = 0xffba754b, b = 0xfff3b870, d = 0xff834b37;
         // Fixed feed and return bed.
         g.fill(x-26,y+11,x+26,y+18,INK);
@@ -58,20 +58,42 @@ public final class BucketFace {
         m.pushMatrix();
         m.translate(x+10+slide,y-7);
         if (tip != 0) m.rotate(.98f * tip);
-        g.fill(-20,-1,1,3,INK);
-        g.fill(-19,3,0,12,INK);
-        g.fill(-18,12,-1,18,INK);
-        g.fill(-18,2,-1,11,SILVER);
-        g.fill(-17,10,-2,17,0xff7e989e);
-        g.fill(-16,1,-3,15,0xff233e4b);
-        if (charge > 0) {
-            g.fill(-16,15-charge,-3,15,0xff397b9d);
-            g.fill(-16,15-charge,-3,16-charge,WATER);
-            if (charge>3) g.fill(-15,17-charge,-13,14,0xff5499b9);
+        if (bulk) {
+            // A shielded vessel with a half-height inspection strip and
+            // crimped shoulders, not a scaled-up wooden pail.
+            g.fill(-21,-1,1,18,INK);
+            g.fill(-20,1,0,17,0xff395969);
+            g.fill(-17,-2,-3,0,INK);
+            g.fill(-13,-3,-7,-1,b);
+            g.fill(-20,0,0,2,c);
+            g.fill(-20,0,-1,1,b);
+            g.fill(-20,14,0,16,d);
+            g.fill(-20,14,-1,15,c);
+            g.fill(-19,2,-17,14,0xff7096a0);
+            g.fill(-15,2,-5,14,INK);
+            int depth = Math.round(10 * stroke);
+            if (depth > 0) {
+                g.fill(-14,13-depth,-6,13,0xff357c9c);
+                g.fill(-14,13-depth,-6,14-depth,WATER);
+            }
+            g.fill(-14,3,-13,12,0xff92c7cc);
+            for (int i=4;i<=12;i+=3) g.fill(-5,i,-3,i+1,SILVER);
+        } else {
+            g.fill(-20,-1,1,3,INK);
+            g.fill(-19,3,0,12,INK);
+            g.fill(-18,12,-1,18,INK);
+            g.fill(-18,2,-1,11,SILVER);
+            g.fill(-17,10,-2,17,0xff7e989e);
+            g.fill(-16,1,-3,15,0xff233e4b);
+            if (charge > 0) {
+                g.fill(-16,15-charge,-3,15,0xff397b9d);
+                g.fill(-16,15-charge,-3,16-charge,WATER);
+                if (charge>3) g.fill(-15,17-charge,-13,14,0xff5499b9);
+            }
+            g.fill(-19,0,0,1,0xffe1e8e0);
+            g.fill(-19,7,-16,11,0xff6c8892);
+            g.fill(-18,8,-16,10,PAPER);
         }
-        g.fill(-19,0,0,1,0xffe1e8e0);
-        g.fill(-19,7,-16,11,0xff6c8892);
-        g.fill(-18,8,-16,10,PAPER);
         m.popMatrix();
         g.fill(x+5,y-21,x+11,y-17,INK);
         g.fill(x+6,y-20,x+10,y-18,pilot);

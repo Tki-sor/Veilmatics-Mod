@@ -68,6 +68,9 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     abstract Cuts cuts(BlockState state, Item material);
     int program(Cuts cut, MachinePorts ports) { return cut.program(); }
     int strokeMark(int beforeJ, int endPercent) { return endPercent; }
+    /// A larger fixture may need several normal passes at the same input
+    /// wattage. Credit is still denominated in joules, even after a stock swap.
+    int passes(int program) { return 1; }
     abstract void delivered(ServerLevel level, int program);
 
     /// Ordinary mills draw from an internal jacket. A line terminal may
@@ -75,7 +78,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     boolean connected(ServerLevel level, BlockPos pos, MachinePorts ports, int program) { return true; }
 
     boolean settle(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, int program, Batch live) {
-        GridWork.spend(level, pos, state, work);
+        GridWork.spend(level, pos, state, work * passes(program));
         live.release();
         return true;
     }
@@ -145,8 +148,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         var cuts = finish(cuts(state, material), tooling);
         int wash = rinse(tooling);
         int recipe = program(cuts, ports);
+        int passes = passes(recipe);
+        int required = work * passes;
         if (tank.waterMb() < wash) {
-            report(level, pos, ports, DRY, recipe, progress(tank), WATER);
+            report(level, pos, ports, DRY, recipe, progress(tank, required), WATER);
             return;
         }
         var main = pos.relative(ports.side(PRODUCT));
@@ -155,33 +160,33 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                 || cuts.residue() != null && !ComparatorOutput.canNotify(level, tail)) return;
         var plan = new Batch(level);
         if (!plan.reserve(source, material, -feedCount())) {
-            report(level, pos, ports, NO_STOCK, recipe, progress(tank), FEED);
+            report(level, pos, ports, NO_STOCK, recipe, progress(tank, required), FEED);
             return;
         }
         if (!reserveReagent(plan, pos, ports)) {
-            report(level, pos, ports, NO_STOCK, recipe, progress(tank), REAGENT);
+            report(level, pos, ports, NO_STOCK, recipe, progress(tank, required), REAGENT);
             return;
         }
         if (!plan.publish(pos, PRODUCT, main, cuts.product(), cuts.count())) {
-            report(level, pos, ports, JAMMED, recipe, progress(tank), PRODUCT);
+            report(level, pos, ports, JAMMED, recipe, progress(tank, required), PRODUCT);
             return;
         }
         if (cuts.residue() != null && !plan.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())) {
-            report(level, pos, ports, JAMMED, recipe, progress(tank), BYPRODUCT);
+            report(level, pos, ports, JAMMED, recipe, progress(tank, required), BYPRODUCT);
             return;
         }
 
         if (!connected(level, pos, ports, recipe)) {
-            report(level, pos, ports, DRY, recipe, progress(tank), WATER);
+            report(level, pos, ports, DRY, recipe, progress(tank, required), WATER);
             return;
         }
         int before = tank.joules();
-        var stage = GridWork.advance(level, pos, state, work, cycle);
+        var stage = GridWork.advance(level, pos, state, required, cycle * passes);
         if (!ports.holds(level, pos, state) || tank.isRemoved()) return;
         if (stage != GridWork.READY) {
             boolean working = tank.joules() > before;
             if (working) WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), 0, true);
-            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, strokeMark(before, progress(tank)), working ? null : POWER);
+            report(level, pos, ports, working ? RUNNING : UNPOWERED, recipe, strokeMark(before / passes, progress(tank, required)), working ? null : POWER);
             return;
         }
 
@@ -195,7 +200,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                     || !reserveReagent(live, pos, ports)
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
-                    || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < work) return;
+                    || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < required) return;
             if (!settle(level, pos, state, ports, recipe, live)) return;
             if (water != null) water.commit();
         }
@@ -203,11 +208,15 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         delivered(level, recipe);
         if (tank.isRemoved() || !ports.holds(level, pos, state)) return;
         WorkshopMeter.observe(tank, level.getGameTime(), cuts.product(), cuts.count(), true);
-        report(level, pos, ports, RUNNING, recipe | PAID, strokeMark(before, 100), null);
+        report(level, pos, ports, RUNNING, recipe | PAID, strokeMark(before / passes, 100), null);
     }
 
     final int progress(ProcessBuffer tank) {
-        return Math.min(work, tank.joules()) * 100 / work;
+        return progress(tank, work * passes(tank.recipe()));
+    }
+
+    private static int progress(ProcessBuffer tank, int required) {
+        return Math.min(required, tank.joules()) * 100 / required;
     }
 
     private @Nullable Item raw(@Nullable Container source) {

@@ -240,7 +240,7 @@ public final class ModuleWaterScreen extends Screen implements WorkshopSurface {
         int ink = BRASS;
         if (cut.tooLong()) hint = text("water.limit",ProcessWater.PIPE_LIMIT);
         else if (cut.shortReservoir()) {
-            hint = text("water.bucket_tank");
+            hint = text("water.bucket_tank", EngineeringUnits.volume(cut.minimumDraw()));
             ink = RUST;
         } else if (cut.pouring() > 0) {
             hint = text("water.bucket_limit",EngineeringUnits.flowPerMinute(cut.pouring()));

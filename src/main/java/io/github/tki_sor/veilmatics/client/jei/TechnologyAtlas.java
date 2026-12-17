@@ -101,6 +101,10 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return MachineBook.open(operation.page(), page -> {
                 if (page instanceof TimberPlate saw) saw.inspect(4);
             });
+        if (item == io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CASTING_TROUGH_ITEM.get())
+            return MachineBook.open(operation.page(), page -> {
+                if (page instanceof CastingPlate casting) casting.inspect(2, 2);
+            });
         return MachineBook.open(operation.page());
     }
 

@@ -22,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.item.Item;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -61,6 +63,7 @@ public final class DieTicketTest {
 
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
+    private static final Identifier EXTRA = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_extra_delivery");
     private static final Identifier WOOD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_timber_stock");
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
@@ -82,11 +85,12 @@ public final class DieTicketTest {
             registry.register(TRACK, DieTicketTest::railway);
             registry.register(CART, DieTicketTest::carriage);
             registry.register(WOOD, DieTicketTest::timber);
+            registry.register(EXTRA, DieTicketTest::extra);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -453,6 +457,64 @@ public final class DieTicketTest {
         var store = t.getBlockEntity(bed.west(), BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
         return new Shop(bed, jig, head, power, store, out);
+    }
+
+    /// A replacement delivery must not require emptying the recipient's
+    /// shelves. Reload between products and submit the same slip to the
+    /// table itself, first as a stock target and then as a new shipment.
+    private static void extra(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var out = shop.out();
+        var belts = BELT_ITEM.get();
+        var shafts = SHAFT_ITEM.get();
+        out.setItem(0, new ItemStack(belts, 8));
+        out.setItem(1, new ItemStack(shafts, 3));
+        shop.store().setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+        shop.store().setItem(1, new ItemStack(Items.COPPER_INGOT, 4));
+        shop.store().setItem(2, new ItemStack(Items.SPRUCE_PLANKS, 9));
+        shop.store().setItem(3, new ItemStack(shafts, 6));
+        shop.energize(t);
+        var bill = new KitDocketItem.Bill(List.of(new KitOrder(shafts, 4), new KitOrder(belts, 12)));
+        var worker = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "dispatch"));
+        var table = t.getBlockEntity(shop.jig(), JigTableEntity.class);
+        var head = t.getBlockEntity(shop.head(), DieDrumEntity.class);
+        var gate = new ItemStack(LOT_GATE_ITEM.get());
+        worker.setItemInHand(InteractionHand.MAIN_HAND, KitDocketItem.issue(bill));
+        worker.setItemInHand(InteractionHand.OFF_HAND, gate);
+        java.util.function.Consumer<BlockPos> submit = pos -> {
+            var at = t.absolutePos(pos);
+            worker.setPos(Vec3.atBottomCenterOf(at.west()));
+            var hit = new BlockHitResult(Vec3.atCenterOf(at), NORTH, at, false);
+            t.assertTrue(worker.gameMode.useItemOn(worker, level, worker.getMainHandItem(),
+                    InteractionHand.MAIN_HAND, hit).consumesAction(), "Hand the paper to this workcell");
+        };
+        submit.accept(shop.head());
+        worker.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        t.startSequence().thenWaitUntil(() -> t.assertValueEqual(head.line(), 1, "First extra shipment"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(out.countItem(shafts), 7, "Three on hand plus four shipped");
+                    reload(t, shop.head(), false, false);
+                }).thenWaitUntil(() -> t.assertTrue(t.getBlockEntity(shop.head(), DieDrumEntity.class).phase()
+                        == DieDrumEntity.Phase.DONE, "Finish the resumed shipment"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(out.countItem(belts), 20, "Old eight plus twelve, exactly once");
+                    submit.accept(shop.jig());
+                    t.assertValueEqual(table.dialFilled(), 12, "Ordinary order still counts existing stock");
+                    worker.setItemInHand(InteractionHand.MAIN_HAND, KitDocketItem.issue(
+                            new KitDocketItem.Bill(List.of(new KitOrder(belts, 6)))));
+                    worker.setItemInHand(InteractionHand.OFF_HAND, gate);
+                    submit.accept(shop.jig());
+                    t.assertValueEqual(table.dialFilled(), 0, "Only a fresh delivery can fill this slip");
+                    t.assertTrue(gate.getCount() == 1 && worker.getMainHandItem().is(SITE_DOCKET.get()),
+                            "Both the gauge and work order are reusable");
+                }).thenWaitUntil(() -> t.assertValueEqual(out.countItem(belts), 26, "Extra six delivered"))
+                .thenExecute(() -> {
+                    t.assertTrue(shop.store().isEmpty(), "Only the newly shipped pieces consumed material");
+                    int left = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                            4 * JigTableEntity.WORK_J, "One shaft batch and three belt batches");
+                }).thenSucceed();
     }
 
     /// A supplier and the sawyer agree on the two sleepers: do not request

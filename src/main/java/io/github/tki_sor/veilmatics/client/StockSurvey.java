@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.FreightGateEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.RestockGaugeBlock;
 import io.github.tki_sor.veilmatics.server.RestockGaugeEntity;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.StockInlets;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
@@ -124,6 +125,11 @@ public final class StockSurvey extends StockInlets<ClientLevel> {
                     && level.getBlockEntity(pos) instanceof FreightGateEntity gate && gate.face() == flow
                     && (sample == Items.AIR || gate.sample() == Items.AIR || gate.sample() == sample)) {
                 caution = gate.blocked();
+            } else if (depth > 1 && state.getBlock() instanceof TransportBlock.Belt
+                    && SpurArmBlock.connected(PowerCableBlock.loaded(level, BlockPos.containing(next)), flow)) {
+                var head = PowerCableBlock.loaded(level, pos.above());
+                if (head == null || !SpurArmBlock.sampling(head) || !SpurArmBlock.sideTo(head, flow)) return true;
+                caution = !ChunkView.loaded(level, pos.above(), 1) || level.hasNeighborSignal(pos.above());
             } else return true;
             links.add(new Link(Vec3.atCenterOf(pos), next, caution ? COPPER : MINT));
             return true;

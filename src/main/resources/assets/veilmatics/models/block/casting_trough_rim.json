@@ -1,0 +1,53 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/cast_bed",
+    "bed": "veilmatics:block/wire_bed",
+    "deck": "veilmatics:block/cast_bed",
+    "well": "veilmatics:block/cast_well",
+    "roller": "veilmatics:block/cast_barrel",
+    "bronze": "veilmatics:block/kiln_rim",
+    "iron": "veilmatics:block/wire_die"
+  },
+  "elements": [
+    {
+      "name": "backstop",
+      "from": [
+        4,
+        4,
+        2
+      ],
+      "to": [
+        12,
+        10,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#bed",
+          "uv": [
+            3,
+            0,
+            11,
+            2
+          ]
+        },
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        }
+      }
+    }
+  ]
+}

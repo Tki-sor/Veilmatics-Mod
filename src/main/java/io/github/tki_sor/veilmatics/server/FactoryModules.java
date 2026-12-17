@@ -37,7 +37,8 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
                 || b instanceof AnnealingRollBlock
-                || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock || b instanceof CarbonHeadBlock
+                || b instanceof WireMillBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
+                || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
@@ -220,7 +221,7 @@ final class FactoryModules implements ModuleRule {
         var b = live.getBlock();
         if (b instanceof BucketDockBlock) {
             return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
-                    ? Note.of(buffer.recipe() & (BucketDockBlock.FILL | BucketDockBlock.POUR)) : Note.EMPTY;
+                    ? Note.of(buffer.recipe() & BucketDockBlock.PROGRAM) : Note.EMPTY;
         }
         if (b instanceof OpticalPolisherBlock) {
             // Throughput estimate only, never paste the previous stock or work.
@@ -323,6 +324,8 @@ final class FactoryModules implements ModuleRule {
         var state = site.state();
         if (state.getBlock() instanceof PulpScreenBlock)
             return PulpScreenBlock.fitted(state, site::planned, site.pos());
+        if (state.getBlock() instanceof CastingTroughBlock)
+            return CastingTroughBlock.connected(site.level(), site.pos(), state, site::planned);
         if (!(state.getBlock() instanceof SteamDuctBlock)) return state;
         for (var side : Direction.values()) {
             var p = site.pos().relative(side);

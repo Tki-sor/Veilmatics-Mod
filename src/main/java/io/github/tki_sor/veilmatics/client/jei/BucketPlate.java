@@ -19,32 +19,36 @@ import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Items;
 
 /// Empty and loaded buckets are genuine JEI products. Reversing the station
 /// moves the fluid slot to the other side, not the direction of item travel.
 final class BucketPlate extends ProcessPlate {
-    private static final Component VOLUME = Component.literal(EngineeringUnits.volume(WATER_MB));
-    private final boolean fill;
+    private final boolean fill, bulk;
+    private final Component volume;
 
-    static MachineRecipe card(boolean fill) {
-        String job = fill ? "fill" : "pour";
+    static MachineRecipe card(boolean fill, boolean bulk) {
+        int program = (fill ? FILL : POUR) | (bulk ? CANISTER : 0);
+        String job = (bulk ? "canister_" : "") + (fill ? "fill" : "pour");
         var water = new MachineRecipe.Liquid(fill ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT,
-                Fluids.WATER, WATER_MB);
+                Fluids.WATER, volumeMb(program));
         return MachineRecipes.card(Machine.WATER_EXCHANGE, job, "bucket." + job,
-                List.of(stack(Port.REAR, fill ? Items.BUCKET : Items.WATER_BUCKET, 1)), List.of(),
-                List.of(stack(Port.FRONT, fill ? Items.WATER_BUCKET : Items.BUCKET, 1)),
-                new ProcessStats(ProcessStats.Power.GRID_IN, WORK_J, CYCLE, 0),
-                List.of(water), text("bucket." + job + ".hose"), text("bucket.circuit"));
+                List.of(stack(Port.REAR, vessel(program, !fill), 1)), List.of(),
+                List.of(stack(Port.FRONT, vessel(program, fill), 1)),
+                new ProcessStats(ProcessStats.Power.GRID_IN, workJ(program), cycleTicks(program), 0),
+                List.of(water), text("bucket." + job + ".hose"), text(bulk ? "bucket.bulk" : "bucket.circuit"));
     }
 
     static void slots(IRecipeLayoutBuilder b, MachineRecipe recipe, long bucket) {
         boolean fill = fills(recipe);
         ProcessIndicators.stack(b, RecipeIngredientRole.INPUT, recipe.inputs().getFirst(), fill ? 43 : 14, 49);
         ProcessIndicators.stack(b, RecipeIngredientRole.OUTPUT, recipe.outputs().getFirst(), fill ? 174 : 145, 49);
-        var tip = text(fill ? "bucket.fill.hose" : "bucket.pour.hose");
+        var tip = text(hose(fill, recipe.liquids().getFirst().millibuckets() > WATER_MB));
         ProcessLayout.liquid(b, recipe.liquids().getFirst(), bucket, "bucket.line", fill ? 10 : 178, 30, 16, 54)
                 .addRichTooltipCallback(ProcessLayout.hint(tip));
+    }
+
+    private static String hose(boolean fill, boolean bulk) {
+        return "bucket." + (bulk ? "canister_" : "") + (fill ? "fill.hose" : "pour.hose");
     }
 
     private static boolean fills(MachineRecipe recipe) {
@@ -54,6 +58,9 @@ final class BucketPlate extends ProcessPlate {
     BucketPlate(MachineRecipe recipe) {
         super(recipe, null, new Track(64, 109, 129));
         fill = fills(recipe);
+        int capacity = recipe.liquids().getFirst().millibuckets();
+        volume = Component.literal(EngineeringUnits.volume(capacity));
+        bulk = capacity > WATER_MB;
     }
 
     static void background(GuiGraphicsExtractor g, MachineRecipe recipe) {
@@ -102,20 +109,22 @@ final class BucketPlate extends ProcessPlate {
         if (x2>129) g.fill(129,56,x2,58,MINT);
         for (int i=0;i<4;i++)
             g.fill(exit-4-i,56-i,exit-2-i,58+i,t>=.95f?MINT:SILVER);
-        BucketFace.draw(g,102,56,fill,t,true,MINT);
-        ProcessArt.text(g,VOLUME,fill?22:182,93,41,WATER);
+        BucketFace.draw(g,102,56,fill,t,true,MINT,bulk);
+        ProcessArt.text(g,volume,fill?22:182,93,41,WATER);
         ProcessIndicators.electric(g,fill?135:12,31,53,rates().power(),false);
         ProcessArt.text(g,rates().duration(),fill?166:37,76,47,SILVER);
         ProcessIndicators.rail(g,64,109,129,t,MINT);
     }
 
     @Override Component stage(double t) {
+        if (bulk) return text(t < .25 ? "bucket.canister_in" : t < .76
+                ? (fill ? "bucket.canister_fill" : "bucket.canister_pour") : "bucket.canister_out");
         return text(t<.25?"bucket.receive":t<.76?(fill?"bucket.fill":"bucket.pour"):"bucket.return");
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
-        if (inside(x,y,74,31,57,49)) tip.add(text("bucket.circuit"));
-        else if (fill && inside(x,y,26,29,57,15)) tip.add(text("bucket.fill.hose"));
-        else if (!fill && inside(x,y,117,80,68,13)) tip.add(text("bucket.pour.hose"));
+        if (inside(x,y,74,31,57,49)) tip.add(text(bulk ? "bucket.bulk" : "bucket.circuit"));
+        else if (fill && inside(x,y,26,29,57,15)) tip.add(text(hose(true,bulk)));
+        else if (!fill && inside(x,y,117,80,68,13)) tip.add(text(hose(false,bulk)));
     }
 }

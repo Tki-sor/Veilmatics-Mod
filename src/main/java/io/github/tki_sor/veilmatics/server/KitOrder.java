@@ -26,8 +26,8 @@ public record KitOrder(Item item, int target) {
     private static final int EXTENDED = 0x50000000;
     private static final int ORIGINAL = 12;
     public static final int LINES = 12;
-    // Persisted device numbers: append only. These entries are stackable
-    // equipment or parts with a matching workbench recipe, never an item container.
+    // Persisted device numbers: append only. Drawings describe plain items,
+    // including empty chest minecarts, never a player's loaded inventory.
     private static final List<Supplier<? extends Item>> PRODUCTS = List.of(
             // Steam and electrolysis
             ELECTROLYSIS_CELL_ITEM, RIVER_PUMP_ITEM, STEAM_GENERATOR_ITEM,
@@ -94,11 +94,11 @@ public record KitOrder(Item item, int target) {
             WIRE_MILL_ITEM, WINDING_HEAD_ITEM, CELL_DOCK_ITEM, MAKEUP_VALVE_ITEM, CANOPY_OPTIC_ITEM, MAGNETIC_SEPARATOR_ITEM,
             GLASS_KILN_ITEM, ANNEALING_ROLL_ITEM,
             GEAR_LATHE_ITEM, INDEXING_HEAD_ITEM, TIMBER_MILL_ITEM, PULP_SCREEN_ITEM,
-            OPTICAL_POLISHER_ITEM, LENS_BLANK, FREIGHT_DISPATCHER_ITEM, CRYSTAL_PAN_ITEM, BUCKET_DOCK_ITEM, CAPACITOR_BANK_ITEM,
+            OPTICAL_POLISHER_ITEM, LENS_BLANK, FREIGHT_DISPATCHER_ITEM, CRYSTAL_PAN_ITEM, BUCKET_DOCK_ITEM, EMPTY_CANISTER, WATER_CANISTER, CAPACITOR_BANK_ITEM,
             RESTOCK_GAUGE_ITEM, WAYSIDE_LOADER_ITEM,
             () -> Items.RAIL, () -> Items.POWERED_RAIL, () -> Items.DETECTOR_RAIL,
             CONTINUOUS_CASTER_ITEM, CHILL_ROLL_ITEM, CARBON_HEAD_ITEM,
-            () -> Items.HOPPER, () -> Items.CHEST_MINECART);
+            () -> Items.HOPPER, () -> Items.CHEST_MINECART, CASTING_TROUGH_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to

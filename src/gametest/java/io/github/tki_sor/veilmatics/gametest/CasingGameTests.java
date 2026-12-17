@@ -57,6 +57,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CasingGameTests {
     private static final Identifier SWITCH = id("casing_switch");
     private static final Identifier CRATE = id("casing_crate");
+    private static final Identifier REFIT = id("casing_refit");
     private static final Identifier LABEL = id("casing_lock_and_label");
     private static final Identifier LIGHT = id("casing_light");
     private static final Identifier SHORTAGE = id("casing_shortage_beacon");
@@ -72,6 +73,7 @@ public final class CasingGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(SWITCH, CasingGameTests::switchStack);
             registry.register(CRATE, CasingGameTests::crate);
+            registry.register(REFIT, CasingGameTests::refit);
             registry.register(LABEL, CasingGameTests::lockAndLabel);
             registry.register(LIGHT, CasingGameTests::light);
             registry.register(SHORTAGE, CasingGameTests::shortageBeacon);
@@ -81,7 +83,7 @@ public final class CasingGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(SWITCH);
         var data = new TestData<>(environment, id("workshop_test"), 120, 0, true);
-        for (var test : List.of(SWITCH, CRATE, LABEL, LIGHT, SHORTAGE)) {
+        for (var test : List.of(SWITCH, CRATE, REFIT, LABEL, LIGHT, SHORTAGE)) {
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -139,6 +141,45 @@ public final class CasingGameTests {
             containerMenu = menu;
             return OptionalInt.of(menu.containerId);
         }
+    }
+
+
+    /// Exercise the actual secondary hand action, not just an NBT copy.
+    private static void refit(GameTestHelper t) {
+        var level = t.getLevel();
+        var pos = t.absolutePos(SITE);
+        var worker = new Operator(level);
+        worker.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+        worker.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        worker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(POWER_PROBE.get()));
+        worker.setShiftKeyDown(true);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        t.setBlock(SITE, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
+        var box = t.getBlockEntity(SITE, BarrelBlockEntity.class);
+        var label = new ItemStack(Items.BARREL);
+        label.set(DataComponents.CUSTOM_NAME, Component.literal("东站回流"));
+        box.applyComponentsFromItemStack(label);
+        box.setItem(0, new ItemStack(Items.IRON_INGOT, 61));
+        box.setItem(26, label.copy());
+        var original = box.saveWithFullMetadata(level.registryAccess());
+        for (var sample : List.of(WORKS_CRATE_ITEM.get(), Items.BARREL)) {
+            worker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(sample));
+            var use = worker.gameMode.useItemOn(worker, level, worker.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+            t.assertTrue(use.consumesAction() && t.getBlockState(SITE).getBlock().asItem() == sample, "箱体应套上副手样壳");
+            t.assertTrue(box == level.getBlockEntity(pos) && !box.isRemoved()
+                    && box.getBlockState() == level.getBlockState(pos), "原箱留在原位");
+            t.assertBlockProperty(SITE, BarrelBlock.FACING, Direction.WEST);
+            t.assertValueEqual(box.saveWithFullMetadata(level.registryAccess()), original, "原名、物品与槽位逐项不动");
+            t.assertTrue(worker.getOffhandItem().getCount() == 1 && worker.getOffhandItem().is(sample), "样壳不扣除");
+            t.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1)).isEmpty(), "不得弹出复制品");
+        }
+        worker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(WORKS_CRATE_ITEM.get()));
+        var filter = ItemPredicate.Builder.item().of(level.registryAccess().lookupOrThrow(Registries.ITEM), Items.TRIPWIRE_HOOK).build();
+        label.set(DataComponents.LOCK, new LockCode(filter));
+        box.applyComponentsFromItemStack(label);
+        worker.gameMode.useItemOn(worker, level, worker.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        t.assertTrue(t.getBlockState(SITE).is(Blocks.BARREL) && box.isLocked(), "上锁时不得改装");
+        t.succeed();
     }
 
     private static void crate(GameTestHelper t) {

@@ -20,7 +20,7 @@ final class BucketWorks {
         s.recipe = tank.recipe();
         s.ejecting = (s.recipe & PAID) != 0;
         if (s.ejecting && !s.active) s.recipe = 0;
-        float end = s.ejecting ? 1 : Math.min(1, (float)tank.joules() / WORK_J);
+        float end = s.ejecting ? 1 : Math.min(1, (float)tank.joules() / workJ(s.recipe));
         float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
         s.phase = s.active && !WorkshopMotion.reduced() ? start + (end - start) * s.time / PowerWindow.TICKS : end;
     }
@@ -32,6 +32,7 @@ final class BucketWorks {
                 s.facing.getStepX(), s.facing.getStepZ());
         int light = s.lightCoords;
         boolean fill = (s.recipe & FILL) != 0;
+        boolean bulk = large(s.recipe);
         boolean loaded = (s.recipe & (FILL | POUR)) != 0;
         float t = s.phase;
         float seat = fill ? 8 : 5.6f;
@@ -71,6 +72,22 @@ final class BucketWorks {
             p.rotateDegrees(Axis.XP, tilt);
             var local = eye.relativeTo(8.5,10.55,lip).pitched(tilt);
             out.submitCustomGeometry(p, RenderTypes.entitySolid(SPRITE), (pose, sink) -> {
+                if (bulk) {
+                    solid(local,pose,sink,light,-2.17f,-3.54f,-.09f,2.17f,-.25f,3.69f,0xff4e7480,0xff284350,0xff203341);
+                    int metal = 0xffbc784d;
+                    solid(local,pose,sink,light,-2.23f,-.55f,-.15f,2.23f,-.06f,3.75f,0xffedb774,metal,0xff825033);
+                    solid(local,pose,sink,light,-.86f,-.07f,1.18f,.86f,.33f,2.42f,0xff182c35,metal,0xff754c32);
+                    if (near) {
+                        solid(local,pose,sink,light,-2.23f,-3.32f,-.15f,2.23f,-2.96f,3.75f,metal,0xff995f40,0xff693e2e);
+                        solid(local,pose,sink,light,-.98f,-2.96f,-.16f,.98f,-.55f,3.76f,0xff2a4550,0xff18323c,0xff162a33);
+                    }
+                    if (level > 0) {
+                        solid(local,pose,sink,light,-.87f,-2.9f,-.18f,.87f,-2.9f+2.29f*level,3.78f,
+                                0xff9fdfea,0xff59aacb,0xff438bad);
+                        cap(pose,sink,light,-.73f,.34f,1.28f,.73f,2.32f,0xff539fc7);
+                    }
+                    return;
+                }
                 solid(local,pose,sink,light,-1.77f,-3.46f,.28f,1.77f,-2.95f,3.3f,0xff354750,0xff71848b,0xff48565a);
                 if (!near) {
                     solid(local,pose,sink,light,-1.93f,-3,.1f,1.93f,0,3.53f,

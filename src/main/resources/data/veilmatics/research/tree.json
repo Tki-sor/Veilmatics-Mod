@@ -717,7 +717,8 @@
       "cycles": 3,
       "unlocks": [
         "restock_gauge",
-        "wayside_loader"
+        "wayside_loader",
+        "empty_canister"
       ]
     },
     {
@@ -738,6 +739,7 @@
       "unlocks": [
         "continuous_caster",
         "chill_roll",
+        "casting_trough",
         "carbon_head"
       ]
     },
