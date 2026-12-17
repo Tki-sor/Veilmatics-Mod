@@ -158,6 +158,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float lateral = 0;
         boolean placed = false;
         float loaderY = Float.NaN;
+        boolean freight = false;
         JigTableEntity die = null;
         WeighPanEntity scaleBed = null;
         BandingEntity bander = null;
@@ -181,6 +182,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && level.getBlockEntity(source) instanceof BandingEntity press
                     && press.pickedUp(entry.getOpposite(), entity.receivedAt()))
                 bander = press;
+            freight = feeder.is(ContentRegistry.FREIGHT_GATE.get()) && grade(block, entry) == 0
+                    && feeder.getValue(TransportBlock.FACING) == entry.getOpposite();
+            if (freight) loaderY = 9F / 16F;
             if (feeder.getBlock() instanceof RopeLoaderBlock
                     && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
                     && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
@@ -225,7 +229,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (fromPress && progress < 0) scale = Mth.lerp(-2 * progress, scale, SCALE + .16F);
         float pan = progress < 0 && Float.isFinite(loaderY) ? -2 * progress : 0;
         if (pan > 0 && span > .001F)
-            scale = Mth.lerp(pan, scale, Math.min(9F, CableFeed.TRAY / span) / 16F);
+            scale = Mth.lerp(pan, scale, Math.min(9F, (freight ? FreightGateRenderer.WIDTH : CableFeed.TRAY) / span) / 16F);
         state.span = span > .001F ? span * scale : SCALE;
         state.height = (flat ? height : depth) * scale;
         if (pan > 0)
@@ -294,13 +298,14 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean bend = !splitter && horizontal && entry.getAxis() != exit.getAxis();
         if (progress < 0F) {
             state.bearing = Mth.wrapDegrees(-entry.getOpposite().toYRot()) * (fromWing || pan > 0 ? 1 : 1 + 2 * progress);
-            float reach = .5F - progress - pan * ((8 - CableFeed.PAN_Z) / 16F);
+            float reach = .5F - progress - (freight ? 0 : pan * ((8 - CableFeed.PAN_Z) / 16F));
             state.x = .5F + entry.getStepX() * reach;
             state.z = .5F + entry.getStepZ() * reach;
             int entryGrade = grade(block, entry);
             state.y = ConveyorMotion.DECK + (entryGrade > 0 ? 1F : 0F);
             if (fromPress) state.y = state.hubY + state.ejectLift;
-            if (pan > 0) state.y += CableFeed.seated(progress, halfZ) * (loaderY - ConveyorMotion.DECK - (.004F - .01F / 16));
+            if (freight) state.y = loaderY + .01F / 16 - .004F;
+            else if (pan > 0) state.y += CableFeed.seated(progress, halfZ) * (loaderY - ConveyorMotion.DECK - (.004F - .01F / 16));
             if (entryGrade != 0) {
                 if (-progress < halfZ) incline(state, entry.getOpposite(), halfZ, -progress, 0, -entryGrade);
             }
@@ -455,6 +460,12 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             incline(state, side, radius, distance, grade, next);
         }
         if (seat > 0) wing(state, entry, seat, lateral);
+        if (freight && progress < .5F) {
+            /// The lip is two pixels above the belt. Clear it before settling.
+            float slip = Math.clamp((progress - halfZ) / .22F, 0, 1);
+            state.y = Math.max(state.y, Mth.lerp(slip * slip * (3 - 2 * slip),
+                    loaderY + .01F / 16 - .004F, ConveyorMotion.DECK));
+        }
         if (die != null) BeltContact.receive(state, die, entry, age, entity.travelTicks());
         if (scaleBed != null)
             BeltContact.takeOff(state, scaleBed, entry, level.getGameTime(), partialTicks,

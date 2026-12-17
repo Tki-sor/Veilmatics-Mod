@@ -108,6 +108,15 @@ public final class DeliveryPulseTest {
         check(shop.milliItemsPerMinute(542) == 29_268);
         shop.observe(5, 4, 1, false);
         check(shop.milliItemsPerMinute(5) == 0 && shop.items(5) == 1);
+        var garden = new MachineOutput();
+        for (int t = 0; t <= 800; t += 10) {
+            garden.observe(t, 5, t % 160 == 0 ? 8 : 0, true);
+            check(garden.items(t) == (t % 160 < 80 ? 8 : 0));
+            check(garden.milliItemsPerMinute(t) == (t < 160 ? 0 : 60_000));
+        }
+        check(garden.milliItemsPerMinute(880) == 0);
+        garden.observe(960, 5, 8, true);
+        check(garden.items(960) == 8 && garden.milliItemsPerMinute(960) == 0);
         System.out.println("Live pace uses completed hands: 60t press, 80/40/20t furnace, four-up and interrupted production");
     }
 

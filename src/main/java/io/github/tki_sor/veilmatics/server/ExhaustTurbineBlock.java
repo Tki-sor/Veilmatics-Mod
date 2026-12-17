@@ -1,7 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
-import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.Expansion;
 import java.util.Locale;
 import java.util.Map;
@@ -27,9 +26,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jspecify.annotations.Nullable;
 
-/// The low-pressure stage between two existing turbine heads. It never
+/// A low-pressure hub for direct heads or cast return galleries. It never
 /// requests a new fire: only admission at one of the heads can turn it.
 public final class ExhaustTurbineBlock extends Block implements PowerPlant, ProcessBuffer.Host, PowerProbeItem.LocalReadout {
     public static final int RATED_W = Expansion.RATED_W / 2;
@@ -74,7 +72,16 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
 
     @Override public int tankCapacity() { return 0; }
     @Override public boolean steamDriven() { return true; }
-    @Override public int ratedW() { return RATED_W; }
+    @Override public int ratedW() { return Electrical.CABLE_W; }
+
+    public static int outputW(int rotors, int air) {
+        return Math.min(Electrical.CABLE_W, Math.min(rotors, air) * RECOVERED_J * Expansion.RATED_W / Expansion.EXPANDED_J);
+    }
+
+    static int limitJ(ServerLevel level, BlockPos p) {
+        var wheel = ProcessBuffer.get(level, p, false);
+        return wheel == null || wheel.joules() == 0 ? 0 : ExhaustBank.inspect(level, p).ratedW() / 2;
+    }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
         MachinePorts.removed(level, pos);
@@ -90,71 +97,39 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
     }
 
     public enum Stage {
-        COLD, LEFT, RIGHT, ALIGN, SHARED, CAP, BLOCKED, HELD, HALF, READY;
+        COLD, LEFT, RIGHT, ALIGN, SHARED, CAP, BLOCKED, HELD, HALF, READY, CORE, LONG;
 
         private static final Stage[] STATES = values();
 
         public static Stage read(int id) {
-            return id >= 0 && id < STATES.length ? STATES[id] : COLD;
+            return (id & 15) < STATES.length ? STATES[id & 15] : COLD;
         }
 
         public Component label() { return Component.translatable(KEY + name().toLowerCase(Locale.ROOT)); }
         public int vents() { return this == READY ? 2 : this == HALF ? 1 : 0; }
     }
 
-    private static boolean core(@Nullable BlockState state, Direction front) {
-        return state != null && state.getBlock() instanceof ExhaustTurbineBlock && state.getValue(FACING) == front;
-    }
-
-    private static @Nullable Stage checkHead(ServerLevel level, BlockPos pos, Direction side, Direction front, Stage missing) {
-        var head = pos.relative(side);
-        var rotor = PowerCableBlock.loaded(level, head);
-        if (rotor == null || !PowerCableBlock.activePosition(level, head)) return Stage.COLD;
-        if (!(rotor.getBlock() instanceof ImpulseTurbineBlock)) return missing;
-        if (rotor.getValue(FACING) != front) return Stage.ALIGN;
-        if (core(PowerCableBlock.loaded(level, head.relative(side)), front)) return Stage.SHARED;
-        return null;
-    }
-
     static Stage inspect(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!PowerCableBlock.activePosition(level, pos)) return Stage.COLD;
-        if (!PowerDispatch.terminalOpen(level, pos)) return Stage.HELD;
-        var front = state.getValue(FACING);
-        var left = checkHead(level, pos, front.getCounterClockWise(), front, Stage.LEFT);
-        if (left != null) return left;
-        var right = checkHead(level, pos, front.getClockWise(), front, Stage.RIGHT);
-        if (right != null) return right;
-        var crown = pos.above();
-        if (!FinBankBlock.seated(PowerCableBlock.loaded(level, crown), Direction.DOWN)) return Stage.CAP;
-        return switch (FinBankBlock.ducts(level, crown, Direction.DOWN)) {
-            case 2 -> Stage.READY;
-            case 1 -> Stage.HALF;
-            default -> Stage.BLOCKED;
-        };
+        return ExhaustBank.inspect(level, pos).stage;
     }
 
     /// One hot admission, not one electrical consumer. A partially drawn
     /// high-pressure stroke can feed many motors but releases exhaust once.
     static void recover(ServerLevel level, BlockPos head, Direction front) {
-        var side = front.getClockWise();
-        var hub = head.relative(side);
+        var bank = ExhaustBank.fromHead(level, head, front);
+        if (bank == null || bank.hub == null || bank.gainJ() == 0) return;
+        var hub = bank.hub;
         var state = PowerCableBlock.loaded(level, hub);
-        if (!core(state, front)) {
-            hub = head.relative(side.getOpposite());
-            state = PowerCableBlock.loaded(level, hub);
-            if (!core(state, front)) return;
-        }
         var wheel = ProcessBuffer.get(level, hub, false);
         if (wheel == null || wheel.getBlockState() != state) return;
         int before = wheel.joules();
         if (before >= CAPACITY_J) return;
-        int vents = inspect(level, hub, state).vents();
-        int gain = Math.min(CAPACITY_J - before, RECOVERED_J * vents / 2);
+        int gain = Math.min(CAPACITY_J - before, bank.gainJ());
         if (gain <= 0) return;
         wheel.store(before + gain);
         wheel.deliverSteam(level.getGameTime(), gain);
-        ProcessBuffer.signal(level, hub, ProcessBuffer.RUNNING, (wheel.recipe() + gain) % Electrical.STEAM_W, vents == 2);
-        FinBankBlock.warm(level, hub.above());
+        ProcessBuffer.signal(level, hub, ProcessBuffer.RUNNING, (wheel.recipe() + gain) % Electrical.STEAM_W, bank.stage == Stage.READY);
+        bank.warm(level);
         if (gauge(before) != gauge(before + gain)) ComparatorOutput.update(level, hub, state.getBlock());
     }
 
@@ -164,8 +139,8 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         var wheel = ProcessBuffer.get(level, pos, false);
         if (wheel == null || wheel.getBlockState() != state || joules <= 0) return 0;
         int before = wheel.joules();
-        int paid = Math.min(Math.min(before, ceilingJ()), joules);
-        if (paid <= 0 || exact && paid < joules || inspect(level, pos, state).vents() == 0) return 0;
+        int paid = Math.min(Math.min(before, limitJ(level, pos)), joules);
+        if (paid <= 0 || exact && paid < joules) return 0;
         if (commit) {
             wheel.store(before - paid);
             level.sendBlockUpdated(pos, state, state, UPDATE_CLIENTS);
@@ -176,9 +151,7 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return Component.translatable(KEY + "summary", inspect(level, pos, state).label(),
-                EngineeringUnits.power(PowerCircuit.actualW(level, pos)),
-                EngineeringUnits.energy(EnergyBuffer.storedJ(level, pos, state)));
+        return ExhaustBank.inspect(level, pos).reading(level);
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,

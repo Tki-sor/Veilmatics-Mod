@@ -71,6 +71,7 @@ import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
+import io.github.tki_sor.veilmatics.server.ReturnCasingBlock;
 import io.github.tki_sor.veilmatics.server.SteamEngineBlock;
 import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.server.ThermopileBlock;
@@ -133,7 +134,12 @@ import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
+import io.github.tki_sor.veilmatics.server.FreightGateBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
+import io.github.tki_sor.veilmatics.server.FreightGateEntity;
+import io.github.tki_sor.veilmatics.server.FreightHubBlock;
+import io.github.tki_sor.veilmatics.server.FreightHubEntity;
+import io.github.tki_sor.veilmatics.server.FreightGalleryBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
@@ -556,6 +562,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<ImpulseTurbineBlock> IMPULSE_TURBINE = BLOCKS.registerBlock(
             "impulse_turbine", ImpulseTurbineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> IMPULSE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(IMPULSE_TURBINE);
+    public static final DeferredBlock<ReturnCasingBlock> RETURN_CASING = BLOCKS.registerBlock(
+            "return_casing", ReturnCasingBlock::new, p -> machine(p).noOcclusion().dynamicShape());
+    public static final DeferredItem<BlockItem> RETURN_CASING_ITEM = ITEMS.registerSimpleBlockItem(RETURN_CASING);
+
     public static final DeferredBlock<ExhaustTurbineBlock> EXHAUST_TURBINE = BLOCKS.registerBlock(
             "exhaust_turbine", ExhaustTurbineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> EXHAUST_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(EXHAUST_TURBINE);
@@ -654,11 +664,24 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> ROPE_TURN_ITEM = ITEMS.registerSimpleBlockItem(ROPE_TURN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeTurnEntity>> ROPE_TURN_ENTITY =
             ENTITIES.register("rope_turn", () -> new BlockEntityType<>(RopeTurnEntity::new, ROPE_TURN.get()));
+    public static final DeferredBlock<FreightGateBlock> FREIGHT_GATE = BLOCKS.registerBlock(
+            "freight_gate", FreightGateBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FREIGHT_GATE_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_GATE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FreightGateEntity>> FREIGHT_GATE_ENTITY =
+            ENTITIES.register("freight_gate", () -> new BlockEntityType<>(FreightGateEntity::new, FREIGHT_GATE.get()));
     public static final DeferredBlock<RopeLoaderBlock> ROPE_LOADER = BLOCKS.registerBlock(
             "rope_loader", RopeLoaderBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPE_LOADER_ITEM = ITEMS.registerSimpleBlockItem(ROPE_LOADER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeLoaderEntity>> ROPE_LOADER_ENTITY =
             ENTITIES.register("rope_loader", () -> new BlockEntityType<>(RopeLoaderEntity::new, ROPE_LOADER.get()));
+    public static final DeferredBlock<FreightHubBlock> FREIGHT_HUB = BLOCKS.registerBlock(
+            "freight_hub", FreightHubBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FREIGHT_HUB_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_HUB);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FreightHubEntity>> FREIGHT_HUB_ENTITY =
+            ENTITIES.register("freight_hub", () -> new BlockEntityType<>(FreightHubEntity::new, FREIGHT_HUB.get()));
+    public static final DeferredBlock<FreightGalleryBlock> FREIGHT_GALLERY = BLOCKS.registerBlock(
+            "freight_gallery", FreightGalleryBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FREIGHT_GALLERY_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_GALLERY);
     public static final DeferredBlock<RopeMastBlock> ROPE_MAST = BLOCKS.registerBlock(
             "rope_mast", RopeMastBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPE_MAST_ITEM = ITEMS.registerSimpleBlockItem(ROPE_MAST);

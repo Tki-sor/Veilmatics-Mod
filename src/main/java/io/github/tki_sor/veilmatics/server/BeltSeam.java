@@ -95,6 +95,13 @@ public final class BeltSeam {
                 && flow.getAxis() != face.getAxis();
     }
 
+    private static int freight(BlockState state, Direction face) {
+        if (state.getBlock() instanceof FreightHubBlock) return IN;
+        if (state.getBlock() instanceof FreightGateBlock)
+            return state.getValue(FreightGateBlock.FACING) == face ? OUT : CLOSED;
+        return UNKNOWN;
+    }
+
     private static int track(BlockState live) {
         return 32 + TransportBlock.output(live).ordinal() * 3 + ConveyorGeometry.slope(live).ordinal();
     }
@@ -125,10 +132,11 @@ public final class BeltSeam {
                     if (grade == Slope.UP && exit == toward.getOpposite() || grade == Slope.DOWN && exit == toward)
                         mask |= 1 << exit.get2DDataValue();
                 }
-            } else if (supported(state) || state.getBlock() instanceof RopeLoaderBlock) {
-                int port = state.getBlock() instanceof RopeLoaderBlock
-                        ? LiftModules.mouth(level, next, state, toward.getOpposite())
-                        : sockets.at(next, state, toward.getOpposite());
+            } else {
+                var face = toward.getOpposite();
+                int port = freight(state, face);
+                if (state.getBlock() instanceof RopeLoaderBlock) port = LiftModules.mouth(level, next, state, face);
+                else if (supported(state)) port = sockets.at(next, state, face);
                 if (port == IN) mask |= 1 << toward.get2DDataValue();
                 if (port == OUT) mask |= 1 << toward.getOpposite().get2DDataValue();
                 if (port == (IN | OUT)) return current;
@@ -174,11 +182,19 @@ public final class BeltSeam {
             return new End(ConveyorGeometry.admits(state, flow, false, false) ? Fault.NONE
                     : TransportBlock.output(state) == flow.getOpposite() ? Fault.REVERSED : Fault.CLOSED, track(state));
         }
-        if (!supported(state)) return End.FREE;
-        int port = sockets.at(pos, state, inlet ? flow : flow.getOpposite());
-        if (port == UNKNOWN) return End.PENDING;
-        if ((port & (inlet ? OUT : IN)) != 0)
-            return new End(beyondReach(PortStencil.of(state), step.grade(), inlet) ? Fault.RAMP : Fault.NONE, port);
+        var face = inlet ? flow : flow.getOpposite();
+        int port = freight(state, face);
+        boolean roller = port != UNKNOWN;
+        if (!roller) {
+            if (!supported(state)) return End.FREE;
+            port = sockets.at(pos, state, face);
+            if (port == UNKNOWN) return End.PENDING;
+        }
+        if ((port & (inlet ? OUT : IN)) != 0) {
+            boolean tooHigh = roller ? (inlet ? step.grade() == Slope.DOWN : step.grade() != Slope.FLAT)
+                    : beyondReach(PortStencil.of(state), step.grade(), inlet);
+            return new End(tooHigh ? Fault.RAMP : Fault.NONE, port);
+        }
         return new End(port == CLOSED ? Fault.CLOSED : inlet ? Fault.INPUT : Fault.OUTPUT, port);
     }
 }

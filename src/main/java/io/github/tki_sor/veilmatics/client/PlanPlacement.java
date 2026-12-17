@@ -134,6 +134,10 @@ public final class PlanPlacement {
             state = state.setValue(TransportBlock.FACING, state.is(ContentRegistry.SPUR_ARM.get()) ? front.getClockWise() : front);
         } else if (state.is(ContentRegistry.ROPE_TURN.get())) {
             state = io.github.tki_sor.veilmatics.server.RopeTurnBlock.aim(player.level(), pos, state, direction(player));
+        } else if (state.is(ContentRegistry.FREIGHT_GATE.get())) {
+            state = io.github.tki_sor.veilmatics.server.FreightGateBlock.aim(player.level(), pos, state, direction(player));
+        } else if (state.is(ContentRegistry.FREIGHT_GALLERY.get())) {
+            state = io.github.tki_sor.veilmatics.server.FreightGalleryBlock.joined(player.level(), pos, state);
         } else if (state.is(ContentRegistry.ROPE_LOADER.get())) {
             state = io.github.tki_sor.veilmatics.server.RopeLoaderBlock.aim(player.level(), pos, state, direction(player));
         } else if (state.is(ContentRegistry.CRANE_INDEXER.get())) {
@@ -189,7 +193,7 @@ public final class PlanPlacement {
         boolean crafter = state.is(Blocks.CRAFTER);
         boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
                 || state.is(ContentRegistry.ROPEWAY_STATION.get()) || state.is(ContentRegistry.ROPE_TURN.get())
-                || state.is(ContentRegistry.ROPE_LOADER.get());
+                || state.is(ContentRegistry.FREIGHT_GATE.get()) || state.is(ContentRegistry.ROPE_LOADER.get());
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.SADDLE_PIPE.get()) || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
@@ -322,6 +326,8 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.MERGE_GATE_ITEM.get())
+                || held.is(ContentRegistry.FREIGHT_GATE_ITEM.get()) || held.is(ContentRegistry.FREIGHT_HUB_ITEM.get())
+                || held.is(ContentRegistry.FREIGHT_GALLERY_ITEM.get())
                 || held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get())
                 || held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())
                 || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get())
@@ -604,7 +610,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.WITNESS_RELAY.get())
                 || planned.is(ContentRegistry.DEVIATION_RELAY.get())
                 || planned.is(ContentRegistry.ROPEWAY_STATION.get()) || planned.is(ContentRegistry.ROPE_TURN.get())
-                || planned.is(ContentRegistry.ROPE_LOADER.get())
+                || planned.is(ContentRegistry.FREIGHT_GATE.get()) || planned.is(ContentRegistry.ROPE_LOADER.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
                 || planned.is(ContentRegistry.LOT_GATE.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())

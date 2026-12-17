@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
 /// boiler stops firing too: the center rotor has no fuel input of its own.
 final class ExhaustPlate extends ProcessPlate {
     private static final int TICKS = Expansion.BATCH_J * Electrical.TICKS_PER_SECOND / Expansion.RATED_W;
-    private static final int LEFT = 1, RIGHT = 2, RETURN = 3;
+    private static final int LEFT = 1, RIGHT = 2, RETURN = 3, EXPAND = 4;
     private static final int Y = 79;
     private static final Component[] POWER = new Component[(2*Expansion.RATED_W + ExhaustTurbineBlock.RATED_W)/1000+1];
     private static final Component PERIOD = Component.literal(EngineeringUnits.duration(Electrical.seconds(TICKS)));
@@ -58,6 +58,7 @@ final class ExhaustPlate extends ProcessPlate {
 
     @Override int keyAt(double x, double y) {
         if (x>=5 && x<60 && y>=22 && y<39) return RETURN;
+        if (y>=22 && y<39 && x>=145 && x<200) return EXPAND;
         if (y<62 || y>=118) return -1;
         if (x>=10 && x<54) return LEFT;
         if (x>=150 && x<194) return RIGHT;
@@ -66,6 +67,7 @@ final class ExhaustPlate extends ProcessPlate {
 
     @Override void pressKey(int key) {
         if (key == RETURN) MachineBook.open(Machine.STEAM_POWER.recipeId("expansion"));
+        else if (key == EXPAND) MachineBook.open(Machine.STEAM_POWER.recipeId("bank"));
         else if (key == LEFT || key == RIGHT) preview().settingAt(0, live() ^ key);
     }
 
@@ -125,8 +127,10 @@ final class ExhaustPlate extends ProcessPlate {
         g.fill(5, 23, 59, 38, overKey(RETURN) ? FACE : INK);
         for (int i=0; i<5; i++) g.fill(10+i, 30-i, 11+i, 31+i, GOLD);
         ProcessArt.text(g, PERIOD, 36, 26, 37, PAPER);
-        g.fill(145, 23, 199, 38, INK);
-        ProcessArt.text(g, POWER[total/1000], 172, 26, 49, MINT);
+        g.fill(145, 23, 199, 38, overKey(EXPAND) ? FACE : INK);
+        ProcessArt.text(g, POWER[total/1000], 166, 26, 40, MINT);
+        g.fill(187,30,196,31,GOLD);
+        g.fill(191,26,192,35,GOLD);
     }
 
     @Override Component stage(double phase) {
@@ -142,6 +146,7 @@ final class ExhaustPlate extends ProcessPlate {
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
         if (key == RETURN) tip.add(text("exhaust.cycle"));
+        else if (key == EXPAND) { tip.add(text("bank.build")); tip.add(text("exhaust.lines")); }
         else if (key == LEFT || key == RIGHT) tip.add(text("exhaust.toggle"));
         else if (y<42 && x>=140) tip.add(text("exhaust.lines"));
         else if (y<42) tip.add(text("exhaust.cap"));

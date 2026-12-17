@@ -74,6 +74,7 @@ final class ModuleLinks {
         var b = state.getBlock();
         if (b instanceof TransportBlock) return BeltSeam.sends(state, face);
         if (b instanceof MeteredFeederBlock) return state.getValue(MeteredFeederBlock.FACING) == face;
+        if (b instanceof FreightGateBlock) return state.getValue(FreightGateBlock.FACING) == face;
         return product && !(b instanceof ShuttleValveBlock || b instanceof WeirBlock
                 || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock);
     }
@@ -105,6 +106,7 @@ final class ModuleLinks {
                 int roles = from.rolesOn(toward, Rotation.NONE);
                 var shape = from.shape();
                 if (shape.getBlock() instanceof TransportBlock && BeltSeam.sends(shape, toward)
+                        || shape.getBlock() instanceof FreightGateBlock && shape.getValue(FreightGateBlock.FACING) == toward
                         || shape.getBlock() instanceof RopeLoaderBlock && shape.getValue(RopeLoaderBlock.FACING) == toward
                         && deliversFromAbove(at.get(lip.above()))
                         || (roles & products) != 0 && BeltSeam.supported(shape)
@@ -158,6 +160,15 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof FreightHubBlock) return side.getAxis().isHorizontal()
+                && b.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.slope(b) == TransportBlock.Slope.FLAT
+                && TransportBlock.output(b) == back;
+        if (b.getBlock() instanceof FreightHubBlock) return goods(b, bPorts, back, a, aPorts);
+        if (a.getBlock() instanceof FreightGateBlock) return a.getValue(FreightGateBlock.FACING) == side
+                && (b.getBlock() instanceof TransportBlock.Belt && ConveyorGeometry.admits(b, side, false, false)
+                || WorksCrateBlock.dock(b) || b.getBlock() instanceof PalletRackBlock || b.getBlock() instanceof WeighPanBlock
+                || bPorts != null && enters(b, bPorts, back));
+        if (b.getBlock() instanceof FreightGateBlock) return goods(b, bPorts, back, a, aPorts);
         if (a.getBlock() instanceof TransportBlock && bPorts != null)
             return BeltSeam.meets(bPorts, back, a);
         if (b.getBlock() instanceof TransportBlock && aPorts != null)
@@ -207,6 +218,7 @@ final class ModuleLinks {
     static int contacts(Source source) {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
                 || warehouse(state) || source.ports() != null)) return 0;
         int result = 0;
         for (var side : FACES) {
@@ -287,6 +299,7 @@ final class ModuleLinks {
     static int conflict(Site site, int seam) {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || state.getBlock() instanceof FreightHubBlock || state.getBlock() instanceof FreightGateBlock
                 || warehouse(state) || site.ports() != null)) return 0;
         int bad = 0;
         for (var side : FACES) {

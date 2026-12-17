@@ -213,7 +213,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
         if (same.is(ContentRegistry.STOCK_GATE.get()))
             return rear && same.getValue(StockGateBlock.SOURCE) != side.getOpposite();
         if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get())
-                || same.is(ContentRegistry.LANDING_HEAD.get()) || same.is(ContentRegistry.DEMAND_FEEDER.get()))
+                || same.is(ContentRegistry.LANDING_HEAD.get()) || same.is(ContentRegistry.DEMAND_FEEDER.get())
+                || same.is(ContentRegistry.FREIGHT_GATE.get()))
             return same.getValue(TransportBlock.FACING) == side.getOpposite();
         /// A cable tray only feeds a belt when mounted under the unloading station.
         if (same.is(ContentRegistry.ROPE_LOADER.get()))

@@ -47,6 +47,7 @@ enum ProcessLayout {
     EXPANDER(ImpulsePlate::sheet, ImpulsePlate::slots, ImpulsePlate::new),
     HEADER(DrumPlate::sheet, DrumPlate::slots, DrumPlate::new),
     EXHAUST(ExhaustPlate::sheet, ExhaustPlate::slots, ExhaustPlate::new),
+    TURBINE_BANK(TurbinePlate::sheet, TurbinePlate::slots, TurbinePlate::new),
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
@@ -185,6 +186,7 @@ enum ProcessLayout {
             case "steam_power/expansion" -> EXPANDER;
             case "steam_power/header" -> HEADER;
             case "steam_power/exhaust" -> EXHAUST;
+            case "steam_power/bank" -> TURBINE_BANK;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/equalize" -> TANK_LINK;

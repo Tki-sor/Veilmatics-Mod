@@ -17,6 +17,12 @@ public final class AssemblyClock {
         return 2 * ARM_HALF_J * 20 / armTicks(inlineTwin);
     }
 
+    /// Rail shuttles depart together; the longest involved leg sets the
+    /// pickup delay. A local order never waits on an unused branch.
+    public static int pickupTicks(int distance) {
+        return STEP_TICKS * Math.ceilDiv(Math.max(0, distance), 5);
+    }
+
     /// An open warehouse takes the whole stack during the last paid stroke.
     /// An adjacent belt takes one item there and one per unpaid step after it.
     /// No fresh blank fits the die until the last remaining unit has left.

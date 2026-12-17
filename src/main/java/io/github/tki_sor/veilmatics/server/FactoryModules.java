@@ -34,7 +34,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof SwageBlock || b instanceof ThermopileBlock
                 || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
                 || b instanceof ImpulseTurbineBlock || b instanceof ExhaustTurbineBlock || b instanceof SteamDrumBlock
-                || b instanceof SteamDuctBlock || b instanceof TransportBlock.Belt
+                || b instanceof SteamDuctBlock || b instanceof ReturnCasingBlock || b instanceof TransportBlock.Belt
                 || b instanceof TransportBlock.Splitter || b instanceof PairingDrumBlock
                 || b instanceof LotGateBlock || b instanceof MergeGateBlock || b instanceof SpurArmBlock || b instanceof RollStandBlock
                 || live.is(ContentRegistry.CHUTE.get())
@@ -64,6 +64,7 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof RiffleBlock) return keep(live, HORIZONTAL_FACING, PoweredMineBlock.SORTING_ROUTE);
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
+        if (b instanceof ReturnCasingBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
         if (b instanceof CrystalBedBlock) return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);

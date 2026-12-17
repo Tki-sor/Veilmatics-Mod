@@ -102,6 +102,7 @@
     "veilmatics:thermopile",
     "veilmatics:impulse_turbine",
     "veilmatics:exhaust_turbine",
+    "veilmatics:return_casing",
     "veilmatics:blast_foundry",
     "veilmatics:blast_section",
     "veilmatics:blast_stove",
@@ -149,6 +150,9 @@
     "veilmatics:heron_lamp",
     "veilmatics:spur_arm",
     "veilmatics:merge_gate",
+    "veilmatics:freight_hub",
+    "veilmatics:freight_gallery",
+    "veilmatics:freight_gate",
     "veilmatics:roll_stand",
     "veilmatics:works_crate",
     "veilmatics:inset_lamp"

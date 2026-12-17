@@ -751,6 +751,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof FreightHubEntity hub)
+            return flatBelt() && hub.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
@@ -1376,6 +1378,13 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = ItemStack.EMPTY;
             next.publish(server);
             if (turn == MergeGateBlock.Turn.FIRST) PlantMilestone.MERGE.earn(server);
+            return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof FreightHubEntity hub) {
+            if (!flatBelt() || descending || !hub.accepts(server, worldPosition, cargo)) return Handoff.REJECTED;
+            var delivery = cargo;
+            cargo = ItemStack.EMPTY;
+            hub.collect(server, delivery, output.getOpposite());
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof RopeLoaderEntity loader) {

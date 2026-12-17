@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:steam_duct",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "SS",
+    "DD",
+    "CC"
+  ],
+  "result": {
+    "id": "veilmatics:return_casing",
+    "count": 4
+  }
+}

@@ -69,7 +69,9 @@ public final class MachineOutput {
         for (int n = 1; n < consecutive && n <= 4; n++) {
             index = (index + SLOTS - 1) % SLOTS;
             long period = oldest - at[index];
-            if (period < PowerWindow.TICKS || period > TICKS || units[index] != quantity) break;
+            /// A slow line can keep working for longer than the receipt window.
+            /// observe() already retires a silent line, interrupt() a stopped one.
+            if (period < PowerWindow.TICKS || units[index] != quantity) break;
             // Do not average the previous drive or batch rhythm into a speed change.
             if (cycles != 0 && Math.abs(period * cycles - (newest - oldest)) > cycles * PowerWindow.TICKS / 2) break;
             oldest = at[index];

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Arrays;
 import java.util.Locale;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -67,8 +68,14 @@ public final class LocatorTableEntity extends AssemblyBed {
     public boolean crossing(long now) {
         // A transferred or edited block must not stop forever on a timestamp
         // from another world. Even the longest permitted rail takes four runs.
-        return paths != null && now < pickedAt && pickedAt - now <= 4L * JigTableEntity.STEP;
+        return paths != null && now < pickedAt && pickedAt - now <= AssemblyClock.pickupTicks(20);
     }
+    // The last leg delivers the parts to the comb. Let it clamp the
+    // pieces on the next stroke, not on the same tick that they arrive.
+    private boolean settlingKit(long now) {
+        return crossing(now) || paths != null && now >= pickedAt && now - pickedAt < JigTableEntity.STEP;
+    }
+
     public Direction direction() { return direction; }
 
     public int receivedJ(long now) {
@@ -243,7 +250,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (stores == null) return Phase.HOLD;
         for (int i = 0; i < SLOTS; i++) getItems().set(i, kit[i]);
         paths = lanes;
-        pickedAt = now + JigTableEntity.STEP * Math.ceilDiv(distance, 5);
+        pickedAt = now + AssemblyClock.pickupTicks(distance);
         setChanged();
         stores.forEach(Container::setChanged);
         if (active(server)) publish(server);
@@ -255,7 +262,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (jig.phase() == JigTableEntity.Phase.FILLED) return Phase.DONE;
         if (jig.stalled(server)) return Phase.OUTLET;
         if (feed.cycles() == 0) return Phase.HOLD;
-        if (crossing(server.getGameTime())) return Phase.CLAMP;
+        if (settlingKit(server.getGameTime())) return Phase.CLAMP;
         var die = feed.die();
         issue = die.notReady(this);
         if (issue >= 0 && isEmpty()) return collect(server, jig, die);
@@ -318,7 +325,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putInt("spring", charge);
-        if (level != null && crossing(level.getGameTime())) {
+        if (level != null && settlingKit(level.getGameTime())) {
             out.putLong("pickup", pickedAt);
             for (int i = 0; i < SLOTS; ++i) if (path(i) != 0) out.putLong("rail" + i, path(i));
         }

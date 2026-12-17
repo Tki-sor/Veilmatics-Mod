@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:control_circuit",
+    "M": "veilmatics:electric_motor",
+    "H": "veilmatics:machine_casing"
+  },
+  "pattern": [
+    " T ",
+    "BCM",
+    " H "
+  ],
+  "result": {
+    "id": "veilmatics:freight_hub",
+    "count": 1
+  }
+}

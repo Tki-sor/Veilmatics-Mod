@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
+import io.github.tki_sor.veilmatics.server.ReturnCasingBlock;
 import java.util.List;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -83,7 +84,9 @@ final class IntakeShell implements BlockStateModel {
     }
 
     private static boolean coupledStage(BlockState stage, BlockState neighbour, Direction side) {
-        return neighbour.getBlock() instanceof ExhaustTurbineBlock && stage.getBlock() instanceof ImpulseTurbineBlock
+        if (!(stage.getBlock() instanceof ImpulseTurbineBlock)) return false;
+        if (neighbour.getBlock() instanceof ReturnCasingBlock) return true;
+        return neighbour.getBlock() instanceof ExhaustTurbineBlock
                 && side.getAxis().isHorizontal() && stage.getValue(ImpulseTurbineBlock.FACING).getAxis() != side.getAxis()
                 && stage.getValue(ImpulseTurbineBlock.FACING) == neighbour.getValue(ExhaustTurbineBlock.FACING);
     }

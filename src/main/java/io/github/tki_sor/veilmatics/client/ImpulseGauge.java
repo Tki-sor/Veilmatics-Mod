@@ -18,31 +18,36 @@ final class ImpulseGauge {
     private ImpulseGauge() {}
 
     static void bank(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu, int x, int y) {
-        var stage = ExhaustTurbineBlock.Stage.read(menu.programCode());
-        int watts=menu.watts(), left=menu.storedJ(), capacity=ExhaustTurbineBlock.CAPACITY_J;
+        int code = menu.programCode();
+        var stage = ExhaustTurbineBlock.Stage.read(code);
+        int heads = (code >>> 4) & 31, air = code >>> 9;
+        int watts = menu.stationW(), load = menu.stationDemandW(), installed = menu.installedW();
+        int reserve = menu.storedJ(), capacity = ExhaustTurbineBlock.CAPACITY_J;
         String key = "status.veilmatics.exhaust_turbine.";
-        int ink = stage.vents() == 2 ? COOL : COPPER;
+        int ink = stage.vents() == 2 && load <= watts ? COOL : COPPER;
         var message = stage == ExhaustTurbineBlock.Stage.READY
-                ? Component.translatable(key + (watts > 0 ? "flow" : left == capacity ? "full" : "idle"))
+                ? Component.translatable(key + (load > watts ? "deficit" : watts > 0 ? "flow" : reserve == capacity ? "full" : "idle"))
                 : stage.label();
         g.fill(x, y, x + 109, y + 59, DARK);
         WorkshopHud.text(g, message, x+5, y+4, 99, ink);
-        for (int i=0; i<2; i++) {
-            int start = x+5+51*i;
-            g.fill(start, y+16, start+48, y+19, i < stage.vents() ? ink : 0xff3f3730);
-        }
-        WorkshopHud.text(g, Component.literal(EngineeringUnits.power(watts)), x+5, y+23, 44, PAPER);
-        WorkshopHud.text(g, Component.literal(EngineeringUnits.energy(left)), x+54, y+23, 50, PAPER);
-        g.fill(x+5,y+38,x+103,y+46,0xff2a4651);
-        int stock = Math.clamp(Math.ceilDiv(left*98,capacity),0,98);
-        if (stock>0) g.fill(x+5,y+38,x+5+stock,y+46,COOL);
-        g.fill(x+5,y+50,x+103,y+53,0xff4f382e);
-        int width = Math.clamp(Math.ceilDiv(watts*98,ExhaustTurbineBlock.RATED_W),0,98);
-        if (width>0) g.fill(x+5,y+50,x+5+width,y+53,COPPER);
+        int scale = Math.max(1, Math.max(load, installed));
+        int work = Math.clamp(watts * 99 / scale, 0, 99);
+        int ask = Math.clamp(load * 99 / scale, 0, 99);
+        g.fill(x+5, y+16, x+104, y+21, 0xff29434c);
+        if (work > 0) g.fill(x+5, y+16, x+5+work, y+21, COOL);
+        if (ask > work) g.fill(x+5+work, y+16, x+5+ask, y+21, COPPER);
+        WorkshopHud.text(g, Component.translatable(key+"pair", EngineeringUnits.power(watts),
+                EngineeringUnits.power(installed)), x+5, y+25, 99, PAPER);
+        g.fill(x+5,y+39,x+104,y+42,0xff29434c);
+        if (reserve > 0) g.fill(x+5,y+39,x+5+Math.clamp(reserve*99/capacity,1,99),y+42,COPPER);
+        WorkshopHud.text(g, Component.translatable(key+"stored", EngineeringUnits.energy(reserve)), x+5, y+46, 99, COPPER);
         if (g.mouseX()>=x && g.mouseX()<x+109 && g.mouseY()>=y && g.mouseY()<y+59)
             g.setComponentTooltipForNextFrame(font, List.of(stage.label(),
-                    Component.translatable(key+"buffer",EngineeringUnits.energy(left),EngineeringUnits.energy(capacity)),
-                    Component.translatable(key+"load")), g.mouseX(),g.mouseY());
+                    Component.translatable(key+"parts", heads, air),
+                    Component.translatable(key+"grid", EngineeringUnits.power(load), EngineeringUnits.power(Math.max(0, installed-watts))),
+                    Component.translatable(key+"output", EngineeringUnits.power(menu.watts())),
+                    Component.translatable(key+"buffer", EngineeringUnits.energy(reserve), EngineeringUnits.energy(capacity))),
+                    g.mouseX(), g.mouseY());
     }
 
     static void draw(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu,int x,int y) {

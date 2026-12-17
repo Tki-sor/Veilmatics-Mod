@@ -139,6 +139,7 @@ public final class PlantShape {
         boolean conflict = false;
         todo.add(seed);
         known.put(seed, first);
+        int members = core.test(first) ? 0 : 1;
         while (!todo.isEmpty()) {
             var pos = todo.removeFirst();
             var state = known.get(pos);
@@ -159,7 +160,7 @@ public final class PlantShape {
                 if (main ? primary : !member.test(other)) continue;
                 boolean reverse = main || !primary && pos.compareTo(next) > 0;
                 if (!(reverse ? join.test(other, side.getOpposite(), state) : join.test(state, side, other))) continue;
-                if (known.size() > limit) return new View(Status.TOO_LARGE, null, List.of());
+                if (!main && ++members > limit) return new View(Status.TOO_LARGE, null, List.of());
                 known.put(next, other);
                 todo.addLast(next);
             }

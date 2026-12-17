@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:steel_plate",
+    "P": "veilmatics:precision_bearing",
+    "B": "veilmatics:belt"
+  },
+  "pattern": [
+    "C S",
+    "PBP"
+  ],
+  "result": {
+    "id": "veilmatics:freight_gate",
+    "count": 1
+  }
+}

@@ -46,6 +46,9 @@ public final class MachineSeats {
                 Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/fluid_pipe"));
         if (sprite == null) return;
         var seats = new MachineSeats(new Material.Baked(sprite, false));
+        var models = event.getBakingResult().blockStateModels();
+        models.computeIfPresent(ContentRegistry.RETURN_CASING.get().defaultBlockState(),
+                (state, model) -> new ReturnHousing(model, seats));
         seats.attach(event, ContentRegistry.RIFFLE_TABLE.get(), Mill.RIFFLE);
         seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);
         seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);
@@ -91,22 +94,24 @@ public final class MachineSeats {
             var port = CellEnvelope.port(front, side);
             var pieces = cable ? SeatCasting.terminal(mill, port) : SeatCasting.pieces(mill, port);
             if (pieces.isEmpty()) continue;
-            var quads = new ArrayList<BakedQuad>();
+            var aimed = new ArrayList<Piece>(pieces.size());
             for (var p : pieces) {
-                var q = p;
-                for (int i = 0; i < turns; ++i) q = q.turn();
-                for (int plane = 0; plane < 6; plane++) {
-                    if (p.covered(plane, pieces)) continue;
-                    var face = SIDES[plane];
-                    if (face.getAxis().isHorizontal()) {
-                        for (int t = 0; t < turns; ++t) face = face.getClockWise();
-                    }
-                    quads.add(face(q, face));
-                }
+                for (int i = 0; i < turns; ++i) p = p.turn();
+                aimed.add(p);
             }
-            parts[side.ordinal()] = new Fitting(List.copyOf(quads), atlas, solid.flags());
+            parts[side.ordinal()] = cast(aimed);
         }
         return parts;
+    }
+
+    BlockStateModelPart cast(List<Piece> pieces) {
+        var quads = new ArrayList<BakedQuad>();
+        for (var p : pieces) {
+            for (int plane = 0; plane < 6; plane++) {
+                if (!p.covered(plane, pieces)) quads.add(face(p, SIDES[plane]));
+            }
+        }
+        return new Fitting(List.copyOf(quads), atlas, solid.flags());
     }
 
     private static Vector3f corner(Piece p, int i) {

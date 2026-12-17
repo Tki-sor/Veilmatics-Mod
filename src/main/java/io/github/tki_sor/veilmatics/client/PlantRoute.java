@@ -105,6 +105,7 @@ final class PlantRoute extends Screen implements WorkshopSurface {
                         job(TURBINE, turbine, IMPULSE_TURBINE_ITEM.get(), turbine, cable),
                         job(MERGE, mergeGate, belt, mergeGate, belt),
                         job(FREIGHT, line, Items.BARREL, line, Items.CHEST),
+                        job(SORTED, FREIGHT_HUB_ITEM.get(), FREIGHT_HUB_ITEM.get(), FREIGHT_GALLERY_ITEM.get(), FREIGHT_GATE_ITEM.get()),
                         job(REPLICATED, BLUEPRINT_BENCH_ITEM.get(), SITE_CASE.get(), BLUEPRINT_BENCH_ITEM.get(), press))));
     }
 

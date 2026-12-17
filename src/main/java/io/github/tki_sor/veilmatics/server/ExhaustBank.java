@@ -1,0 +1,170 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.Stage;
+import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.Expansion;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// A local survey of the parts the player actually fitted. Heads never admit
+/// steam here. The only energy source is their already-committed expansion.
+final class ExhaustBank {
+    static final int PART_LIMIT = 16;
+    private static final Direction[] FACES = Direction.values();
+    private static final String KEY = "status.veilmatics.exhaust_turbine.";
+    private final ArrayList<BlockPos> fins = new ArrayList<>(2);
+    private final ArrayList<BlockPos> heads = new ArrayList<>(2);
+    @Nullable BlockPos hub;
+    private int vents;
+    private int casings;
+    Stage stage = Stage.COLD;
+
+    private ExhaustBank() {}
+
+    static boolean body(BlockState state) {
+        return state.getBlock() instanceof ExhaustTurbineBlock || state.getBlock() instanceof ReturnCasingBlock;
+    }
+
+    /// Bare rotor ends share a transverse shaft. A cast return elbow can
+    /// collect a bleed port at any angle, including above or below the head.
+    static boolean direct(BlockState head, BlockState hub, Direction side) {
+        var front = head.getValue(ImpulseTurbineBlock.FACING);
+        return side.getAxis().isHorizontal() && front.getAxis() != side.getAxis()
+                && hub.getValue(ExhaustTurbineBlock.FACING) == front;
+    }
+
+    static @Nullable ExhaustBank fromHead(ServerLevel level, BlockPos head, Direction front) {
+        for (var side : FACES) {
+            var p = head.relative(side);
+            var next = PowerCableBlock.loaded(level, p);
+            if (next == null) continue;
+            if (next.getBlock() instanceof ReturnCasingBlock || next.getBlock() instanceof ExhaustTurbineBlock
+                    && side.getAxis().isHorizontal() && front.getAxis() != side.getAxis()
+                    && next.getValue(ExhaustTurbineBlock.FACING) == front)
+                return inspect(level, p);
+        }
+        return null;
+    }
+
+    static @Nullable ExhaustBank fromFin(ServerLevel level, BlockPos fin, Direction inward) {
+        for (int i = 0; i < CondensingJacket.MAX_FINS; i++) {
+            fin = fin.relative(inward);
+            var part = PowerCableBlock.loaded(level, fin);
+            if (!FinBankBlock.seated(part, inward)) return part != null && body(part) ? inspect(level, fin) : null;
+        }
+        return null;
+    }
+
+    static ExhaustBank inspect(ServerLevel level, BlockPos start) {
+        var bank = new ExhaustBank();
+        bank.stage = bank.trace(level, start);
+        return bank;
+    }
+
+    private Stage trace(ServerLevel level, BlockPos start) {
+        var queue = new ArrayList<BlockPos>(8);
+        var seen = new LongOpenHashSet(8);
+        queue.add(start.immutable());
+        seen.add(start.asLong());
+        boolean skew = false;
+        for (int i = 0; i < queue.size(); i++) {
+            var pos = queue.get(i);
+            var part = PowerCableBlock.loaded(level, pos);
+            if (part == null || !PowerCableBlock.activePosition(level, pos)) return Stage.COLD;
+            boolean wheel = part.getBlock() instanceof ImpulseTurbineBlock;
+            boolean core = part.getBlock() instanceof ExhaustTurbineBlock;
+            if (core) {
+                if (hub != null) return Stage.SHARED;
+                hub = pos;
+            } else if (wheel) {
+                if (heads.size() == PART_LIMIT) return Stage.LONG;
+                heads.add(pos);
+            } else if (++casings > PART_LIMIT) return Stage.LONG;
+            for (var face : FACES) {
+                var p = pos.relative(face);
+                if (seen.contains(p.asLong())) continue;
+                var other = PowerCableBlock.loaded(level, p);
+                if (other == null) return Stage.COLD;
+                if (other.getBlock() instanceof ImpulseTurbineBlock) {
+                    if (wheel) continue;
+                    if (core && !direct(other, part, face)) {
+                        skew = true;
+                        continue;
+                    }
+                } else if (other.getBlock() instanceof ExhaustTurbineBlock) {
+                    if (core || wheel && !direct(part, other, face)) continue;
+                } else if (!(other.getBlock() instanceof ReturnCasingBlock)) {
+                    if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(level, p, face))
+                        return Stage.LONG;
+                    continue;
+                }
+                seen.add(p.asLong());
+                queue.add(p);
+            }
+        }
+        if (hub == null) return Stage.CORE;
+        if (!PowerDispatch.terminalOpen(level, hub)) return Stage.HELD;
+        if (heads.isEmpty()) return skew ? Stage.ALIGN : Stage.LEFT;
+        if (fins.isEmpty()) return Stage.CAP;
+        if (vents == 0) return Stage.BLOCKED;
+        return vents < heads.size() ? Stage.HALF : Stage.READY;
+    }
+
+    private boolean radiator(ServerLevel level, BlockPos p, Direction out) {
+        var inward = out.getOpposite();
+        for (int j = 0; j < CondensingJacket.MAX_FINS; ++j) {
+            if (fins.size() == PART_LIMIT) return false;
+            fins.add(p);
+            vents += FinBankBlock.ducts(level, p, inward);
+            p = p.relative(out);
+            if (!FinBankBlock.seated(PowerCableBlock.loaded(level, p), inward)) break;
+        }
+        return true;
+    }
+
+    int gainJ() {
+        return stage.vents() == 0 ? 0 : ExhaustTurbineBlock.RECOVERED_J * Math.min(vents, heads.size()) / heads.size();
+    }
+
+    int ratedW() {
+        return stage.vents() == 0 ? 0 : ExhaustTurbineBlock.outputW(heads.size(), vents);
+    }
+
+    void warm(ServerLevel level) {
+        for (var p : fins) FinBankBlock.warm(level, p);
+    }
+
+    int code() {
+        return stage.ordinal() | heads.size() << 4 | vents << 9;
+    }
+
+    int grossW(ServerLevel level) {
+        int watts = hub == null ? 0 : PowerCircuit.actualW(level, hub);
+        for (var head : heads) watts += PowerCircuit.actualW(level, head);
+        return watts;
+    }
+
+    int demandW(ServerLevel level) {
+        int watts = hub == null ? 0 : PowerCircuit.requestedW(level, hub);
+        for (var head : heads) watts += PowerCircuit.requestedW(level, head);
+        return watts;
+    }
+
+    int grossNameplate() {
+        return heads.size() * Expansion.RATED_W + ratedW();
+    }
+
+    Component reading(ServerLevel level) {
+        if (hub == null || stage.vents() == 0) return stage.label();
+        return Component.translatable(KEY + "bank", heads.size(), vents, EngineeringUnits.power(grossW(level)),
+                EngineeringUnits.power(grossNameplate()), EngineeringUnits.energy(EnergyBuffer.storedJ(level, hub,
+                level.getBlockState(hub))));
+    }
+}

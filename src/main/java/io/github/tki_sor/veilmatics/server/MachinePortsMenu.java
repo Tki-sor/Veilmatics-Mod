@@ -330,8 +330,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(SIGNAL,PowerDispatch.terminalOpen(level,site) ? 0 : 1);
                 put(STOCK,bank.energyJ());
             }
-            if (state.getBlock() instanceof ExhaustTurbineBlock)
-                data.set(PROGRAM, ExhaustTurbineBlock.inspect(level, site, state).ordinal());
+            if (state.getBlock() instanceof ExhaustTurbineBlock) {
+                var bank = ExhaustBank.inspect(level, site);
+                data.set(PROGRAM, bank.code());
+                put(HEAT, bank.grossNameplate());
+                put(INTAKE, bank.grossW(level));
+                put(DELIVERY, bank.demandW(level));
+            }
             if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamEngineBlock)
                 data.set(PROGRAM, ImpulseTurbineBlock.inspect(level, site, state).ordinal());
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
@@ -608,6 +613,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return machine() == PortStencil.SOLAR ? Integer.toUnsignedLong(read(MIRRORS_LOW))
                 | ((long) data.get(MIRRORS_HIGH) & 0xFFFF) << 32 : 0;
     }
+    public int installedW() { return machine() == PortStencil.EXHAUST ? read(HEAT) : 0; }
+    public int stationW() { return machine() == PortStencil.EXHAUST ? read(INTAKE) : 0; }
+    public int stationDemandW() { return machine() == PortStencil.EXHAUST ? read(DELIVERY) : 0; }
     public int programCode() {
         if (machine() == PortStencil.BLAST)
             return data.get(PROGRAM) & 0xffff | (data.get(SIGNAL) >>> 1 & 0xfff) << HotBlast.BANK_SHIFT;

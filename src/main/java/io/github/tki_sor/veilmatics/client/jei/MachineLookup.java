@@ -348,7 +348,12 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.THROTTLE) {
                 if (MachineBook.open(machine.recipeId("expansion"))) return;
             } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.EXHAUST) {
-                var stage = io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.Stage.read(menu.programCode());
+                int code = menu.programCode();
+                int heads = (code >>> 4) & 31, air = code >>> 9;
+                var stage = io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock.Stage.read(code);
+                if ((heads != 2 || air > 2) && MachineBook.open(machine.recipeId("bank"), page -> {
+                    if (page instanceof TurbinePlate train) train.seed(heads, air);
+                })) return;
                 if (MachineBook.open(machine.recipeId("exhaust"), page ->
                         page.selectUpgrade(stage.vents() == 1))) return;
             } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.DRUM) {

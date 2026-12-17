@@ -23,7 +23,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public enum PlantMilestone {
     MINE(0), CRUSHED(1), WASHED(2), INGOT(3), STEEL(4), SILICA(5),
     BEARING(6), CIRCUIT(7), MACHINERY(8), BELTS(9), CABLE(10), PIPE(11),
-    TURBINE(12), MERGE(13), REPLICATED(14), FREIGHT(15), WATER(16), ETCHED(17), PRESSED(18), STEAM(19), CAST(20), CASING(21), STEELWORKS(22);
+    TURBINE(12), MERGE(13), REPLICATED(14), FREIGHT(15), WATER(16), ETCHED(17), PRESSED(18), STEAM(19), CAST(20), CASING(21), STEELWORKS(22),
+    HOIST(23), SORTED(24);
 
     // Fixed save bits, independent of presentation order.
     private final long mask;
