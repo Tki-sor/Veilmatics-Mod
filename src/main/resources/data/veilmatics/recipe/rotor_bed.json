@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SAS",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:rotor_bed",
+    "count": 1
+  }
+}

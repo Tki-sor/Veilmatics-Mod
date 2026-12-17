@@ -49,7 +49,8 @@ final class RiffleGauge {
         boolean run = m.mode() == ProcessBuffer.RUNNING && loaded;
         boolean delivered = run && (sample & PAID) != 0;
         int wet = m.waterMb();
-        glass(g, wet, WASH_MB);
+        int dose = batchWater(sample);
+        glass(g, wet, dose);
         var feed = sample(iron, (sample & CRUSHED) != 0);
         if (loaded) g.item(feed, 44, 36);
         if (run) tumble(g, firstIron, time);
@@ -62,7 +63,7 @@ final class RiffleGauge {
             case POWER -> explain(m, role, WORK_J, CYCLE);
             case WATER -> explain(m, role, WORK_J, CYCLE,
                     line("supply", volume(wet), volume(ProcessWater.CAPACITY_MB)),
-                    line("rinses", volume(WASH_MB), wet / WASH_MB));
+                    line("rinses", volume(dose), wet / dose));
             case FEED -> explain(m, role, WORK_J, CYCLE, loaded
                     ? feed.getHoverName() : Component.translatable(TABLE + "empty"));
             default -> explain(m, role, WORK_J, CYCLE, setting, line("both_chutes"));

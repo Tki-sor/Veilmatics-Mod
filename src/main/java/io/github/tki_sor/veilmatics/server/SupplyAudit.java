@@ -303,7 +303,7 @@ public record SupplyAudit(BlockPos tap, int capacityW, int generatedW, int suppo
                             ? Signal.TURBINE_STEAM : Signal.NONE;
                 };
             } else if (block instanceof PowerPlant plant) {
-                capacity += plant.ratedW();
+                capacity += plant.installedW(level,pos,state);
                 if (stop == Signal.NONE && (block instanceof SunwellBlock || block instanceof HeadRunnerBlock))
                     stop = intermittent(pos);
             } else if (block instanceof SteamGeneratorBlock) capacity += Electrical.STEAM_W;

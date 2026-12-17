@@ -10,7 +10,7 @@ import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
-import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /// The kiln owns the whole pour. A roller never ticks or sends its own
 /// animation, and only a paid run can leave a sheet across the worktops.
@@ -30,20 +31,23 @@ final class GlassWorks {
         return Direction.from2DDataValue(heading(shape, i));
     }
 
-    private static boolean intact(Level level, BlockPos home, int shape) {
+    private static @Nullable BlockPos intact(Level level, BlockPos home, int shape) {
         int n = rollers(shape);
-        if (n == 0) return true;
+        if (n == 0) return home;
         var p = home.mutable();
         for (int i = 0; i < n; i++) {
             var state = PowerCableBlock.loaded(level, p.move(leg(shape, i)));
             if (state == null || !(state.getBlock() instanceof AnnealingRollBlock)
-                    || state.getValue(AnnealingRollBlock.FACING) != leg(shape, i + 1)) return false;
+                    || state.getValue(AnnealingRollBlock.FACING) != leg(shape, i + 1)) return null;
         }
-        return true;
+        return p.immutable();
     }
 
     static void extract(ProcessBuffer tank, VesselRenderer.State s, Level level) {
+        s.formingHead = null;
+        s.formingEnd = null;
         s.recipe = tank.recipe();
+        s.outlets = tank.getBlockState().getValue(GlassKilnBlock.THROAT);
         boolean done = (s.recipe & GlassKilnBlock.PAID) != 0;
         s.ejecting = done && s.active;
         if (done && !s.active) s.recipe = 0;
@@ -51,11 +55,28 @@ final class GlassWorks {
         float start = Math.clamp(tank.assemblyTicks() * .01f, 0, end);
         s.phase = s.active && !WorkshopMotion.reduced()
                 ? start + (end - start) * s.time / PowerWindow.TICKS : end;
-        if (s.phase >= .24f && !intact(level, s.blockPos, s.recipe)) {
+        if (s.phase < .24f) return;
+        var endRoll = intact(level, s.blockPos, s.recipe);
+        if (endRoll == null) {
             // A dismantled corner must not draw into bare air or a missing chunk.
             s.phase = 0;
-            s.active = false;
+            s.active = s.ejecting = false;
             s.pilot = RunLight.OFF.still();
+            return;
+        }
+        if (!s.active || !tubes(s.recipe) || s.phase < GlassWinderWorks.starts(rollers(s.recipe))) return;
+        var outlet = leg(s.recipe, rollers(s.recipe));
+        for (var side : Direction.values()) {
+            if (side == outlet) continue;
+            var head = PowerCableBlock.loaded(level, endRoll.relative(side));
+            if (head == null || !(head.getBlock() instanceof WindingHeadBlock)
+                    || head.getValue(WindingHeadBlock.FACING) != side.getOpposite()) continue;
+            if (s.formingHead != null) {
+                s.formingHead = null; // duplicate winding heads cannot produce a glass pipe
+                return;
+            }
+            s.formingEnd = endRoll;
+            s.formingHead = side;
         }
     }
 
@@ -71,9 +92,44 @@ final class GlassWorks {
         var layer = RenderTypes.entitySolid(SPRITE);
         matrices.pushPose();
         matrices.scale(.0625f, .0625f, .0625f);
+        boolean winding = s.formingHead != null && s.formingEnd != null;
         if (count > 0 && s.phase > .24f && s.phase < 1)
             out.submitCustomGeometry(matrices, layer,
-                    (pose, sink) -> run(pose, sink, s.recipe, count, s.phase, light, hot, near));
+                    (pose, sink) -> run(pose, sink, s.recipe, count, s.phase, light, hot, near, winding));
+        if (winding) GlassWinderWorks.submit(s, matrices, out, leg(s.recipe, count), light);
+        if (s.phase >= .24f && ((s.recipe & MOLD) != 0 || count > 0 && s.phase < .56f)) {
+            // The throat and its moving glass follow the *product* face, independently
+            // of the fixed operator side. A vertical mold casts through a punch or chute.
+            int throat = s.outlets & 7;
+            Direction face = switch(throat) {
+                case 1 -> s.facing.getClockWise(); case 2 -> s.facing.getOpposite();
+                case 3 -> s.facing.getCounterClockWise(); default -> s.facing;
+            };
+            matrices.pushPose();
+            matrices.translate(8,0,8);
+            matrices.rotateDegrees(Axis.YP,switch(face) {
+                case SOUTH -> 180f; case EAST -> -90f; case WEST -> 90f; default -> 0f;
+            });
+            matrices.translate(-8,0,-8);
+            var outletEye = SolidView.facing(dx,dy,dz,face.getStepX(),face.getStepZ());
+            out.submitCustomGeometry(matrices, layer, (pose,sink)->{
+                int molten = s.active ? 0xffffb660 : 0xff9a5634;
+                if (count > 0) {
+                    solid(outletEye,pose,sink,hot,5.25f,7.06f,0,10.75f,7.78f,2.03f,
+                            molten,0xffc76637,0xff783729);
+                } else for (int i=0;i<BLOCKS;i++) {
+                    float cooled = Math.clamp((s.phase-.25f-i*.16f)*8,0,1);
+                    if (cooled<=0) continue;
+                    float x=5.18f+i*1.44f;
+                    float y0=throat==4?15.0f : throat==5?-.05f-.54f*cooled : 5.77f;
+                    float z0=throat>=4?6.84f : 1.87f-1.75f*cooled;
+                    solid(outletEye,pose,sink,light,x,y0,z0,x+1.22f,
+                            throat==4?15.15f+.82f*cooled:throat==5?.15f:y0+1.21f,
+                            throat>=4?9.12f:1.95f,cooled<1?molten:0xffbeede3,0xff6199a2,0xff315862);
+                }
+            });
+            matrices.popPose();
+        }
         matrices.translate(8, 0, 8);
         matrices.rotateDegrees(Axis.YP, switch (s.facing) {
             case SOUTH -> 180f;
@@ -96,21 +152,6 @@ final class GlassWorks {
                 cap(pose, sink, hot, 5.96f, depth + .03f, glint, 9.16f, glint + .38f,
                         s.active ? 0xffffe2a0 : 0xffbf8352);
             }
-            if (s.phase < .24f) return;
-            if (count == 0) {
-                if ((s.recipe & MOLD) == 0) return;
-                for (int i = 0; i < BLOCKS; i++) {
-                    float cooled = Math.clamp((s.phase - .25f - i * .16f) * 8, 0, 1);
-                    if (cooled <= 0) continue;
-                    float x = 5.18f + i * 1.44f;
-                    solid(eye, pose, sink, light, x, 5.77f, 1.87f - 1.75f * cooled,
-                            x + 1.22f, 6.98f, 1.95f,
-                            cooled < 1 ? top : 0xffbeede3, 0xff6199a2, 0xff315862);
-                }
-            } else if (s.phase < .56f && Port.product(s.outlets) == Port.FRONT) {
-                solid(eye, pose, sink, hot, 5.25f, 7.06f, 0, 10.75f, 7.78f, 2.03f,
-                        top, 0xffc76637, 0xff783729);
-            }
         });
         matrices.popPose();
     }
@@ -118,7 +159,7 @@ final class GlassWorks {
     /// One continuous strip. Entry and exit tangents are exactly parallel
     /// to the neighboring legs, even around two successive 90-degree bends.
     private static void run(PoseStack.Pose pose, VertexConsumer sink, int shape, int count, float phase,
-                            int light, int hot, boolean near) {
+                            int light, int hot, boolean near, boolean winding) {
         float head = count * (phase - .24f) / .44f;
         float tail = count * (phase - .56f) / .44f;
         float x = 8, z = 8;
@@ -130,7 +171,8 @@ final class GlassWorks {
             if (tail >= i + 1) continue;
             int steps = in == out ? 1 : near ? 5 : 2;
             float start = Math.max(0, tail - i);
-            float stop = Math.min(1, head - i);
+            float stop = Math.min(winding && i == count-1 ? GlassWinderWorks.SHOULDER : 1, head - i);
+            if (stop <= start) continue;
             float from = i + start;
             float heat = (phase - .56f) * .45f;
             int previous = color(from / count + heat);

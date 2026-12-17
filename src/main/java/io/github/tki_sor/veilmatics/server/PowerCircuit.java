@@ -112,6 +112,24 @@ public final class PowerCircuit {
         return window == null ? 0 : 2 * window.actualJ(level.getGameTime());
     }
 
+    record Reading(int paid, int demand) {}
+
+    /// Read actual witnesses only. A roll spends its own work credit but
+    /// receives electricity through the head. The trunk already books each
+    /// roll; do not charge it again or turn nameplate capacity into demand.
+    static Reading instrument(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (state.getBlock() instanceof OreCrusherBlock && !(state.getBlock() instanceof CrusherRollBlock)) {
+            var shape = CrusherRollBlock.TRAIN.read(level, pos);
+            if (shape.active() && pos.equals(shape.owner())) {
+                var meter = meter(level);
+                meter.include(pos.asLong());
+                for (var roll : shape.parts()) meter.include(roll.asLong());
+                return new Reading(2 * meter.actualJ(), 2 * meter.requestedJ());
+            }
+        }
+        return new Reading(actualW(level,pos),requestedW(level,pos));
+    }
+
     static PowerWindow.Station meter(ServerLevel level) {
         var grid = GRIDS.get(level);
         return new PowerWindow.Station(level.getGameTime(), grid == null ? ignored -> null : grid.windows::get);

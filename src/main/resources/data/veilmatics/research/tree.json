@@ -277,7 +277,8 @@
       "cycles": 5,
       "unlocks": [
         "ore_crusher",
-        "crusher_roll"
+        "crusher_roll",
+        "recovery_sluice"
       ],
       "milestone": "CRUSHED",
       "lane": "mechanics"
@@ -615,6 +616,16 @@
       ]
     },
     {
+      "id": "shaft_generation",
+      "field": "power",
+      "lane": "power",
+      "column": 4,
+      "needs": ["wire_drawing", "bearings"],
+      "cost": {"motor_coil": 1, "precision_bearing": 1},
+      "cycles": 3,
+      "unlocks": ["shaft_alternator", "rotor_bed", "field_coil"]
+    },
+    {
       "id": "capacitor_storage",
       "rank": 0,
       "field": "power",
@@ -694,7 +705,8 @@
       "unlocks": [
         "glass_kiln",
         "annealing_roll",
-        "cooling_hood"
+        "cooling_hood",
+        "exhaust_duct"
       ]
     },
     {

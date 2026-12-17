@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " IS",
+    "MBA",
+    " IS"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "M": "veilmatics:motor_coil",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:shaft_alternator",
+    "count": 1
+  }
+}

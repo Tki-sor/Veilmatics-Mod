@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ModuleForecast;
@@ -520,14 +522,15 @@ public final class ModulePlanner {
         pitch(0);
     }
 
-    boolean hasServices() {
-        return source != null && source.cells().stream().anyMatch(ink -> !ink.runs().isEmpty());
+    boolean canMirror() {
+        return source != null && source.cells().stream().anyMatch(ink -> !ink.runs().isEmpty()
+                || ink.shape().is(ContentRegistry.RECOVERY_SLUICE.get()));
     }
 
     void rotate() {
         if (busy() || source == null) return;
         if ((InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))
-                && hasServices()) {
+                && canMirror()) {
             invalidate();
             request(Action.REFLECT,BlockPos.ZERO,BlockPos.ZERO);
             return;

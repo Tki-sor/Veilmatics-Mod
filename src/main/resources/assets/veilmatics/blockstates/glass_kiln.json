@@ -1,19 +1,211 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/glass_kiln"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_body"
+      }
     },
-    "facing=east": {
-      "model": "veilmatics:block/glass_kiln",
-      "y": 90
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_body",
+        "y": 90
+      }
     },
-    "facing=south": {
-      "model": "veilmatics:block/glass_kiln",
-      "y": 180
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_body",
+        "y": 180
+      }
     },
-    "facing=west": {
-      "model": "veilmatics:block/glass_kiln",
-      "y": 270
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_body",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "throat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "throat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "throat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "throat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "throat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "throat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "throat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "throat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "throat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "throat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "throat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "throat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "throat": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "throat": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "throat": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "throat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_lip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "throat": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_riser"
+      }
+    },
+    {
+      "when": {
+        "throat": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/glass_kiln_chute"
+      }
     }
-  }
+  ]
 }

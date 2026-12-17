@@ -16,8 +16,8 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "recovery_sluice", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "sample_track", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
@@ -109,6 +109,10 @@ def check_sprite(path):
         require((width, height) == (16, 64), f"Expected four working roller frames: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 2, "interpolate": False}, f"Wrong working roller cadence: {path}")
+    elif path.stem == "recovery_sluice_water":
+        require((width, height) == (16, 64), f"Expected four sluice water frames: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 3, "interpolate": False}, f"Wrong sluice flow cadence: {path}")
     elif path.stem == "lunarium_focus":
         require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
@@ -457,7 +461,7 @@ def check_blockstates():
     frame_sides = dict.fromkeys(DIRECTIONS, boolean)
     compare("assembly_gantry", assembly_frame, facing=DIRECTIONS, up=boolean, **frame_sides)
     for item in ("kitting_rail", "stock_grip", "preassembly_head", "assembly_outfeed"):
-        def truss(up, down, **links):
+        def truss(up, down, away=False, **links):
             parts = [rotation(item)]
             parts += [rotation("kitting_rail_arm", y=90 * DIRECTIONS.index(d)) for d in DIRECTIONS if links[d]]
             if up:
@@ -467,10 +471,12 @@ def check_blockstates():
             elif item == "assembly_outfeed":
                 if down:
                     parts.append(rotation("assembly_outfeed_skirt"))
+                if not away:
+                    parts.append(rotation("assembly_outfeed_car"))
             elif down:
                 parts.append(rotation("kitting_rail_riser", x=180))
             return parts
-        compare(item, truss, up=boolean, down=boolean, **frame_sides)
+        compare(item, truss, up=boolean, down=boolean, **({"away":boolean} if item == "assembly_outfeed" else {}), **frame_sides)
     horizontal("riffle_table", lambda: ["riffle_table"])
     horizontal("swage_mill", lambda: ["swage_mill"])
     horizontal("wire_mill", lambda: ["wire_mill"])
@@ -501,12 +507,24 @@ def check_blockstates():
     compare("fuel_balancer", lambda: [rotation("fuel_balancer")])
     compare("carbon_head", lambda: [rotation("carbon_head")])
     horizontal("magnetic_separator", lambda: ["magnetic_separator"])
-    horizontal("glass_kiln", lambda: ["glass_kiln"])
+    def kiln(facing, throat):
+        front=DIRECTIONS.index(facing)
+        fitting=(rotation("glass_kiln_lip",y=90*((front+throat)%4)) if throat<4
+                 else rotation("glass_kiln_riser" if throat==4 else "glass_kiln_chute"))
+        return [rotation("glass_kiln_body",y=90*front), fitting]
+    compare("glass_kiln",kiln,facing=DIRECTIONS,throat=tuple(range(6)))
     horizontal("optical_polisher", lambda: ["optical_polisher"])
     horizontal("bucket_dock", lambda: ["bucket_dock"])
     horizontal("annealing_roll", lambda apron, hood: ["annealing_roll" + ("", "_left", "_right")[apron]]
                + ([rotation("annealing_stays")] if hood else []), apron=(0, 1, 2), hood=boolean)
+    def flue_arm(name, side):
+        return rotation(name,y=90*DIRECTIONS.index(side)) if side in DIRECTIONS else rotation(name,x=270 if side=="up" else 90)
+    compare("exhaust_duct",lambda intake,facing: [rotation("exhaust_duct"),flue_arm("exhaust_duct_socket",intake),flue_arm("exhaust_duct_mouth",facing)],
+            intake=(*DIRECTIONS,"up","down"),facing=(*DIRECTIONS,"up","down"))
     horizontal("cooling_hood", lambda open: ["cooling_hood" if open else "cooling_hood_closed"], open=boolean)
+    horizontal("recovery_sluice", lambda outlet, active: [
+        f"recovery_sluice_{outlet}", *([f"recovery_sluice_wet_{outlet}"] if active else []),
+    ], outlet=("end", "straight", "left", "right"), active=boolean)
     horizontal("timber_mill", lambda: ["timber_mill"])
     def coil(facing, lit, model="surplus_coil"):
         def pose(model):
@@ -520,6 +538,9 @@ def check_blockstates():
         rotation("winding_head", y=90 * DIRECTIONS.index(facing)) if facing in DIRECTIONS
         else rotation("winding_head", x=270 if facing == "up" else 90)
     ], facing=(*DIRECTIONS, "up", "down"))
+    horizontal("shaft_alternator", lambda lit: ["shaft_alternator", *(["shaft_alternator_live"] if lit else [])], lit=boolean)
+    horizontal("rotor_bed", lambda: ["rotor_bed"])
+    compare("field_coil", lambda facing: [rotation("field_coil",y=DIRECTIONS.index(facing)*90) if facing in DIRECTIONS else rotation("field_coil",x=270 if facing=="up" else 90)], facing=(*DIRECTIONS,"up","down"))
     compare("strip_payoff", lambda facing: [
         rotation("strip_payoff", y=90 * DIRECTIONS.index(facing)) if facing in DIRECTIONS
         else rotation("strip_payoff", x=270 if facing == "up" else 90)
@@ -1521,6 +1542,7 @@ def check_recipes(client_files):
         "return_casing": ("veilmatics:return_casing", 4),
         "draft_stack": ("veilmatics:draft_stack", 4),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
+        "exhaust_duct": ("veilmatics:exhaust_duct", 4),
         "penstock": ("veilmatics:penstock", 2),
         "mill_floor": ("veilmatics:mill_floor", 32),
         "azimuth_tile": ("veilmatics:azimuth_tile", 8),
@@ -1634,6 +1656,7 @@ def check_recipes(client_files):
         "glass_kiln": Counter({"veilmatics:steel_plate": 2, "veilmatics:control_circuit": 1,
                                "veilmatics:iron_plate": 2, "veilmatics:machine_casing": 1,
                                "veilmatics:fluid_pipe": 2, "veilmatics:power_cable": 1}),
+        "exhaust_duct": Counter({"veilmatics:iron_plate": 2,"veilmatics:copper_strip": 1}),
         "cooling_hood": Counter({"veilmatics:iron_plate": 2,"veilmatics:steel_plate": 1,"veilmatics:copper_strip": 1}),
         "annealing_roll": Counter({"veilmatics:shaft": 2, "veilmatics:precision_bearing": 1,
                                    "veilmatics:iron_plate": 2, "veilmatics:fluid_pipe": 1}),
@@ -1660,6 +1683,9 @@ def check_recipes(client_files):
                                   "veilmatics:shaft": 2, "veilmatics:copper_strip": 1}),
         "wire_mill": Counter({"minecraft:copper_ingot": 2, "veilmatics:shaft": 2, "veilmatics:steel_plate": 2,
                               "veilmatics:power_cable": 1, "veilmatics:iron_plate": 2}),
+        "shaft_alternator": Counter({"veilmatics:iron_plate":2,"veilmatics:steel_plate":2,"veilmatics:motor_coil":1,"veilmatics:precision_bearing":1,"veilmatics:shaft":1}),
+        "rotor_bed": Counter({"veilmatics:steel_plate":2,"veilmatics:precision_bearing":1,"veilmatics:shaft":1,"veilmatics:iron_plate":1}),
+        "field_coil": Counter({"veilmatics:copper_wire":1,"minecraft:copper_ingot":2,"veilmatics:motor_coil":1,"veilmatics:iron_plate":1}),
         "strip_payoff": Counter({"veilmatics:iron_plate": 4, "minecraft:copper_ingot": 2, "veilmatics:shaft": 1}),
         "winding_head": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_wire": 1, "veilmatics:shaft": 1}),
         "cable_from_wire": Counter({"veilmatics:copper_wire": 4, "veilmatics:iron_plate": 1}),
@@ -1862,6 +1888,7 @@ def check_recipes(client_files):
         "hoist_balance": Counter({"veilmatics:precision_bearing": 1, "veilmatics:iron_plate": 1,
                                   "veilmatics:copper_strip": 2, "veilmatics:shaft": 1}),
         "return_tray": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1}),
+        "recovery_sluice": Counter({"veilmatics:iron_plate": 1, "veilmatics:copper_strip": 2, "minecraft:iron_ingot": 1}),
         "crusher_roll": Counter({"veilmatics:iron_plate": 1, "minecraft:flint": 2, "veilmatics:shaft": 1, "minecraft:copper_ingot": 2}),
         "ore_crusher": Counter({"veilmatics:iron_plate": 2, "minecraft:flint": 2, "veilmatics:shaft": 2,
                                 "minecraft:piston": 1, "veilmatics:copper_strip": 2}),

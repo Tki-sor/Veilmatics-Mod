@@ -25,6 +25,7 @@ import io.github.tki_sor.veilmatics.server.RefluxDrive;
 import io.github.tki_sor.veilmatics.server.RefluxStillBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
+import io.github.tki_sor.veilmatics.server.AlternatorBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -69,7 +70,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
+        boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean wide, jaw, reflux;
         boolean resonator, rearStop;
         float contactZ;
@@ -100,12 +101,16 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             var tip = entity.getBlockState().getValue(AmethystCollectorBlock.INTAKE);
             return cell.expandTowards(.75 * tip.getStepX(), .75 * tip.getStepY(), .75 * tip.getStepZ());
         }
+        if (entity instanceof AlternatorBlock.CoilBuffer) {
+            var back=entity.getBlockState().getValue(AlternatorBlock.FACING).getOpposite();
+            return cell.expandTowards(back.getStepX()*AlternatorBlock.MAX_DRUMS,0,back.getStepZ()*AlternatorBlock.MAX_DRUMS);
+        }
         if (entity instanceof RollStandBlock.Spindle) return cell.expandTowards(0, -.625, 0);
         return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+        return (entity instanceof AlternatorBlock.CoilBuffer || entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
                 || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume || entity instanceof RefluxDrive
                 || entity instanceof AmethystCollectorBlock.Jaw
                 || entity instanceof ResonatorSlide && camera.y > entity.getBlockPos().getY() + 1
@@ -129,6 +134,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         var block = entity.getBlockState();
         state.wheel = block.is(ContentRegistry.WATER_WHEEL.get());
         long now = world.getGameTime();
+        state.alternator = entity instanceof AlternatorBlock.CoilBuffer;
         state.wind = entity instanceof RidgeDrive;
         state.runner = entity instanceof HeadRunnerBlock.Spindle;
         state.weir = entity instanceof WeirBlock.Flume;
@@ -140,7 +146,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.rolls = entity instanceof RollStandBlock.Spindle;
         state.resonator = entity instanceof ResonatorSlide;
         state.reflux = entity instanceof RefluxDrive;
-        if (entity instanceof RefluxDrive still) {
+        if (entity instanceof AlternatorBlock.CoilBuffer generator) {
+            var front=block.getValue(AlternatorBlock.FACING);state.yaw=yaw(front);state.gear=generator.visibleDrums(world,front,now);
+            state.turns=WorkshopMotion.reduced()?0:generator.turns(now,partial);
+        } else if (entity instanceof RefluxDrive still) {
             state.yaw = yaw(block.getValue(RefluxStillBlock.FACING));
             state.turns = still.angle(now, partial);
             state.releaseMb = still.pendingMb();
@@ -243,7 +252,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.turns = spindle.turns(now, partial, state.lamp);
             state.live = spindle.winding(now);
         }
-        if (state.rolls || state.armature || state.mine || state.yoke || state.runner || state.weir || state.starter || state.jaw
+        if (state.alternator || state.rolls || state.armature || state.mine || state.yoke || state.runner || state.weir || state.starter || state.jaw
                 || state.resonator || state.reflux) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
@@ -359,7 +368,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.rolls) {
+        if (state.alternator) {
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p,sink) -> AlternatorWheel.draw(p,sink,state));
+        } else if (state.rolls) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> RollWorks.draw(p, sink, state));
         } else if (state.resonator) {

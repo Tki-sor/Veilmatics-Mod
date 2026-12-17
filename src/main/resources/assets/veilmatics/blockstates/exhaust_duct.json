@@ -1,0 +1,115 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct"
+      }
+    },
+    {
+      "when": {
+        "intake": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth"
+      }
+    },
+    {
+      "when": {
+        "intake": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "intake": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "intake": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "intake": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "intake": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_socket",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/exhaust_duct_mouth",
+        "x": 90
+      }
+    }
+  ]
+}

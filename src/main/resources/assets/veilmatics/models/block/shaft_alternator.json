@@ -1,0 +1,44 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "shell": "veilmatics:block/dynamo_enamel",
+    "steel": "veilmatics:block/runner_steel",
+    "rib": "veilmatics:block/shaft_pillow",
+    "copper": "veilmatics:block/dynamo_copper",
+    "contact": "veilmatics:block/wire_die",
+    "lamp": "veilmatics:block/dynamo_pilot",
+    "particle": "veilmatics:block/dynamo_enamel"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        28,
+        225,
+        0
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  }
+,
+  "elements": [
+    {"name":"Bell mounting rail","from":[1,0,1],"to":[4,2,15],"faces":{"north":{"texture":"#shell","uv":[1,2,4,4]},"south":{"texture":"#shell","uv":[1,2,4,4]},"up":{"texture":"#shell","uv":[1,2,4,16]},"down":{"texture":"#shell","uv":[1,2,4,16]},"east":{"texture":"#shell","uv":[1,2,15,4]},"west":{"texture":"#shell","uv":[1,2,15,4]}}},
+    {"name":"Bell mounting rail","from":[12,0,1],"to":[15,2,15],"faces":{"north":{"texture":"#shell","uv":[1,2,4,4]},"south":{"texture":"#shell","uv":[1,2,4,4]},"up":{"texture":"#shell","uv":[1,2,4,16]},"down":{"texture":"#shell","uv":[1,2,4,16]},"east":{"texture":"#shell","uv":[1,2,15,4]},"west":{"texture":"#shell","uv":[1,2,15,4]}}},
+    {"name":"Casting foot","from":[2,2,7],"to":[14,4,14],"faces":{"north":{"texture":"#shell","uv":[1,2,13,4]},"south":{"texture":"#shell","uv":[1,2,13,4]},"up":{"texture":"#shell","uv":[1,2,13,9]},"down":{"texture":"#shell","uv":[1,2,13,9]},"east":{"texture":"#shell","uv":[1,2,8,4]},"west":{"texture":"#shell","uv":[1,2,8,4]}}},
+    {"name":"Bell main casting","from":[3,4,6],"to":[13,12,14.5],"faces":{"north":{"texture":"#shell","uv":[1,2,11,10]},"south":{"texture":"#shell","uv":[1,2,11,10]},"up":{"texture":"#shell","uv":[1,2,11,10.5]},"down":{"texture":"#shell","uv":[1,2,11,10.5]},"east":{"texture":"#shell","uv":[1,2,9.5,10]},"west":{"texture":"#shell","uv":[1,2,9.5,10]}}},
+    {"name":"Faceted bell","from":[5,2,6.2],"to":[11,14,14.3],"faces":{"north":{"texture":"#shell","uv":[1,2,7,14]},"south":{"texture":"#shell","uv":[1,2,7,14]},"up":{"texture":"#shell","uv":[1,2,7,10.1]},"down":{"texture":"#shell","uv":[1,2,7,10.1]},"east":{"texture":"#shell","uv":[1,2,9.1,14]},"west":{"texture":"#shell","uv":[1,2,9.1,14]}}},
+    {"name":"Cast bearing lip","from":[4,4,4.8],"to":[12,12,6.2],"faces":{"north":{"texture":"#steel","uv":[1,2,9,10]},"south":{"texture":"#steel","uv":[1,2,9,10]},"up":{"texture":"#steel","uv":[1,2,9,3.4]},"down":{"texture":"#steel","uv":[1,2,9,3.4]},"east":{"texture":"#steel","uv":[1,2,2.4,10]},"west":{"texture":"#steel","uv":[1,2,2.4,10]}}},
+    {"name":"Brush carrier","from":[5,5,2.6],"to":[11,11,4.8],"faces":{"north":{"texture":"#shell","uv":[1,2,7,8]},"south":{"texture":"#shell","uv":[1,2,7,8]},"up":{"texture":"#shell","uv":[1,2,7,4.2]},"down":{"texture":"#shell","uv":[1,2,7,4.2]},"east":{"texture":"#shell","uv":[1,2,3.2,8]},"west":{"texture":"#shell","uv":[1,2,3.2,8]}}},
+    {"name":"Collector cap","from":[6,6,1.5],"to":[10,10,2.6],"faces":{"north":{"texture":"#copper","uv":[1,2,5,6]},"south":{"texture":"#copper","uv":[1,2,5,6]},"up":{"texture":"#copper","uv":[1,2,5,3.1]},"down":{"texture":"#copper","uv":[1,2,5,3.1]},"east":{"texture":"#copper","uv":[1,2,2.1,6]},"west":{"texture":"#copper","uv":[1,2,2.1,6]}}},
+    {"name":"Coupling key","from":[6.4,6.4,14],"to":[9.6,9.6,16],"faces":{"north":{"texture":"#steel","uv":[1,2,4.2,5.2]},"south":{"texture":"#steel","uv":[1,2,4.2,5.2]},"up":{"texture":"#steel","uv":[1,2,4.2,4]},"down":{"texture":"#steel","uv":[1,2,4.2,4]},"east":{"texture":"#steel","uv":[1,2,3,5.2]},"west":{"texture":"#steel","uv":[1,2,3,5.2]}}},
+    {"name":"Terminal base","from":[10,9,8],"to":[15,13,13],"faces":{"north":{"texture":"#rib","uv":[1,2,6,6]},"south":{"texture":"#rib","uv":[1,2,6,6]},"up":{"texture":"#rib","uv":[1,2,6,7]},"down":{"texture":"#rib","uv":[1,2,6,7]},"east":{"texture":"#rib","uv":[1,2,6,6]},"west":{"texture":"#rib","uv":[1,2,6,6]}}},
+    {"name":"Copper terminal","from":[13,10,9],"to":[16,12.5,12],"faces":{"north":{"texture":"#copper","uv":[1,2,4,4.5]},"south":{"texture":"#copper","uv":[1,2,4,4.5]},"up":{"texture":"#copper","uv":[1,2,4,5]},"down":{"texture":"#copper","uv":[1,2,4,5]},"east":{"texture":"#copper","uv":[1,2,4,4.5]},"west":{"texture":"#copper","uv":[1,2,4,4.5]}}},
+    {"name":"Pilot socket","from":[4,11.8,7],"to":[6.3,13,10],"faces":{"north":{"texture":"#rib","uv":[1,2,3.3,3.2]},"south":{"texture":"#rib","uv":[1,2,3.3,3.2]},"up":{"texture":"#rib","uv":[1,2,3.3,5]},"down":{"texture":"#rib","uv":[1,2,3.3,5]},"east":{"texture":"#rib","uv":[1,2,4,3.2]},"west":{"texture":"#rib","uv":[1,2,4,3.2]}}},
+    {"name":"Cooling fin","from":[2.65,6,7.6],"to":[13.35,10,8.15],"faces":{"north":{"texture":"#shell","uv":[1,2,11.7,6]},"south":{"texture":"#shell","uv":[1,2,11.7,6]},"up":{"texture":"#shell","uv":[1,2,11.7,2.55]},"down":{"texture":"#shell","uv":[1,2,11.7,2.55]},"east":{"texture":"#shell","uv":[1,2,1.55,6]},"west":{"texture":"#shell","uv":[1,2,1.55,6]}}},
+    {"name":"Cooling fin","from":[2.65,6,10.3],"to":[13.35,10,10.850000000000001],"faces":{"north":{"texture":"#shell","uv":[1,2,11.7,6]},"south":{"texture":"#shell","uv":[1,2,11.7,6]},"up":{"texture":"#shell","uv":[1,2,11.7,2.55]},"down":{"texture":"#shell","uv":[1,2,11.7,2.55]},"east":{"texture":"#shell","uv":[1,2,1.55,6]},"west":{"texture":"#shell","uv":[1,2,1.55,6]}}},
+    {"name":"Cooling fin","from":[2.65,6,13],"to":[13.35,10,13.55],"faces":{"north":{"texture":"#shell","uv":[1,2,11.7,6]},"south":{"texture":"#shell","uv":[1,2,11.7,6]},"up":{"texture":"#shell","uv":[1,2,11.7,2.55]},"down":{"texture":"#shell","uv":[1,2,11.7,2.55]},"east":{"texture":"#shell","uv":[1,2,1.55,6]},"west":{"texture":"#shell","uv":[1,2,1.55,6]}}}
+  ]
+}

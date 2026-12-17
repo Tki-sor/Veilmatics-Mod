@@ -21,7 +21,9 @@ final class ModuleReflect {
     private ModuleReflect() {}
 
     static ModuleDrawing of(ModuleDrawing plan, BlockPos pin) {
-        if (plan.parts.stream().noneMatch(p -> p.rule() instanceof ConduitModules || p.shape().getBlock() instanceof ReturnCasingBlock))
+        if (plan.parts.stream().noneMatch(p -> p.rule() instanceof ConduitModules
+                || p.shape().getBlock() instanceof ReturnCasingBlock
+                || p.shape().getBlock() instanceof RecoverySluiceBlock))
             throw new Refused(ModuleIssue.REFLECT,pin);
         var parts = new ArrayList<Part>(plan.parts.size());
         var box = plan.span;
@@ -56,7 +58,8 @@ final class ModuleReflect {
         if (b instanceof MergeGateBlock || b instanceof SpurArmBlock || b instanceof ShaftForkBlock
                 || b instanceof ShaftElbowBlock || b instanceof PowerDisconnectBlock
                 || b instanceof SupplyYokeBlock || b instanceof FluidPipeBlock
-                || b instanceof ShuttleValveBlock || b instanceof CastingDiverterBlock)
+                || b instanceof ShuttleValveBlock || b instanceof CastingDiverterBlock
+                || b instanceof RecoverySluiceBlock)
             return state.mirror(FLIP);
         return ModuleRule.orient(state,FLIP::mirror);
     }

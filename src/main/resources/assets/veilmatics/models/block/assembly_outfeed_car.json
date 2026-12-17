@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/assembly_outfeed",
+    "copper": "veilmatics:block/workshop_copper",
+    "iron": "veilmatics:block/workshop_steel"
+  },
+  "elements": [
+    {"name":"parked runner","from":[4.32,9.75,5],"to":[5.68,11.38,11],"faces":{"north":{"texture":"#iron","uv":[3,3,13,13]},"south":{"texture":"#iron","uv":[3,3,13,13]},"east":{"texture":"#iron","uv":[3,3,13,13]},"west":{"texture":"#iron","uv":[3,3,13,13]},"up":{"texture":"#iron","uv":[3,3,13,13]},"down":{"texture":"#iron","uv":[3,3,13,13]}}},
+    {"name":"idle contact","from":[4.58,11.38,6.3],"to":[5.42,12.12,9.7],"faces":{"north":{"texture":"#copper","uv":[3,3,13,13]},"south":{"texture":"#copper","uv":[3,3,13,13]},"east":{"texture":"#copper","uv":[3,3,13,13]},"west":{"texture":"#copper","uv":[3,3,13,13]},"up":{"texture":"#copper","uv":[3,3,13,13]},"down":{"texture":"#copper","uv":[3,3,13,13]}}},
+    {"name":"closed fork","from":[5.3500000000000005,10.74,5.58],"to":[7.95,11.5,10.42],"faces":{"north":{"texture":"#copper","uv":[3,3,13,13]},"south":{"texture":"#copper","uv":[3,3,13,13]},"east":{"texture":"#copper","uv":[3,3,13,13]},"west":{"texture":"#copper","uv":[3,3,13,13]},"up":{"texture":"#copper","uv":[3,3,13,13]},"down":{"texture":"#copper","uv":[3,3,13,13]}}},
+    {"name":"parked runner","from":[10.32,9.75,5],"to":[11.68,11.38,11],"faces":{"north":{"texture":"#iron","uv":[3,3,13,13]},"south":{"texture":"#iron","uv":[3,3,13,13]},"east":{"texture":"#iron","uv":[3,3,13,13]},"west":{"texture":"#iron","uv":[3,3,13,13]},"up":{"texture":"#iron","uv":[3,3,13,13]},"down":{"texture":"#iron","uv":[3,3,13,13]}}},
+    {"name":"idle contact","from":[10.58,11.38,6.3],"to":[11.42,12.12,9.7],"faces":{"north":{"texture":"#copper","uv":[3,3,13,13]},"south":{"texture":"#copper","uv":[3,3,13,13]},"east":{"texture":"#copper","uv":[3,3,13,13]},"west":{"texture":"#copper","uv":[3,3,13,13]},"up":{"texture":"#copper","uv":[3,3,13,13]},"down":{"texture":"#copper","uv":[3,3,13,13]}}},
+    {"name":"closed fork","from":[8.049999999999999,10.74,5.58],"to":[10.65,11.5,10.42],"faces":{"north":{"texture":"#copper","uv":[3,3,13,13]},"south":{"texture":"#copper","uv":[3,3,13,13]},"east":{"texture":"#copper","uv":[3,3,13,13]},"west":{"texture":"#copper","uv":[3,3,13,13]},"up":{"texture":"#copper","uv":[3,3,13,13]},"down":{"texture":"#copper","uv":[3,3,13,13]}}}
+  ]
+}

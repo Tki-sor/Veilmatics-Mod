@@ -1,0 +1,332 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "end"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_end"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "end",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_end"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "straight"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_straight"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "straight",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_straight"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "left"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_left"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "left",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_left"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "right"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "outlet": "right",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "end"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_end",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "end",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_end",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "straight"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_straight",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "straight",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_straight",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "left"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "left",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "right"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "outlet": "right",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "end"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_end",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "end",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_end",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "straight"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_straight",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "straight",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_straight",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "left"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "left",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "right"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "outlet": "right",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "end"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_end",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "end",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_end",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "straight"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_straight",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "straight",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_straight",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "left"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "left",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "right"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "outlet": "right",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/recovery_sluice_wet_right",
+        "y": 270
+      }
+    }
+  ]
+}

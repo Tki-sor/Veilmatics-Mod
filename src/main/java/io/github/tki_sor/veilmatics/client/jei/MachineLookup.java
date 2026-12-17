@@ -327,6 +327,10 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
     /// goes to a sample page, without implying that it contains iron.
     private record SluiceSnapshot(int ore, int route, int water, MachinePorts.Role fault) implements Heading {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            if (RiffleBlock.sluices(ore) == 2) {
+                MachineBook.open(Machine.MINING.recipeId((ore & 3) == RiffleBlock.COPPER ? "sluice_copper" : "sluice_iron"));
+                return;
+            }
             var sheet = (ore & RiffleBlock.CRUSHED) != 0 ? "riffle_crushed_" : "riffle_";
             sheet += (ore & 3) == RiffleBlock.COPPER ? "copper" : "iron";
             MachineBook.open(Machine.MINING.recipeId(sheet), page -> {

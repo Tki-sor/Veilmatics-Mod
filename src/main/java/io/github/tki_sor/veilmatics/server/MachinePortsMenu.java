@@ -265,8 +265,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
             seen = current;
         }
-        put(LOAD,PowerCircuit.actualW(level,site));
-        put(DEMAND,PowerCircuit.requestedW(level,site));
+        var load = PowerCircuit.instrument(level,site,state);
+        put(LOAD,load.paid());
+        put(DEMAND,load.demand());
         if (state.getBlock() instanceof GravityWinchBlock && TransportBlockEntity.present(level, site) instanceof Counterweight winch) {
             var rack = winch.rack(level);
             var phase = winch.state(level, rack);

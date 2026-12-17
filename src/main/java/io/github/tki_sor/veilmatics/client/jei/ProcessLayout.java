@@ -46,6 +46,7 @@ enum ProcessLayout {
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
     MIST("mist_bench", MistPlate::slots, MistPlate::new),
     EXPANDER(ImpulsePlate::sheet, ImpulsePlate::slots, ImpulsePlate::new),
+    ALTERNATOR(AlternatorPlate::sheet, AlternatorPlate::slots, AlternatorPlate::new),
     HEADER(DrumPlate::sheet, DrumPlate::slots, DrumPlate::new),
     EXHAUST(ExhaustPlate::sheet, ExhaustPlate::slots, ExhaustPlate::new),
     TURBINE_BANK(TurbinePlate::sheet, TurbinePlate::slots, TurbinePlate::new),
@@ -73,6 +74,7 @@ enum ProcessLayout {
     BRINE(BrinePlate::paint, BrinePlate::slots, BrinePlate::new),
     CRUSHING(CrusherPlate::paint, CrusherPlate::slots, CrusherPlate::new),
     MAGNETIC(MagnetPlate::paint, MagnetPlate::slots, MagnetPlate::new),
+    RECOVERY_SLUICE(SluicePocketPlate::paint, SluicePocketPlate::slots, SluicePocketPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
@@ -220,6 +222,7 @@ enum ProcessLayout {
             case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
             case "mining/pan_iron", "mining/pan_copper" -> BRINE;
             case "mining/crush_iron", "mining/crush_copper", "mining/crush_stone", "mining/crush_gravel" -> CRUSHING;
+            case "mining/sluice_iron", "mining/sluice_copper" -> RECOVERY_SLUICE;
             case "mining/magnet" -> MAGNETIC;
             case "mining/riffle_iron", "mining/riffle_copper",
                     "mining/riffle_crushed_iron", "mining/riffle_crushed_copper" -> WET_BED;
@@ -262,6 +265,7 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "steam_power/expansion" -> EXPANDER;
             case "steam_power/header" -> HEADER;
+            case "steam_power/shaft_alternator" -> ALTERNATOR;
             case "steam_power/exhaust" -> EXHAUST;
             case "steam_power/bank" -> TURBINE_BANK;
             case "pumping/surge_buffer" -> SURGE;

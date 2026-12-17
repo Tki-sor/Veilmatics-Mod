@@ -26,7 +26,7 @@ final class FabricationPreview {
 
     static void draw(String name, BenchRenderer.Canvas canvas, float tick, DeckIcons icons) {
         if (name.equals("assembly_outfeed")) {
-            shipping(canvas,icons,WorkshopMotion.reduced() ? 23 : tick % 42);
+            shipping(canvas,icons,WorkshopMotion.reduced() ? 43 : tick % 62);
         } else if (name.equals("assembly_gantry")) {
             machine(canvas, icons, WorkshopMotion.reduced() ? 22 : tick * .63F % 49);
         } else {
@@ -77,10 +77,12 @@ final class FabricationPreview {
         c.block(ASSEMBLY_GANTRY.get().defaultBlockState().setValue(HORIZONTAL_FACING,Direction.EAST).setValue(SOUTH,true),x,.06,z,1);
         c.block(beam.setValue(NORTH,true).setValue(UP,true),x,.06,z-1,1);
         c.block(beam.setValue(DOWN,true).setValue(EAST,true),x,1.06,z-1,1);
-        c.block(ASSEMBLY_OUTFEED.get().defaultBlockState().setValue(WEST,true).setValue(DOWN,true),x-1,1.06,z-1,1);
+        boolean away = tick >= 5 && tick < 56;
+        c.block(ASSEMBLY_OUTFEED.get().defaultBlockState().setValue(io.github.tki_sor.veilmatics.server.AssemblyOutfeedBlock.AWAY, away).setValue(WEST,true).setValue(DOWN,true),x-1,1.06,z-1,1);
         c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP),x-1,.06,z-1,1);
-        float move = tick-5;
-        if (move < 0 || move >= 26) return;
+        if (!away) return;
+        boolean fetch = tick < 30;
+        float move = fetch ? Math.max(0, 26-tick) : tick-30;
         float south = Math.clamp(move/7,0F,1F), rise=Math.clamp((move-7)/7,0F,1F);
         float east = Math.clamp((move-14)/7,0F,1F), drop=Math.clamp((move-21)/5,0F,1F);
         c.pose().pushPose();
@@ -89,7 +91,12 @@ final class FabricationPreview {
         c.pose().scale(.0625F,.0625F,.0625F);
         var state = new AssemblyOutfeedRenderer.State();
         state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
-        state.lower = drop;
+        state.lower = fetch ? 0 : drop;
+        state.axisX = move >= 14;
+        state.riser = move >= 7 && move < 14;
+        state.fetching = fetch;
+        state.stagedX = -16*east; state.stagedZ = -16*south;
+        state.stagedY = -16*rise - 2F*Math.clamp((30-tick)/4,0F,1F);
         state.moving = true;
         state.eye = new SolidView(-150*Math.sin(Math.toRadians(c.yaw())),110,150*Math.cos(Math.toRadians(c.yaw())));
         state.parcel = icons.icon(SHAFT_ITEM.get(),Minecraft.getInstance().level);

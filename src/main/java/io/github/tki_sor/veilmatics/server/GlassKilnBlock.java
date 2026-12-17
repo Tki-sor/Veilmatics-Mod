@@ -36,22 +36,43 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// the same melt into circuit blanks. Interrupted charges keep heat only:
 /// until the last roll can deliver, nothing has been taken or emitted.
 public final class GlassKilnBlock extends MineralMillBlock {
+    /// The product face, relative to the kiln body. A front-facing kiln from an older save naturally defaults to zero.
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty THROAT =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("throat", 0, 5);
+
+    static BlockState fitted(BlockState state, MachinePorts ports) {
+        return state.setValue(THROAT, CellEnvelope.port(ports.front(), ports.side(PRODUCT)).ordinal());
+    }
+
     private static final Reagent FLUX = new Reagent(Items.CALCITE, 1);
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
             Block.box(0, 0, 1, 16, 4, 16), Block.box(1, 4, 2, 15, 12, 15),
-            Block.box(3, 12, 4, 13, 15, 14), Block.box(4, 4, 0, 12, 8, 2)));
+            Block.box(3, 12, 4, 13, 15, 14)));
+    private static final VoxelShape[][] ENVELOPES = envelopes();
+    private static VoxelShape[][] envelopes() {
+        var forms = new VoxelShape[6][6];
+        var lips = Shapes.rotateHorizontal(Block.box(3.5, 4, 0, 12.5, 7.65, 2.75));
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var mouth = side;
+            for (int i=0;i<4;i++,mouth=mouth.getClockWise())
+                forms[side.ordinal()][i] = Shapes.or(SHAPES.get(side), lips.get(mouth));
+            forms[side.ordinal()][4] = Shapes.or(SHAPES.get(side),Block.box(3.15,13.75,4.2,12.85,15.7,11.8));
+            forms[side.ordinal()][5] = Shapes.or(SHAPES.get(side),Block.box(4,-.6,4,12,.48,12));
+        }
+        return forms;
+    }
 
     public GlassKilnBlock(BlockBehaviour.Properties properties) {
         super(properties, GlassRun.WORK_J, GlassRun.CYCLE, 0);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(THROAT,0));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, THROAT);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        return ENVELOPES[state.getValue(FACING).ordinal()][state.getValue(THROAT)];
     }
 
     @Override boolean accepts(Item material) { return material == Items.SAND; }
@@ -98,6 +119,9 @@ public final class GlassKilnBlock extends MineralMillBlock {
     }
 
     @Override void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
+        // Pre-throat saves may have a nonstandard outlet. Settle their shell on the first native stroke.
+        var current = fitted(state,ports);
+        if (state != current) level.setBlock(pos,current,Block.UPDATE_CLIENTS);
         var exit = ports.side(PRODUCT);
         var first = PowerCableBlock.loaded(level, pos.relative(exit));
         if (first == null) return;

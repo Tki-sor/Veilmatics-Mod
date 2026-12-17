@@ -88,6 +88,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int CRUSHER_ROLL = 90;
         List<BlockPos> beds = List.of();
         int kind;
+        @Nullable BlockPos formingEnd;
+        @Nullable Direction formingHead;
         int towerLinks;
         long hoistWeights;
         int blastCourses, crownLight, stoveCaps, coilCaps;
@@ -115,7 +117,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
         if (entity.getBlockState().getBlock() instanceof GlassKilnBlock) {
             int reach = GlassRun.rollers(entity.recipe());
-            return reach == 0 ? bounds : bounds.inflate(reach, 0, reach);
+            if (reach == 0) return bounds;
+            return GlassRun.tubes(entity.recipe()) ? bounds.inflate(reach + 1, 1, reach + 1)
+                    : bounds.inflate(reach, 0, reach);
         }
         if (entity.getBlockState().getBlock() instanceof ContinuousCasterBlock) {
             int reach = ChillRollBlock.size(CastingRun.rack(entity.recipe())) - 1;

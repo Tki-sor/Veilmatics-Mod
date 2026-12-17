@@ -21,13 +21,13 @@ import org.jspecify.annotations.Nullable;
 /// One physical carrier per terminal. The encoded rail path is captured at
 /// launch: removing a beam stops a paid-for parcel rather than teleporting it.
 public final class AssemblyOutfeedEntity extends BlockEntity {
-    public static final int TRAVEL = 7, LOWER = 5;
+    public static final int TRAVEL = 7, LATCH = 4, LOWER = 5;
     private static final String KEY = "status.veilmatics.assembly_outfeed.";
     private ItemStack cargo = ItemStack.EMPTY;
     private Item icon = Items.AIR;
     private long path, since;
     private int steps;
-    private boolean rolling;
+    private boolean rolling, fetching;
 
     public AssemblyOutfeedEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.ASSEMBLY_SHUTTLE.get(), pos, state);
@@ -42,23 +42,55 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (rail == null || level.hasNeighborSignal(bridge)) return null;
         var reach = table.track(level, rail);
         if (reach == null) return null;
+        Quote general = null;
         for (var e : reach.outlets().entrySet()) {
             var pos = e.getKey();
             if (!level.isAreaLoaded(pos, 1) || !(level.getBlockEntity(pos) instanceof AssemblyOutfeedEntity head)
                     || !head.cargo.isEmpty() || level.hasNeighborSignal(pos)) continue;
             var crate = FreightBay.find(level, pos.below());
             int room = crate == null ? 0 : FreightBay.capacity(crate, product);
-            if (room > 0) return new Quote(head, e.getValue(), room);
+            if (room == 0) continue;
+            if (!clear(level, reach, e.getValue())) continue;
+            var offer = new Quote(head,e.getValue(),room);
+            // A brass rack label is already the player's admission rule.
+            // Give an explicitly matched product its own branch before
+            // considering a nearer unlabelled catch-all, not another GUI.
+            if (crate instanceof PalletRackEntity rack && rack.tag() != Items.AIR) return offer;
+            if (general == null) general = offer;
         }
-        return null;
+        return general;
+    }
+
+    /// Each head owns its own car. A car climbing out of a common throat
+    /// releases the switch once its tail clears. A jammed branch beyond
+    /// that switch cannot halt a neighbouring line. Only consult terminal
+    /// entities of this cached, bounded assembly, never search the world.
+    private static boolean clear(ServerLevel level, KitReach reach, long route) {
+        if (reach.outlets().size() < 2) return true;
+        for (var e : reach.outlets().entrySet()) {
+            if (!(level.getBlockEntity(e.getKey()) instanceof AssemblyOutfeedEntity other) || other.stowed()) continue;
+            // On a rebuilt network an outstanding dispatch still owns its
+            // *old* route. Until it parks, don't grant a conflicting new path.
+            if (other.fetching || other.path != e.getValue()
+                    || other.steps <= shared(route, other.path)) return false;
+        }
+        return true;
+    }
+
+    static int shared(long a, long b) {
+        int x = KitReach.length(a), y = KitReach.length(b), common = Math.min(x, y);
+        long lhs = a >>> (3*(x-common)), rhs = b >>> (3*(y-common));
+        return common - KitReach.length(lhs ^ rhs);
     }
 
     void launch(ServerLevel level, long route, ItemStack actual) {
         cargo = actual;
         path = route;
         since = level.getGameTime();
-        steps = 0;
+        steps = length();
+        fetching = true;
         rolling = true;
+        park(level, false);
         setChanged();
         update(level);
         wake(level, TRAVEL);
@@ -79,9 +111,20 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
     public int length() { return KitReach.length(path); }
     public int steps() { return steps; }
     public Item icon() { return icon; }
-    public float travel(long now, float partial) {
-        return rolling ? Math.clamp((now - since + partial) / (steps == length() ? LOWER : TRAVEL), 0F, 1F) : 0F;
+    public record Pose(int segment, int next, float fraction) {}
+
+    /// Once dispatched, the client already knows every bend. A rail joint
+    /// needs no packet of its own: send only departures, interruptions and landings.
+    public Pose pose(long now, float partial) {
+        int end = fetching ? 0 : length(), delta = fetching ? -1 : 1;
+        float elapsed = rolling ? Math.max(0, now - since + partial) : 0F;
+        int whole = Math.min(Math.abs(end - steps), (int)(elapsed / TRAVEL));
+        int segment = steps + delta*whole;
+        int dt = segment == end ? fetching ? LATCH : LOWER : TRAVEL;
+        return new Pose(segment, segment == end ? end : segment+delta,
+                Math.clamp((elapsed-whole*TRAVEL) / dt, 0F, 1F));
     }
+    public boolean fetching() { return fetching; }
     public boolean rolling() { return rolling; }
     boolean stowed() { return cargo.isEmpty(); }
 
@@ -93,21 +136,24 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
     private boolean railAhead(ServerLevel level) {
         if (!connected(level) || level.hasNeighborSignal(worldPosition)) return false;
         int n = length();
-        if (steps == n) {
+        if (fetching && steps == 0) return true;
+        if (!fetching && steps == n) {
             var box = FreightBay.find(level, worldPosition.below());
             return box != null && FreightBay.landing(box, cargo) >= 0;
         }
-        BlockPos a = waypoint(steps), b = waypoint(steps + 1);
+        int next = steps + (fetching ? -1 : 1);
+        BlockPos a = waypoint(steps), b = waypoint(next);
         var from = PowerCableBlock.loaded(level, a);
         var to = PowerCableBlock.loaded(level, b);
-        var side = Direction.from3DDataValue((int)((path >>> (3 * (n - steps - 1))) & 7) - 1);
-        return from != null && to != null && KitTrussBlock.join(from, side, to);
+        var side = Direction.from3DDataValue((int)((path >>> (3*(n-Math.min(steps,next)-1))) & 7) - 1);
+        return from != null && to != null && !level.hasNeighborSignal(b)
+                && KitTrussBlock.join(from, fetching ? side.getOpposite() : side, to);
     }
 
     void advance(ServerLevel level) {
         if (cargo.isEmpty()) return;
         if (!railAhead(level)) { waitAt(level); return; }
-        int dt = steps == length() ? LOWER : TRAVEL;
+        int dt = dwell();
         long now = level.getGameTime();
         if (!rolling) {
             rolling = true;
@@ -121,13 +167,22 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
             wake(level, Math.clamp(dt - (now - since), 1, dt));
             return;
         }
-        if (steps < length()) {
-            ++steps;
+        if (fetching && steps == 0) {
+            fetching = false;
             since = now;
             rolling = railAhead(level);
             setChanged();
             update(level);
-            wake(level, rolling ? steps == length() ? LOWER : TRAVEL : 16);
+            wake(level, rolling ? TRAVEL : 16);
+            return;
+        }
+        if (fetching || steps < length()) {
+            steps += fetching ? -1 : 1;
+            since = now;
+            rolling = railAhead(level);
+            setChanged();
+            if (!rolling) update(level);
+            wake(level, rolling ? dwell() : 16);
             return;
         }
         var crate = FreightBay.find(level, worldPosition.below());
@@ -141,7 +196,15 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         setChanged();
         crate.setItem(slot, merged);
         crate.setChanged();
-        if (!isRemoved()) update(level);
+        if (!isRemoved()) { park(level,true); update(level); }
+    }
+    private int dwell() {
+        return fetching && steps == 0 ? LATCH : !fetching && steps == length() ? LOWER : TRAVEL;
+    }
+    private void park(ServerLevel level, boolean docked) {
+        var state = getBlockState();
+        if (state.getValue(AssemblyOutfeedBlock.AWAY) == docked)
+            level.setBlock(worldPosition, state.setValue(AssemblyOutfeedBlock.AWAY,!docked), Block.UPDATE_CLIENTS);
     }
     private void waitAt(ServerLevel level) {
         if (rolling) {
@@ -159,7 +222,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         level.sendBlockUpdated(worldPosition, s, s, Block.UPDATE_CLIENTS);
     }
     Component read(ServerLevel level) {
-        if (!cargo.isEmpty()) return Component.translatable(KEY + (rolling ? "rolling" : "held"), cargo.getCount(), cargo.getHoverName());
+        if (!cargo.isEmpty()) return Component.translatable(KEY + (rolling ? fetching ? "collecting" : "rolling" : "held"), cargo.getCount(), cargo.getHoverName());
         var shape = KitTrussBlock.SHAPE.read(level, worldPosition);
         if (!shape.active()) return KitReach.describe(level, shape);
         return Component.translatable(KEY + (FreightBay.find(level, worldPosition.below()) == null ? "crate" : "ready"));
@@ -168,15 +231,17 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (level instanceof ServerLevel server && !cargo.isEmpty()) {
             var paid = cargo;
             cargo = ItemStack.EMPTY;
-            // A dismantled terminal returns its parcel at the terminal, even if the
-            // travelling sled's old chunk has unloaded.
-            Block.popResource(server, p, paid);
+            // On the empty trip the parts still sit on the gantry. If that
+            // chunk unloaded, return them locally instead of loading a chunk.
+            var physical = waypoint(fetching ? 0 : steps);
+            Block.popResource(server, server.hasChunkAt(physical) ? physical : p, paid);
         }
         super.preRemoveSideEffects(p, s);
     }
     @Override public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel server && !cargo.isEmpty()) {
+            park(server, false);
             since = server.getGameTime();
             wake(server, 1);
         }
@@ -185,6 +250,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         super.saveAdditional(o);
         if (!cargo.isEmpty()) {
             o.store("parcel", ItemStack.OPTIONAL_CODEC, cargo);
+            o.putBoolean("fetching", fetching);
             o.putLong("rail", path);
             o.putInt("stop", steps);
         }
@@ -197,6 +263,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         t.putBoolean("display", true);
         if (!cargo.isEmpty()) {
             t.putString("icon", BuiltInRegistries.ITEM.getKey(cargo.getItem()).toString());
+            t.putBoolean("fetching", fetching);
             t.putLong("rail", path); t.putInt("stop", steps);
             t.putBoolean("move", rolling); t.putLong("since", since);
         }
@@ -204,6 +271,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput i) {
         super.loadAdditional(i);
+        fetching = i.getBooleanOr("fetching", false);
         path = i.getLongOr("rail", 0);
         steps = Math.clamp(i.getIntOr("stop", 0), 0, length());
         if (i.getBooleanOr("display", false)) {

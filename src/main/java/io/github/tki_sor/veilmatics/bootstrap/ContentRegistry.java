@@ -110,6 +110,7 @@ import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
 import io.github.tki_sor.veilmatics.server.TimberMillBlock;
 import io.github.tki_sor.veilmatics.server.PulpScreenBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.RecoverySluiceBlock;
 import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
 import io.github.tki_sor.veilmatics.server.KilnChamberBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
@@ -118,6 +119,9 @@ import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.server.WireMillBlock;
 import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
+import io.github.tki_sor.veilmatics.server.AlternatorBlock;
+import io.github.tki_sor.veilmatics.server.RotorBedBlock;
+import io.github.tki_sor.veilmatics.server.FieldCoilBlock;
 import io.github.tki_sor.veilmatics.server.StripPayoffBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -243,6 +247,7 @@ import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
 import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
 import io.github.tki_sor.veilmatics.server.CoolingHoodBlock;
+import io.github.tki_sor.veilmatics.server.DraughtDuctBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceMillBlock;
 import io.github.tki_sor.veilmatics.server.CanopyOpticBlock;
 import io.github.tki_sor.veilmatics.server.CoppiceBedBlock;
@@ -546,6 +551,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<WireMillBlock> WIRE_MILL = BLOCKS.registerBlock(
             "wire_mill", WireMillBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WIRE_MILL_ITEM = ITEMS.registerSimpleBlockItem(WIRE_MILL);
+    public static final DeferredBlock<AlternatorBlock> SHAFT_ALTERNATOR = BLOCKS.registerBlock("shaft_alternator", AlternatorBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SHAFT_ALTERNATOR_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_ALTERNATOR);
+    public static final DeferredBlock<RotorBedBlock> ROTOR_BED = BLOCKS.registerBlock("rotor_bed", RotorBedBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROTOR_BED_ITEM = ITEMS.registerSimpleBlockItem(ROTOR_BED);
+    public static final DeferredBlock<FieldCoilBlock> FIELD_COIL = BLOCKS.registerBlock("field_coil", FieldCoilBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FIELD_COIL_ITEM = ITEMS.registerSimpleBlockItem(FIELD_COIL);
     public static final DeferredBlock<StripPayoffBlock> STRIP_PAYOFF = BLOCKS.registerBlock(
             "strip_payoff", StripPayoffBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> STRIP_PAYOFF_ITEM = ITEMS.registerSimpleBlockItem(STRIP_PAYOFF);
@@ -633,6 +644,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<MagneticSeparatorBlock> MAGNETIC_SEPARATOR = BLOCKS.registerBlock(
             "magnetic_separator", MagneticSeparatorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> MAGNETIC_SEPARATOR_ITEM = ITEMS.registerSimpleBlockItem(MAGNETIC_SEPARATOR);
+    public static final DeferredBlock<RecoverySluiceBlock> RECOVERY_SLUICE = BLOCKS.registerBlock(
+            "recovery_sluice", RecoverySluiceBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RECOVERY_SLUICE_ITEM = ITEMS.registerSimpleBlockItem(RECOVERY_SLUICE);
     public static final DeferredBlock<RiffleBlock> RIFFLE_TABLE = BLOCKS.registerBlock(
             "riffle_table", RiffleBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIFFLE_TABLE_ITEM = ITEMS.registerSimpleBlockItem(RIFFLE_TABLE);
@@ -805,7 +819,7 @@ public final class ContentRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
-                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), REFLUX_STILL.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
+                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), REFLUX_STILL.get(), SHAFT_ALTERNATOR.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
                     FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get(), CAPACITOR_TAP.get()));
@@ -1027,6 +1041,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<AnnealingRollBlock> ANNEALING_ROLL = BLOCKS.registerBlock(
             "annealing_roll", AnnealingRollBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ANNEALING_ROLL_ITEM = ITEMS.registerSimpleBlockItem(ANNEALING_ROLL);
+    public static final DeferredBlock<DraughtDuctBlock> EXHAUST_DUCT = BLOCKS.registerBlock(
+            "exhaust_duct", DraughtDuctBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> EXHAUST_DUCT_ITEM = ITEMS.registerSimpleBlockItem(EXHAUST_DUCT);
+
     public static final DeferredBlock<CoolingHoodBlock> COOLING_HOOD = BLOCKS.registerBlock(
             "cooling_hood", CoolingHoodBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> COOLING_HOOD_ITEM = ITEMS.registerSimpleBlockItem(COOLING_HOOD);

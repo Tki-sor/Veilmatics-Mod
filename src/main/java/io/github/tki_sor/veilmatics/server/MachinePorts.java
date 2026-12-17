@@ -95,6 +95,11 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (type == PortStencil.VALVE) return ShuttleValveBlock.wire(level, pos, state, this);
         bind(level, pos);
         if (state.getBlock() instanceof GlassKilnBlock && old.side(Role.PRODUCT) != side(Role.PRODUCT)) {
+            var shell = GlassKilnBlock.fitted(state,this);
+            if (shell != state) {
+                level.setBlock(pos,shell,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                state = shell;
+            }
             AnnealingRollBlock.reseat(level,pos,old.side(Role.PRODUCT));
             AnnealingRollBlock.reseat(level,pos,side(Role.PRODUCT));
         }

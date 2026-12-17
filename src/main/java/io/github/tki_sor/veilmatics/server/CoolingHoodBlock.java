@@ -45,7 +45,7 @@ public final class CoolingHoodBlock extends Block {
         var roll = c.getLevel().getBlockState(pos.below());
         if (!(roll.getBlock() instanceof AnnealingRollBlock)) return null;
         return defaultBlockState().setValue(FACING,roll.getValue(AnnealingRollBlock.FACING))
-                .setValue(OPEN,c.getLevel().getBlockState(pos.above()).isAir());
+                .setValue(OPEN,DraughtDuctBlock.vents(c.getLevel(),pos));
     }
     @Override protected BlockState updateShape(BlockState state,LevelReader level,ScheduledTickAccess ticks,BlockPos pos,
                                                Direction side,BlockPos other,BlockState neighbor,RandomSource random) {
@@ -53,7 +53,8 @@ public final class CoolingHoodBlock extends Block {
             if (!(neighbor.getBlock() instanceof AnnealingRollBlock)) return Blocks.AIR.defaultBlockState();
             return state.setValue(FACING,neighbor.getValue(AnnealingRollBlock.FACING));
         }
-        return side==Direction.UP ? state.setValue(OPEN,neighbor.isAir()) : state;
+        return side==Direction.UP ? state.setValue(OPEN,neighbor.isAir() || neighbor.getBlock() instanceof DraughtDuctBlock
+                && DraughtDuctBlock.vents(level,pos)) : state;
     }
     @Override protected BlockState rotate(BlockState s,Rotation r) { return s.setValue(FACING,r.rotate(s.getValue(FACING))); }
     @Override protected BlockState mirror(BlockState s,Mirror m) { return s.setValue(FACING,m.mirror(s.getValue(FACING))); }

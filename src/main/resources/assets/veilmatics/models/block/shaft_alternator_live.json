@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "shell": "veilmatics:block/dynamo_enamel",
+    "steel": "veilmatics:block/runner_steel",
+    "rib": "veilmatics:block/shaft_pillow",
+    "copper": "veilmatics:block/dynamo_copper",
+    "contact": "veilmatics:block/wire_die",
+    "lamp": "veilmatics:block/dynamo_pilot",
+    "particle": "veilmatics:block/dynamo_enamel"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        28,
+        225,
+        0
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  }
+,
+  "elements": [
+    {"name":"Load sight","from":[4.34,12.92,7.45],"to":[6.04,13.28,9.49],"faces":{"north":{"texture":"#lamp","uv":[1,2,2.7,2.36]},"south":{"texture":"#lamp","uv":[1,2,2.7,2.36]},"up":{"texture":"#lamp","uv":[1,2,2.7,4.04]},"down":{"texture":"#lamp","uv":[1,2,2.7,4.04]},"east":{"texture":"#lamp","uv":[1,2,3.04,2.36]},"west":{"texture":"#lamp","uv":[1,2,3.04,2.36]}}}
+  ]
+}

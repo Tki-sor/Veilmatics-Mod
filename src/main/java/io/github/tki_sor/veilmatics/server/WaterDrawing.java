@@ -24,6 +24,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.block.state.BlockState;
 
 import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
 
@@ -183,7 +184,12 @@ final class WaterDrawing {
                     / io.github.tki_sor.veilmatics.simulation.HydraulicLift.PERIOD;
             case BlastFoundryBlock hearth -> BlastModules.water(state, part.note());
             case MagneticSeparatorBlock separator -> MagneticSeparatorBlock.WASH_MB * WaterSketch.MINUTE / MagneticSeparatorBlock.CYCLE;
-            case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
+            case RiffleBlock tray -> {
+                java.util.function.Function<BlockPos, BlockState> shape = p -> parts.containsKey(p) ? parts.get(p).shape() : null;
+                int length = RecoverySluiceBlock.length(RecoverySluiceBlock.LINE.plan(pos, shape), shape);
+                yield length < 0 ? 0 : (RiffleBlock.WASH_MB + length * RecoverySluiceBlock.RINSE_MB)
+                        * WaterSketch.MINUTE / RiffleBlock.CYCLE;
+            }
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;
             case CoppiceMillBlock cutter -> {

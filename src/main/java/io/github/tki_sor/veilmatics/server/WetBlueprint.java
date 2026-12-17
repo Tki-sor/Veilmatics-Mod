@@ -45,11 +45,33 @@ final class WetBlueprint {
 
     static int crossings(ServerLevel level, BlockPos pos, BlockState state,
                          @Nullable MachinePorts ports, Predicate<BlockPos> included) {
+        if (state.getBlock() instanceof DraughtDuctBlock) {
+            int result=0;
+            for (var side:new Direction[] {state.getValue(DraughtDuctBlock.IN),state.getValue(DraughtDuctBlock.OUT)}) {
+                var near=pos.relative(side);
+                if (included.test(near) || level.isOutsideBuildHeight(near)) continue;
+                var other=PowerCableBlock.loaded(level,near);
+                if (other==null || other.getBlock() instanceof DraughtDuctBlock
+                        && other.getValue(side==state.getValue(DraughtDuctBlock.OUT)?DraughtDuctBlock.IN:DraughtDuctBlock.OUT)==side.getOpposite()
+                        || side==Direction.DOWN && side==state.getValue(DraughtDuctBlock.IN)
+                        && other.getBlock() instanceof CoolingHoodBlock) result|=bit(side);
+            }
+            return result;
+        }
         if (state.getBlock() instanceof CoolingHoodBlock) {
+            int result=0;
             var support = pos.below();
-            if (included.test(support) || level.isOutsideBuildHeight(support)) return 0;
-            var foot = PowerCableBlock.loaded(level,support);
-            return foot == null || foot.getBlock() instanceof AnnealingRollBlock ? bit(Direction.DOWN) : 0;
+            if (!included.test(support) && !level.isOutsideBuildHeight(support)) {
+                var foot=PowerCableBlock.loaded(level,support);
+                if (foot==null || foot.getBlock() instanceof AnnealingRollBlock) result|=bit(Direction.DOWN);
+            }
+            var top=pos.above();
+            if (!included.test(top) && !level.isOutsideBuildHeight(top)) {
+                var hood=PowerCableBlock.loaded(level,top);
+                if (hood==null || hood.getBlock() instanceof DraughtDuctBlock && hood.getValue(DraughtDuctBlock.IN)==Direction.DOWN)
+                    result|=bit(Direction.UP);
+            }
+            return result;
         }
         if (state.getBlock() instanceof WindingHeadBlock) {
             var toward = state.getValue(WindingHeadBlock.FACING);

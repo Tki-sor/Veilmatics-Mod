@@ -159,7 +159,7 @@ final class UtilityMachineRecipes {
                         stack(FRONT, ContentRegistry.ALLOY_FURNACE_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
                         text("recover.guide"), text("recover.script")),
-                ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card(), TurbinePlate.card());
+                AlternatorPlate.card(), ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card(), TurbinePlate.card());
     }
 
     static List<MachineRecipe> condensing() {
@@ -182,6 +182,7 @@ final class UtilityMachineRecipes {
                 MagnetPlate.recipe(),
                 RifflePlate.recipe(true, false), RifflePlate.recipe(false, false),
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
+                SluicePocketPlate.recipe(true), SluicePocketPlate.recipe(false),
                 SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card(), LodePlate.card());
     }
 

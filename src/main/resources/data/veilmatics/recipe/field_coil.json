@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "CMC",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "M": "veilmatics:motor_coil",
+    "W": "veilmatics:copper_wire",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "veilmatics:field_coil",
+    "count": 1
+  }
+}

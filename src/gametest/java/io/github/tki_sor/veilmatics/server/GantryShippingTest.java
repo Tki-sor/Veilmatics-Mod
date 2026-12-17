@@ -52,37 +52,69 @@ public final class GantryShippingTest {
         l.setBlockAndUpdate(die.below(),PowerCableBlock.connections(l,die.below(),POWER_CABLE.get().defaultBlockState(),Set.of()));
         var jig=(JigTableEntity)l.getBlockEntity(die);
         var endBE=(AssemblyOutfeedEntity)l.getBlockEntity(end);
-        var bin=(Container)l.getBlockEntity(end.below());
+
         var shaft=SHAFT_ITEM.get();
         jig.setSample(l,new ItemStack(shaft));
         var sheet=JigPattern.find(l,shaft,null);
         for(int i=0;i<9;i++) if (!sheet.empty(i)) jig.setItem(i,new ItemStack(sheet.choices(i).getFirst()));
         int[] stage={0}, wait={0}; long[] outage={0};
+        // The physically nearer bay is a catch-all. Pinning a sample on a
+        // specific upper shelf gives the distant, climbing branch priority.
+        var spare=s1.west();
+        l.setBlockAndUpdate(spare,ASSEMBLY_OUTFEED.get().defaultBlockState());
+        l.setBlockAndUpdate(spare.below(),WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING,UP));
+        var spareCrate=(Container)l.getBlockEntity(spare.below());
+        l.setBlockAndUpdate(end.below(),PALLET_RACK.get().defaultBlockState());
+        var marked=(PalletRackEntity)l.getBlockEntity(end.below());
+        marked.label(l,shaft);
+        t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(shaft)).head()==endBE,
+                "Prefer the marked rack over a closer general store");
+        t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT)).head().getBlockPos().equals(spare),
+                "A different product can use the other branch");
         t.succeedWhen(()->{
-            long now=l.getGameTime();int got=bin.countItem(shaft);
+            long now=l.getGameTime();int got=marked.countItem(shaft);
             var track=((LocatorTableEntity)l.getBlockEntity(bed)).track(l,l.getBlockState(start));
             if (stage[0]==0 && !endBE.stowed()) {
                 t.assertTrue(track!=null && !track.paths().containsKey(end.below()) && track.outlets().containsKey(end),"Not raw stock");
                 t.assertTrue(endBE.waypoint(0).equals(start)&&endBE.waypoint(1).equals(s1)
                      &&endBE.waypoint(2).equals(s2)&&endBE.waypoint(3).equals(end),"Rail bends and climbs as built");
+                t.assertTrue(endBE.fetching() && endBE.steps()==3 && l.getBlockState(end).getValue(AssemblyOutfeedBlock.AWAY),
+                      "The head sends its own parked car; parts wait at the origin");
+                t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT))==null,
+                      "Do not launch another car into the same pickup throat");
                 l.removeBlock(s2,false);
                 stage[0]=1;outage[0]=now;
             }
             if(stage[0]==1 && now-outage[0]>=27) {
                 t.assertTrue(!endBE.stowed() && !endBE.rolling() && got==0,"Retained cargo on broken rail");
-                for(int i=0;i<bin.getContainerSize();i++)bin.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+                marked.label(l,Items.AIR);
+                for(int i=0;i<marked.getContainerSize();i++)marked.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+                marked.label(l,shaft);
                 l.setBlockAndUpdate(s2,KITTING_RAIL.get().defaultBlockState());
-                stage[0]=2;
+                // A powered intermediate rail is a stop with no extra GUI or
+                // energy bill. Energize the riser before the car can enter it.
+                l.setBlockAndUpdate(s2.north(),Blocks.REDSTONE_BLOCK.defaultBlockState());
+                outage[0]=now; stage[0]=2;
             }
-            if(stage[0]==2 && endBE.steps()==endBE.length()&&!endBE.rolling() && ++wait[0]>=8) {
-                t.assertTrue(!endBE.stowed() && got==0,"Full destination holds the parcel");
+            if(stage[0]==2 && now-outage[0]>=35) {
+                t.assertTrue(endBE.fetching() && endBE.steps()==3 && !endBE.rolling() && got==0,"Redstone holds the empty car at the drop head");
+                l.removeBlock(s2.north(),false);stage[0]=3;
+            }
+            if(stage[0]==3 && !endBE.fetching() && endBE.steps()<=1) {
+                t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT))==null,
+                      "Shared turnout stays reserved while the loaded car passes");
+            }
+            if(stage[0]==3 && endBE.steps()==endBE.length()&&!endBE.rolling() && ++wait[0]>=8) {
+                t.assertTrue(!endBE.stowed() && spareCrate.isEmpty(),"Full destination holds the parcel");
+                t.assertTrue(!endBE.fetching() && AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT))!=null,
+                      "An upper warehouse jam beyond the switch does not block another line");
                 // No second cargo when the same dispatch survives save/load.
                 var saved=endBE.saveWithoutMetadata(l.registryAccess());
                 var io=net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,l.registryAccess(),saved);
                 endBE.loadWithComponents(io);endBE.onLoad();
-                bin.removeItemNoUpdate(0);bin.setChanged();stage[0]=3;
+                marked.removeItemNoUpdate(0);marked.setChanged();stage[0]=4;
             }
-            t.assertTrue(stage[0]==3 && got==4 && endBE.stowed(),"Await four real shafts in the upstairs crate; stage="+stage[0]);
+            t.assertTrue(stage[0]==4 && got==4 && spareCrate.isEmpty() && endBE.stowed() && !l.getBlockState(end).getValue(AssemblyOutfeedBlock.AWAY),"Await four real shafts in the upstairs crate; stage="+stage[0]);
             t.assertTrue(jig.isEmpty() && EnergyBuffer.storedJ(l,boiler,l.getBlockState(boiler))==28000-JigTableEntity.WORK_J,
                     "Two iron plus copper; one manufacturing stroke and no extra bill");
         });

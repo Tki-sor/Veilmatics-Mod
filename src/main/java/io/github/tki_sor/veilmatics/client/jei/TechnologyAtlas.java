@@ -174,6 +174,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
             case "steam_power/expansion" -> "steam_bank";
             case "steam_power/header" -> "steamworks";
+            case "steam_power/shaft_alternator" -> "shaft_generation";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
             case "warehousing/die_table", "warehousing/paired_die", "warehousing/order_rack" -> "assembly";
             default -> "";

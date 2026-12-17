@@ -51,7 +51,10 @@ public final class CrusherTrainTests {
         t.startSequence().thenWaitUntil(()->t.assertTrue(box(l,a.north()).countItem(CRUSHED_COPPER.get())==1 &&
                 box(l,b.east()).countItem(CRUSHED_IRON.get())==1 && box(l,p.north()).countItem(Items.SAND)==1,"three feeds on the same drive"))
             .thenExecute(()->{t.assertValueEqual(box(l,a.east()).countItem(Items.SAND)+box(l,b.south()).countItem(Items.SAND),2,"each real ore has its own tailings");
-             t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),6000,"2 kJ for each station");put(l,b.above(),Items.RAW_IRON,1);})
+             t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),6000,"2 kJ for each station");
+             var headMeter=PowerCircuit.instrument(l,p,l.getBlockState(p));var rollMeter=PowerCircuit.instrument(l,a,l.getBlockState(a));
+             t.assertTrue(headMeter.paid()==6000 && headMeter.demand()==6000 && rollMeter.paid()==2000,"head shows all 6 kW, a local roller shows only its 2 kW");
+             System.out.println("CRUSHER_METER head="+headMeter+" single="+rollMeter);put(l,b.above(),Items.RAW_IRON,1);})
             .thenWaitUntil(()->{var tank=ProcessBuffer.get(l,b,false);credit[0]=tank.joules();t.assertTrue(credit[0]>0&&credit[0]<2000,"partially paid downstream roll");})
             .thenExecute(()->l.removeBlock(a,false))
             .thenExecuteAfter(40,()->{var tank=ProcessBuffer.get(l,b,false);

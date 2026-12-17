@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "water": "veilmatics:block/recovery_sluice_water",
+    "particle": "veilmatics:block/recovery_sluice_housing"
+  },
+  "elements": [
+    {"name":"Headwater","from":[4.08,5.36,0.03],"to":[11.92,5.38,6.72],"faces":{"up":{"uv":[0,0,16,16],"texture":"#water"}}},
+    {"name":"Elbow pool","from":[4.08,5.38,6.72],"to":[11.92,5.4,13.15],"faces":{"up":{"uv":[0,0,16,16],"texture":"#water","rotation":90}}},
+    {"name":"East runoff","from":[11.92,5.36,6.51],"to":[15.99,5.38,13.15],"faces":{"up":{"uv":[0,0,16,16],"texture":"#water","rotation":90}}}
+  ]
+}

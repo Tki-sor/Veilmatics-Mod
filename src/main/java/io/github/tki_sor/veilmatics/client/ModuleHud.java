@@ -93,7 +93,7 @@ final class ModuleHud {
             if (this == TURN && m.pivot() >= 0)
                 title = text(m.repeating() ? "atlas.pivot.row" : "atlas.pivot.turn",
                         m.source.cells().get(m.pivot()).shape().getBlock().getName());
-            if (this == TURN && m.hasServices()) title = title.copy().append("   ").append(text("tool.mirror"));
+            if (this == TURN && m.canMirror()) title = title.copy().append("   ").append(text("tool.mirror"));
             if (this == LESS && m.gap == 1 && m.spool() || this == EXTRA && m.gap == 0 && m.spool())
                 title = text("tool.splice");
             if (this == SIDE) title = title.copy().append(" · ").append(direction(m));

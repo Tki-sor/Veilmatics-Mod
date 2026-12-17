@@ -37,7 +37,7 @@ public final class HydraulicLoomTests {
     private static final Identifier DUAL = id("loom_dual_chamber"), PUMP = id("loom_packed_pump"),
             POWER = id("loom_wet_power"), STEAM = id("loom_steam_diode"), LID = id("loom_grate_rotation"),
             BANK = id("loom_bank_mouths"), GAUGES = id("loom_lane_pickups"),
-            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral"), GLASS = id("wet_tube_draw"), HOOD = id("hooded_glass_run");
+            BALANCE = id("loom_lane_balance"), RETURN = id("loom_steam_return"), QUAY = id("loom_condensing_works"), HEAD = id("loom_pressure_lateral"), GLASS = id("wet_tube_draw"), HOOD = id("hooded_glass_run"), THROAT = id("glass_mold_face"), VENT = id("glass_flue_outlet");
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -57,18 +57,45 @@ public final class HydraulicLoomTests {
             r.register(HEAD, HydraulicLoomTests::lateral);
             r.register(GLASS, HydraulicLoomTests::tubeDraw);
             r.register(HOOD, HydraulicLoomTests::hooded);
+            r.register(THROAT, HydraulicLoomTests::throat);
+            r.register(VENT, t -> hooded(t,true));
         });
     }
 
     @SubscribeEvent
     public static void tests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(DUAL);
-        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD, GLASS, HOOD))
+        for (var key : List.of(DUAL, PUMP, POWER, STEAM, LID, BANK, GAUGES, BALANCE, RETURN, QUAY, HEAD, GLASS, HOOD, THROAT, VENT))
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key),
                     new TestData<>(group, id("workshop_test"), 220, 0, true)));
     }
 
-    private static void hooded(GameTestHelper t) {
+    private static void throat(GameTestHelper t) {
+        var l=t.getLevel(); var k=new BlockPos(3,2,4); var p=t.absolutePos(k);
+        var feed=bin(t,k.south()); var flux=bin(t,k.east()); var top=bin(t,k.above());
+        feed.setItem(0,new ItemStack(Items.SAND,4)); flux.setItem(0,new ItemStack(Items.CALCITE));
+        t.setBlock(k, GLASS_KILN.get());
+        for (var face:List.of(EAST,DOWN,UP)) {
+            var st = l.getBlockState(p);
+            var ports = MachinePorts.resolve(l,p,st).with(MachinePorts.Role.PRODUCT,face).with(MachinePorts.Role.POWER,WEST);
+            t.assertTrue(ports.write(l,p,st),"reroute the real product port");
+            var shell=l.getBlockState(p);
+            t.assertTrue(shell.getValue(GlassKilnBlock.THROAT)==CellEnvelope.port(NORTH,face).ordinal()
+                    && MachinePorts.resolve(l,p,shell).side(MachinePorts.Role.PRODUCT)==face,
+                    "select the same casting die for the installed shell and output port");
+        }
+        var spot=k.west();
+        t.setBlock(spot, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,EAST));
+        var battery=t.absolutePos(spot);
+        t.assertTrue(EnergyBuffer.storeJ(l,battery,l.getBlockState(battery),24000),"pay this single mold");
+        t.succeedWhen(()->t.assertTrue(top.countItem(Items.GLASS)==4 && feed.isEmpty() && flux.isEmpty()
+                && EnergyBuffer.storedJ(l,battery,l.getBlockState(battery))==0,
+                "four blocks in the actual upper output, without a horizontal delivery or a second charge"));
+    }
+
+    private static void hooded(GameTestHelper t) { hooded(t,false); }
+
+    private static void hooded(GameTestHelper t, boolean belowDeck) {
         var l=t.getLevel();
         var k=new BlockPos(3,2,4);
         var p=t.absolutePos(k);
@@ -91,6 +118,20 @@ public final class HydraulicLoomTests {
                 && GlassTrain.read(l,p,NORTH).water()==500,"capped flue can't cool the second roll");
         t.setBlock(end.above(2),Blocks.AIR);
         t.assertTrue(GlassTrain.read(l,p,NORTH).water()==250,"both real draught throats cool the irregular train");
+        if (belowDeck) {
+            var port=end.above(2); var elbow=port.east(); var exit=elbow.north();
+            var duct=EXHAUST_DUCT.get().defaultBlockState();
+            t.setBlock(port,duct.setValue(DraughtDuctBlock.IN,DOWN).setValue(DraughtDuctBlock.OUT,EAST));
+            t.setBlock(elbow,duct.setValue(DraughtDuctBlock.IN,WEST).setValue(DraughtDuctBlock.OUT,NORTH));
+            t.setBlock(port.above(),Blocks.IRON_BLOCK); t.setBlock(elbow.above(),Blocks.IRON_BLOCK);
+            var socket=t.absolutePos(port);
+            t.assertTrue(WetBlueprint.crossings(l,socket,l.getBlockState(socket),null,v->!v.equals(socket.east()))==LoomPart.bit(EAST),
+                    "truncating the duct removes the last connected section from a drawing");
+            t.setBlock(exit,Blocks.IRON_BLOCK);
+            t.assertTrue(GlassTrain.read(l,p,NORTH).water()==500,"a plugged remote flue cannot cool through the roof");
+            t.setBlock(exit,Blocks.AIR);
+            t.assertTrue(GlassTrain.read(l,p,NORTH).water()==250,"under-deck corner duct carries heat to the real free outlet");
+        }
         var state=l.getBlockState(p);
         t.assertTrue(MachinePorts.resolve(l,p,state).with(MachinePorts.Role.POWER,WEST).with(WATER,WEST).write(l,p,state),
                 "seat utilities");
@@ -104,6 +145,8 @@ public final class HydraulicLoomTests {
             t.assertTrue(out.countItem(SILICA_PLATE.get())==8 && feed.isEmpty() && flux.isEmpty()
                     && ProcessBuffer.water(l,p)==0 && EnergyBuffer.storedJ(l,power,l.getBlockState(power))==0,
                     "two working hoods substitute for two extra rollers; still pay the full 24 kJ");
+            if (belowDeck) t.assertTrue(l.getBlockState(t.absolutePos(end.above())).getValue(CoolingHoodBlock.OPEN),
+                    "remote physical outlet also releases the actual canopy louvres");
             t.setBlock(bend.above(),Blocks.AIR);
             t.assertTrue(GlassTrain.read(l,p,NORTH).water()==500,"taking down one hood restores the water load");
             t.setBlock(end,Blocks.AIR);

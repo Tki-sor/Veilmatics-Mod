@@ -71,6 +71,53 @@ public final class RiffleBlock extends MineralMillBlock {
                 white ? Items.COPPER_NUGGET : Items.IRON_NUGGET, yieldOf(white != iron, crushed));
     }
 
+    @Override int tooling(Level level, BlockPos pos) {
+        var line = RecoverySluiceBlock.LINE.read(level, pos);
+        return RecoverySluiceBlock.length(line, p -> PowerCableBlock.loaded(level, p));
+    }
+
+    @Override Cuts finish(Cuts cut, int tooling) {
+        return tooling == 0 || (cut.program() & CRUSHED) == 0 ? cut
+                : new Cuts(cut.program() | tooling << 5, cut.product(), cut.count(), cut.residue(), cut.residueCount());
+    }
+    public static int sluices(int program) { return program >>> 5 & 3; }
+    public static int batchWater(int program) { return WASH_MB + RecoverySluiceBlock.RINSE_MB * sluices(program); }
+
+    @Override int rinse(int tooling, Cuts cuts) {
+        return batchWater(cuts.program());
+    }
+
+    @Override boolean reserveSideCuts(ServerLevel level, BlockPos pos, ElectricWorkshopBlock.Batch batch, Cuts cuts, int count) {
+        if (count == 0 || (cuts.program() & CRUSHED) == 0) return true;
+        var line = RecoverySluiceBlock.LINE.read(level, pos);
+        if (!line.active() || line.parts().size() != count) return false;
+        Item pocket = (cuts.program() & 3) == IRON ? Items.COPPER_NUGGET : Items.IRON_NUGGET;
+        for (var mat : line.parts()) {
+            var bin = mat.below();
+            if (!ComparatorOutput.canNotify(level, bin)) return false;
+            var target = TransportBlockEntity.present(level, bin);
+            if (!(target != null && (target.getBlockState().is(net.minecraft.world.level.block.Blocks.HOPPER)
+                    || WorksCrateBlock.accepts(target.getBlockState()))) || !(target instanceof net.minecraft.world.Container collector)
+                    || !batch.reserve(collector, pocket, 1)) return false;
+        }
+        return true;
+    }
+
+    @Override void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, MachinePorts ports) {
+        super.stroke(level, pos, state, tank, ports);
+        var view = RecoverySluiceBlock.LINE.read(level, pos);
+        if (view.active()) RecoverySluiceBlock.indicate(level, view.parts(), !tank.isRemoved() && tank.mode() == ProcessBuffer.RUNNING
+                && (tank.recipe() & CRUSHED) != 0);
+    }
+
+    @Override protected void onPlace(BlockState s, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(s, level, pos, old, moved);
+        if (!old.is(this)) RecoverySluiceBlock.LINE.changed(level, pos);
+    }
+    @Override protected void affectNeighborsAfterRemoval(BlockState s, ServerLevel level, BlockPos pos, boolean moved) {
+        RecoverySluiceBlock.LINE.changed(level, pos);
+        super.affectNeighborsAfterRemoval(s, level, pos, moved);
+    }
     @Override void delivered(ServerLevel level, int program) {
         if ((program & CRUSHED) != 0) PlantMilestone.WASHED.earn(level);
     }
@@ -104,6 +151,8 @@ public final class RiffleBlock extends MineralMillBlock {
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var tank = ProcessBuffer.get(level, pos, false);
+        if (tank != null && tank.mode() == ProcessBuffer.PAUSED && tooling(level, pos) < 0)
+            return Component.translatable("status.veilmatics.recovery_sluice.unbound");
         return Component.translatable(KEY + "read", route(state), tank == null ? 0 : tank.waterMb(),
                 tank == null ? 0 : progress(tank));
     }

@@ -195,8 +195,8 @@ public final class PowerProbeItem extends Item {
                 if (!locate) {
                     if (target.getBlock() instanceof PowerCableBlock && player instanceof ServerPlayer operator)
                         SupplyAudit.report(operator, server, pos, target);
-                    int delivered = PowerCircuit.actualW(server, pos);
-                    int demand = PowerCircuit.requestedW(server, pos);
+                    var electrical = PowerCircuit.instrument(server,pos,target);
+                    int delivered = electrical.paid(), demand = electrical.demand();
                     if (demand > delivered && local != null && !(local instanceof PowerAccumulatorBlock)
                             && !(local instanceof SteamGeneratorBlock) && !(local instanceof MoonCellGeneratorBlock)
                             && !(local instanceof RidgeTurbineBlock))

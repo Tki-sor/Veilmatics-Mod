@@ -99,9 +99,10 @@ record GlassTrain(BlockPos end, BlockPos target, @Nullable BlockPos copper, int 
             if (plan != null || state.getValue(AnnealingRollBlock.HOOD)) {
                 var hood = cell(level,next.above(),plan,live);
                 if (hood != null && hood.getBlock() instanceof CoolingHoodBlock) {
-                    var mouth = next.above(2);
-                    var vent = plan != null && plan.planned(mouth) == null ? PowerCableBlock.loaded(level,mouth) : cell(level,mouth,plan,live);
-                    if (vent != null && vent.isAir()) coolers++;
+                    if (DraughtDuctBlock.vents(next.above(),p -> {
+                        if (plan != null && plan.planned(p) != null) return plan.planned(p);
+                        return live ? cell(level,p,null,true) : PowerCableBlock.loaded(level,p);
+                    })) coolers++;
                 }
             }
             length++;

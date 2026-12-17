@@ -62,6 +62,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
     int tooling(Level level, BlockPos pos) { return 0; }
     int idleProgram(int tooling) { return 0; }
     int rinse(int tooling) { return wash; }
+    int rinse(int tooling, Cuts product) { return rinse(tooling); }
+    /// Optional, physical recovery stations must be able to accept their cut
+    /// in the very same transaction as the main outputs, water and ore.
+    boolean reserveSideCuts(ServerLevel level, BlockPos pos, Batch batch, Cuts cuts, int tooling) { return true; }
     Cuts finish(Cuts direct, int tooling) { return direct; }
     int feedCount() { return 1; }
     abstract boolean accepts(Item material);
@@ -151,7 +155,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             return;
         }
         var cuts = finish(cuts(state, material), tooling);
-        int wash = rinse(tooling);
+        int wash = rinse(tooling, cuts);
         int recipe = program(cuts, ports);
         int passes = passes(recipe);
         int required = work * passes;
@@ -181,6 +185,10 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             return;
         }
 
+        if (!reserveSideCuts(level, pos, plan, cuts, tooling)) {
+            report(level, pos, ports, JAMMED, recipe, progress(tank, required), BYPRODUCT);
+            return;
+        }
         if (!connected(level, pos, ports, recipe)) {
             report(level, pos, ports, DRY, recipe, progress(tank, required), WATER);
             return;
@@ -206,6 +214,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                     || !reserveReagent(live, pos, ports)
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
+                    || !reserveSideCuts(level, pos, live, cuts, tooling)
                     || !ports.holds(level, pos, state) || tank.isRemoved() || tank.joules() < required) return;
             if (!settle(level, pos, state, ports, recipe, live)) return;
             if (water != null) water.commit();

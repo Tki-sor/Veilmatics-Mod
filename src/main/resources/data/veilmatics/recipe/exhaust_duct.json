@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " C "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:exhaust_duct",
+    "count": 4
+  }
+}

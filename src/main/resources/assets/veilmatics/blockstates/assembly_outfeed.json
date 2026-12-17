@@ -55,6 +55,14 @@
       "apply": {
         "model": "veilmatics:block/assembly_outfeed_skirt"
       }
+    },
+    {
+      "when": {
+        "away": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/assembly_outfeed_car"
+      }
     }
   ]
 }

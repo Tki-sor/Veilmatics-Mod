@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.RecoverySluiceBlock;
+import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
 import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
@@ -90,8 +92,9 @@ final class ResearchScene {
             case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
+            case "rotor_bed", "field_coil" -> "shaft_alternator";
             case "winding_head", "strip_payoff" -> "wire_mill";
-            case "annealing_roll", "cooling_hood" -> "glass_kiln";
+            case "annealing_roll", "cooling_hood", "exhaust_duct" -> "glass_kiln";
             case "lens_blank" -> "optical_polisher";
             case "empty_canister", "water_canister" -> "water_train";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
@@ -143,11 +146,14 @@ final class ResearchScene {
             case "steam_duct" -> new Layout(-14, 31, 3, 1, 1, .04f);
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
             case "crusher_roll" -> new Layout(-32, 39, 2, 1, 2, .1f);
+            case "recovery_sluice" -> new Layout(33, 34, 2, 2, 2, .45f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
             case "glass_kiln" -> new Layout(-22, 33, 1, 1, 1, .04f);
-            case "annealing_roll" -> new Layout(-19, 39, 3, 1, 2, .08f);
+            case "annealing_roll" -> new Layout(-19,39,3,1,2,.08f);
+            case "cooling_hood" -> new Layout(-22,32,3,2,2,.06f);
+            case "exhaust_duct" -> new Layout(-25,28,3,3,2,.06f);
             case "geologic_sampler" -> new Layout(-16, 21, 1.86f, 1.56f, .69f, -.08f);
             case "powered_mine" -> new Layout(-28, 28, 1, 1, 1, .09f);
             case "moon_carousel" -> new Layout(9, 56, 3, 1, 1, .04f);
@@ -160,6 +166,7 @@ final class ResearchScene {
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
             case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
+            case "shaft_alternator", "rotor_bed", "field_coil" -> new Layout(-23,26,4,1.62f,3,.06f);
             case "strip_payoff" -> new Layout(-22, 31, 3, 1, 1);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
             case "surplus_coil" -> new Layout(-25, 35, 3, 1, 2, .04f);
@@ -222,6 +229,7 @@ final class ResearchScene {
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "draft_stack" -> new BenchStand(2, 1, -1.5f);
             case "assembly_outfeed" -> new BenchStand(2, 2, -1.45);
+            case "recovery_sluice" -> new BenchStand(2, 2, -1.5);
             case "assembly_gantry" -> new BenchStand(3, 2, -.85);
             case "roll_stand" -> new BenchStand(1, 3, -.84);
             case "precision_bearing", "control_circuit" -> new BenchStand(1.13, .81, -.37);
@@ -304,6 +312,10 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "recovery_sluice" -> {
+                sluice(canvas,tick);
+                return;
+            }
             case "crusher_roll" -> {
                 // As in a real train: the first axle faces the head, the return leg faces the first.
                 var head = ContentRegistry.ORE_CRUSHER.get().defaultBlockState();
@@ -414,6 +426,23 @@ final class ResearchScene {
                 machine(canvas, bench, -.5f, -.42f, 0, tick);
                 machine(canvas, bench, .5f, -.42f, 0, tick, true);
             }
+            case "shaft_alternator" -> {
+                var drum=ContentRegistry.ROTOR_BED.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.EAST);
+                var coil=ContentRegistry.FIELD_COIL.get().defaultBlockState();
+                canvas.block(ContentRegistry.SHAFT_ALTERNATOR.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.EAST)
+                        .setValue(BlockStateProperties.LIT,true),-1.5,0,0,1);
+                canvas.block(drum,-.5,0,0,1);canvas.block(drum,.5,0,0,1);
+                canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.NORTH),-.5,0,-1,1);
+                canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.SOUTH),-.5,0,1,1);
+                canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.DOWN),.5,1,0,1);
+                canvas.block(coil.setValue(BlockStateProperties.FACING,Direction.UP),.5,-1,0,1);
+                machine(canvas,ContentRegistry.STEAM_ENGINE.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.EAST),-1.5f,0,0,tick);
+                var rotor=new HydroKinetics.State();rotor.show=rotor.close=rotor.alternator=true;rotor.gear=2;rotor.turns=tick/22f;
+                rotor.yaw=-90;rotor.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+                var eye=observer(canvas).pos;rotor.eye=new SolidView((eye.z-.5)*16,(eye.y-.5)*16,-(eye.x-.5)*16);
+                var poses=canvas.pose();poses.pushPose();poses.rotateDegrees(Axis.YP,180);poses.translate(1,-.5f,-.5f);
+                HydroKinetics.draw(rotor,poses,canvas.out());poses.popPose();
+            }
             case "steam_duct", "steam_drum" -> pressure(canvas, tick);
             case "capacitor_bank", "capacitor_tap" -> CapacitorPreview.draw(canvas, tick, exhibit.equals("capacitor_tap"));
             case "power_accumulator" -> DrivePreview.power(canvas, tick);
@@ -452,7 +481,7 @@ final class ResearchScene {
                 canvas.block(state,.5,1,0,1);
             }
             case "glass_kiln" -> {
-                if (name.equals("annealing_roll") || name.equals("cooling_hood")) {
+                if (name.equals("annealing_roll") || name.equals("cooling_hood") || name.equals("exhaust_duct")) {
                     int x = 1;
                     float z = .5f;
                     var kiln = ContentRegistry.GLASS_KILN.get().defaultBlockState()
@@ -465,7 +494,7 @@ final class ResearchScene {
                         var heading = GLASS_PATH.get(i);
                         var inlet = leg.getOpposite();
                         int curve = inlet == heading.getCounterClockWise() ? 1 : inlet == heading.getClockWise() ? 2 : 0;
-                        boolean chamber = i == 1 && name.equals("cooling_hood");
+                        boolean chamber = i == 1 && !name.equals("annealing_roll");
                         var roller = ContentRegistry.ANNEALING_ROLL.get().defaultBlockState()
                                 .setValue(BlockStateProperties.HORIZONTAL_FACING,heading)
                                 .setValue(io.github.tki_sor.veilmatics.server.AnnealingRollBlock.APRON,curve)
@@ -473,6 +502,11 @@ final class ResearchScene {
                         canvas.block(roller,-x,0,-z,1);
                         if (chamber) canvas.block(ContentRegistry.COOLING_HOOD.get().defaultBlockState()
                                 .setValue(BlockStateProperties.HORIZONTAL_FACING,heading),-x,1,-z,1);
+                        if (chamber && name.equals("exhaust_duct")) {
+                            var outlet=ContentRegistry.EXHAUST_DUCT.get().defaultBlockState()
+                                    .setValue(io.github.tki_sor.veilmatics.server.DraughtDuctBlock.OUT,Direction.NORTH);
+                            canvas.block(outlet,-x,2,-z,1);
+                        }
                     }
                 } else machine(canvas, state, 0, 0, 0, tick);
             }
@@ -551,6 +585,28 @@ final class ResearchScene {
         pose.rotateDegrees(Axis.YP, 157);
         CarriedPart.hold(probe, pose, c.out(), LightCoordsUtil.FULL_BRIGHT, .92f, .1f, 99);
         pose.popPose();
+    }
+
+    private void sluice(BenchRenderer.Canvas c,float tick) {
+        // A legal corner: the first chute faces the upstream table and its
+        // left outlet leads east into a second chute with a capture bin below.
+        float phase = tick % 40;
+        var table = ContentRegistry.RIFFLE_TABLE.get().defaultBlockState()
+                .setValue(RiffleBlock.FACING,Direction.SOUTH);
+        machine(c,table,-.5f,0,-.5f,tick);
+        var mat = ContentRegistry.RECOVERY_SLUICE.get().defaultBlockState();
+        var elbow = mat.setValue(RecoverySluiceBlock.FACING,Direction.NORTH)
+                .setValue(RecoverySluiceBlock.OUTLET,RecoverySluiceBlock.Outlet.LEFT)
+                .setValue(RecoverySluiceBlock.ACTIVE,!WorkshopMotion.reduced() && phase >= 29 && phase < 39);
+        var end = mat.setValue(RecoverySluiceBlock.FACING,Direction.WEST)
+                .setValue(RecoverySluiceBlock.ACTIVE,!WorkshopMotion.reduced() && phase >= 31);
+        var bin = ContentRegistry.WORKS_CRATE.get().defaultBlockState()
+                .setValue(BlockStateProperties.FACING,Direction.UP);
+        c.block(elbow,.5,0,-.5,1);
+        c.block(end,-.5,0,-.5,1);
+        c.block(bin,.5,-1,-.5,1);
+        c.block(bin,-.5,-1,-.5,1);
+        c.block(ContentRegistry.PIER_COLUMN.get().defaultBlockState(),.5,-1,.5,1);
     }
 
     private void pressure(BenchRenderer.Canvas c, float tick) {
@@ -675,6 +731,10 @@ final class ResearchScene {
                 s.ejecting = tick % io.github.tki_sor.veilmatics.server.OreCrusherBlock.CYCLE >= 10;
                 CrusherRollWorks.submit(s, poses, out, camera);
             }
+            case "riffle_table" -> {
+                s.recipe = RiffleBlock.COPPER | RiffleBlock.CRUSHED;
+                RiffleWorks.submit(s, poses, out, camera);
+            }
             case "ore_crusher" -> {
                 s.ejecting = tick % 20 >= 10;
                 CrusherWorks.submit(s, poses, out, camera);
@@ -730,7 +790,7 @@ final class ResearchScene {
                 MagnetWorks.submit(s, poses, out, camera);
             }
             case "glass_kiln" -> {
-                boolean line = name.equals("annealing_roll") || name.equals("cooling_hood");
+                boolean line = name.equals("annealing_roll") || name.equals("cooling_hood") || name.equals("exhaust_duct");
                 int bits = 0, n = line ? GLASS_PATH.size() - 1 : 0;
                 for (int i = 0; i <= n; i++) bits |= GLASS_PATH.get(i).get2DDataValue() << (2 * i);
                 s.recipe = io.github.tki_sor.veilmatics.simulation.GlassRun.shape(n, bits);

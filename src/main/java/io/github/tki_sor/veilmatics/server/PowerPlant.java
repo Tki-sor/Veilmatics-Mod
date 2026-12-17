@@ -13,6 +13,12 @@ import net.minecraft.world.level.block.state.BlockState;
 public interface PowerPlant {
     int ratedW();
 
+    default int installedW(ServerLevel level, BlockPos pos, BlockState state) { return ratedW(); }
+
+    default int installedCeilingJ(ServerLevel level, BlockPos pos, BlockState state) {
+        return Math.min(ceilingJ(), Math.clamp((long)installedW(level,pos,state) * PowerWindow.TICKS / Electrical.TICKS_PER_SECOND, 0, PowerWindow.LINE_J));
+    }
+
     default Direction defaultOutlet(BlockState state) {
         return state.getValue(SteamGeneratorBlock.FACING);
     }
@@ -42,7 +48,7 @@ public interface PowerPlant {
     /// 4 kW head cannot be used as an instantaneous 8 kW motor starter.
     default int serve(ServerLevel level, BlockPos pos, BlockState state, Direction output,
                       int joules, boolean exact, boolean commit) {
-        int amount = Math.min(joules, ceilingJ());
+        int amount = Math.min(joules, installedCeilingJ(level,pos,state));
         if (amount <= 0 || exact && amount != joules || !canServe(level, pos, state, output)) return 0;
         int delivered = generate(level, pos, state, output, amount, exact, commit);
         if (delivered < 0 || delivered > amount || exact && delivered > 0 && delivered != amount)
