@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
+import io.github.tki_sor.veilmatics.server.KitTrussBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
@@ -109,6 +110,8 @@ public final class PlanPlacement {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
+        if (state.is(ContentRegistry.CRYSTAL_BED.get()))
+            return io.github.tki_sor.veilmatics.server.CrystalBedBlock.connect(player.level(), pos, state);
         if (state.getBlock() instanceof PalletFrameBlock) {
             var below = Minecraft.getInstance().level.getBlockState(pos.below());
             var guide = BlockStateProperties.HORIZONTAL_FACING;
@@ -120,6 +123,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
             state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
             if (state == null) return null;
+        } else if (state.getBlock() instanceof KitTrussBlock) {
+            return KitTrussBlock.frame(player.level(), pos, state);
         } else if (state.is(ContentRegistry.ASSEMBLY_GANTRY.get())) {
             return io.github.tki_sor.veilmatics.server.AssemblyGantryBlock.fit(player.level(), pos);
         } else if (state.is(ContentRegistry.SPUR_ARM.get()) || state.is(ContentRegistry.MERGE_GATE.get())) {
@@ -318,6 +323,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.MERGE_GATE_ITEM.get())
                 || held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get())
+                || held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())
                 || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.CRANE_INDEXER_ITEM.get())
                 || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
@@ -368,6 +374,12 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
+        if (held.is(ContentRegistry.KITTING_RAIL_ITEM.get()) || held.is(ContentRegistry.STOCK_GRIP_ITEM.get())) {
+            if (base.getBlock() instanceof KitTrussBlock || base.is(ContentRegistry.ASSEMBLY_GANTRY.get()))
+                return face != Direction.DOWN || base.is(ContentRegistry.KITTING_RAIL.get());
+            return face == Direction.UP && (base.is(ContentRegistry.WORKS_CRATE.get())
+                    || base.is(ContentRegistry.PALLET_RACK.get()) || base.is(net.minecraft.world.level.block.Blocks.BARREL));
+        }
         if (held.is(ContentRegistry.ASSEMBLY_GANTRY_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.LOCATOR_TABLE.get());
         if (held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get()))

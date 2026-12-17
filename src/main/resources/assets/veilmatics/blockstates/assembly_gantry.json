@@ -1,19 +1,113 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/assembly_gantry"
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/assembly_gantry"
+      },
+      "when": {
+        "facing": "north"
+      }
     },
-    "facing=east": {
-      "model": "veilmatics:block/assembly_gantry",
-      "y": 90
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_socket"
+      },
+      "when": {
+        "north": "true"
+      }
     },
-    "facing=south": {
-      "model": "veilmatics:block/assembly_gantry",
-      "y": 180
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_mast"
+      },
+      "when": {
+        "up": "true",
+        "facing": "north"
+      }
     },
-    "facing=west": {
-      "model": "veilmatics:block/assembly_gantry",
-      "y": 270
+    {
+      "apply": {
+        "model": "veilmatics:block/assembly_gantry",
+        "y": 90
+      },
+      "when": {
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_socket",
+        "y": 90
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_mast",
+        "y": 90
+      },
+      "when": {
+        "up": "true",
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/assembly_gantry",
+        "y": 180
+      },
+      "when": {
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_socket",
+        "y": 180
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_mast",
+        "y": 180
+      },
+      "when": {
+        "up": "true",
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/assembly_gantry",
+        "y": 270
+      },
+      "when": {
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_socket",
+        "y": 270
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/gantry_mast",
+        "y": 270
+      },
+      "when": {
+        "up": "true",
+        "facing": "west"
+      }
     }
-  }
+  ]
 }

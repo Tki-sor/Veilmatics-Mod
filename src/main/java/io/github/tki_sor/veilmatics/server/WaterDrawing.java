@@ -119,7 +119,8 @@ final class WaterDrawing {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));
                 int water = tank != null && tank.shape().getBlock() instanceof SurgeTankBlock
                         ? CrystalRetortBlock.MAKEUP_MB : CrystalRetortBlock.ONCE_MB;
-                yield water * WaterSketch.MINUTE / CrystalRetortBlock.CYCLE;
+                int beds = part.note().number(0);
+                yield water * CrystalRetortBlock.grains(beds) * WaterSketch.MINUTE / CrystalRetortBlock.cycle(beds);
             }
             case RockCondenserBlock vesselBlock ->
                     ProcessWater.QUENCH_MB * WaterSketch.MINUTE / RockCondenserBlock.INTERVAL;

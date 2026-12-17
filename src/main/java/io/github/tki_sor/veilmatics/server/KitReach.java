@@ -1,0 +1,74 @@
+package io.github.tki_sor.veilmatics.server;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// Only geometry is cached. Stock, locks, redstone and the die are read again
+/// for each stroke. A shorter path wins; ties follow the six fixed directions.
+record KitReach(PlantShape.View view, Map<BlockPos, Long> paths) {
+    private static final String STATUS = "status.veilmatics.kitting_rail.";
+
+    static @Nullable KitReach read(ServerLevel level, BlockPos head, @Nullable KitReach previous) {
+        var view = KitTrussBlock.SHAPE.read(level, head);
+        if (!view.active() || !head.equals(view.owner())) return null;
+        if (previous != null && previous.view == view) return previous;
+        return new KitReach(view, trace(level, head, view));
+    }
+
+    private static Map<BlockPos, Long> trace(ServerLevel level, BlockPos head, PlantShape.View view) {
+        var parts = new HashMap<BlockPos, BlockState>();
+        for (var p : view.parts()) parts.put(p, level.getBlockState(p));
+        var queue = new ArrayDeque<BlockPos>();
+        var route = new HashMap<BlockPos, Long>();
+        var stores = new LinkedHashMap<BlockPos, Long>();
+        route.put(head, 0L);
+        queue.add(head);
+        while (!queue.isEmpty()) {
+            var p = queue.removeFirst();
+            var state = level.getBlockState(p);
+            long path = route.get(p);
+            if (KitTrussBlock.pickup(state)) stores.put(p.below(), path);
+            for (var side : KitTrussBlock.SIDES) {
+                var next = p.relative(side);
+                var block = parts.get(next);
+                if (block == null || !KitTrussBlock.join(state, side, block)) continue;
+                parts.remove(next);
+                route.put(next, path << 3 | side.get3DDataValue() + 1L);
+                queue.addLast(next);
+            }
+        }
+        return stores;
+    }
+
+    static boolean live(ServerLevel level, BlockPos store) {
+        var grip = store.above();
+        var part = PowerCableBlock.loaded(level, grip);
+        return part != null && KitTrussBlock.pickup(part) && level.isAreaLoaded(grip, 1)
+                && !level.hasNeighborSignal(grip);
+    }
+
+    static Component describe(ServerLevel level, PlantShape.View view) {
+        var owner = view.owner();
+        if (!view.active() || owner == null)
+            return Component.translatable(STATUS + view.status().name().toLowerCase(Locale.ROOT));
+        int online = 0, span = 0;
+        for (var entry : trace(level, owner, view).entrySet()) {
+            var store = entry.getKey();
+            if (!live(level, store) || !PickSheet.stockroom(level, store)) continue;
+            ++online;
+            span = Math.max(span, length(entry.getValue()));
+        }
+        if (online == 0) return Component.translatable(STATUS + "jaw");
+        return Component.translatable(STATUS + "ready", online, span, view.parts().size());
+    }
+
+    static int length(long path) { return (66 - Long.numberOfLeadingZeros(path)) / 3; }
+}

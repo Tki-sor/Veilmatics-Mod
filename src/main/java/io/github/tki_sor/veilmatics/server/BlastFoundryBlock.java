@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -131,114 +132,146 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
 
     static boolean fuel(ItemStack stack) { return stack.is(Items.COAL) || stack.is(Items.CHARCOAL); }
 
+    static boolean plate(ItemStack stack, int sample, int quantity) {
+        return quantity >= 4 && sample != 2 && stack.is(ContentRegistry.IRON_PLATE.get());
+    }
+
+    static int capacity(Level level, BlockPos pos, BlockState state) {
+        var hot = column(level, pos, state);
+        if (!hot.ready()) return 1;
+        var banks = BlastStoveBlock.banks(level, pos, hot.courses());
+        return banks < 0 ? 0 : Integer.bitCount(banks) + 1;
+    }
+
     private record Supply(Container stock, Item material, boolean upper) {
         int code() {
+            if (material == ContentRegistry.IRON_PLATE.get()) return HotBlast.STEEL;
             int metal = RiffleBlock.cuprous(material) ? HotBlast.COPPER : HotBlast.IRON;
             return material == Items.RAW_IRON || material == Items.RAW_COPPER ? metal : metal | HotBlast.CRUSHED;
         }
-        Item product() { return RiffleBlock.cuprous(material) ? Items.COPPER_INGOT : Items.IRON_INGOT; }
+        Item product() {
+            if (material == ContentRegistry.IRON_PLATE.get()) return ContentRegistry.STEEL_PLATE.get();
+            return RiffleBlock.cuprous(material) ? Items.COPPER_INGOT : Items.IRON_INGOT;
+        }
     }
 
-    private static @Nullable Supply find(@Nullable Container bin, boolean upper, int sample) {
-        if (bin != null) for (int i = 0; i < bin.getContainerSize(); ++i) {
+    private static @Nullable Supply find(@Nullable Container bin, boolean upper, int sample, int need) {
+        if (bin == null) return null;
+        java.util.IdentityHashMap<Item, Integer> partial = null;
+        for (int i = 0; i < bin.getContainerSize(); ++i) {
             var stack = bin.getItem(i);
-            if ((sample < 0 ? fuel(stack) : accepts(sample, stack))
-                    && ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance()))
-                return new Supply(bin, stack.getItem(), upper);
+            if (stack.isEmpty() || !(sample < 0 ? fuel(stack) : accepts(sample, stack) || plate(stack, sample, need)))
+                continue;
+            var item = stack.getItem();
+            if (!ItemStack.isSameItemSameComponents(stack, item.getDefaultInstance())) continue;
+            if (stack.getCount() >= need) return new Supply(bin, item, upper);
+            if (partial == null) partial = new java.util.IdentityHashMap<>();
+            if (partial.merge(item, stack.getCount(), Integer::sum) >= need) return new Supply(bin, item, upper);
         }
         return null;
     }
 
-    private static @Nullable Supply charge(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast furnace) {
-        // Finish already accepted freight first. A storage box on top is a gravity
-        // feed, not a search for a nearby chest. Only the exact cap is inspected.
+    private static @Nullable Supply charge(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast furnace, int need) {
         int sample = level.getBlockState(pos).getValue(ORE);
-        var staged = find(WorkshopHatch.reserve(level, pos, FEED), false, sample);
-        if (staged != null) return staged;
-        var hopper = find(MechanicalPressBlock.inventory(level, pos.above(furnace.courses() + 1)), true, sample);
-        if (hopper != null) return hopper;
-        return find(MechanicalPressBlock.inventory(level, pos.relative(ports.side(FEED))), false, sample);
+        var inlet = pos.relative(ports.side(FEED));
+        var staged = WorkshopHatch.reserve(level, pos, FEED);
+        if (staged != null) {
+            var tray = find(WorkshopHatch.input(level, pos, FEED, inlet), false, sample, need);
+            if (tray != null) return tray;
+        }
+        var hopper = find(MechanicalPressBlock.inventory(level, pos.above(furnace.courses() + 1)), true, sample, need);
+        if (hopper != null || staged != null) return hopper;
+        return find(MechanicalPressBlock.inventory(level, inlet), false, sample, need);
     }
 
-    private static @Nullable Supply stoke(ServerLevel level, BlockPos pos, MachinePorts ports) {
-        return find(WorkshopHatch.input(level, pos, FUEL, pos.relative(ports.side(FUEL))), false, -1);
+    private static @Nullable Supply stoke(ServerLevel level, BlockPos pos, MachinePorts ports, int need) {
+        if (need == 0) return null;
+        return find(WorkshopHatch.input(level, pos, FUEL, pos.relative(ports.side(FUEL))), false, -1, need);
     }
 
-    private static boolean book(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast furnace, Batch plan,
-                                Supply ore, @Nullable Supply fuel) {
-        var inlet = ore.upper() ? pos.above(furnace.courses() + 1) : pos.relative(ports.side(FEED));
+    private static boolean book(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast.Load batch, Batch plan,
+                                Supply ore, @Nullable Supply fuel, int coal) {
+        var inlet = ore.upper() ? pos.above(batch.column().courses() + 1) : pos.relative(ports.side(FEED));
         var exit = pos.relative(ports.side(PRODUCT));
         return ComparatorOutput.canNotify(level, inlet) && ComparatorOutput.canNotify(level, exit)
-                && (fuel == null || ComparatorOutput.canNotify(level, pos.relative(ports.side(FUEL)))
-                    && plan.reserve(fuel.stock(), fuel.material(), -1))
-                && plan.reserve(ore.stock(), ore.material(), -1)
-                && plan.publish(pos, PRODUCT, exit, ore.product(), 1);
+                && (coal == 0 || fuel != null && ComparatorOutput.canNotify(level, pos.relative(ports.side(FUEL)))
+                    && plan.reserve(fuel.stock(), fuel.material(), -coal))
+                && plan.reserve(ore.stock(), ore.material(), -batch.size())
+                && plan.publish(pos, PRODUCT, exit, ore.product(), batch.output());
     }
 
     private static void cycle(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit,
                               MachinePorts ports, HotBlast furnace) {
+        int banks = furnace.ready() ? BlastStoveBlock.banks(level, pos, furnace.courses()) : 0;
+        if (banks < 0) return;
         if (!furnace.ready() || level.hasNeighborSignal(pos)) {
-            report(level, pos, unit, ports, furnace, null, furnace.ready() ? PAUSED : IDLE, null, false);
+            report(level, pos, unit, ports, furnace, banks, null, furnace.ready() ? PAUSED : IDLE, null, false);
             return;
         }
-        var ore = charge(level, pos, ports, furnace);
+        var ore = charge(level, pos, ports, furnace, Integer.bitCount(banks) + 1);
         if (ore == null) {
-            report(level, pos, unit, ports, furnace, null, NO_STOCK, FEED, false);
+            report(level, pos, unit, ports, furnace, banks, null, NO_STOCK, FEED, false);
             return;
         }
+        var batch = new HotBlast.Load(furnace, Integer.bitCount(banks), ore.code());
         int credit = unit.blastCredit;
-        var coal = credit == 0 ? stoke(level, pos, ports) : null;
-        if (credit == 0 && coal == null) {
-            report(level, pos, unit, ports, furnace, ore, NO_STOCK, FUEL, false);
+        int coal = batch.coal(credit);
+        var fuel = stoke(level, pos, ports, coal);
+        if (coal > 0 && fuel == null) {
+            report(level, pos, unit, ports, furnace, banks, ore, NO_STOCK, FUEL, false);
             return;
         }
-        if (unit.waterMb() < HotBlast.WATER_MB) {
-            report(level, pos, unit, ports, furnace, ore, DRY, WATER, false);
+        if (unit.waterMb() < batch.waterMb()) {
+            report(level, pos, unit, ports, furnace, banks, ore, DRY, WATER, false);
             return;
         }
-        if (!book(level, pos, ports, furnace, new Batch(level), ore, coal)) {
-            report(level, pos, unit, ports, furnace, ore, JAMMED, PRODUCT, false);
+        if (!book(level, pos, ports, batch, new Batch(level), ore, fuel, coal)) {
+            report(level, pos, unit, ports, furnace, banks, ore, JAMMED, PRODUCT, false);
             return;
         }
         int before = unit.joules();
-        var run = GridWork.advance(level, pos, state, HotBlast.WORK_J, furnace.ticks());
+        var run = GridWork.advance(level, pos, state, batch.workJ(), batch.ticks());
         if (!ports.holds(level, pos, state) || unit.isRemoved()) return;
         if (run != GridWork.READY) {
             boolean moving = unit.joules() > before;
             if (moving) WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), 0, true);
-            report(level, pos, unit, ports, furnace, ore, moving ? RUNNING : UNPOWERED, moving ? null : POWER, false);
+            report(level, pos, unit, ports, furnace, banks, ore, moving ? RUNNING : UNPOWERED, moving ? null : POWER, false);
             return;
         }
 
-        // The power transfer can drive a relay. Re-open the two exact sources,
-        // measure the column again and reserve the *same* product before casting.
-        if (level.hasNeighborSignal(pos) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))) return;
-        try (var water = ProcessBuffer.reserveWater(level, pos, HotBlast.WATER_MB)) {
+        // Relays on the same grid may change both the ports and the attached stoves.
+        if (level.hasNeighborSignal(pos) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))
+                || banks != BlastStoveBlock.banks(level, pos, furnace.courses())) return;
+        try (var water = ProcessBuffer.reserveWater(level, pos, batch.waterMb())) {
             if (water == null) return;
-            var liveOre = charge(level, pos, ports, furnace);
-            var liveFuel = credit == 0 ? stoke(level, pos, ports) : null;
+            var liveOre = charge(level, pos, ports, furnace, batch.size());
+            var liveFuel = stoke(level, pos, ports, coal);
             var plan = new Batch(level);
             if (liveOre == null || liveOre.material() != ore.material() || liveOre.upper() != ore.upper()
-                    || coal != null && (liveFuel == null || liveFuel.material() != coal.material())
-                    || !book(level, pos, ports, furnace, plan, liveOre, liveFuel)
-                    || unit.isRemoved() || !ports.holds(level, pos, state) || unit.joules() < HotBlast.WORK_J) return;
-            unit.blastCredit = furnace.afterCast(credit);
-            GridWork.spend(level, pos, state, HotBlast.WORK_J);
+                    || fuel != null && (liveFuel == null || liveFuel.material() != fuel.material())
+                    || !book(level, pos, ports, batch, plan, liveOre, liveFuel, coal)
+                    || unit.isRemoved() || !ports.holds(level, pos, state) || unit.joules() < batch.workJ()) return;
+            unit.blastCredit = batch.after(credit);
+            GridWork.spend(level, pos, state, batch.workJ());
             plan.release();
             water.commit();
-            PlantMilestone.CAST.earn(level);
+        }
+        if (batch.bulk()) {
+            PlantMilestone.STEELWORKS.earn(level);
+            (batch.alloy() ? PlantMilestone.STEEL : PlantMilestone.INGOT).earn(level);
         }
         if (!unit.isRemoved() && ports.holds(level, pos, state)) {
-            WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), 1, true);
-            report(level, pos, unit, ports, furnace, ore, RUNNING, null, true);
+            WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), batch.output(), true);
+            report(level, pos, unit, ports, furnace, banks, ore, RUNNING, null, true);
         }
     }
 
     private static void report(ServerLevel level, BlockPos pos, ProcessBuffer unit, MachinePorts ports, HotBlast furnace,
-                               @Nullable Supply ore, int mode, @Nullable Role fault, boolean poured) {
-        int code = furnace.pack(unit.blastCredit, ore == null ? 0 : ore.code(), poured, ore != null && ore.upper());
+                               int banks, @Nullable Supply ore, int mode, @Nullable Role fault, boolean poured) {
+        int code = furnace.pack(unit.blastCredit, ore == null ? 0 : ore.code(), poured, ore != null && ore.upper())
+                | banks << HotBlast.BANK_SHIFT;
         ProcessBuffer.signal(level, pos, mode, code, false, ports.side(PRODUCT).ordinal() | ports.side(WATER).ordinal() << 3,
-                poured ? 100 : Math.clamp(unit.joules() * 100 / HotBlast.WORK_J, 0, 100), fault);
+                poured ? 100 : Math.clamp(unit.joules() * 100 / HotBlast.load(code).workJ(), 0, 100), fault);
         BlastSectionBlock.light(level, pos, furnace.courses(), mode == RUNNING);
     }
 
@@ -280,6 +313,12 @@ public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host
         var blast = column(level, pos, state);
         if (!blast.ready()) return Component.translatable(KEY + "missing");
         var tank = ProcessBuffer.get(level, pos, false);
+        int banks = BlastStoveBlock.banks(level, pos, blast.courses());
+        if (banks > 0) {
+            var load = new HotBlast.Load(blast, Integer.bitCount(banks), tank == null ? 0 : tank.recipe());
+            return Component.translatable(KEY + (load.alloy() ? "steel" : "batch"), load.stoves(), load.size(),
+                    load.output(), power(load.watts()), volume(load.waterMb()));
+        }
         return Component.translatable(KEY + (blast.gentle() ? "gentle" : "read"), blast.courses(),
                 blast.perMinute(), power(blast.watts()), tank == null ? 0 : tank.blastCredit,
                 volume(tank == null ? 0 : tank.waterMb()), selection(state.getValue(ORE)));

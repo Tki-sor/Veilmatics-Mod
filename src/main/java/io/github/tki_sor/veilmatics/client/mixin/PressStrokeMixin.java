@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client.mixin;
 import io.github.tki_sor.veilmatics.client.PressWorks;
 import io.github.tki_sor.veilmatics.client.SightGlass;
 import io.github.tki_sor.veilmatics.client.SteamWindows;
+import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
+import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
@@ -24,6 +26,10 @@ abstract class PressStrokeMixin {
     /// Reuse the normal block update. No new block entity, ticker, packets or radius search.
     @Inject(method = "sendBlockUpdated", at = @At("RETURN"))
     private void veilmatics$onPressStep(BlockPos pos, BlockState before, BlockState after, int flags, CallbackInfo ci) {
+        if (before.getBlock() != after.getBlock() && (before.getBlock() instanceof CrystalBedBlock
+                || after.getBlock() instanceof CrystalBedBlock || before.getBlock() instanceof CrystalRetortBlock
+                || after.getBlock() instanceof CrystalRetortBlock))
+            CrystalBedBlock.GARDEN.changed((ClientLevel) (Object) this, pos);
         if (after.getBlock() instanceof MechanicalPressBlock && before.is(after.getBlock())
                 && !before.getValue(MechanicalPressBlock.PROGRESS).equals(after.getValue(MechanicalPressBlock.PROGRESS))) {
             PressWorks.step((ClientLevel) (Object) this, pos, before, after);

@@ -17,12 +17,12 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "ore_crusher", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "blast_foundry", "blast_section", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
+          "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "crystal_retort",
+          "crystal_retort", "crystal_bed",
           "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "point_stand", "jig_table", "locator_table", "assembly_gantry", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -416,7 +416,27 @@ def check_blockstates():
     horizontal("jig_table", lambda: ["jig_table"])
     horizontal("locator_table", lambda: ["locator_table"])
     horizontal("ore_crusher", lambda: ["ore_crusher"])
-    horizontal("assembly_gantry", lambda: ["assembly_gantry"])
+    def assembly_frame(facing, up, **links):
+        yaw = 90 * DIRECTIONS.index(facing)
+        sockets = [rotation("gantry_socket", y=90 * DIRECTIONS.index(d)) for d in DIRECTIONS if links[d]]
+        if up:
+            sockets.append(rotation("gantry_mast", y=yaw))
+        return [rotation("assembly_gantry", y=yaw), *sockets]
+
+    frame_sides = dict.fromkeys(DIRECTIONS, boolean)
+    compare("assembly_gantry", assembly_frame, facing=DIRECTIONS, up=boolean, **frame_sides)
+    for item in ("kitting_rail", "stock_grip"):
+        def truss(up, down, **links):
+            parts = [rotation(item)]
+            parts += [rotation("kitting_rail_arm", y=90 * DIRECTIONS.index(d)) for d in DIRECTIONS if links[d]]
+            if up:
+                parts.append(rotation("kitting_rail_riser"))
+            if item == "stock_grip":
+                parts.append(rotation("stock_grip_seated" if down else "stock_grip_open"))
+            elif down:
+                parts.append(rotation("kitting_rail_riser", x=180))
+            return parts
+        compare(item, truss, up=boolean, down=boolean, **frame_sides)
     horizontal("riffle_table", lambda: ["riffle_table"])
     horizontal("swage_mill", lambda: ["swage_mill"])
     horizontal("picker_arm", lambda: ["picker_arm"])
@@ -426,6 +446,12 @@ def check_blockstates():
     horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
     horizontal("crystal_retort", lambda: ["crystal_retort"])
+    compare("crystal_bed", lambda up, down, **sides: [
+        rotation("crystal_bed"),
+        *(rotation("crystal_bed_joint", y=90 * DIRECTIONS.index(side)) for side in DIRECTIONS if sides[side]),
+        *([rotation("crystal_bed_riser")] if up else []),
+        *([rotation("crystal_bed_base")] if down else []),
+    ], up=boolean, down=boolean, **{side: boolean for side in DIRECTIONS})
     horizontal("sunwell", lambda: ["sunwell"])
     horizontal("dusk_glass", lambda: ["dusk_glass"])
     horizontal("demand_watch", lambda powered: ["demand_watch"], powered=boolean)
@@ -565,6 +591,10 @@ def check_blockstates():
         "blast_foundry", *(["blast_mark_iron"] if ore == 1 else ["blast_mark_copper"] if ore == 2 else []),
         *(["blast_bypass"] if gentle else [])
     ], ore=range(3), gentle=boolean)
+    horizontal("blast_stove", lambda hood, heel: [
+        "blast_stove", "blast_stove_hood" if hood else "blast_stove_neck",
+        "blast_stove_heel" if heel else "blast_stove_lock"
+    ], hood=boolean, heel=boolean)
     compare("blast_section", lambda course, crown, lit: [
         rotation(f"blast_section_{course}" + ("_hot" if lit else "")),
         rotation(f"blast_section_{course}" + ("_top" if crown else "_join"))
@@ -1074,7 +1104,6 @@ def check_recipes(client_files):
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
-        "assembly_gantry": ("veilmatics:assembly_gantry", 1),
         "jig_from_casing": ("veilmatics:jig_table", 1),
         "locator_from_casing": ("veilmatics:locator_table", 1),
         "picker_from_casing": ("veilmatics:picker_arm", 1),
@@ -1087,6 +1116,7 @@ def check_recipes(client_files):
         "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "rain_trough": ("veilmatics:rain_trough", 4),
+        "blast_stove": ("veilmatics:blast_stove", 2),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "prism_selector": ("veilmatics:prism_selector", 1),
@@ -1114,6 +1144,7 @@ def check_recipes(client_files):
         "work_lamp": ("veilmatics:work_lamp", 4),
         "heron_lamp": ("veilmatics:heron_lamp", 1),
         "merge_gate": ("veilmatics:merge_gate", 1),
+        "kitting_rail": ("veilmatics:kitting_rail", 6),
         "spur_arm": ("veilmatics:spur_arm", 1),
         "cable_from_strip": ("veilmatics:power_cable", 8),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
@@ -1138,6 +1169,8 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "kitting_rail": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:copper_strip": 1}),
+        "stock_grip": Counter({"veilmatics:precision_bearing": 2, "veilmatics:kitting_rail": 1, "veilmatics:picker_arm": 1}),
         "assembly_gantry": Counter({"veilmatics:machine_casing": 1, "veilmatics:precision_bearing": 2,
                                     "veilmatics:control_circuit": 1, "veilmatics:shaft": 2, "veilmatics:picker_arm": 1}),
         "jig_from_casing": Counter({"veilmatics:control_circuit": 1, "veilmatics:precision_bearing": 2, "veilmatics:transfer_tray": 1,
@@ -1160,6 +1193,8 @@ def check_recipes(client_files):
         "blast_foundry": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 1,
                                   "veilmatics:electric_motor": 2, "minecraft:blast_furnace": 1,
                                   "veilmatics:power_cable": 1}),
+        "blast_stove": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 2,
+                                 "veilmatics:precision_bearing": 1, "minecraft:smooth_stone": 2}),
         "blast_section": Counter({"minecraft:smooth_stone": 3, "minecraft:copper_ingot": 3,
                                   "veilmatics:steel_plate": 2}),
         "roll_stand": Counter({"veilmatics:electric_motor": 1, "veilmatics:shaft": 2,
@@ -1204,6 +1239,8 @@ def check_recipes(client_files):
                                   "veilmatics:iron_plate": 2, "veilmatics:shaft": 1, "minecraft:glass": 2}),
         "moon_lens_from_substrates": Counter({"veilmatics:moon_steel": 1, "veilmatics:copper_strip": 2,
                                                "veilmatics:silica_plate": 2, "minecraft:amethyst_shard": 1}),
+        "crystal_bed": Counter({"minecraft:glass": 2, "minecraft:amethyst_shard": 1,
+                                 "veilmatics:copper_strip": 2, "veilmatics:silica_plate": 1, "veilmatics:iron_plate": 1}),
         "crystal_retort": Counter({"veilmatics:steel_plate": 2, "veilmatics:fluid_pipe": 1,
                                     "minecraft:glass": 2, "veilmatics:etched_crystal": 1,
                                     "minecraft:copper_ingot": 2, "veilmatics:power_cable": 1}),

@@ -18,6 +18,7 @@ final class AssemblyModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         return switch (live.getBlock()) {
             case AssemblyGantryBlock head -> true;
+            case KitTrussBlock rail -> true;
             case TransferTrayBlock t -> true;
             case PickerArmBlock a -> true;
             case DemandFeederBlock f -> true;
@@ -189,6 +190,7 @@ final class AssemblyModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site s) {
+        if (s.state().getBlock() instanceof KitTrussBlock) return s.note().equals(Note.EMPTY);
         if (s.state().getBlock() instanceof AssemblyGantryBlock)
             return s.note().equals(Note.EMPTY) && AssemblyGantryBlock.fits(s.state(), s.planned(s.pos().below()));
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
@@ -245,6 +247,14 @@ final class AssemblyModules implements ModuleRule {
     @Override public void ready(Site s) {
         var level = s.level();
         var pos = s.pos();
+        if (s.state().getBlock() instanceof KitTrussBlock || s.state().getBlock() instanceof AssemblyGantryBlock) {
+            var current = level.getBlockState(pos);
+            if (!current.is(s.state().getBlock())) return;
+            var joined = KitTrussBlock.frame(level, pos, current);
+            KitTrussBlock.SHAPE.changed(level, pos);
+            if (joined != current) level.setBlock(pos, joined, Block.UPDATE_CLIENTS);
+            return;
+        }
         var be = level.getBlockEntity(pos);
         if (be == null || s.note().equals(Note.EMPTY)) return;
         if (be instanceof PickingEntity desk) desk.inspectSite(level);

@@ -68,7 +68,7 @@ public record KitOrder(Item item, int target) {
             LOCATOR_TABLE_ITEM, ROPE_MAST_ITEM, WEIGH_PAN_ITEM, GALLERY_STEPS_ITEM,
             HERON_LAMP_ITEM, AZIMUTH_TILE_ITEM, SPUR_ARM_ITEM, CRANE_INDEXER_ITEM, ROPE_TURN_ITEM, TWIN_OUTFEED_ITEM,
             ROLL_STAND_ITEM, EQUALIZING_VALVE_ITEM, ROPE_LOADER_ITEM,
-            MERGE_GATE_ITEM, ASSEMBLY_GANTRY_ITEM);
+            MERGE_GATE_ITEM, ASSEMBLY_GANTRY_ITEM, KITTING_RAIL_ITEM, STOCK_GRIP_ITEM);
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();

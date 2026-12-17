@@ -1,0 +1,200 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "hood": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_hood",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "hood": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_neck",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heel": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_heel",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heel": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_lock",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "hood": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_hood",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "hood": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heel": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_heel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heel": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_lock",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hood": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_hood",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hood": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heel": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_heel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heel": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_lock",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hood": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_hood",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hood": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_neck",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heel": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_heel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heel": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_stove_lock",
+        "y": 270
+      }
+    }
+  ]
+}

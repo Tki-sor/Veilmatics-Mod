@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/blast_lining"
+  },
+  "elements": [
+    {"name":"Hot branch","from":[5,5,12],"to":[11,10.8,19.18],"faces":{"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Duct flange","from":[4,4,13.3],"to":[12,11.8,15],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[12,12,16,16]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Refractory well","from":[2.5,1,5],"to":[13.5,14,13],"faces":{"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Left bevel","from":[1.5,1,6.5],"to":[2.5,14,11.5],"faces":{"north":{"texture":"#metal","uv":[0,4,4,8]},"south":{"texture":"#metal","uv":[0,4,4,8]},"west":{"texture":"#metal","uv":[0,4,4,8]},"up":{"texture":"#metal","uv":[12,12,16,16]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Right bevel","from":[13.5,1,6.5],"to":[14.5,14,11.5],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[4,4,8,8]},"east":{"texture":"#metal","uv":[4,4,8,8]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Apron","from":[4,1,3.5],"to":[12,14,5],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Copper riser","from":[5.7,1,2.5],"to":[8.3,14,3.5],"faces":{"north":{"texture":"#metal","uv":[12,4,16,8]},"east":{"texture":"#metal","uv":[12,0,16,4]},"west":{"texture":"#metal","uv":[12,0,16,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Riser rim","from":[5.7,1,2.25],"to":[6.35,14,2.5],"faces":{"north":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Sight housing","from":[9.4,3,3],"to":[11.2,11,3.5],"faces":{"north":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Stove lens","from":[9.65,4.5,2.9],"to":[10.85,8.6,3],"faces":{"north":{"texture":"#metal","uv":[8,4,12,8]}}},
+    {"name":"Cuff","from":[5.2,11,2],"to":[8.8,13,3.5],"faces":{"north":{"texture":"#metal","uv":[4,8,8,12]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}}
+  ]
+}

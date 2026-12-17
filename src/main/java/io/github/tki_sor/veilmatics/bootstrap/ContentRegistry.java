@@ -89,6 +89,7 @@ import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
+import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -157,6 +158,7 @@ import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
+import io.github.tki_sor.veilmatics.server.KitTrussBlock;
 import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
@@ -178,6 +180,7 @@ import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
+import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
@@ -446,6 +449,9 @@ public final class ContentRegistry {
             "blast_section", BlastSectionBlock::new, p -> machine(p).noOcclusion()
                     .lightLevel(state -> state.getValue(BlastSectionBlock.LIT) ? 6 : 0));
     public static final DeferredItem<BlockItem> BLAST_SECTION_ITEM = ITEMS.registerSimpleBlockItem(BLAST_SECTION);
+    public static final DeferredBlock<BlastStoveBlock> BLAST_STOVE = BLOCKS.registerBlock(
+            "blast_stove", BlastStoveBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BLAST_STOVE_ITEM = ITEMS.registerSimpleBlockItem(BLAST_STOVE);
     public static final DeferredItem<Item> CRUSHED_IRON = ITEMS.registerSimpleItem("crushed_iron");
     public static final DeferredItem<Item> CRUSHED_COPPER = ITEMS.registerSimpleItem("crushed_copper");
     public static final DeferredBlock<OreCrusherBlock> ORE_CRUSHER = BLOCKS.registerBlock(
@@ -757,6 +763,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<CrystalRetortBlock> CRYSTAL_RETORT = BLOCKS.registerBlock(
             "crystal_retort", CrystalRetortBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_RETORT_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_RETORT);
+    public static final DeferredBlock<CrystalBedBlock> CRYSTAL_BED = BLOCKS.registerBlock(
+            "crystal_bed", CrystalBedBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CRYSTAL_BED_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_BED);
     public static final DeferredItem<FlowChartItem> FLOW_CHART =
             ITEMS.registerItem("flow_chart", FlowChartItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<ShiftCardItem> SHIFT_CARD =
@@ -829,6 +838,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<AssemblyGantryBlock> ASSEMBLY_GANTRY = BLOCKS.registerBlock(
             "assembly_gantry", AssemblyGantryBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> ASSEMBLY_GANTRY_ITEM = ITEMS.registerSimpleBlockItem(ASSEMBLY_GANTRY);
+    public static final DeferredBlock<KitTrussBlock> KITTING_RAIL = BLOCKS.registerBlock(
+            "kitting_rail", p -> new KitTrussBlock(p, false), properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> KITTING_RAIL_ITEM = ITEMS.registerSimpleBlockItem(KITTING_RAIL);
+    public static final DeferredBlock<KitTrussBlock> STOCK_GRIP = BLOCKS.registerBlock(
+            "stock_grip", p -> new KitTrussBlock(p, true), properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> STOCK_GRIP_ITEM = ITEMS.registerSimpleBlockItem(STOCK_GRIP);
     public static final DeferredBlock<LocatorTableBlock> LOCATOR_TABLE = BLOCKS.registerBlock(
             "locator_table", LocatorTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(

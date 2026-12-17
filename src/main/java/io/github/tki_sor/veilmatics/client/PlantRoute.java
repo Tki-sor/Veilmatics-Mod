@@ -91,6 +91,7 @@ final class PlantRoute extends Screen implements WorkshopSurface {
                         job(INGOT, assembler, Items.COPPER_NUGGET, assembler, Items.COPPER_INGOT))),
                 new Track("parts", List.of(
                         job(STEEL, steel, IRON_PLATE.get(), steel, STEEL_PLATE.get()),
+                        job(STEELWORKS, BLAST_STOVE_ITEM.get(), IRON_PLATE.get(), furnace, STEEL_PLATE.get()),
                         job(BELTS, belt, SHAFT_ITEM.get(), jig, belt),
                         job(CABLE, cable, Items.COPPER_INGOT, jig, cable),
                         job(PIPE, pipe, Items.GLASS, jig, pipe))),

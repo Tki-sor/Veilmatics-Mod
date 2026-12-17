@@ -27,7 +27,7 @@ final class FactoryModules implements ModuleRule {
         return b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
-                || b instanceof CrystalRetortBlock
+                || b instanceof CrystalRetortBlock || b instanceof CrystalBedBlock
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
@@ -65,6 +65,8 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
         if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
+        if (b instanceof CrystalBedBlock) return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
+                BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
         if (live.is(Blocks.BARREL)) return keep(live, BlockStateProperties.FACING);
         return keep(live, HORIZONTAL_FACING);
     }
@@ -80,6 +82,12 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source source) {
+        if (source.live().getBlock() instanceof CrystalRetortBlock || source.live().getBlock() instanceof CrystalBedBlock) {
+            var garden = CrystalBedBlock.GARDEN.read(source.level(), source.pos());
+            if (garden.status() == PlantShape.Status.EMPTY) return true;
+            if (!garden.active() || garden.owner() == null || !source.inside(garden.owner())) return false;
+            return !garden.owner().equals(source.pos()) || garden.parts().stream().allMatch(source::inside);
+        }
         if (!(source.live().getBlock() instanceof TransportBlock)) return true;
         return TransportBlockEntity.present(source.level(), source.pos()) instanceof TransportBlockEntity t
                 && t.getBlockState() == source.live() && t.parcelSize() >= 0 && t.parcelSize() <= 64
@@ -164,6 +172,10 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
+        if (source.live().getBlock() instanceof CrystalRetortBlock) {
+            int beds = CrystalBedBlock.GARDEN.read(source.level(), source.pos()).parts().size();
+            return beds == 0 ? Note.EMPTY : Note.of(beds);
+        }
         var live = source.live();
         var b = live.getBlock();
         if (b instanceof RollStandBlock) {
@@ -267,6 +279,18 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public int conflict(Site site) {
+        boolean rack = site.state().getBlock() instanceof CrystalBedBlock;
+        if (rack || site.state().getBlock() instanceof CrystalRetortBlock) {
+            int joins = 0;
+            for (var side : Direction.values()) {
+                var next = site.pos().relative(side);
+                if (site.inside(next) || !site.level().isInWorldBounds(next)) continue;
+                var old = PowerCableBlock.loaded(site.level(), next);
+                if (old == null || old.getBlock() instanceof CrystalBedBlock
+                        || rack && old.getBlock() instanceof CrystalRetortBlock) joins |= bit(side);
+            }
+            return joins;
+        }
         if (!(site.state().getBlock() instanceof SteamDuctBlock)) return 0;
         int allowed = ModuleRule.turn(site.note().number(0), site.rotation());
         int conflict = 0;
@@ -305,6 +329,8 @@ final class FactoryModules implements ModuleRule {
         var server = site.level();
         var p = site.pos();
         var state = server.getBlockState(p);
+        if (state.getBlock() instanceof CrystalBedBlock || state.getBlock() instanceof CrystalRetortBlock)
+            CrystalBedBlock.GARDEN.changed(server, p);
         if (site.ports() == null) return;
         PowerCableBlock.refreshMachinePorts(server, p, state);
         FluidPipeBlock.refreshMachinePorts(server, p, state);

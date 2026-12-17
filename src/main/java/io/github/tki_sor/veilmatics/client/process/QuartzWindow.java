@@ -12,6 +12,37 @@ public final class QuartzWindow {
 
     private QuartzWindow() {}
 
+    /// A dial of sample chambers, not a blueprint. Irregular towers and
+    /// branches have exactly the same charge as a row of equal length.
+    public static void nursery(GuiGraphicsExtractor g, int x, int y, int count, float phase, int hover, int lamp) {
+        g.fill(x - 24, y - 24, x + 24, y + 24, INK);
+        g.fill(x - 25, y - 21, x + 25, y + 21, STEEL);
+        g.fill(x - 22, y - 21, x + 22, y + 21, 0xff213b47);
+        for (int i = 0; i < 16; i++) {
+            int cx = x - 15 + i % 4 * 10;
+            int cy = y - 15 + i / 4 * 10;
+            boolean live = i < count;
+            int edge = hover == i + 1 ? GOLD : live ? COPPER : 0xff36505f;
+            g.fill(cx - 4, cy - 4, cx + 5, cy + 5, edge);
+            g.fill(cx - 3, cy - 3, cx + 4, cy + 4, INK);
+            if (!live) {
+                g.fill(cx - 1, cy, cx + 2, cy + 1, STEEL);
+                continue;
+            }
+            int h = Math.round(4 * Math.clamp(phase * 1.35f - (i % 4) * .06f, 0, 1));
+            int tip = cy + 1 - h;
+            g.fill(cx - 3, cy, cx + 4, cy + 4, 0xff295b70);
+            g.fill(cx - 1, tip + 1, cx + 2, cy + 3, 0xff8958ae);
+            g.fill(cx, tip, cx + 1, cy + 2, 0xffd299f0);
+            g.fill(cx, tip, cx + 1, tip + 1, PAPER);
+            if (h > 1) {
+                g.fill(cx - 2, cy + 1, cx, cy + 3, 0xffb98bcd);
+                g.fill(cx + 1, tip + 2, cx + 3, cy + 3, 0xffaf7dd3);
+            }
+        }
+        g.fill(x - 6, y + 21, x + 6, y + 23, lamp);
+    }
+
     public static void draw(GuiGraphicsExtractor g, int x, int y, float fill, float cycle, boolean working, int lamp) {
         g.fill(x - 23, y - 23, x + 23, y + 24, INK);
         g.fill(x - 26, y - 19, x + 26, y + 19, INK);

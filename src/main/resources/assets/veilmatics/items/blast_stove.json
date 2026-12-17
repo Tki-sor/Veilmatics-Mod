@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/blast_stove"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/blast_stove_hood"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/blast_stove_heel"
+      }
+    ]
+  }
+}

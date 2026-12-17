@@ -50,6 +50,10 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState[] icons = new ItemStackRenderState[TransferTrayEntity.SLOTS];
         int heights, hints, issue, punchSlot;
+        final long[] paths = new long[TransferTrayEntity.SLOTS];
+        int carriers;
+        float arrival;
+        SolidView railEye;
         RunLight.Lens drive, outlet;
         long trayStrokes;
         float turn, carriage, quota, pickup;
@@ -67,7 +71,9 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
 
     @Override public AABB getRenderBoundingBox(TransferTrayEntity tray) {
         var box = new AABB(tray.getBlockPos());
-        return tray instanceof LocatorTableEntity ? box.expandTowards(0, .55, 0) : box;
+        if (!(tray instanceof LocatorTableEntity bed)) return box;
+        return bed.getLevel() != null && bed.crossing(bed.getLevel().getGameTime())
+                ? box.inflate(8, 9, 8) : box.expandTowards(0, .55, 0);
     }
 
     @Override public void extractRenderState(TransferTrayEntity tray, State state, float partial,
@@ -78,6 +84,8 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         state.heights = state.hints = 0;
         state.trayStrokes = 0;
         state.pickup = -1;
+        state.carriers = 0;
+        state.arrival = 0;
         state.jig = state.locating = state.docking = false;
         state.lip = null;
         state.finished = null;
@@ -102,10 +110,16 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             state.issue = station.issue();
             state.carriage = station.closure(now, partial);
             long elapsed = now - station.pickedAt();
-            if (elapsed >= 0 && elapsed < JigTableEntity.STEP && pos.getY() < WorkshopCutaway.ceiling()) {
+            if ((elapsed >= 0 && elapsed < JigTableEntity.STEP || station.crossing(now))
+                    && pos.getY() < WorkshopCutaway.ceiling()) {
                 var bridge = PowerCableBlock.loaded(level, pos.above());
-                if (bridge != null && bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get()))
-                    state.pickup = elapsed + partial;
+                if (bridge != null && bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get())) {
+                    if (elapsed >= 0) state.pickup = elapsed + partial;
+                    else {
+                        state.arrival = -elapsed - partial;
+                        state.railEye = new SolidView(relX, state.eye.y(), relZ);
+                    }
+                }
             }
             state.drive = switch (station.phase()) {
                 case CLAMP, HOLD -> station.receivedJ(now) > 0 ? RunLight.WORK.still() : RunLight.IDLE.still();
@@ -173,8 +187,11 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                     state.hints |= 1 << i;
                 continue;
             }
-            state.heights |= pile << (2 * i);
             if (state.near) state.icons[i] = deck.icon(sample, level);
+            if (state.arrival > 0 && station != null && station.path(i) != 0) {
+                state.carriers |= 1 << i;
+                state.paths[i] = station.path(i);
+            } else state.heights |= pile << (2 * i);
         }
     }
 
@@ -212,6 +229,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         poses.pushPose();
         poses.translate(.5F, state.jig ? .5F : state.locating ? .375F : 0F, .5F);
         poses.scale(.0625F, .0625F, .0625F);
+        if (state.carriers != 0) KitShuttle.draw(state, poses, collector);
         poses.rotateDegrees(Axis.YP, state.turn);
         var eye = state.eye;
         boolean near = state.near;

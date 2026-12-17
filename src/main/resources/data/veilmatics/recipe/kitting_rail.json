@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "pattern": [
+    "SPS",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:kitting_rail",
+    "count": 6
+  }
+}

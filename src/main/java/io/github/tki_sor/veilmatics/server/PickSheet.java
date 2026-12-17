@@ -75,28 +75,40 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         return present ? new PickSheet(output, size * copies, copies, plan) : null;
     }
 
-    /// A request sees only unopened, unlocked machine crates and pallet
-    /// pockets touching the block. No second layer, remote search or loading.
+    /// Handheld orders use their original, local six faces. Only a mounted
+    /// and powered die can reserve stock from an explicit pickup.
     Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator) {
-        return read(server, origin, operator, null, null);
+        return read(server, origin, operator, null, null, null);
+    }
+
+    static boolean stockroom(ServerLevel level, BlockPos pos) {
+        var store = FreightBay.find(level, pos);
+        return store != null && (store instanceof PalletRackEntity || WorksCrateBlock.accepts(level.getBlockState(pos)));
+    }
+
+    private void sample(ServerLevel server, BlockPos pos, @Nullable Player operator, boolean mounted,
+                        Map<Item, Stock> stores) {
+        var bay = FreightBay.find(server, pos);
+        if (bay == null || operator != null && !server.mayInteract(operator, pos)) return;
+        if (mounted && !(bay instanceof PalletRackEntity) && !WorksCrateBlock.accepts(server.getBlockState(pos))) return;
+        for (int index = 0; index < bay.getContainerSize(); index++) {
+            ItemStack sample = bay.getItem(index);
+            if (sample.isEmpty() || !sample.isComponentsPatchEmpty()
+                    || sample.getMaxStackSize() < copies || sample.getCount() > sample.getMaxStackSize()) continue;
+            stores.computeIfAbsent(sample.getItem(), Stock::new).add(pos, bay, index, sample);
+        }
     }
 
     Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator, @Nullable MachinePorts feeder,
-                @Nullable JigPattern die) {
+                @Nullable JigPattern die, @Nullable KitReach reach) {
         Map<Item, Stock> stores = new LinkedHashMap<>();
         for (Direction direction : NEIGHBORS) {
             if (feeder != null && !LocatorTableEntity.input(feeder, direction)) continue;
-            BlockPos pos = origin.relative(direction);
-            var bay = FreightBay.find(server, pos);
-            if (bay == null || operator != null && !server.mayInteract(operator, pos)) continue;
-            if (feeder != null && !(bay instanceof PalletRackEntity) && !WorksCrateBlock.accepts(server.getBlockState(pos)))
-                continue;
-            for (int index = 0; index < bay.getContainerSize(); index++) {
-                ItemStack sample = bay.getItem(index);
-                if (sample.isEmpty() || !sample.getComponentsPatch().isEmpty()
-                        || sample.getMaxStackSize() < copies || sample.getCount() > sample.getMaxStackSize()) continue;
-                stores.computeIfAbsent(sample.getItem(), Stock::new).add(pos, bay, index, sample);
-            }
+            sample(server, origin.relative(direction), operator, feeder != null, stores);
+        }
+        if (reach != null) for (var pos : reach.paths().keySet()) {
+            if (origin.distManhattan(pos) <= 1 || !KitReach.live(server, pos)) continue;
+            sample(server, pos, null, true, stores);
         }
         List<Stock> kinds = List.copyOf(stores.values());
         int[][] options = new int[AREA][];
@@ -156,6 +168,28 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
     }
 
     record Ticket(Item[] icons, int missing, boolean valid, List<Stock> kinds, List<ItemStack> stacks) {
+        /// Resolve one path per accepted pocket. This uses the same order as
+        /// the debit below. A shared bay may supply several identical pieces.
+        @Nullable long[] routes(BlockPos origin, KitReach reach) {
+            long[] lanes = null;
+            for (var kind : kinds) if (kind.due > 0) {
+                int left = kind.due, slot = 0;
+                for (var source : kind.slots) {
+                    int n = Math.min(left, source.count);
+                    long path = source.pos.distManhattan(origin) <= 1 ? 0 : reach.paths().get(source.pos);
+                    if (path != 0 && lanes == null) lanes = new long[AREA];
+                    for (int k = 0; k < n; k++) {
+                        while (icons[slot] != kind.sample.getItem()) ++slot;
+                        if (path != 0) lanes[slot] = path;
+                        ++slot;
+                    }
+                    left -= n;
+                    if (left == 0) break;
+                }
+            }
+            return lanes;
+        }
+
         /// Keep the entire matrix or leave it entirely in place. A change to
         /// any source between the power request and the handoff invalidates it.
         /// No setChanged / comparator callbacks run until the new owner holds it.

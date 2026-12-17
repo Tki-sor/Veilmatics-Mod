@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
+import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
@@ -37,6 +39,7 @@ final class BlastWorks {
     /// crown for the interval between changing its stack and the next paid beat.
     static void sample(VesselRenderer.State s, Level level) {
         s.blastCourses = 0;
+        s.stoveCaps = 0;
         int n = s.recipe & 7;
         if (n < 1 || n > HotBlast.MAX || s.blockPos.getY() + n > WorkshopCutaway.ceiling()) return;
         var top = s.blockPos.above(n);
@@ -45,6 +48,15 @@ final class BlastWorks {
                 || state.getValue(BlastSectionBlock.COURSE) != n) return;
         s.blastCourses = n;
         s.crownLight = LightCoordsUtil.getLightCoords(level, top);
+        int fans = HotBlast.banks(s.recipe);
+        if (!s.active || fans == 0) return;
+        for (int caps = fans & ~(fans >>> 4); caps != 0; caps &= caps - 1) {
+            int bit = Integer.numberOfTrailingZeros(caps);
+            var face = BlastStoveBlock.radial(bit);
+            var bank = PowerCableBlock.loaded(level, s.blockPos.above(1 + bit / 4).relative(face));
+            if (bank != null && bank.getBlock() instanceof BlastStoveBlock && bank.getValue(BlastStoveBlock.FACING) == face
+                    && bank.getValue(BlastStoveBlock.HEAD)) s.stoveCaps |= 1 << bit;
+        }
     }
 
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -70,8 +82,42 @@ final class BlastWorks {
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             pilot(s, pose, sink, eye);
             if (s.blastCourses > 0) damper(s, pose, sink, eye, close);
+            if (s.stoveCaps != 0) vents(s, pose, sink, eye, close);
         });
         poses.popPose();
+    }
+
+    /// Stacked ducts share one intake. Each exposed cowl breathes against
+    /// the actual delivery stroke, staggered on opposite sides of the column.
+    private static void vents(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
+                              SolidView eye, boolean close) {
+        int facing = (s.facing.get2DDataValue() + 2) & 3;
+        int light = LightCoordsUtil.lightCoordsWithEmission(s.crownLight, 8);
+        for (int caps = s.stoveCaps; caps != 0; caps &= caps - 1) {
+            int bit = Integer.numberOfTrailingZeros(caps);
+            float y = (bit / 4 + 2) * 16f;
+            if (eye.y() <= y - .5f) continue;
+            var face = BlastStoveBlock.radial(bit - facing);
+            boolean vertical = face.getAxis() == Direction.Axis.X;
+            float x = 8 + 15 * face.getStepX(), z = 8 + 15 * face.getStepZ();
+            float dx = vertical ? 2.15f : 3.15f, dz = vertical ? 3.15f : 2.15f;
+            LiquidMesh.cap(pose, sink, light, x - dx, y - .45f, z - dz, x + dx, z + dz,
+                    s.ejecting ? 0xffffbe72 : 0xffc67942);
+            if (!close) continue;
+            float stroke = WorkshopMotion.reduced() ? .5f
+                    : .5f + .5f * (float)Math.sin(s.time * Math.PI / PowerWindow.TICKS + (bit & 3) * 1.57f);
+            float gate = .4f + 2.15f * stroke;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                float x0 = x - dx, x1 = x + dx, z0 = z - dz, z1 = z + dz;
+                if (vertical) {
+                    if (sign < 0) z1 = z - gate; else z0 = z + gate;
+                } else {
+                    if (sign < 0) x1 = x - gate; else x0 = x + gate;
+                }
+                LiquidMesh.solid(eye, pose, sink, s.crownLight, x0, y - .42f, z0, x1, y - .12f, z1,
+                        0xff54737a, 0xff314750, 0xff1d3038);
+            }
+        }
     }
 
     /// Keep draught between paid strokes. Only a stopped stack should look cold.
@@ -165,9 +211,10 @@ final class BlastWorks {
         if (p > .14f && p < .96f) {
             float z = 2.14f - Math.max(0, p - .49f) * 4;
             float h = Math.min(1f, (p - .14f) * 3.4f);
-            var casting = (s.recipe & HotBlast.COPPER) != 0 ? COPPER : IRON;
+            boolean sheet = (s.recipe & HotBlast.METAL) == HotBlast.STEEL;
+            var casting = sheet ? EDGE : (s.recipe & HotBlast.COPPER) != 0 ? COPPER : IRON;
             box(pose, sink, p < .57f ? HOT : light, eye,
-                    5.88f, 4.99f, z, 10.12f, 4.99f + h, z + 1.75f,
+                    sheet ? 5.3f : 5.88f, 4.99f, z, sheet ? 10.7f : 10.12f, 4.99f + (sheet ? .47f : 1) * h, z + 1.75f,
                     p < .57f ? GOLD : casting, p < .57f ? HONEY : casting);
         }
         // Flecks stop inside the firebox. No particle entities or ambient loop.

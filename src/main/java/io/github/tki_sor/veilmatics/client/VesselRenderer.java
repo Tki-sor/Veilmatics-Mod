@@ -8,6 +8,9 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
+import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
@@ -62,9 +65,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22;
+        List<BlockPos> beds = List.of();
         int kind;
         int towerLinks;
-        int blastCourses, crownLight;
+        int blastCourses, crownLight, stoveCaps;
         public float level, mark, phase, time, shaftAngle;
         float firing, flicker;
         boolean vent;
@@ -86,8 +90,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        if (entity.getBlockState().getBlock() instanceof CrystalRetortBlock && CrystalBedBlock.count(entity.recipe()) > 0)
+            return bounds.inflate(CrystalBedBlock.REACH);
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
-        return bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
+        bounds = bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
+        return HotBlast.banks(entity.recipe()) != 0 ? bounds.inflate(1, 0, 1) : bounds;
     }
 
     /// Distinguish an actual handoff from a charged but parked drive.
@@ -164,7 +171,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
-            state.phase = Math.clamp((float) entity.joules() / HotBlast.WORK_J, 0f, 1f);
+            state.phase = Math.clamp((float) entity.joules() / HotBlast.load(state.recipe).workJ(), 0f, 1f);
             BlastWorks.sample(state, world);
             return;
         }
@@ -197,6 +204,12 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & CrystalRetortBlock.CUT) != 0;
             state.phase = Math.clamp((float) entity.joules() / CrystalRetortBlock.WORK_J, 0f, 1f);
+            state.beds = List.of();
+            int beds = CrystalBedBlock.count(state.recipe);
+            if (beds > 0 && (state.phase > 0 || state.ejecting) && state.blockPos.distToCenterSqr(camera) <= 48 * 48) {
+                var garden = CrystalBedBlock.GARDEN.read(world, state.blockPos);
+                if (garden.active() && garden.parts().size() == beds) state.beds = garden.parts();
+            }
             return;
         }
         if (block.is(ContentRegistry.LAVA_LADLE.get()) || block.is(ContentRegistry.ROCK_CONDENSER.get())) {

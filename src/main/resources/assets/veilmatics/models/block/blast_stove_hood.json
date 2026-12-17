@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#metal",
+    "metal": "veilmatics:block/blast_lining"
+  },
+  "elements": [
+    {"name":"Duct cap","from":[2,14,4.5],"to":[14,15,13.5],"faces":{"north":{"texture":"#metal","uv":[12,4,16,8]},"south":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Flue intercept","from":[4.8,14,2.25],"to":[9.2,15,4.5],"faces":{"north":{"texture":"#metal","uv":[12,4,16,8]},"east":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"up":{"texture":"#metal","uv":[4,8,8,12]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Sliding port seat","from":[3,15,5.25],"to":[13,15.18,12.75],"faces":{"north":{"texture":"#metal","uv":[4,4,8,8]},"south":{"texture":"#metal","uv":[4,4,8,8]},"east":{"texture":"#metal","uv":[4,4,8,8]},"west":{"texture":"#metal","uv":[4,4,8,8]},"up":{"texture":"#metal","uv":[0,12,4,16]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Left shoe","from":[2.75,15,5],"to":[4.6,15.9,13],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[12,12,16,16]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Right shoe","from":[11.4,15,5],"to":[13.25,15.9,13],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"east":{"texture":"#metal","uv":[0,0,4,4]},"west":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Rear guide","from":[4.6,15,11.4],"to":[11.4,15.95,13],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Front guide","from":[4.6,15,5],"to":[11.4,15.95,6.6],"faces":{"north":{"texture":"#metal","uv":[0,0,4,4]},"south":{"texture":"#metal","uv":[0,0,4,4]},"up":{"texture":"#metal","uv":[0,4,4,8]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Intake grille","from":[5,15.18,7],"to":[11,15.28,11],"faces":{"up":{"texture":"#metal","uv":[12,0,16,4]}}},
+    {"name":"First vane","from":[5,15.28,7.25],"to":[11,15.46,8],"faces":{"north":{"texture":"#metal","uv":[0,12,4,16]},"south":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,0,4,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Second vane","from":[5,15.28,8.65],"to":[11,15.46,9.4],"faces":{"north":{"texture":"#metal","uv":[0,12,4,16]},"south":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,0,4,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}},
+    {"name":"Third vane","from":[5,15.28,10.05],"to":[11,15.46,10.8],"faces":{"north":{"texture":"#metal","uv":[0,12,4,16]},"south":{"texture":"#metal","uv":[0,12,4,16]},"east":{"texture":"#metal","uv":[0,12,4,16]},"west":{"texture":"#metal","uv":[0,12,4,16]},"up":{"texture":"#metal","uv":[0,0,4,4]},"down":{"texture":"#metal","uv":[0,12,4,16]}}}
+  ]
+}

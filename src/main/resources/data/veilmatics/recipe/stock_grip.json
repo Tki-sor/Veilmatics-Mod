@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "T": "veilmatics:kitting_rail",
+    "A": "veilmatics:picker_arm"
+  },
+  "pattern": [
+    " T ",
+    "BAB"
+  ],
+  "result": {
+    "id": "veilmatics:stock_grip",
+    "count": 1
+  }
+}

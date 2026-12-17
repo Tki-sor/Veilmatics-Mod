@@ -79,7 +79,10 @@ public final class CrystalRetortBlock extends Block implements PowerInlet, Proce
     }
 
     @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
+        if (!old.is(this)) {
+            CrystalBedBlock.GARDEN.changed(level, pos);
+            if (level instanceof ServerLevel server) server.scheduleTick(pos, this, PowerWindow.TICKS);
+        }
     }
 
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
@@ -110,24 +113,29 @@ public final class CrystalRetortBlock extends Block implements PowerInlet, Proce
         return tank.canAccept() ? REFLUX : HOT;
     }
 
+    public static int cycle(int beds) { return beds == 0 ? CYCLE : 2 * CYCLE; }
+    public static int grains(int beds) { return Math.max(1, Math.ceilDiv(beds, 4)); }
     public static int waterCost(int circuit) { return circuit == OPEN ? ONCE_MB : MAKEUP_MB; }
+    public static int waterCost(int circuit, int beds) { return waterCost(circuit) * grains(beds); }
 
     private static void process(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit, MachinePorts ports) {
         var cold = pos.relative(ports.side(COOLING));
         if (!PowerCableBlock.activePosition(level, cold)) return;
         boolean sealed = level.getBlockState(cold).getBlock() instanceof SurgeTankBlock;
-        int circuit = sealed ? REFLUX : OPEN;
-        if (level.hasNeighborSignal(pos)) {
+        int layout = CrystalBedBlock.layout(level, pos);
+        int beds = CrystalBedBlock.count(layout);
+        int circuit = layout | (sealed ? REFLUX : OPEN);
+        if (CrystalBedBlock.broken(layout) || level.hasNeighborSignal(pos)) {
             report(level, pos, ports, PAUSED, circuit, null);
             return;
         }
         var plan = new Batch(level);
-        Role blocked = reserve(plan, pos, ports);
+        Role blocked = reserve(plan, pos, ports, beds);
         if (blocked != null) {
             report(level, pos, ports, blocked == PRODUCT ? JAMMED : NO_STOCK, circuit, blocked);
             return;
         }
-        int demand = waterCost(circuit);
+        int demand = waterCost(sealed ? REFLUX : OPEN, beds);
         if (unit.waterMb() < demand) {
             report(level, pos, ports, DRY, circuit, WATER);
             return;
@@ -135,18 +143,18 @@ public final class CrystalRetortBlock extends Block implements PowerInlet, Proce
         if (sealed) {
             int contact = jacket(level, cold);
             if (contact != REFLUX) {
-                report(level, pos, ports, DRY, contact, COOLING);
+                report(level, pos, ports, DRY, layout | contact, COOLING);
                 return;
             }
         }
 
         int before = unit.joules();
-        var stage = GridWork.advance(level, pos, state, WORK_J, CYCLE);
+        var stage = GridWork.advance(level, pos, state, WORK_J, cycle(beds));
         if (unit.isRemoved() || !ports.holds(level, pos, state)) return;
-        var plate = ContentRegistry.SILICA_PLATE.get();
+        var product = beds == 0 ? ContentRegistry.SILICA_PLATE.get() : Items.AMETHYST_SHARD;
         if (stage != GridWork.READY) {
             boolean paid = unit.joules() > before;
-            if (paid) WorkshopMeter.observe(unit, level.getGameTime(), plate, 0, true);
+            if (paid) WorkshopMeter.observe(unit, level.getGameTime(), product, 0, true);
             report(level, pos, ports, paid ? RUNNING : UNPOWERED, circuit, paid ? null : POWER);
             return;
         }
@@ -158,31 +166,36 @@ public final class CrystalRetortBlock extends Block implements PowerInlet, Proce
         try (var water = ProcessBuffer.reserveWater(level, pos, demand)) {
             if (water == null) return;
             var live = new Batch(level);
-            if (reserve(live, pos, ports) != null || unit.isRemoved() || !ports.holds(level, pos, state)
+            if (CrystalBedBlock.layout(level, pos) != layout || reserve(live, pos, ports, beds) != null
+                    || unit.isRemoved() || !ports.holds(level, pos, state)
                     || unit.joules() < WORK_J) return;
             if (sealed && !ProcessBuffer.absorb(level, cold)) return;
             GridWork.spend(level, pos, state, WORK_J);
             live.release();
             water.commit();
         }
-        PlantMilestone.SILICA.earn(level);
+        if (beds == 0) PlantMilestone.SILICA.earn(level);
         if (unit.isRemoved() || !ports.holds(level, pos, state)) return;
-        WorkshopMeter.observe(unit, level.getGameTime(), plate, PLATES, true);
+        WorkshopMeter.observe(unit, level.getGameTime(), product, beds == 0 ? PLATES : beds, true);
         report(level, pos, ports, RUNNING, circuit | CUT, null);
     }
 
-    private static @Nullable Role reserve(Batch batch, BlockPos pos, MachinePorts ports) {
+    private static @Nullable Role reserve(Batch batch, BlockPos pos, MachinePorts ports, int beds) {
         var level = batch.level();
         var rear = pos.relative(ports.side(FEED));
-        var side = pos.relative(ports.side(REAGENT));
         var out = pos.relative(ports.side(PRODUCT));
         var sand = WorkshopHatch.input(level, pos, FEED, rear);
-        if (sand == null || !ComparatorOutput.canNotify(level, rear) || !batch.reserve(sand, Items.SAND, -1)) return FEED;
-        var seed = WorkshopHatch.input(level, pos, REAGENT, side);
-        if (seed == null || !ComparatorOutput.canNotify(level, side) || !batch.reserve(seed, Items.AMETHYST_SHARD, -1))
-            return REAGENT;
+        if (sand == null || !ComparatorOutput.canNotify(level, rear)
+                || !batch.reserve(sand, Items.SAND, -grains(beds))) return FEED;
+        if (beds == 0) {
+            var side = pos.relative(ports.side(REAGENT));
+            var seed = WorkshopHatch.input(level, pos, REAGENT, side);
+            if (seed == null || !ComparatorOutput.canNotify(level, side) || !batch.reserve(seed, Items.AMETHYST_SHARD, -1))
+                return REAGENT;
+        }
+        var product = beds == 0 ? ContentRegistry.SILICA_PLATE.get() : Items.AMETHYST_SHARD;
         if (!ComparatorOutput.canNotify(level, out)
-                || !batch.publish(pos, PRODUCT, out, ContentRegistry.SILICA_PLATE.get(), PLATES)) return PRODUCT;
+                || !batch.publish(pos, PRODUCT, out, product, beds == 0 ? PLATES : beds)) return PRODUCT;
         return null;
     }
 
@@ -210,12 +223,18 @@ public final class CrystalRetortBlock extends Block implements PowerInlet, Proce
         var cold = pos.relative(MachinePorts.resolve(level, pos, state).side(COOLING));
         int circuit = jacket(level, cold);
         int paid = EnergyBuffer.storedJ(level, pos, state);
+        int layout = CrystalBedBlock.layout(level, pos);
+        if (CrystalBedBlock.broken(layout)) return CrystalBedBlock.problem(layout);
+        int beds = CrystalBedBlock.count(layout);
+        if (beds > 0) return Component.translatable("status.veilmatics.crystal_bed.read", beds, grains(beds),
+                EngineeringUnits.volume(waterCost(circuit, beds)), Math.clamp(paid * 100 / WORK_J, 0, 100));
         return Component.translatable("status.veilmatics.crystal_retort.read",
                 Component.translatable("status.veilmatics.crystal_retort.loop." + circuit),
                 EngineeringUnits.volume(ProcessBuffer.water(level, pos)), Math.clamp(paid * 100 / WORK_J, 0, 100));
     }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        CrystalBedBlock.GARDEN.changed(level, pos);
         MachinePorts.removed(level, pos);
     }
 }

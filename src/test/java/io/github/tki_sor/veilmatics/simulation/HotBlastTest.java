@@ -21,6 +21,7 @@ public final class HotBlastTest {
                     check(!furnace.ready() && furnace.watts() == 0 && furnace.perMinute() == 0);
                     continue;
                 }
+                for (int count = 0; count <= 4 * height; ++count) checkBatch(furnace, count);
                 int speed = low == 1 ? 1 : 1 << height - 1;
                 check(furnace.ticks() == 40 / speed && furnace.perMinute() == 30 * speed);
                 check(furnace.watts() == speed * 500 && furnace.watts() * furnace.ticks() / 20 == HotBlast.WORK_J);
@@ -34,7 +35,30 @@ public final class HotBlastTest {
                 }
             }
         }
+        var steel = new HotBlast.Load(new HotBlast(2, false), 3, HotBlast.STEEL);
+        check(steel.output() == 4 && steel.waterMb() == 500 && steel.coal(11) == 1 && steel.workJ() == 7200);
+        var full = new HotBlast.Load(new HotBlast(3, false), 12, HotBlast.STEEL);
+        check(full.output() == 13 && full.coal(0) == 4 && full.watts() == 7800 && full.waterMb() == 1625);
         System.out.printf("HotBlast: %d display states; all 18 live height changes preserve fuel credit%n", n);
+    }
+
+    private static void checkBatch(HotBlast furnace, int count) {
+        for (int material : new int[]{HotBlast.IRON, HotBlast.COPPER, HotBlast.IRON | HotBlast.CRUSHED,
+                HotBlast.COPPER | HotBlast.CRUSHED, HotBlast.STEEL}) {
+            if (material == HotBlast.STEEL && count < 3) continue;
+            for (int credit = 0; credit <= HotBlast.MAX_CREDIT; ++credit) {
+                int word = furnace.pack(credit, material, false, false)
+                        | ((1 << count) - 1) << HotBlast.BANK_SHIFT;
+                var load = HotBlast.load(word);
+                check(load.column().equals(furnace) && load.stoves() == count && load.size() == count + 1);
+                check(load.output() == load.size() + (load.rich() ? load.size() / 4 : 0));
+                check(load.watts() > 0 && load.watts() <= 8000 && load.watts() * load.ticks() == 20 * load.workJ());
+                check(load.workJ() * 10 % load.ticks() == 0 && load.waterMb() <= 4000);
+                check(load.after(credit) >= 0 && load.after(credit) <= HotBlast.MAX_CREDIT);
+                if (load.alloy()) check(load.after(credit) == credit && load.coal(credit) == Math.ceilDiv(load.size(), 4));
+                else check(load.after(credit) + load.heat() == credit + load.coal(credit) * furnace.castsPerFuel());
+            }
+        }
     }
 
     private static void check(boolean ok) {

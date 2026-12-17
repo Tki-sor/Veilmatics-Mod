@@ -339,6 +339,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof BlastFoundryBlock) {
                 var hot = BlastFoundryBlock.column(level, site, state);
+                int ends = hot.ready() ? BlastStoveBlock.banks(level, site, hot.courses()) : 0;
+                data.set(SIGNAL, data.get(SIGNAL) & 1 | Math.max(0, ends) << 1);
                 int mask = buffer == null ? 0 : buffer.recipe();
                 data.set(PROGRAM, hot.pack(buffer == null ? 0 : buffer.blastCredit, mask,
                         buffer != null && buffer.mode() == ProcessBuffer.RUNNING && (mask & HotBlast.POURED) != 0,
@@ -348,7 +350,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof CrystalRetortBlock) {
                 var tank = ProcessBuffer.cooling(level, site.relative(current.side(Role.COOLING)));
-                data.set(PROGRAM, CrystalRetortBlock.circuit(tank));
+                data.set(PROGRAM, CrystalBedBlock.layout(level, site) | CrystalRetortBlock.circuit(tank));
                 put(HEAT, tank == null ? 0 : tank.heatJ());
                 put(INTAKE, tank == null ? 0 : tank.capacityJ());
             }
@@ -606,7 +608,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return machine() == PortStencil.SOLAR ? Integer.toUnsignedLong(read(MIRRORS_LOW))
                 | ((long) data.get(MIRRORS_HIGH) & 0xFFFF) << 32 : 0;
     }
-    public int programCode() { return data.get(PROGRAM); }
+    public int programCode() {
+        if (machine() == PortStencil.BLAST)
+            return data.get(PROGRAM) & 0xffff | (data.get(SIGNAL) >>> 1 & 0xfff) << HotBlast.BANK_SHIFT;
+        return data.get(PROGRAM);
+    }
     public boolean pickerTandem() { return machine() == PortStencil.PICKER && programCode() == 1; }
     public boolean pickerFolded() { return machine() == PortStencil.PICKER && programCode() == 2; }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }

@@ -96,6 +96,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
             return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
+        if (menu.machine() == PortStencil.BLAST)
+            return List.of(new BlastSnapshot(menu.programCode()));
         if (actual.is(ContentRegistry.ORE_CRUSHER_ITEM.get()))
             return List.of(new CrusherSnapshot(menu.recipe(), menu.faultPort()));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
@@ -194,6 +196,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.PUMPING.recipeId("rain_catchment"), page -> {
                 if (page instanceof CanopyPlate roof) roof.startTower(plan);
+            });
+        }
+    }
+
+    private record BlastSnapshot(int sample) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.BLAST.recipeId(BlastPlate.page(sample)), page -> {
+                if (page instanceof BlastPlate furnace) furnace.inspect(sample);
             });
         }
     }
@@ -311,7 +321,12 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                 if (billet != null && MachineBook.open(machine.recipeId(billet),
                         page -> page.selectUpgrade((program & 16) != 0))) return;
             } else if (machine == Machine.CRYSTALLIZING) {
-                if (MachineBook.open(machine.recipeId(menu.programCode() == 0 ? "open" : "reflux"))) return;
+                int beds = io.github.tki_sor.veilmatics.server.CrystalBedBlock.count(menu.programCode());
+                boolean sealed = (menu.programCode() & 3) != 0;
+                String process = beds > 0 ? (sealed ? "nursery_reflux" : "nursery") : (sealed ? "reflux" : "open");
+                if (MachineBook.open(machine.recipeId(process), page -> {
+                    if (page instanceof CrystallizationPlate plate) plate.select(beds);
+                })) return;
             } else if (machine == Machine.CONDENSING) {
                 int inside = menu.programCode() & (RockCondenserBlock.WATER_INSIDE | RockCondenserBlock.LAVA_INSIDE);
                 if (MachineBook.open(machine.recipeId("cobblestone"), page -> page.selectSupplies(inside))) return;

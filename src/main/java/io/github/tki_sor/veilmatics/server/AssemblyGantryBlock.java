@@ -1,6 +1,11 @@
 package io.github.tki_sor.veilmatics.server;
 
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.UP;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.Map;
@@ -13,6 +18,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -40,19 +46,21 @@ public final class AssemblyGantryBlock extends Block implements PowerProbeItem.L
 
     public AssemblyGantryBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(HORIZONTAL_FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(NORTH, false).setValue(SOUTH, false).setValue(EAST, false)
+                .setValue(WEST, false).setValue(UP, false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HORIZONTAL_FACING);
+        builder.add(HORIZONTAL_FACING, NORTH, SOUTH, EAST, WEST, UP);
     }
 
     public static @Nullable BlockState fit(Level level, BlockPos pos) {
         var bed = PowerCableBlock.loaded(level, pos.below());
         if (bed == null || !(bed.getBlock() instanceof LocatorTableBlock) || BeltLayout.inHoistWay(level, pos))
             return null;
-        return ContentRegistry.ASSEMBLY_GANTRY.get().defaultBlockState()
-                .setValue(HORIZONTAL_FACING, bed.getValue(TransferTrayBlock.FACE));
+        return KitTrussBlock.frame(level, pos, ContentRegistry.ASSEMBLY_GANTRY.get().defaultBlockState()
+                .setValue(HORIZONTAL_FACING, bed.getValue(TransferTrayBlock.FACE)));
     }
 
     @Override public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -74,25 +82,44 @@ public final class AssemblyGantryBlock extends Block implements PowerProbeItem.L
 
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
             BlockPos pos, Direction side, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
-        return side == Direction.DOWN && !fits(state, neighbor) ? Blocks.AIR.defaultBlockState() : state;
+        if (side == Direction.DOWN) return fits(state, neighbor) ? state : Blocks.AIR.defaultBlockState();
+        return KitTrussBlock.socket(state, side, neighbor);
     }
 
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(HORIZONTAL_FACING, rotation.rotate(state.getValue(HORIZONTAL_FACING)));
+        return KitTrussBlock.turn(state, rotation)
+                .setValue(HORIZONTAL_FACING, rotation.rotate(state.getValue(HORIZONTAL_FACING)));
     }
 
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
-        return rotate(state, mirror.getRotation(state.getValue(HORIZONTAL_FACING)));
+        return KitTrussBlock.flip(state, mirror).setValue(HORIZONTAL_FACING, mirror.mirror(state.getValue(HORIZONTAL_FACING)));
+    }
+
+    static boolean linked(BlockState state) {
+        return state.getValue(NORTH) || state.getValue(SOUTH) || state.getValue(EAST)
+                || state.getValue(WEST) || state.getValue(UP);
+    }
+
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (!old.is(this) || linked(old) != linked(state)) KitTrussBlock.SHAPE.changed(level, pos);
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        KitTrussBlock.SHAPE.changed(level, pos);
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return level.getBlockEntity(pos.below()) instanceof LocatorTableEntity bed && bed.active(level)
-                ? bed.read() : Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (!(level.getBlockEntity(pos.below()) instanceof LocatorTableEntity bed) || !bed.active(level))
+            return Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (!linked(state)) return bed.read();
+        return bed.read().copy().append(" · ").append(KitReach.describe(level, KitTrussBlock.SHAPE.read(level, pos)));
     }
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof KitTrussBlock)
+            return InteractionResult.PASS;
         if (player.isSecondaryUseActive() || hand != InteractionHand.MAIN_HAND || stack.is(ContentRegistry.POWER_PROBE.get()))
             return InteractionResult.PASS;
         if (level instanceof ServerLevel server && player instanceof ServerPlayer viewer) {

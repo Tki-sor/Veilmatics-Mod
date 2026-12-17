@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "R": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "SCS",
+    "RBR",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:blast_stove",
+    "count": 2
+  }
+}

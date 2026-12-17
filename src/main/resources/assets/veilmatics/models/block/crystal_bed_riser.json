@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "enamel": "veilmatics:block/works_enamel",
+    "crystal": "veilmatics:block/tower_crystal",
+    "seed": "minecraft:block/amethyst_block",
+    "particle": "veilmatics:block/riser_glass"
+  },
+  "elements": [
+    {"from":[1.5,12.15,6.85],"to":[3.5,15.32,9.15],"faces":{"up":{"uv":[5,5,7,7],"texture":"#enamel"},"north":{"uv":[13,1,15,3],"texture":"#enamel"},"south":{"uv":[13,1,15,3],"texture":"#enamel"},"east":{"uv":[13,1,15,3],"texture":"#enamel"},"west":{"uv":[13,1,15,3],"texture":"#enamel"}}},
+    {"from":[12.5,12.15,6.85],"to":[14.5,15.32,9.15],"faces":{"up":{"uv":[5,5,7,7],"texture":"#enamel"},"north":{"uv":[13,1,15,3],"texture":"#enamel"},"south":{"uv":[13,1,15,3],"texture":"#enamel"},"east":{"uv":[13,1,15,3],"texture":"#enamel"},"west":{"uv":[13,1,15,3],"texture":"#enamel"}}},
+    {"from":[1.42,13.46,6.7],"to":[14.58,15.33,9.3],"faces":{"up":{"uv":[1,5,3,7],"texture":"#enamel"},"down":{"uv":[5,1,7,3],"texture":"#enamel"},"north":{"uv":[9,1,11,3],"texture":"#enamel"},"south":{"uv":[9,1,11,3],"texture":"#enamel"},"east":{"uv":[9,1,11,3],"texture":"#enamel"},"west":{"uv":[9,1,11,3],"texture":"#enamel"}}},
+    {"from":[4.87,13.25,5.86],"to":[11.13,15.82,10.14],"faces":{"up":{"uv":[9,9,11,11],"texture":"#enamel"},"down":{"uv":[9,1,11,3],"texture":"#enamel"},"north":{"uv":[1,9,3,11],"texture":"#enamel"},"south":{"uv":[1,9,3,11],"texture":"#enamel"},"east":{"uv":[1,9,3,11],"texture":"#enamel"},"west":{"uv":[1,9,3,11],"texture":"#enamel"}}},
+    {"from":[5.87,15.82,6.23],"to":[10.13,16,9.77],"faces":{"down":{"uv":[13,1,15,3],"texture":"#enamel"},"north":{"uv":[13,1,15,3],"texture":"#enamel"},"south":{"uv":[13,1,15,3],"texture":"#enamel"},"east":{"uv":[13,1,15,3],"texture":"#enamel"},"west":{"uv":[13,1,15,3],"texture":"#enamel"}}}
+  ]
+}

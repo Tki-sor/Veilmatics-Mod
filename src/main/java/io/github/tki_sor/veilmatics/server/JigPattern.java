@@ -107,8 +107,8 @@ final class JigPattern {
         return null;
     }
 
-    PickSheet.Ticket collect(ServerLevel server, BlockPos pos, MachinePorts ports) {
-        return sheet.read(server, pos, null, ports, this);
+    PickSheet.Ticket collect(ServerLevel server, BlockPos pos, MachinePorts ports, @Nullable KitReach reach) {
+        return sheet.read(server, pos, null, ports, this, reach);
     }
 
     boolean current(ServerLevel level) {

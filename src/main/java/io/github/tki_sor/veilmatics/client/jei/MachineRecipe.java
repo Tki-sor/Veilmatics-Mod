@@ -45,7 +45,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         LUNAR("moon_room", ContentRegistry.MOON_LENS_ITEM::get),
         POWER_GRID("power_grid", ContentRegistry.SUNWELL_ITEM::get),
         INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get),
-        ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get);
+        ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get),
+        BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;

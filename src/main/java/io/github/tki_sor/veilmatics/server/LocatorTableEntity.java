@@ -38,6 +38,8 @@ public final class LocatorTableEntity extends AssemblyBed {
     private int charge, lastDraw, issue = -1;
     private long paidAt = -100, handedAt = -100;
     private long pickedAt = -100;
+    private @Nullable KitReach reach;
+    private long @Nullable [] paths;
     private long retryStock;
     private int shortSlot = -1;
     private Direction direction = Direction.NORTH;
@@ -61,6 +63,12 @@ public final class LocatorTableEntity extends AssemblyBed {
     public Item print(int slot) { return stencil[slot]; }
     public long handedAt() { return handedAt; }
     public long pickedAt() { return pickedAt; }
+    public long path(int pocket) { return paths == null ? 0 : paths[pocket]; }
+    public boolean crossing(long now) {
+        // A transferred or edited block must not stop forever on a timestamp
+        // from another world. Even the longest permitted rail takes four runs.
+        return paths != null && now < pickedAt && pickedAt - now <= 4L * JigTableEntity.STEP;
+    }
     public Direction direction() { return direction; }
 
     public int receivedJ(long now) {
@@ -188,7 +196,11 @@ public final class LocatorTableEntity extends AssemblyBed {
     /// advances it. An incomplete kit stays in stock, not in a hidden buffer.
     private Phase collect(ServerLevel server, JigTableEntity jig, JigPattern die) {
         var head = worldPosition.above();
-        if (!server.getBlockState(head).is(ContentRegistry.ASSEMBLY_GANTRY.get())) return Phase.PARTS;
+        var bridge = server.getBlockState(head);
+        if (!bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get())) {
+            reach = null;
+            return Phase.PARTS;
+        }
         if (server.hasNeighborSignal(head)) return Phase.PAUSE;
         long now = server.getGameTime();
         if (shortSlot >= 0 && now < retryStock) {
@@ -196,7 +208,8 @@ public final class LocatorTableEntity extends AssemblyBed {
             return Phase.PARTS;
         }
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
-        var ticket = die.collect(server, worldPosition, ports);
+        reach = AssemblyGantryBlock.linked(bridge) ? KitReach.read(server, head, reach) : null;
+        var ticket = die.collect(server, worldPosition, ports, reach);
         if (ticket.missing() != 0) {
             issue = shortSlot = Integer.numberOfTrailingZeros(ticket.missing());
             retryStock = now + 2L * JigTableEntity.STEP;
@@ -208,16 +221,29 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (!supply(server, ports.side(Role.POWER), JigTableEntity.STEP_J)) return Phase.POWER;
         if (charge < JigTableEntity.STEP_J) return Phase.CLAMP;
         if (!active(server) || !isEmpty() || mate(server) != jig || !ports.holds(server, worldPosition, getBlockState())
-                || !server.getBlockState(head).is(ContentRegistry.ASSEMBLY_GANTRY.get())
+                || server.getBlockState(head) != bridge
                 || server.hasNeighborSignal(head) || server.hasNeighborSignal(worldPosition)
                 || server.hasNeighborSignal(jig.getBlockPos()) || !die.current(server) || jig.stalled(server))
             return Phase.HOLD;
+        var lanes = reach == null ? null : ticket.routes(worldPosition, reach);
+        int distance = 0;
+        if (lanes != null) {
+            if (KitTrussBlock.SHAPE.read(server, head) != reach.view()) return Phase.HOLD;
+            for (var entry : reach.paths().entrySet()) {
+                for (long code : lanes) if (code == entry.getValue()) {
+                    if (!KitReach.live(server, entry.getKey())) return Phase.HOLD;
+                    distance = Math.max(distance, KitReach.length(code));
+                    break;
+                }
+            }
+        }
         var kit = new ItemStack[SLOTS];
         Arrays.fill(kit, ItemStack.EMPTY);
         var stores = ticket.take(server, kit);
         if (stores == null) return Phase.HOLD;
         for (int i = 0; i < SLOTS; i++) getItems().set(i, kit[i]);
-        pickedAt = now;
+        paths = lanes;
+        pickedAt = now + JigTableEntity.STEP * Math.ceilDiv(distance, 5);
         setChanged();
         stores.forEach(Container::setChanged);
         if (active(server)) publish(server);
@@ -229,6 +255,7 @@ public final class LocatorTableEntity extends AssemblyBed {
         if (jig.phase() == JigTableEntity.Phase.FILLED) return Phase.DONE;
         if (jig.stalled(server)) return Phase.OUTLET;
         if (feed.cycles() == 0) return Phase.HOLD;
+        if (crossing(server.getGameTime())) return Phase.CLAMP;
         var die = feed.die();
         issue = die.notReady(this);
         if (issue >= 0 && isEmpty()) return collect(server, jig, die);
@@ -291,6 +318,10 @@ public final class LocatorTableEntity extends AssemblyBed {
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putInt("spring", charge);
+        if (level != null && crossing(level.getGameTime())) {
+            out.putLong("pickup", pickedAt);
+            for (int i = 0; i < SLOTS; ++i) if (path(i) != 0) out.putLong("rail" + i, path(i));
+        }
         if (handedAt >= 0) out.putLong("handoff", handedAt);
         if (paidAt >= 0) {
             out.putLong("paid", paidAt);
@@ -304,8 +335,15 @@ public final class LocatorTableEntity extends AssemblyBed {
         paidAt = input.getLongOr("paid", -100);
         handedAt = input.getLongOr("handoff", -100);
         lastDraw = Math.clamp(input.getIntOr("draw", 0), 0, JigTableEntity.STEP_J);
-        if (input.getIntOr("display", -1) < 0) return;
         pickedAt = input.getLongOr("pickup", -100);
+        paths = null;
+        if (pickedAt >= 0) for (int i = 0; i < SLOTS; ++i) {
+            long code = input.getLongOr("rail" + i, 0);
+            if (code <= 0 || KitReach.length(code) > 20) continue;
+            if (paths == null) paths = new long[SLOTS];
+            paths[i] = code;
+        }
+        if (input.getIntOr("display", -1) < 0) return;
         product = input.read("workpiece", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         for (int i = 0; i < SLOTS; i++) stencil[i] = input.read("icon" + i, Identifier.CODEC)
                 .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
@@ -323,6 +361,8 @@ public final class LocatorTableEntity extends AssemblyBed {
         tag.putLong("paid", paidAt);
         tag.putLong("handoff", handedAt);
         if (pickedAt >= 0) tag.putLong("pickup", pickedAt);
+        if (level != null && crossing(level.getGameTime()))
+            for (int i = 0; i < SLOTS; ++i) if (path(i) != 0) tag.putLong("rail" + i, path(i));
         tag.putInt("draw", lastDraw);
         tag.putInt("ramp", direction.ordinal());
         if (product != Items.AIR) tag.putString("workpiece", BuiltInRegistries.ITEM.getKey(product).toString());

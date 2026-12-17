@@ -231,19 +231,18 @@ final class WorkshopHatch {
             var role = stack.is(Items.IRON_NUGGET) ? FEED : stack.is(Items.COPPER_NUGGET) ? REAGENT : null;
             if (role == null) return Admission.WRONG_RECIPE;
             if (ports.side(role) != face) return Admission.WRONG_FACE;
-            if (!commit && target.hatch == null) return Admission.OPEN;
-            var pocket = target.workshop().tray(role);
-            var staged = pocket.getItem(0);
-            if (!staged.isEmpty() && !ItemStack.isSameItemSameComponents(staged, stack)
-                    || staged.getCount() >= SwageBlock.PIECES) return Admission.OCCUPIED;
-            if (commit) pocket.setItem(0, stack.copyWithCount(staged.getCount() + 1));
-            return Admission.OPEN;
+            return collect(target, role, stack, SwageBlock.PIECES, commit);
         }
         if (state.getBlock() instanceof BlastFoundryBlock) {
-            var role = BlastFoundryBlock.accepts(state.getValue(BlastFoundryBlock.ORE), stack)
+            if (!(target.getLevel() instanceof ServerLevel level)) return Admission.UNLOADED;
+            int size = BlastFoundryBlock.capacity(level, target.getBlockPos(), state);
+            if (size == 0) return Admission.UNLOADED;
+            int filter = state.getValue(BlastFoundryBlock.ORE);
+            var role = BlastFoundryBlock.accepts(filter, stack) || BlastFoundryBlock.plate(stack, filter, size)
                     ? FEED : BlastFoundryBlock.fuel(stack) ? FUEL : null;
             if (role == null) return Admission.WRONG_RECIPE;
-            return ports.side(role) == face ? receive(target, role, 0, stack, commit) : Admission.WRONG_FACE;
+            if (ports.side(role) != face) return Admission.WRONG_FACE;
+            return collect(target, role, stack, role == FUEL ? Math.ceilDiv(size, 4) : size, commit);
         }
         if (state.getBlock() instanceof MineralMillBlock mill) {
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
@@ -273,7 +272,20 @@ final class WorkshopHatch {
         if (state.getBlock() instanceof CrystalRetortBlock) {
             Role inlet = stack.is(Items.SAND) ? FEED : stack.is(Items.AMETHYST_SHARD) ? REAGENT : null;
             if (inlet == null) return Admission.WRONG_RECIPE;
-            return ports.side(inlet) == face ? receive(target, inlet, 0, stack, commit) : Admission.WRONG_FACE;
+            if (ports.side(inlet) != face) return Admission.WRONG_FACE;
+            var world = target.getLevel();
+            if (world == null) return Admission.UNLOADED;
+            int layout = CrystalBedBlock.layout(world, target.getBlockPos());
+            if (CrystalBedBlock.broken(layout)) return Admission.PAUSED;
+            int beds = CrystalBedBlock.count(layout);
+            if (beds == 0) return receive(target, inlet, 0, stack, commit);
+            if (inlet != FEED) return Admission.WRONG_RECIPE;
+            if (!commit && target.hatch == null) return Admission.OPEN;
+            var tray = target.workshop().tray(FEED);
+            int slot = tray.inlet(stack, CrystalRetortBlock.grains(beds));
+            if (slot < 0) return Admission.OCCUPIED;
+            if (commit) tray.setItem(slot, stack.copyWithCount(1 + tray.getItem(slot).getCount()));
+            return Admission.OPEN;
         }
         if (state.getBlock() instanceof MoonInfuserBlock) {
             Role inlet = MoonInfuserBlock.inlet(state, stack);
@@ -353,6 +365,16 @@ final class WorkshopHatch {
         // Never queue a duplicate permanent module ahead of later fuel,
         // or a second plate ahead of coal when both share one inlet.
         return justFirebox && FurnaceFuelPort.ordinary(head) ? first : -1;
+    }
+
+    private static Admission collect(ProcessBuffer target, Role role, ItemStack stack, int limit, boolean commit) {
+        if (!commit && target.hatch == null) return Admission.OPEN;
+        var pocket = target.workshop().tray(role);
+        var staged = pocket.getItem(0);
+        if (!staged.isEmpty() && !ItemStack.isSameItemSameComponents(staged, stack)
+                || staged.getCount() >= limit) return Admission.OCCUPIED;
+        if (commit) pocket.setItem(0, stack.copyWithCount(staged.getCount() + 1));
+        return Admission.OPEN;
     }
 
     private static Admission receive(ProcessBuffer target, Role role, int slot, ItemStack stack, boolean commit) {

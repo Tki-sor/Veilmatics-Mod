@@ -8,23 +8,37 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.keep;
 /// placed block. The assembly drawing has no ore, embers, coolant or charge.
 final class BlastModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
-        return state.getBlock() instanceof BlastFoundryBlock || state.getBlock() instanceof BlastSectionBlock;
+        return state.getBlock() instanceof BlastFoundryBlock || state.getBlock() instanceof BlastSectionBlock
+                || state.getBlock() instanceof BlastStoveBlock;
     }
 
     @Override public boolean complete(Source src) {
         var pos = src.pos();
+        if (src.live().getBlock() instanceof BlastStoveBlock) {
+            pos = pos.relative(src.live().getValue(BlastStoveBlock.FACING).getOpposite());
+            if (!src.inside(pos) || !(src.level().getBlockState(pos).getBlock() instanceof BlastSectionBlock)) return false;
+        }
         var base = src.live().getBlock() instanceof BlastFoundryBlock ? pos : BlastSectionBlock.foot(src.level(), pos);
         if (base == null || !src.inside(base)) return false;
         var blast = BlastFoundryBlock.column(src.level(), base, src.level().getBlockState(base));
         if (!blast.ready()) return false;
         for (int k = 1; k <= blast.courses(); ++k)
             if (!src.inside(base.above(k))) return false;
+        int mask = BlastStoveBlock.banks(src.level(), base, blast.courses());
+        if (mask < 0) return false;
+        while (mask != 0) {
+            int bit = Integer.numberOfTrailingZeros(mask);
+            if (!src.inside(base.above(bit / 4 + 1).relative(BlastStoveBlock.radial(bit)))) return false;
+            mask &= mask - 1;
+        }
         return true;
     }
 
     @Override public BlockState shell(BlockState state) {
         if (state.getBlock() instanceof BlastFoundryBlock)
             return keep(state, BlastFoundryBlock.FACING, BlastFoundryBlock.GENTLE, BlastFoundryBlock.ORE);
+        if (state.getBlock() instanceof BlastStoveBlock)
+            return keep(state, BlastStoveBlock.FACING, BlastStoveBlock.HEAD, BlastStoveBlock.FOOT);
         return keep(state, BlastSectionBlock.COURSE, BlastSectionBlock.CROWN);
     }
 
@@ -39,6 +53,13 @@ final class BlastModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
+        if (site.state().getBlock() instanceof BlastStoveBlock) {
+            var side = site.state().getValue(BlastStoveBlock.FACING);
+            var course = site.planned(site.pos().relative(side.getOpposite()));
+            return course != null && course.getBlock() instanceof BlastSectionBlock
+                    && site.state().getValue(BlastStoveBlock.HEAD) != BlastStoveBlock.joined(site.planned(site.pos().above()), side)
+                    && site.state().getValue(BlastStoveBlock.FOOT) != BlastStoveBlock.joined(site.planned(site.pos().below()), side);
+        }
         boolean foot = site.state().getBlock() instanceof BlastFoundryBlock;
         int offset = foot ? 0 : site.state().getValue(BlastSectionBlock.COURSE);
         var base = site.pos().below(offset);

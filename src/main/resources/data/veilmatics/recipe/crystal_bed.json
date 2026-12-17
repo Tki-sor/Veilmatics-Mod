@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "A": "minecraft:amethyst_shard",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:silica_plate",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "GAG",
+    "CPC",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:crystal_bed",
+    "count": 1
+  }
+}

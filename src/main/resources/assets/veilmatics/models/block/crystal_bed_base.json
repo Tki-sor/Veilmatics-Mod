@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "enamel": "veilmatics:block/works_enamel",
+    "crystal": "veilmatics:block/tower_crystal",
+    "seed": "minecraft:block/amethyst_block",
+    "particle": "veilmatics:block/riser_glass"
+  },
+  "elements": [
+    {"from":[5.95,-1.21,6.75],"to":[10.05,0.04,9.25],"faces":{"down":{"uv":[1,9,3,11],"texture":"#enamel"},"north":{"uv":[5,9,7,11],"texture":"#enamel"},"south":{"uv":[5,9,7,11],"texture":"#enamel"},"east":{"uv":[5,9,7,11],"texture":"#enamel"},"west":{"uv":[5,9,7,11],"texture":"#enamel"}}}
+  ]
+}
