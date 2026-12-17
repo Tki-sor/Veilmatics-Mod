@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABC"
+  ],
+  "key": {
+    "A": "veilmatics:precision_bearing",
+    "B": "veilmatics:shaft",
+    "C": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:load_specimen",
+    "count": 2
+  }
+}

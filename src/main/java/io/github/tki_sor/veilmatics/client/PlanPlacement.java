@@ -159,7 +159,7 @@ public final class PlanPlacement {
             return AzimuthTileBlock.align(player.level(), pos, state, direction(player));
         } else if (state.getBlock() instanceof HeliostatBlock) {
             return HeliostatBlock.align(player.level(), pos, state, direction(player));
-        } else if (state.is(ContentRegistry.DEMAND_WATCH.get())) {
+        } else if (state.is(ContentRegistry.DEMAND_WATCH.get()) || state.is(ContentRegistry.INDUSTRIAL_ANALYZER.get())) {
             return state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player).getOpposite());
         } else if (state.getBlock() instanceof DuskGlassBlock) {
             return DuskGlassBlock.align(player.level(), pos, state, direction(player));
@@ -304,7 +304,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.ROPE_MAST_ITEM.get())
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
-                || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get())
+                || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()) || held.is(ContentRegistry.INDUSTRIAL_ANALYZER_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
                 || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
@@ -600,7 +600,7 @@ public final class PlanPlacement {
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
-                || planned.is(ContentRegistry.DEMAND_WATCH.get())
+                || planned.is(ContentRegistry.DEMAND_WATCH.get()) || planned.is(ContentRegistry.INDUSTRIAL_ANALYZER.get())
                 || planned.is(ContentRegistry.MOON_LENS.get())
                 || planned.is(ContentRegistry.MOON_CAROUSEL.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())

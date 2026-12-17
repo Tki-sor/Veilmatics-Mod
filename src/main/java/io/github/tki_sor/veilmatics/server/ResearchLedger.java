@@ -1,0 +1,376 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.research.ResearchView;
+import io.github.tki_sor.veilmatics.research.ResearchView.Book;
+import io.github.tki_sor.veilmatics.research.ResearchView.Meter;
+import io.github.tki_sor.veilmatics.research.ResearchView.Status;
+import io.github.tki_sor.veilmatics.research.TechTree;
+import io.github.tki_sor.veilmatics.research.Technology;
+import io.github.tki_sor.veilmatics.server.ResearchNetwork.Action;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.neoforged.neoforge.common.NeoForge;
+import org.jspecify.annotations.Nullable;
+
+/// As with the plant's engineering records, dimensions and players share the
+/// overworld's knowledge. Only deliveries made by a real analyzer count.
+public final class ResearchLedger extends SavedData {
+    public static final int SAMPLE_J = ResearchView.SAMPLE_J;
+    private static final int VERSION = 1;
+    private static final BigInteger LIMIT = BigInteger.valueOf(Integer.MAX_VALUE);
+    private static final SavedDataType<ResearchLedger> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "research"),
+            () -> new ResearchLedger(Book.EMPTY), Book.CODEC.xmap(ResearchLedger::new, ResearchLedger::book));
+
+    public record Sample(String tech, Item item, int joules) {}
+    private record Station(long time, @Nullable Sample sample, int charged, int watts, boolean paused) {}
+
+    private static final Comparator<Station> LEAD = Comparator
+            .comparingInt((Station station) -> station.watts > 0 ? 1 : 0)
+            .thenComparingInt(Station::charged).thenComparingInt(Station::watts).reversed();
+
+    private final Set<String> known = new LinkedHashSet<>();
+    private final List<String> queue = new ArrayList<>();
+    private final Map<String, Map<String, BigInteger>> receipts = new LinkedHashMap<>();
+    private final Map<Item, BigInteger> need = new LinkedHashMap<>();
+    private final Map<GlobalPos, Station> stations = new HashMap<>();
+    private final Map<Item, Set<GlobalPos>> powering = new HashMap<>();
+    private long lastSweep;
+    private int version;
+    private @Nullable Technology technology;
+    private List<Item> ingredients = List.of();
+    private boolean paused;
+    private long revision;
+    private boolean changed;
+    private Meter sent = Meter.IDLE;
+
+    ResearchLedger(Book book) {
+        version = book.version();
+        known.addAll(book.known());
+        book.samples().forEach((id, counts) -> receipts.put(id, new LinkedHashMap<>(counts)));
+        var restored = TechTree.find(book.project());
+        if (restored != null && available(restored)) choose(restored);
+        paused = technology != null && book.paused();
+        queue.addAll(book.queue());
+        prune();
+        advance();
+    }
+
+    public static ResearchLedger get(ServerLevel level) {
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
+    }
+
+    public static boolean has(ServerLevel level, String id) { return get(level).known.contains(id); }
+    public boolean paused() { return paused; }
+    public @Nullable Technology tech() { return technology; }
+    public List<Item> requirements() { return ingredients; }
+    public List<Item> missing() { return List.copyOf(need.keySet()); }
+
+    private String project() { return technology == null ? "" : technology.id(); }
+
+    Book book() {
+        return new Book(version, project(), paused, queue, List.copyOf(known), receipts);
+    }
+
+    /// Prior factories prove what they could build. Run exactly once, before
+    /// new milestones can be mistaken for research on a subsequent login.
+    void migrate(ServerPlayer player) {
+        if (version >= VERSION) return;
+        long past = PlantMilestone.records(player.level()) | FrontierOrders.plantHistory(player);
+        if (past != 0) {
+            for (var tech : TechTree.all()) {
+                for (var mark : PlantMilestone.values()) {
+                    if (mark.name().equals(tech.milestone()) && mark.done(past)) {
+                        for (var id : path(tech)) known.add(id);
+                        break;
+                    }
+                }
+            }
+        }
+        version = VERSION;
+        advance();
+        controlsChanged();
+    }
+
+    private boolean available(Technology value) {
+        return !known.contains(value.id()) && TechTree.ready(value, known::contains);
+    }
+
+    private void choose(@Nullable Technology value) {
+        if (technology != value) powering.clear();
+        technology = value;
+        paused = false;
+        need.clear();
+        ingredients = List.of();
+        if (value == null) return;
+        for (var cost : value.costs()) {
+            var total = BigInteger.valueOf(cost.count()).multiply(BigInteger.valueOf(value.cycles()));
+            need.merge(cost.item(), total, BigInteger::add);
+        }
+        ingredients = List.copyOf(need.keySet());
+        var already = receipts.getOrDefault(value.id(), Map.of());
+        need.replaceAll((item, total) -> total.subtract(already.getOrDefault(ResearchView.key(item), BigInteger.ZERO)));
+        need.values().removeIf(number -> number.signum() <= 0);
+    }
+
+    private List<String> path(Technology end) {
+        var path = new LinkedHashSet<String>();
+        collect(end, path);
+        return List.copyOf(path);
+    }
+
+    private void collect(Technology tech, Set<String> path) {
+        if (known.contains(tech.id()) || path.contains(tech.id())) return;
+        for (var id : tech.prerequisites()) {
+            var parent = TechTree.find(id);
+            if (parent != null) collect(parent, path);
+        }
+        path.add(tech.id());
+    }
+
+    /// Removing one prerequisite affects its dependants, not unrelated branches.
+    private void prune() {
+        var reachable = new HashSet<>(known);
+        if (technology != null) reachable.add(technology.id());
+        queue.removeIf(id -> {
+            var step = TechTree.find(id);
+            return step == null || !TechTree.ready(step, reachable::contains) || !reachable.add(id);
+        });
+    }
+
+    private void advance() {
+        while (technology == null || known.contains(technology.id()) || need.isEmpty()) {
+            if (technology != null) known.add(technology.id());
+            choose(null);
+            if (queue.isEmpty()) return;
+            var next = TechTree.find(queue.removeFirst());
+            if (next != null && available(next)) choose(next);
+        }
+    }
+
+    boolean select(long expected, Action action, String id) {
+        if (expected != revision) return false;
+        switch (action) {
+            case START -> {
+                var selected = TechTree.find(id);
+                if (selected == null || !available(selected)) return false;
+                // Promote a queued study without discarding the chain that
+                // was waiting on the current one. A lone project can still
+                // be replaced outright and resumed later from its receipts.
+                if (technology != null && technology != selected && !queue.isEmpty()) queue.addFirst(project());
+                choose(selected);
+                prune();
+            }
+            case PAUSE, RESUME -> {
+                if (technology == null || paused == (action == Action.PAUSE)) return false;
+                paused = action == Action.PAUSE;
+            }
+            case ENQUEUE, PLAN -> {
+                var selected = TechTree.find(id);
+                if (selected == null || known.contains(id) || id.equals(project()) || queue.contains(id)) return false;
+                var steps = path(selected);
+                for (var step : steps) {
+                    if (step.equals(project()) || queue.contains(step)) continue;
+                    if (action == Action.ENQUEUE && !step.equals(id)) return false;
+                    queue.add(step);
+                }
+            }
+            case REMOVE -> {
+                if (!queue.remove(id)) return false;
+                prune();
+            }
+            case CLEAR -> {
+                if (queue.isEmpty()) return false;
+                queue.clear();
+            }
+        }
+        advance();
+        controlsChanged();
+        return true;
+    }
+
+    private void controlsChanged() {
+        revision++;
+        changed = true;
+        setDirty();
+    }
+
+    public int requested(Item item) {
+        var left = need.get(item);
+        return left == null ? 0 : left.min(LIMIT).intValue();
+    }
+
+    /// Count a position only while it is actually drawing for this project.
+    /// The next bill is checked on the server thread, immediately before
+    /// power transfer. Never reserve stock just because it entered a hopper.
+    public int unclaimed(Item item) {
+        var active = powering.get(item);
+        return Math.max(0, requested(item) - (active == null ? 0 : active.size()));
+    }
+
+    public int unclaimed(ServerLevel level, BlockPos pos, Item item) {
+        var active = powering.get(item);
+        int own = active != null && active.contains(GlobalPos.of(level.dimension(), pos)) ? 1 : 0;
+        return Math.max(0, requested(item) + (own - (active == null ? 0 : active.size())));
+    }
+
+    boolean awaitingSamples() {
+        for (Item item : need.keySet()) if (unclaimed(item) > 0) return true;
+        return false;
+    }
+
+    public @Nullable Sample request() {
+        return need.isEmpty() ? null : request(need.keySet().iterator().next());
+    }
+
+    public @Nullable Sample request(Item item) {
+        return !paused && need.containsKey(item) ? new Sample(project(), item, SAMPLE_J) : null;
+    }
+
+    /// A partly processed sample stays with its original project on pause
+    /// or a change of orders. A second bench may have filled that quota.
+    public boolean outstanding(Sample sample) {
+        if (sample.joules() != SAMPLE_J || known.contains(sample.tech())) return false;
+        if (sample.tech().equals(project())) return need.containsKey(sample.item());
+        var tech = TechTree.find(sample.tech());
+        if (tech == null) return false;
+        var bill = BigInteger.ZERO;
+        for (var cost : tech.costs()) if (cost.item() == sample.item())
+            bill = bill.add(BigInteger.valueOf(cost.count()));
+        var done = receipts.getOrDefault(sample.tech(), Map.of())
+                .getOrDefault(ResearchView.key(sample.item()), BigInteger.ZERO);
+        return done.compareTo(bill.multiply(BigInteger.valueOf(tech.cycles()))) < 0;
+    }
+
+    public boolean active(Sample sample) {
+        return !paused && sample.joules() == SAMPLE_J && sample.tech().equals(project()) && need.containsKey(sample.item());
+    }
+
+    /// The caller retains its one paid item until this final check. Two benches
+    /// racing for the last slot cannot both withdraw it, even on the same tick.
+    public boolean complete(ServerLevel level, Sample sample) {
+        if (!active(sample)) return false;
+        var remaining = need.get(sample.item()).subtract(BigInteger.ONE);
+        receipts.computeIfAbsent(project(), ignored -> new LinkedHashMap<>())
+                .merge(ResearchView.key(sample.item()), BigInteger.ONE, BigInteger::add);
+        if (remaining.signum() == 0) need.remove(sample.item());
+        else need.put(sample.item(), remaining);
+        if (need.isEmpty()) {
+            var mastered = technology;
+            advance();
+            controlsChanged();
+            PlantMilestone.RESEARCH.earn(level);
+            NeoForge.EVENT_BUS.post(new ResearchUnlockedEvent(level, mastered));
+        } else {
+            changed = true;
+            setDirty();
+        }
+        return true;
+    }
+
+    /// Short leases reflect loaded benches only. Neither this map nor its
+    /// partially spent energy is credited to the persistent research ledger.
+    public void observe(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ, int watts) {
+        record(level, pos, sample, progressJ, watts, false);
+    }
+
+    public void observePaused(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ) {
+        record(level, pos, sample, progressJ, 0, true);
+    }
+
+    private void record(ServerLevel level, BlockPos pos, @Nullable Sample sample, int progressJ, int watts, boolean held) {
+        long now = level.getServer().overworld().getGameTime();
+        expire(now);
+        var key = GlobalPos.of(level.dimension(), pos.immutable());
+        var reading = new Station(now, sample, Math.clamp(progressJ, 0, SAMPLE_J), Math.max(0, watts), held);
+        var old = stations.put(key, reading);
+        if (old != null && (watts <= 0 || !java.util.Objects.equals(sample, old.sample))) release(key, old);
+        if (watts > 0 && sample != null && active(sample))
+            powering.computeIfAbsent(sample.item(), ignored -> new HashSet<>()).add(key);
+    }
+
+    private void release(GlobalPos pos, Station station) {
+        if (station.sample == null) return;
+        var group = powering.get(station.sample.item());
+        if (group != null) group.remove(pos);
+    }
+
+    /// A disconnected bench can never hold up the rest of the factory.
+    /// Sweep as a batch, including when the server has no online players.
+    private void expire(long now) {
+        if (now >= lastSweep && now - lastSweep < 10) return;
+        lastSweep = now;
+        stations.entrySet().removeIf(entry -> {
+            var station = entry.getValue();
+            if (now >= station.time && now - station.time <= 20) return false;
+            release(entry.getKey(), station);
+            return true;
+        });
+    }
+
+    private Meter meter(ServerLevel level) {
+        expire(level.getServer().overworld().getGameTime());
+        int loaded = stations.size();
+        if (technology == null) return loaded == 0 ? Meter.IDLE : new Meter(Status.IDLE, loaded, 0, 0, 0);
+        if (loaded == 0) return new Meter(paused ? Status.PAUSED : Status.NO_LAB, 0, 0, 0, 0);
+        long energy = 0, watts = 0;
+        int busy = 0, held = 0;
+        var processing = new HashMap<Item, List<Station>>();
+        for (var station : stations.values()) {
+            if (station.paused) held++;
+            var sample = station.sample;
+            if (sample == null || !sample.tech().equals(project()) || !need.containsKey(sample.item())) continue;
+            processing.computeIfAbsent(sample.item(), k -> new ArrayList<>()).add(station);
+        }
+        // If several benches hold the final specimen, only one can settle it.
+        // Never project the duplicates as usable progress or simultaneous speed.
+        for (var group : processing.entrySet()) {
+            var line = group.getValue();
+            int cap = requested(group.getKey());
+            if (line.size() > cap) line.sort(LEAD);
+            for (int i = 0; i < Math.min(cap, line.size()); i++) {
+                energy += line.get(i).charged;
+                if (!paused && line.get(i).watts > 0) {
+                    watts += line.get(i).watts;
+                    busy++;
+                }
+            }
+        }
+        var status = paused || held == loaded ? Status.PAUSED : processing.isEmpty() ? Status.MISSING
+                : busy == 0 ? Status.OFFLINE : Status.WORKING;
+        return new Meter(status, loaded, busy, watts, energy);
+    }
+
+    ResearchNetwork.Snapshot snapshot(ServerLevel level) {
+        return new ResearchNetwork.Snapshot(revision, book(), meter(level));
+    }
+
+    void publish(ServerLevel level) {
+        if (!changed && stations.isEmpty() && sent.status() == Status.IDLE) return;
+        var live = meter(level);
+        if (changed) {
+            ResearchNetwork.share(level, new ResearchNetwork.Snapshot(revision, book(), live));
+        } else if (!live.equals(sent)) {
+            ResearchNetwork.share(level, new ResearchNetwork.Reading(revision, live));
+        }
+        changed = false;
+        sent = live;
+    }
+}

@@ -219,14 +219,18 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         g.fill(0, 18, 204, 19, 0xFF42606A);
         int right = modes == null ? 178 : 102;
         boolean inspected = playback.paused() && !stalled();
+        var chapter = TechnologyAtlas.chapter(recipe);
+        if (chapter != null) TechnologyAtlas.badge(g, chapter, hover == Action.TITLE);
         if (inspected) {
-            ProcessArt.text(g, stage(frame.phase()), (right - 27) / 2, 5, right - 35, PAPER);
+            int inset = chapter == null ? 0 : 18;
+            ProcessArt.text(g, stage(frame.phase()), (right + inset - 27) / 2, 5, right - 35 - inset, PAPER);
             ProcessArt.text(g, inspectionLabel(frame.phase()), right - 16, 5, 29, GOLD);
         } else {
             boolean note = !recipe.conditions().isEmpty();
-            if (note) ProcessArt.sprite(g, 4, 5, 0, 0, 9, 9);
-            int start = note ? 16 : 5;
-            ProcessArt.text(g, displayTitle(), (right + start) / 2, 5, right - start - 3, PAPER);
+            if (note && chapter == null) ProcessArt.sprite(g, 4, 5, 0, 0, 9, 9);
+            int start = chapter != null ? 19 : note ? 16 : 5;
+            ProcessArt.text(g, displayTitle(), (right + start) / 2, 5, right - start - 3,
+                    chapter != null && hover == Action.TITLE ? GOLD : PAPER);
         }
         if (modes != null) {
             tab(g, 103, modes.basic, !upgraded(), hover == Action.BASE);
@@ -252,6 +256,8 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         Object target = hit(x, y);
         if (target == Action.TITLE) {
             tip.add(displayTitle());
+            var chapter = TechnologyAtlas.chapter(recipe);
+            if (chapter != null) TechnologyAtlas.describe(tip, chapter);
             tip.addAll(recipe.conditions());
         } else if (target == Action.BASE || target == Action.BOOST) {
             boolean boost = target == Action.BOOST;
@@ -279,7 +285,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         // A new press can arrive before the first frame after focus returns.
         pressed = Switch.NONE;
         Object target = hit(x, y);
-        if (target == Switch.NONE || target == Action.TITLE) return false;
+        if (target == Switch.NONE || target == Action.TITLE && TechnologyAtlas.chapter(recipe) == null) return false;
         if (stalled() && (target == Action.PAUSE || target == Action.SEEK || target instanceof CycleSection))
             return false;
         pressed = target;
@@ -302,7 +308,8 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         if (action == Action.SEEK) playback.seek(track.fraction(x, y), now());
         else if (action == Action.ADJUST) adjust(x, y);
         else if (action.equals(hit(x, y))) {
-            if (action == Action.PAUSE) playback.togglePause(now());
+            if (action == Action.TITLE) TechnologyAtlas.follow(recipe);
+            else if (action == Action.PAUSE) playback.togglePause(now());
             else if (action == Action.BASE || action == Action.BOOST) selectUpgrade(action == Action.BOOST);
             else if (action == Action.MEASURE) playback.toggleMeasure();
             else if (action instanceof Switch key) operate(key);

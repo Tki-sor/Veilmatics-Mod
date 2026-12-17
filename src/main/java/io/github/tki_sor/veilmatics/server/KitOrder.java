@@ -70,7 +70,17 @@ public record KitOrder(Item item, int target) {
             ROLL_STAND_ITEM, EQUALIZING_VALVE_ITEM, ROPE_LOADER_ITEM,
             MERGE_GATE_ITEM, ASSEMBLY_GANTRY_ITEM, KITTING_RAIL_ITEM, STOCK_GRIP_ITEM,
             FREIGHT_HUB_ITEM, FREIGHT_GALLERY_ITEM, FREIGHT_GATE_ITEM,
-            CRYSTAL_RETORT_ITEM, CRYSTAL_BED_ITEM, CISTERN_ITEM);
+            CRYSTAL_RETORT_ITEM, CRYSTAL_BED_ITEM, CISTERN_ITEM, INDUSTRIAL_ANALYZER_ITEM,
+            // Ore treatment, furnace extensions and shaft sections
+            ORE_CRUSHER_ITEM, BLAST_FOUNDRY_ITEM, BLAST_SECTION_ITEM, BLAST_STOVE_ITEM,
+            HYDRO_HOIST_ITEM, HOIST_FRAME_ITEM, RETURN_TRAY_ITEM,
+            // Turbine halls, waterworks and lunar optics
+            STEAM_DUCT_ITEM, STEAM_ENGINE_ITEM, STEAM_DRUM_ITEM,
+            IMPULSE_TURBINE_ITEM, RETURN_CASING_ITEM, EXHAUST_TURBINE_ITEM,
+            HEAD_RUNNER_ITEM, SPILL_WEIR_ITEM, PENSTOCK_ITEM, MOON_LENS_ITEM, MOON_CAROUSEL_ITEM,
+            // Recording, surveying and control
+            INDICATOR_ROD_ITEM, DEVIATION_RELAY_ITEM, FLOW_VANE_ITEM,
+            FLOW_PLOTTER_ITEM, SPLIT_YOKE_ITEM, BLUEPRINT_BENCH_ITEM);
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();

@@ -1,0 +1,373 @@
+{
+  "fields": [
+    "mechanics",
+    "power",
+    "logistics",
+    "materials",
+    "precision",
+    "lunar"
+  ],
+  "nodes": [
+    {
+      "id": "electrolysis",
+      "field": "mechanics",
+      "needs": [],
+      "cost": {
+        "iron_plate": 2,
+        "power_cable": 1
+      },
+      "cycles": 2,
+      "unlocks": [
+        "electrolysis_cell",
+        "arcane_assembler",
+        "river_pump"
+      ],
+      "milestone": "ETCHED"
+    },
+    {
+      "id": "handling",
+      "field": "logistics",
+      "needs": [],
+      "cost": {
+        "shaft": 1,
+        "iron_plate": 1
+      },
+      "cycles": 2,
+      "unlocks": [
+        "splitter",
+        "mechanical_lift",
+        "metered_feeder",
+        "spur_arm",
+        "weigh_pan"
+      ]
+    },
+    {
+      "id": "motors",
+      "field": "mechanics",
+      "needs": [
+        "electrolysis"
+      ],
+      "cost": {
+        "shaft": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "electric_motor",
+        "picker_arm",
+        "rotary_gripper",
+        "stock_carousel"
+      ]
+    },
+    {
+      "id": "storage",
+      "field": "power",
+      "needs": [
+        "electrolysis"
+      ],
+      "cost": {
+        "power_cable": 2,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "power_accumulator",
+        "flywheel_starter",
+        "supply_yoke",
+        "feeder_governor",
+        "span_mast"
+      ]
+    },
+    {
+      "id": "prospecting",
+      "field": "materials",
+      "needs": [
+        "electrolysis"
+      ],
+      "cost": {
+        "steel_plate": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "powered_mine",
+        "geologic_sampler"
+      ],
+      "milestone": "MINE"
+    },
+    {
+      "id": "substrates",
+      "field": "precision",
+      "needs": [
+        "electrolysis"
+      ],
+      "cost": {
+        "etched_crystal": 1,
+        "fluid_pipe": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "crystal_retort",
+        "cistern"
+      ],
+      "milestone": "SILICA"
+    },
+    {
+      "id": "resonance",
+      "field": "lunar",
+      "needs": [
+        "electrolysis"
+      ],
+      "cost": {
+        "moon_steel": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "moon_resonator",
+        "moon_cell_generator",
+        "moon_carousel",
+        "moon_post"
+      ]
+    },
+    {
+      "id": "rolling",
+      "field": "mechanics",
+      "needs": [
+        "motors"
+      ],
+      "cost": {
+        "shaft": 1,
+        "steel_plate": 1,
+        "arcane_chip": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "roll_stand"
+      ]
+    },
+    {
+      "id": "steam_bank",
+      "field": "power",
+      "needs": [
+        "motors",
+        "storage"
+      ],
+      "cost": {
+        "shaft": 1,
+        "power_cable": 2,
+        "steel_plate": 1
+      },
+      "cycles": 5,
+      "unlocks": [
+        "impulse_turbine",
+        "steam_duct",
+        "steam_drum",
+        "steam_engine"
+      ],
+      "milestone": "TURBINE"
+    },
+    {
+      "id": "cranes",
+      "field": "logistics",
+      "needs": [
+        "handling",
+        "motors"
+      ],
+      "cost": {
+        "shaft": 2,
+        "power_cable": 1,
+        "steel_plate": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "bridge_crane",
+        "crane_stop",
+        "crane_indexer",
+        "stacker"
+      ]
+    },
+    {
+      "id": "milling",
+      "field": "materials",
+      "needs": [
+        "rolling",
+        "prospecting"
+      ],
+      "cost": {
+        "copper_strip": 1,
+        "steel_plate": 1,
+        "shaft": 1
+      },
+      "cycles": 5,
+      "unlocks": [
+        "ore_crusher"
+      ],
+      "milestone": "CRUSHED"
+    },
+    {
+      "id": "bearings",
+      "field": "precision",
+      "needs": [
+        "rolling"
+      ],
+      "cost": {
+        "steel_plate": 1,
+        "copper_strip": 2
+      },
+      "cycles": 5,
+      "unlocks": [
+        "precision_bearing",
+        "machine_casing",
+        "merge_gate",
+        "load_specimen"
+      ],
+      "milestone": "BEARING"
+    },
+    {
+      "id": "circuits",
+      "field": "precision",
+      "needs": [
+        "substrates",
+        "rolling"
+      ],
+      "cost": {
+        "silica_plate": 1,
+        "etched_crystal": 1,
+        "copper_strip": 2
+      },
+      "cycles": 4,
+      "unlocks": [
+        "control_circuit",
+        "crystal_bed",
+        "induction_specimen"
+      ],
+      "milestone": "CIRCUIT"
+    },
+    {
+      "id": "ropeway",
+      "field": "logistics",
+      "needs": [
+        "cranes"
+      ],
+      "cost": {
+        "shaft": 2,
+        "steel_plate": 1,
+        "power_cable": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "ropeway_station",
+        "rope_mast",
+        "rope_turn",
+        "rope_loader"
+      ],
+      "milestone": "FREIGHT"
+    },
+    {
+      "id": "recovery",
+      "field": "power",
+      "needs": [
+        "steam_bank",
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "copper_strip": 1,
+        "steel_plate": 1
+      },
+      "cycles": 5,
+      "unlocks": [
+        "exhaust_turbine",
+        "return_casing"
+      ]
+    },
+    {
+      "id": "smelting",
+      "field": "materials",
+      "needs": [
+        "milling",
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "steel_plate": 2,
+        "load_specimen": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "blast_foundry",
+        "blast_section",
+        "blast_stove"
+      ],
+      "milestone": "STEELWORKS"
+    },
+    {
+      "id": "deep_mining",
+      "field": "materials",
+      "needs": [
+        "milling",
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "fluid_pipe": 2,
+        "machine_casing": 1,
+        "load_specimen": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "hydro_hoist",
+        "hoist_frame",
+        "return_tray"
+      ],
+      "milestone": "HOIST"
+    },
+    {
+      "id": "assembly",
+      "field": "precision",
+      "needs": [
+        "handling",
+        "bearings",
+        "circuits"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "precision_bearing": 1,
+        "machine_casing": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "assembly_gantry",
+        "kitting_rail",
+        "stock_grip",
+        "locator_table",
+        "jig_table",
+        "die_drum"
+      ],
+      "milestone": "MACHINERY"
+    },
+    {
+      "id": "freight",
+      "field": "logistics",
+      "needs": [
+        "ropeway",
+        "circuits",
+        "bearings"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "precision_bearing": 1,
+        "shaft": 2,
+        "induction_specimen": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "freight_hub",
+        "freight_gallery",
+        "freight_gate"
+      ],
+      "milestone": "SORTED"
+    }
+  ]
+}

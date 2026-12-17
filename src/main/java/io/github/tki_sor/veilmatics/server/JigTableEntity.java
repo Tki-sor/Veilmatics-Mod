@@ -245,6 +245,8 @@ public final class JigTableEntity extends AssemblyBed {
 
     private Component program(ServerLevel server, Item target, Item @Nullable [] grid, Container candidate) {
         if (busy || !batch.isEmpty()) return read();
+        var tech = Manufacturing.missing(server, target);
+        if (tech != null) return Manufacturing.requires(tech);
         var pattern = target == Items.AIR ? null : JigPattern.find(server, target, grid);
         if (pattern == null || grid != null && pattern.proof(server, candidate).isEmpty())
             return Component.translatable(KEY + "unsupported");
@@ -609,7 +611,7 @@ public final class JigTableEntity extends AssemblyBed {
         if (note.ids().isEmpty()) return note.numbers().isEmpty();
         if (note.numbers().size() != 3 || note.number(2) < 0 || note.number(2) > KitOrder.AMOUNT) return false;
         var target = AssemblyModules.item(note, 0);
-        if (target == Items.AIR) return false;
+        if (target == Items.AIR || Manufacturing.missing(server, target) != null) return false;
         Item[] exact = null;
         var grid = new net.minecraft.world.SimpleContainer(SLOTS);
         if (note.ids().size() > 1) {

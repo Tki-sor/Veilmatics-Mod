@@ -41,6 +41,7 @@ final class MachineRecipes {
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();
+            case ANALYSIS -> AnalysisPlate.recipes();
             case KITTING -> KittingPlate.recipes();
             case WAREHOUSING -> WarehousePlate.recipes();
             case THERMAL -> ThermalPlate.recipes();

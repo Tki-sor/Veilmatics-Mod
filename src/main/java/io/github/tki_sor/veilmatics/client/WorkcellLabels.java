@@ -310,7 +310,7 @@ final class WorkcellLabels {
         int mode = switch (drum.phase()) {
             case TURN, WORK -> ProcessBuffer.RUNNING;
             case EMPTY, BUSY, DONE -> ProcessBuffer.IDLE;
-            case STOP -> ProcessBuffer.PAUSED;
+            case STOP, RESEARCH -> ProcessBuffer.PAUSED;
             case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED -> ProcessBuffer.JAMMED;
         };
         Component line = switch (drum.phase()) {
@@ -321,7 +321,7 @@ final class WorkcellLabels {
             case UNSUPPORTED -> tag("die_check");
             case DONE -> drum.skipped() > 0 ? Component.translatable(key + "skipped", drum.skipped(), drum.length())
                     : Component.translatable(key + "done");
-            default -> Component.translatable(key + drum.phase().name().toLowerCase(Locale.ROOT));
+            default -> drum.stage();
         };
         var order = details && drum.line() >= 0 && drum.line() < drum.length() && drum.sign() != Items.AIR
                 ? name(drum.sign()).copy().append("  " + (drum.line() + 1) + "/" + drum.length()) : null;

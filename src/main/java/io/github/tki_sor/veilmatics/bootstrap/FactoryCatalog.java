@@ -23,12 +23,14 @@ final class FactoryCatalog {
                 MACHINE_CASING,
                 CONTROL_CIRCUIT,
                 PRECISION_BEARING,
+                LOAD_SPECIMEN,
+                INDUCTION_SPECIMEN,
                 RESONANT_FLUX, SILICA_PLATE, ETCHED_CRYSTAL, ARCANE_CHIP,
                 MOON_CELL, CHARGED_MOON_CELL);
 
         var tools = tab(tabs, materials, "tools", POWER_PROBE,
                 GEOLOGIC_SAMPLER, POWER_PROBE, MOON_DRIVE,
-                BLUEPRINT_BENCH_ITEM, PICKING_BENCH_ITEM, SITE_DOCKET, SITE_CASE,
+                INDUSTRIAL_ANALYZER_ITEM, BLUEPRINT_BENCH_ITEM, PICKING_BENCH_ITEM, SITE_DOCKET, SITE_CASE,
                 DISPATCH_TABLE_ITEM, CASE_ROLLER_ITEM);
 
         var main = tab(tabs, tools, "main", MECHANICAL_PRESS_ITEM,

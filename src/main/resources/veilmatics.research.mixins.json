@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "io.github.tki_sor.veilmatics.research.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "WorkbenchResearchMixin",
+    "CrafterResearchMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

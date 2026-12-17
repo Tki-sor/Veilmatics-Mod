@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.world.item.Item;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -156,6 +157,10 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             item.setCount(1);
             state.item = deck.parcel(item, level);
         }
+        load(state, plain, quantity);
+    }
+
+    static void load(State state, Item plain, int quantity) {
         if (state.item == null) return;
         var bounds = state.item.getModelBoundingBox();
         double width = bounds.maxX - bounds.minX;
@@ -193,6 +198,10 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
 
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        display(state, poses, out);
+    }
+
+    static void display(State state, PoseStack poses, SubmitNodeCollector out) {
         if (!state.visible) return;
         state.shade.submit(poses, out);
         poses.pushPose();

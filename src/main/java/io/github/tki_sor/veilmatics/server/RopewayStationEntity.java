@@ -39,6 +39,9 @@ public final class RopewayStationEntity extends BlockEntity {
     private long dockedAt = -1;
     private int trayCount;
     private int relayLane;
+    // A fast belt can refill the first slot between every two journeys. Retain
+    // the next pickup berth so slower machine output isn't stranded behind it.
+    private int pickupSlot;
     private boolean holdingBay;
 
     public long dockedAt() { return dockedAt; }
@@ -363,7 +366,8 @@ public final class RopewayStationEntity extends BlockEntity {
         if (receiver == null ? destination == null : !receiver.connected(server)) return State.NO_BAY;
         State result = State.EMPTY;
         int slots = sender != null ? 1 : source.getContainerSize();
-        for (int i = 0; i < slots; i++) {
+        for (int offset = 0; offset < slots; offset++) {
+            int i = (pickupSlot + offset) % slots;
             var stack = sender != null ? sender.ready(server) : source.getItem(i);
             if (CraneManifest.direct(stack) == null) continue;
             int room = receiver != null ? receiver.room(server, stack) : FreightBay.capacity(destination, stack);
@@ -374,6 +378,7 @@ public final class RopewayStationEntity extends BlockEntity {
             }
             // Publish ownership before a stock change can fire a comparator.
             basket = stack.copyWithCount(amount);
+            if (sender == null) pickupSlot = (i + 1) % slots;
             dockedAt = sender == null ? -1 : server.getGameTime();
             relayLane = sender instanceof RopeTurnEntity tray
                     ? RopePortEntity.relativeLane(face(), tray.face().getCounterClockWise()) : 0;
@@ -452,6 +457,7 @@ public final class RopewayStationEntity extends BlockEntity {
         super.saveAdditional(output);
         if (span != null) {
             output.putInt("run", span.run());
+            if (pickupSlot != 0) output.putInt("pickup_slot", pickupSlot);
             output.putInt("rise", span.rise());
             output.putInt("nearMast", span.near());
             output.putInt("farMast", span.far());
@@ -470,6 +476,7 @@ public final class RopewayStationEntity extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        pickupSlot = Math.clamp(input.getIntOr("pickup_slot", 0), 0, 65535);
         dockedAt = input.getLongOr("tray_pickup", -1);
         trayCount = input.getIntOr("tray_size", 0);
         relayLane = Math.clamp(input.getIntOr("relay_lane", 0), 0, 4);

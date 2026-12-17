@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed",
-          "mill_floor", "bay_panel", "azimuth_tile",
+          "industrial_analyzer", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
           "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
@@ -30,6 +30,8 @@ BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "iron_blank", "copper_strip", "crushed_iron", "crushed_copper", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
          "machine_casing",
          "control_circuit",
+         "load_specimen",
+         "induction_specimen",
          "precision_bearing",
          "silica_plate",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
@@ -609,6 +611,7 @@ def check_blockstates():
     horizontal("stacker", lambda: ["stacker"])
     horizontal("bander", lambda: ["bander"])
     horizontal("blueprint_bench", lambda: ["blueprint_bench"])
+    horizontal("industrial_analyzer", lambda: ["industrial_analyzer"])
     horizontal("picking_bench", lambda: ["picking_bench"])
     horizontal("pallet_rack", lambda bays: [
         "pallet_rack", *[f"pallet_rack_tier_{i}" for i in range(1, bays + 1)]
@@ -1077,6 +1080,54 @@ def check_placement_variants(recipes):
         require(data["result"]["id"] not in forbidden, f"Crafting skips the placement form: {name}")
 
 
+def check_research(routes, starting):
+    """A branch has to fund its own research. Never assume unrelated branches are known."""
+    catalog = load(DATA / "research/tree.json")
+    fields = catalog["fields"]
+    nodes = catalog["nodes"]
+    require(len(fields) == len(set(fields)) and set(fields) == {n["field"] for n in nodes},
+            "Unknown or empty research field")
+    owners = {}
+    text = {f"tech.veilmatics.field.{field}" for field in fields}
+    paths = {}
+
+    def key(name):
+        return name if ":" in name else f"veilmatics:{name}"
+
+    for entry in nodes:
+        name, parents = entry["id"], entry["needs"]
+        require(re.fullmatch(r"[a-z][a-z0-9_]{0,47}", name) and name not in paths
+                and len(parents) == len(set(parents)) and set(parents) <= paths.keys(),
+                f"Unknown, duplicate or cyclic research dependency: {name}")
+        require(entry["cost"] and entry["unlocks"] and all(type(n) is int and 0 < n <= 2**31-1
+                for n in (entry["cycles"], *entry["cost"].values())), f"Invalid research bill: {name}")
+        paths[name] = set(parents).union(*(paths[p] for p in parents))
+        text.update((f"tech.veilmatics.{name}", f"tech.veilmatics.{name}.description"))
+        for item in map(key, entry["unlocks"]):
+            require(item not in owners, f"Ambiguous research gate: {item}")
+            owners[item] = name
+
+    def reachable(known):
+        available = set(starting)
+        while more := {item for item, needs in routes if needs <= available and
+                       (item not in owners or owners[item] in known)} - available:
+            available.update(more)
+        return available
+
+    bootstrap = {key(name) for name in ("steam_generator", "power_cable", "belt", "industrial_analyzer")}
+    missing = bootstrap - reachable(set())
+    require(not missing, f"Research blocks its own starting equipment: {sorted(missing)}")
+    for entry in nodes:
+        name = entry["id"]
+        missing = set(map(key, entry["cost"])) - reachable(paths[name])
+        require(not missing, f"Research {name} needs unavailable samples: {sorted(missing)}")
+        missing = set(map(key, entry["unlocks"])) - reachable(paths[name] | {name})
+        require(not missing, f"Research {name} advertises unavailable products: {sorted(missing)}")
+    for lang in ("zh_cn", "en_us"):
+        labels = load(ASSETS / f"lang/{lang}.json")
+        require(all(labels.get(k, "").strip() for k in text), f"Missing research text: {lang}")
+
+
 def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
@@ -1112,6 +1163,8 @@ def check_recipes(client_files):
               "belt_from_bearing",
               "machine_casing",
               "control_circuit",
+              "load_specimen",
+              "induction_specimen",
               "precision_bearing",
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
@@ -1125,6 +1178,8 @@ def check_recipes(client_files):
         "belt_from_bearing": ("veilmatics:belt", 16),
         "machine_casing": ("veilmatics:machine_casing", 2),
         "control_circuit": ("veilmatics:control_circuit", 2),
+        "load_specimen": ("veilmatics:load_specimen", 2),
+        "induction_specimen": ("veilmatics:induction_specimen", 2),
         "precision_bearing": ("veilmatics:precision_bearing", 2),
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "rain_trough": ("veilmatics:rain_trough", 4),
@@ -1206,6 +1261,8 @@ def check_recipes(client_files):
         "machine_casing": Counter({"veilmatics:iron_plate": 2, "veilmatics:steel_plate": 2, "veilmatics:copper_strip": 1}),
         "control_circuit": Counter({"veilmatics:etched_crystal": 1, "veilmatics:copper_strip": 2,
                                    "veilmatics:silica_plate": 1}),
+        "load_specimen": Counter({"veilmatics:precision_bearing": 1, "veilmatics:shaft": 1, "veilmatics:iron_plate": 1}),
+        "induction_specimen": Counter({"veilmatics:control_circuit": 1, "veilmatics:copper_strip": 1, "veilmatics:steel_plate": 1}),
         "precision_bearing": Counter({"veilmatics:steel_plate": 2, "veilmatics:copper_strip": 1, "veilmatics:shaft": 1}),
         "blast_foundry": Counter({"veilmatics:steel_plate": 4, "veilmatics:fluid_pipe": 1,
                                   "veilmatics:electric_motor": 2, "minecraft:blast_furnace": 1,
@@ -1286,6 +1343,9 @@ def check_recipes(client_files):
         "mill_floor": Counter({"minecraft:stone": 6, "veilmatics:iron_plate": 2}),
         "azimuth_tile": Counter({"veilmatics:mill_floor": 8, "minecraft:copper_ingot": 1}),
         "bay_panel": Counter({"veilmatics:mill_floor": 4, "veilmatics:steel_plate": 1}),
+        "industrial_analyzer": Counter({"veilmatics:iron_plate": 2, "minecraft:glass": 1,
+                                        "veilmatics:shaft": 1, "minecraft:crafting_table": 1,
+                                        "veilmatics:power_cable": 1, "minecraft:redstone": 1}),
         "pier_column": Counter({"veilmatics:steel_plate": 3, "veilmatics:shaft": 2}),
         "gallery_truss": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
         "gallery_steps": Counter({"veilmatics:service_deck": 6}),
@@ -1403,6 +1463,7 @@ def check_recipes(client_files):
             "raw_iron_block", "raw_iron", "raw_copper", "hopper", "rail", "redstone", "redstone_torch", "shears", "stone",
         )),
     }
+    check_research(routes, available)
     while more := {item for item, needs in routes if needs <= available} - available:
         available.update(more)
     for item, needs in routes:

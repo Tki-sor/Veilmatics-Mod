@@ -119,7 +119,7 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         }
     }
 
-    private static void belt(State s, Direction from, float t) {
+    static void belt(State s, Direction from, float t) {
         var box = s.icon.getModelBoundingBox();
         float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
         boolean flat = s.upright || ConveyorMotion.laidFlat(w, h, d);
@@ -144,7 +144,10 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         }
         var out = hub.face(pivot);
         var in = pivot == 0 ? out : hub.face(pivot-1);
-        float t = 16 * (travel - pivot);
+        corner(s, in, out, 16 * (travel - pivot));
+    }
+
+    static void corner(State s, Direction in, Direction out, float t) {
         if (in == out || Math.abs(t) >= 4) {
             var dir = t < 0 ? in : out;
             s.x += t * dir.getStepX();
@@ -160,6 +163,10 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        display(s, poses, out);
+    }
+
+    static void display(State s, PoseStack poses, SubmitNodeCollector out) {
         if (s.panel == null) return;
         int light = s.lightCoords;
         poses.pushPose();

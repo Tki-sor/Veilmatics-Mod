@@ -40,6 +40,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CONDENSING("condensing", ContentRegistry.ROCK_CONDENSER_ITEM::get),
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),
         CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),
+        ANALYSIS("analysis", ContentRegistry.INDUSTRIAL_ANALYZER_ITEM::get),
         KITTING("kitting", ContentRegistry.ASSEMBLY_GANTRY_ITEM::get),
         WAREHOUSING("warehousing", ContentRegistry.STACKER_ITEM::get),
         THERMAL("thermoelectric", ContentRegistry.THERMOPILE_ITEM::get),

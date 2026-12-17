@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.world.item.Item;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -186,6 +187,12 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             payload.setCount(1);
             s.item = deck.parcel(payload, level);
         }
+        s.loading = station.dockedAt() < 0 || WorkshopMotion.reduced()
+                ? 1 : CableFeed.slide(now - station.dockedAt(), sub);
+        load(s, plain, quantity, station.relayLane(), station.otherLane(), station.trayCount());
+    }
+
+    static void load(State s, Item plain, int quantity, int lane, boolean opposite, int count) {
         if (s.item == null) return;
         var box = s.item.getModelBoundingBox();
         s.upright = CarriedPart.upright(plain, box);
@@ -193,15 +200,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 s.detail ? quantity : 1, s.upright);
         if (mount.layers() == 0) return;
         s.load = mount;
-        s.loading = station.dockedAt() < 0 || WorkshopMotion.reduced()
-                ? 1 : CableFeed.slide(now - station.dockedAt(), sub);
         if (s.loading < 1) {
             float width = CableFeed.TRAY;
-            if (station.relayLane() != 0) {
-                s.relay = RelayGrip.lift(station.relayLane(), station.otherLane(), s.loading);
+            if (lane != 0) {
+                s.relay = RelayGrip.lift(lane, opposite, s.loading);
                 s.openFloor = true;
                 width = s.relay.width();
-            } else s.entryY = CableFeed.stepUp(s.loading, station.trayCount());
+            } else s.entryY = CableFeed.stepUp(s.loading, count);
             float fit = s.relay == null ? CableFeed.lane(s.loading) : s.relay.saddle();
             if (fit < 1 && (fit > 0 || s.relay == null))
                 s.approach = GondolaRig.loading(mount, box.getXsize(), box.getYsize(), box.getZsize(),
@@ -213,6 +218,10 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        display(s, poses, out);
+    }
+
+    static void display(State s, PoseStack poses, SubmitNodeCollector out) {
         if (!s.active && !s.clearLine && !s.cabin) return;
         s.shade.submit(poses, out);
         poses.pushPose();

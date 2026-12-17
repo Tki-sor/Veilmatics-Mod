@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import io.github.tki_sor.veilmatics.client.ResearchClient;
+import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.server.AssemblyProgram;
+import io.github.tki_sor.veilmatics.server.Manufacturing;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import java.util.Optional;
@@ -34,7 +37,11 @@ record KittingTransfer(IRecipeTransferHandlerHelper helper)
                 default -> "reach";
             }));
         var result = context.getRecipe().outputs().getFirst();
-        int action = menu.requestAssembly(result.alternatives().getFirst().asItem());
+        var product = result.alternatives().getFirst().asItem();
+        var tech = TechTree.forItem(product);
+        if (tech != null && !ResearchClient.view().known(tech.id()))
+            return helper.createUserErrorWithTooltip(Manufacturing.requires(tech));
+        int action = menu.requestAssembly(product);
         var mc = Minecraft.getInstance();
         if (mc.gameMode == null || mc.player == null || mc.player.containerMenu != menu || action < 0)
             return helper.createInternalError();

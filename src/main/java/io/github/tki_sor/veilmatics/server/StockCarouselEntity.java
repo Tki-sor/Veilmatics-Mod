@@ -81,11 +81,11 @@ public final class StockCarouselEntity extends BlockEntity {
                 && head.getBlockState().getValue(DemandFeederBlock.FACING) == nose;
     }
 
-    /// The jig ranks all compatible pockets in one pass. Flatten up to three
+    /// The consumer ranks available stock in one pass. Flatten up to three
     /// loaded, unlocked stores for the quote only. Removal is always against
     /// the actual bay, so that its own comparator remains authoritative.
     private Pull collect(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                         AssemblyBed jig, List<ItemStack> trail, int depth) {
+                         DemandFeederEntity.Order orderSource, List<ItemStack> trail, int depth) {
         Container combined = null;
         var stores = new Container[3];
         for (int n = 0; n < 3; n++) {
@@ -99,7 +99,7 @@ public final class StockCarouselEntity extends BlockEntity {
             stage = Stage.EMPTY;
             return Pull.stopped(Phase.RACK);
         }
-        Pull choice = jig.request(server, trail, depth, combined, 0);
+        Pull choice = orderSource.request(server, trail, depth, combined, 0);
         if (choice.slot() < 0) {
             stage = choice.phase() == Phase.SHORT ? Stage.WAIT : Stage.PARK;
             return choice;
@@ -134,7 +134,7 @@ public final class StockCarouselEntity extends BlockEntity {
             // pre-draw item, selection or neighbouring block in that case.
             if (!linked(server, head, nose) || server.hasNeighborSignal(worldPosition)
                     || server.hasNeighborSignal(head.getBlockPos())) return Pull.stopped(Phase.HOLD);
-            return collect(server, head, belt, nose, jig, trail, depth);
+            return collect(server, head, belt, nose, orderSource, trail, depth);
         }
         held = part.copyWithCount(1);
         part.shrink(1);
@@ -148,7 +148,7 @@ public final class StockCarouselEntity extends BlockEntity {
     }
 
     private Pull offer(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                       AssemblyBed jig, List<ItemStack> trail, int depth) {
+                       DemandFeederEntity.Order orderSource, List<ItemStack> trail, int depth) {
         long age = server.getGameTime() - start;
         if (age >= 0 && age < SWEEP) return MOVING;
         // A worker can hand-fill a pocket, change the belt or swap the die
@@ -159,7 +159,7 @@ public final class StockCarouselEntity extends BlockEntity {
             stage = Stage.STALE;
             return OBSTRUCTED;
         }
-        var order = jig.request(server, trail, depth, new SimpleContainer(held.copy()), 0);
+        var order = orderSource.request(server, trail, depth, new SimpleContainer(held.copy()), 0);
         if (order.slot() < 0) {
             if (order.phase() == Phase.IDLE || order.phase() == Phase.STRAY) return order;
             stage = Stage.RETURN;
@@ -194,7 +194,7 @@ public final class StockCarouselEntity extends BlockEntity {
     }
 
     Pull dispatch(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                  AssemblyBed jig, List<ItemStack> trail, int depth) {
+                  DemandFeederEntity.Order orderSource, List<ItemStack> trail, int depth) {
         if (busy || !linked(server, head, nose)) return Pull.stopped(Phase.RACK);
         busy = true;
         var before = stage;
@@ -204,8 +204,8 @@ public final class StockCarouselEntity extends BlockEntity {
                 if (held.isEmpty()) stage = Stage.STOP;
                 return Pull.stopped(Phase.HOLD);
             }
-            return held.isEmpty() ? collect(server, head, belt, nose, jig, trail, depth)
-                    : offer(server, head, belt, nose, jig, trail, depth);
+            return held.isEmpty() ? collect(server, head, belt, nose, orderSource, trail, depth)
+                    : offer(server, head, belt, nose, orderSource, trail, depth);
         } finally {
             if (!isRemoved() && (before != stage || old != signal() || credit != oldCredit)) sync(server, old);
             busy = false;

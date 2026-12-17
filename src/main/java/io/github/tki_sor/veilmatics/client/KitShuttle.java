@@ -29,7 +29,7 @@ final class KitShuttle {
                 y += side.getStepY() * distance;
                 z += side.getStepZ() * distance;
             }
-            if (state.blockPos.getY() + (6 + y) / 16 >= WorkshopCutaway.ceiling() + 1F) continue;
+            if (!state.preview && state.blockPos.getY() + (6 + y) / 16 >= WorkshopCutaway.ceiling() + 1F) continue;
             var eye = state.railEye.relativeTo(x, y, z);
             boolean near = state.near;
             poses.pushPose();

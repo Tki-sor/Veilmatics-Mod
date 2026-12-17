@@ -102,21 +102,6 @@ public final class Fieldbook {
     public static void register(RegisterKeyMappingsEvent event) { event.register(KEY); }
 
     @SubscribeEvent
-    public static void observe(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount%10!=0) return;
-        var server=player.level().getServer();
-        if (FrontierSession.active(server) && player.level()==server.overworld()
-                && server.isSingleplayerOwner(player.nameAndId())) {
-            snapshot=new Reading(FrontierOrders.progress(player),FrontierOrders.projects(player));
-        }
-    }
-
-    @SubscribeEvent
-    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
-        snapshot=null;
-    }
-
-    @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         started=false;
         clearReading();
@@ -139,7 +124,7 @@ public final class Fieldbook {
     }
 
     private static boolean probing(Minecraft mc) {
-        return snapshot!=null && active(mc) && CameraController.inGame() && !mc.player.isSpectator()
+        return active(mc) && CameraController.inGame() && !mc.player.isSpectator()
                 && !WorkshopMode.combat() && !CameraController.planning() && !KEY.getKey().equals(InputConstants.UNKNOWN)
                 && mc.player.getMainHandItem().is(ContentRegistry.POWER_PROBE.get());
     }
@@ -183,15 +168,7 @@ public final class Fieldbook {
 
     /// 只用目标栏已经命中的设备，原有坐标和状态优先占位。
     static Component targetHint(Minecraft mc,BlockState state,Component status,int room) {
-        if (snapshot==null || !active(mc) || KEY.getKey().equals(InputConstants.UNKNOWN)) return status;
-        if (!SluiceBlock.usesTopInput(state) && Journal.topic(state.getBlock().asItem(),false)==0) return status;
-        if (inspectedBlock(mc)==null) return status;
-        var key=Component.literal("  [").append(KEY.getTranslatedKeyMessage()).append("]");
-        int free=room-mc.font.width(status)-mc.font.width(key);
-        if (free<0) return status;
-        var label=Component.literal(" ").append(msg("book"));
-        if (mc.font.width(label)<=free) key.append(label);
-        return status.copy().append(key.withColor(GOLD & 0xffffff));
+        return status;
     }
 
     @SubscribeEvent
@@ -202,55 +179,23 @@ public final class Fieldbook {
             WorkshopMode.startBuilding();
         }
         if (recentProbe!=null && !recentProbe.current(mc)) recentProbe=null;
-        var reading=snapshot;
-        if (reading!=null && active(mc)) {
-            var progress=reading.orders();
-            if (FIRST_ETCHING.observe(progress.industry().get(ETCHING_ORDER),mc.gui.hud.getGuiTicks())
-                    && current(progress)>=INDUSTRY && mc.gui.screen()==null && !mc.gui.hud.isHidden()) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.AMETHYST_BLOCK_CHIME),1.13f,0.38f));
-            }
-        } else FIRST_ETCHING.reset();
         while (KEY.consumeClick()) {
-            if (ValleyJournal.open(mc, KEY)) continue;
-            var p=snapshot;
-            if (p!=null && active(mc) && mc.gui.screen()==null) {
-                WorkshopMode.interrupt(mc);
-                var book=new Journal(p,recentProbe);
-                mc.gui.setScreen(book.guide==0 && book.page==COMPLETE && current(p.orders())==COMPLETE
-                        ? new PlantRoute(KEY,book,false) : book);
+            if (mc.level==null || mc.player==null || mc.gui.screen()!=null) continue;
+            String id="";
+            if (recentProbe!=null && recentProbe.current(mc)) {
+                id=recentProbe.guide==Journal.HEAT?"smelting":"storage";
                 recentProbe=null;
-            } else if (mc.level!=null && mc.player!=null && mc.gui.screen()==null) {
-                WorkshopMode.interrupt(mc);
-                mc.gui.setScreen(new PlantRoute(KEY,null,false));
             }
+            TechnologyScreen.open(null,id);
         }
     }
 
-    private static int cardWidth(int width) {
-        return Math.min(width<490 ? 130 : 176,width-140);
-    }
+    static boolean technologyKey(KeyEvent e) { return !e.repeat() && KEY.matches(e); }
 
-    static int left(int width) {
-        var mc=Minecraft.getInstance();
-        return snapshot!=null && active(mc) && !mc.gui.hud.isHidden() && mc.gui.screen()==null
-                ? width-cardWidth(width)-5 : width;
-    }
-
-    private static boolean tucked(int width) {
-        return FactoryPorts.active() || width < 490 && CameraController.planning();
-    }
-
-    static int cardHeight(int width) {
-        if (tucked(width)) return 18;
-        int room = WorkshopNotices.guideRoom(width, width-cardWidth(width)-5);
-        return room < 38 ? 18 : room < 51 || width < 490 ? 38 : 51;
-    }
-
-    static boolean contains(double x,double y) {
-        int width=Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int left=left(width), top=FactoryLabels.header(width).guideY(left);
-        return y>=top && y<top+cardHeight(width) && x>=left && x<width-5;
-    }
+    // The playable prologue shares this area; ordinary worlds reserve no HUD space.
+    static int left(int width) { return width; }
+    static int cardHeight(int width) { return 0; }
+    static boolean contains(double x,double y) { return false; }
 
     private static Component msg(String key) { return Component.translatable("frontier.veilmatics."+key); }
     private static String name(int i) { return msg(i+".0").getString(); }
@@ -317,55 +262,6 @@ public final class Fieldbook {
         return p.camp();
     }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void hud(RenderHudEvent.Post event) {
-        var mc=Minecraft.getInstance();
-        var reading=snapshot;
-        if (reading==null || !active(mc) || mc.gui.hud.isHidden() || mc.gui.screen()!=null) return;
-        var p=reading.orders();
-        var g=event.getGuiGraphics();
-        var f=mc.font;
-        int i=current(p), w=cardWidth(g.guiWidth()),x=g.guiWidth()-w-5,y=FactoryLabels.header(g.guiWidth()).guideY(x);
-        g.nextStratum();
-        int height=cardHeight(g.guiWidth());
-        boolean compact=height<51;
-        boolean firstCrystal=i>=INDUSTRY && i<=INDUSTRY+ETCHING_ORDER+1
-                && FIRST_ETCHING.visible(mc.gui.hud.getGuiTicks());
-        int bottom=y+height;
-        WorkshopNotices.taskPaper(g,new WorkshopDock.Button(WorkshopDock.Tool.PANEL,x,y,w,height,-1),
-                i+1,firstCrystal ? WorkshopTrim.CYAN : WorkshopTrim.COPPER);
-        String key="["+f.plainSubstrByWidth(KEY.getTranslatedKeyMessage().getString(),32)+"]";
-        if (recentProbe!=null && recentProbe.current(mc)) key+=" "+msg("probe.help").getString();
-        else if (!compact) key+=" "+msg(i>=INDUSTRY ? "industry" : "book").getString();
-        // A long probe legend must not push its own key or order off the plate.
-        if (f.width(key)>w-51) key=f.plainSubstrByWidth(key,w-51-f.width("…"))+"…";
-        int room=w-f.width(key)-15;
-        String title=firstCrystal ? ContentRegistry.ETCHED_CRYSTAL.get().getDefaultInstance().getHoverName().getString() : name(i);
-        String numbered=firstCrystal ? title : number(i)+"  "+title;
-        WorkshopHud.text(g,Component.literal(f.width(numbered)<=room ? numbered : title),x+6,y+5,room,WorkshopTrim.CYAN);
-        g.text(f,key,x+w-6-f.width(key),y+5,PALE,false);
-        if (height==18) return;
-        boolean projects=i==COMPLETE && (!compact || reading.completed()<3);
-        boolean trail=SurveyTrailHint.draw(mc,g,x+6,y+(compact ? 19 : 32),w-12,PALE);
-        if (firstCrystal && (!compact || !trail)) {
-            g.text(f,f.plainSubstrByWidth(msg("first_etching.pickup").getString(),w-12),x+6,y+19,WHITE,false);
-        } else if (!compact || !projects && !trail) {
-            String amount=count(p,i);
-            g.text(f,f.plainSubstrByWidth(hint(p,i,compact),w-16-f.width(amount)),x+6,y+19,WHITE,false);
-            g.text(f,amount,x+w-6-f.width(amount),y+19,GOLD,false);
-        }
-        if (projects && !trail) {
-            int row=y+(compact ? 19 : 32);
-            String amount=reading.completed()+"/3";
-            g.text(f,f.plainSubstrByWidth(msg(reading.optionalHint()).getString(),w-16-f.width(amount)),x+6,row,PALE,false);
-            g.text(f,amount,x+w-6-f.width(amount),row,MINT,false);
-        } else if (!compact && !trail) {
-            var place = msg("site").getString()+"  "+site(p,i).toShortString();
-            g.text(f,f.plainSubstrByWidth(place,w-12),x+6,y+32,PALE,false);
-        }
-        bar(g,p,i,x+6,bottom-7,w-11,false);
-    }
-
     /// Publish the hovered drawing, not a list of invisible slots. JEI remains optional.
     public record Symbol(ItemStack stack, Rect2i bounds) {
         public boolean contains(double x, double y) {
@@ -376,7 +272,7 @@ public final class Fieldbook {
 
     public static Symbol symbol() {
         var screen=Minecraft.getInstance().gui.screen();
-        if (screen instanceof PlantRoute board) return board.symbol();
+        if (screen instanceof TechnologyScreen board) return board.symbol();
         return screen instanceof Journal book ? book.symbol : null;
     }
 
@@ -1014,8 +910,8 @@ public final class Fieldbook {
             // Reserve enough space for the full chapter labels at 320×240.
             int closeWidth=Math.clamp(w-257,51,72);
             int entryWidth=Math.min(92,w-225);
-            plant=addRenderableWidget(new GuideButton(x+6,y+4,97,17,Component.translatable("plant.veilmatics.title"),
-                    ()->minecraft.gui.setScreen(new PlantRoute(KEY,this,true))));
+            plant=addRenderableWidget(new GuideButton(x+6,y+4,97,17,TechnologyScreen.tr("title"),
+                    ()->TechnologyScreen.open(this,"")));
             entry=addRenderableWidget(Button.builder(entryLabel(),b->back()).bounds(x+108,y+4,entryWidth,17).build());
             addRenderableWidget(Button.builder(Component.literal("<"),b->turn(-1)).bounds(x+8,bottom,24,19).build());
             addRenderableWidget(Button.builder(Component.literal(">"),b->turn(1)).bounds(x+36,bottom,24,19).build());

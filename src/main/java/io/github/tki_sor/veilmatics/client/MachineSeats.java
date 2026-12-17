@@ -49,6 +49,7 @@ public final class MachineSeats {
         var models = event.getBakingResult().blockStateModels();
         models.computeIfPresent(ContentRegistry.RETURN_CASING.get().defaultBlockState(),
                 (state, model) -> new ReturnHousing(model, seats));
+        seats.attach(event, ContentRegistry.INDUSTRIAL_ANALYZER.get(), Mill.ANALYZER);
         seats.attach(event, ContentRegistry.RIFFLE_TABLE.get(), Mill.RIFFLE);
         seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);
         seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);

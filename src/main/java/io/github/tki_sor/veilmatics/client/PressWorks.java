@@ -200,7 +200,7 @@ public final class PressWorks {
         }
     }
 
-    private record Head(float x, float y, float z, float extension, int light,
+    record Head(float x, float y, float z, float extension, int light,
                         int progress, float crown, float pin, boolean close, RunLight.Lens pilot,
                         Direction front, float filings) {
         private boolean alongZ() { return front.getAxis() == Direction.Axis.X; }

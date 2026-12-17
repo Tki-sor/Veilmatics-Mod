@@ -755,6 +755,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return flatBelt() && hub.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof RopeLoaderEntity loader)
             return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
+        if (endpoint instanceof AnalyzerEntity lab)
+            return cargo.getCount() == 1 && lab.receive(server, cargo, false) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
@@ -1006,6 +1008,8 @@ public final class TransportBlockEntity extends BlockEntity {
             intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
             if (result != Handoff.ACCEPTED)
                 return intoLift || result == Handoff.DEFERRED ? LiftStep.REST : LiftStep.REFUSED;
+        } else if (endpoint instanceof AnalyzerEntity lab) {
+            if (cargo.getCount() != 1 || !lab.receive(server, cargo, false)) return LiftStep.REFUSED;
         } else if (endpoint instanceof ProcessBuffer tank) {
             if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return LiftStep.REFUSED;
         } else if (endpoint instanceof HopperBlockEntity hopper) {
@@ -1393,6 +1397,14 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = ItemStack.EMPTY;
             loader.collect(server, delivery);
             return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof AnalyzerEntity lab) {
+            if (descending || cargo.getCount() != 1 || !lab.receive(server, cargo, false)) return Handoff.REJECTED;
+            var delivery = cargo;
+            cargo = ItemStack.EMPTY;
+            if (lab.receive(server, delivery, true)) return Handoff.ACCEPTED;
+            cargo = delivery;
+            return Handoff.REJECTED;
         }
         if (endpoint instanceof AssemblyBed jig) {
             if (descending || jig.receive(server, output.getOpposite(), -1, cargo, false) < 0) return Handoff.REJECTED;

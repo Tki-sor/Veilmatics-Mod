@@ -96,7 +96,7 @@ public final class BeltSeam {
     }
 
     private static int freight(BlockState state, Direction face) {
-        if (state.getBlock() instanceof FreightHubBlock) return IN;
+        if (state.getBlock() instanceof IndustrialAnalyzerBlock || state.getBlock() instanceof FreightHubBlock) return IN;
         if (state.getBlock() instanceof FreightGateBlock)
             return state.getValue(FreightGateBlock.FACING) == face ? OUT : CLOSED;
         return UNKNOWN;
@@ -184,6 +184,10 @@ public final class BeltSeam {
         }
         var face = inlet ? flow : flow.getOpposite();
         int port = freight(state, face);
+        // The specimen tray accepts elevated approaches too. Only the
+        // freight hub's flush roller coupling requires a level belt.
+        if (state.getBlock() instanceof IndustrialAnalyzerBlock)
+            return new End(inlet ? Fault.INPUT : Fault.NONE, IN);
         boolean roller = port != UNKNOWN;
         if (!roller) {
             if (!supported(state)) return End.FREE;

@@ -73,6 +73,8 @@ public final class PickerRoute {
         var target = arm.relative(side);
         if (!FreightBay.online(level, target) || one.getCount() != 1) return null;
         var end = TransportBlockEntity.present(level, target);
+        if (end instanceof AnalyzerEntity lab)
+            return pocket < 0 && lab.receive(level, one, commit) ? point(side, null, -1, false) : null;
         if (end instanceof ProcessBuffer machine)
             return pocket < 0 && WorkshopHatch.accepts(level, machine, side.getOpposite(), one, commit)
                     ? point(side, null, -1, false) : null;

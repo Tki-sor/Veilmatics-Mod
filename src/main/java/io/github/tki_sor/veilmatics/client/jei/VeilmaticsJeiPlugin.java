@@ -52,6 +52,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
 
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
         MachineBook.runtime(runtime);
+        TechnologyAtlas.attach(runtime);
         WorkshopNotices.shelf(() -> {
             var overlay = runtime.getGuiRuntime().getIngredientListOverlay();
             if (!overlay.isListDisplayed()) return null;
@@ -82,6 +83,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     }
 
     @Override public void onRuntimeUnavailable() {
+        TechnologyAtlas.attach(null);
         MachineBook.runtime(null);
         WorkshopNotices.shelf(null);
         Fieldbook.ingredientKeys(null);

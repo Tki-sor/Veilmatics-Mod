@@ -34,7 +34,8 @@ public final class AssemblyProgram {
     private static final List<Supplier<? extends Item>> PARTS = List.of(
             PRECISION_BEARING, CONTROL_CIRCUIT, MACHINE_CASING,
             CRYSTAL_RETORT_ITEM, ORE_CRUSHER_ITEM, EXHAUST_TURBINE_ITEM,
-            BLAST_FOUNDRY_ITEM, MOON_LENS_ITEM, MOON_DRIVE, MOON_CELL);
+            BLAST_FOUNDRY_ITEM, MOON_LENS_ITEM, MOON_DRIVE, MOON_CELL,
+            LOAD_SPECIMEN, INDUCTION_SPECIMEN);
 
     static int index(Item item) {
         int machine = new KitOrder(item, 1).catalogIndex();

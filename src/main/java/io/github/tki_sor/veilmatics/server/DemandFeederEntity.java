@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +30,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class DemandFeederEntity extends BlockEntity {
     public static final int REACH = 16;
     public enum Phase { LINE, IDLE, HOLD, RACK, STRAY, SHORT, SENT, READY, BUSY, CLOSED, SWING, BRAKE, DRIVE }
+
+    @FunctionalInterface
+    interface Order {
+        Pull request(ServerLevel level, List<ItemStack> traffic, int depth, Container stock, int cursor);
+    }
 
     record Pull(Phase phase, int slot, Item sample, int pocket) {
         static final Pull IDLE = stopped(Phase.IDLE), STRAY = stopped(Phase.STRAY), READY = stopped(Phase.READY);
@@ -133,7 +140,12 @@ public final class DemandFeederEntity extends BlockEntity {
             if (!descending && endpoint instanceof AssemblyBed jig) {
                 if (!jig.accepts(server, entering.getOpposite()) || !ComparatorOutput.canNotify(server, pos))
                     return Pull.stopped(Phase.LINE);
-                return dispense(server, first, nose, jig, traffic);
+                return dispense(server, first, nose, jig::request, traffic);
+            }
+            if (!descending && endpoint instanceof AnalyzerEntity lab) {
+                if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
+                return dispense(server, first, nose, (world, trail, depth, stock, start) ->
+                        samples(world, lab, trail, depth, stock, start), traffic);
             }
             if (n == REACH || !state.is(ContentRegistry.BELT.get())
                     || !(endpoint instanceof TransportBlockEntity belt) || belt.isRemoved()
@@ -153,11 +165,49 @@ public final class DemandFeederEntity extends BlockEntity {
         return Pull.stopped(Phase.LINE);
     }
 
-    private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, AssemblyBed jig,
+    /// The analyzer asks for individual samples rather than grid positions.
+    /// Count only the real pieces still moving on this feeder's belt. Requote
+    /// the entire route when a rotary arm returns with a sample in its jaws.
+    private static Pull samples(ServerLevel server, AnalyzerEntity lab, List<ItemStack> trail, int depth,
+                                Container stock, int cursor) {
+        if (server.hasNeighborSignal(lab.getBlockPos())) return Pull.IDLE;
+        int open = 0;
+        for (int i = 0; i < lab.getContainerSize(); i++) if (lab.getItem(i).isEmpty()) open++;
+        if (open == 0) return Pull.READY;
+        var ledger = ResearchLedger.get(server);
+        if (ledger.request() == null) return Pull.IDLE;
+        for (var held : trail) {
+            if (held.getCount() != 1 || !held.isComponentsPatchEmpty() || lab.deficit(server, held.getItem()) == 0)
+                return Pull.STRAY;
+        }
+        if (trail.size() >= Math.min(open, depth)) return Pull.READY;
+
+        Item missing = Items.AIR;
+        int best = Integer.MAX_VALUE, selected = -1;
+        for (var part : ledger.requirements()) {
+            int due = lab.deficit(server, part);
+            if (due == 0) continue;
+            for (var held : trail) if (held.is(part)) due--;
+            if (due <= 0) continue;
+            if (missing == Items.AIR) missing = part;
+            for (int i = 0; i < best && i < stock.getContainerSize(); i++) {
+                int slot = (cursor + i) % stock.getContainerSize();
+                if (PickerRoute.matches(stock.getItem(slot), part)) {
+                    best = i;
+                    selected = slot;
+                    break;
+                }
+            }
+        }
+        if (selected >= 0) return Pull.pick(selected, stock.getItem(selected).getItem(), -1);
+        return missing == Items.AIR ? Pull.READY : Pull.shortage(missing, -1);
+    }
+
+    private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, Order order,
                           ArrayList<ItemStack> traffic) {
         var pos = worldPosition.relative(nose.getOpposite());
         if (FreightBay.online(server, pos) && TransportBlockEntity.present(server, pos) instanceof StockCarouselEntity arm) {
-            var pull = arm.dispatch(server, this, first, nose, jig, traffic, 1 << pitch);
+            var pull = arm.dispatch(server, this, first, nose, order, traffic, 1 << pitch);
             if (pull.phase() == Phase.SENT) {
                 stamped = server.getGameTime();
                 travel = TransportBlock.interval(first.getBlockState());
@@ -166,7 +216,7 @@ public final class DemandFeederEntity extends BlockEntity {
         }
         var rack = FreightBay.find(server, pos);
         if (rack == null) return Pull.stopped(Phase.RACK);
-        var pull = jig.request(server, traffic, 1 << pitch, rack, cursor);
+        var pull = order.request(server, traffic, 1 << pitch, rack, cursor);
         int slot = pull.slot();
         if (slot < 0) return pull;
         var stock = rack.getItem(slot);
@@ -198,6 +248,7 @@ public final class DemandFeederEntity extends BlockEntity {
 
     public Component read() {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
+        if (pocket < 0 && (phase == Phase.SENT || phase == Phase.SHORT)) key += "_sample";
         return Component.translatable(key, 1 << pitch, part.getDefaultInstance().getHoverName(), pocket + 1);
     }
 

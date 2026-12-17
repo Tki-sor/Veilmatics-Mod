@@ -347,6 +347,19 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
+    /// Keep the same eye-space geometry and lighting as a powered shaft in the world.
+    static void display(PoseStack.Pose pose, VertexConsumer out, Vec3 eye,
+                        float angle, float amount, float rack, boolean engaged) {
+        var frame = pose.copy();
+        float x = (float) eye.x, y = (float) eye.y, z = (float) eye.z;
+        frame.translate(x, y, z);
+        for (int i = 0; i < 2; i++) {
+            var part = new Part(i - x, -y, -z, Direction.EAST, angle, amount, rack,
+                    i == 0 ? Kind.MOTOR : Kind.KEYWAY, engaged, true, LightCoordsUtil.FULL_BRIGHT);
+            part.draw(frame, out);
+        }
+    }
+
     private enum Kind { MOTOR, PILOT, KEYWAY, CLUTCH, CROWN, ELBOW }
 
     private static final class Frame {

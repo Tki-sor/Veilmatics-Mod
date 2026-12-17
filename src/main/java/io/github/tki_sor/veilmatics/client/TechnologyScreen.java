@@ -1,0 +1,753 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.TechnologyPlot.*;
+import static com.mojang.blaze3d.platform.InputConstants.*;
+
+import io.github.tki_sor.veilmatics.research.ResearchView;
+import io.github.tki_sor.veilmatics.research.TechTree;
+import io.github.tki_sor.veilmatics.research.Technology;
+import io.github.tki_sor.veilmatics.client.TechnologyChart.Node;
+import io.github.tki_sor.veilmatics.client.TechnologyChart.Viewport;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/// A non-pausing industrial drafting table. Research progress and recipe permission
+/// come exclusively from the server. The client retains only navigation preferences.
+public final class TechnologyScreen extends Screen implements WorkshopSurface {
+    private enum Drag { NONE, MAP, PREVIEW, SCROLL }
+    private record Intent(Box area, Runnable run) {}
+    private record Box(int x, int y, int w, int h) {
+        boolean hit(double u, double v) { return u>=x && u<x+w && v>=y && v<y+h; }
+        boolean hover(GuiGraphicsExtractor g) { return hit(g.mouseX(),g.mouseY()); }
+    }
+    private record Bookmark(String id, String active, double x, double y, double zoom, double fit) {}
+    private static @Nullable Bookmark memory;
+    private static final Box NONE = new Box(0,0,0,0);
+    private final @Nullable Screen back;
+    private final TechnologyChart chart = new TechnologyChart();
+    private final Viewport map = new Viewport();
+    private final ResearchPreview scene = new ResearchPreview();
+    private final List<Intent> actions = new ArrayList<>();
+    private final String request;
+    private final List<String> topics = TechTree.fields().stream().filter(k -> !chart.topic(k).isEmpty()).toList();
+    private EditBox search;
+    private String query = "", selected = "", field = "", watching = "";
+    private int nav, side, split, header, footer, detailScroll, maxScroll, topicOffset;
+    private boolean compact, railIcons, readout;
+    private Box viewport = NONE, scrollBox = NONE, grip = NONE, topicBox = NONE, searchBox = NONE;
+    private Drag drag = Drag.NONE;
+    private double travel;
+    private boolean doubleClick;
+    private long lastFrame;
+    private Fieldbook.@Nullable Symbol hover;
+    private ResearchView state = ResearchView.EMPTY;
+
+    public TechnologyScreen(@Nullable Screen back, String techId) {
+        super(tr("title"));
+        this.back = back;
+        this.request = techId;
+    }
+
+    public static void open(@Nullable Screen back, String techId) {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        if (back == null) WorkshopMode.interrupt(mc);
+        mc.gui.setScreen(new TechnologyScreen(back, techId));
+    }
+
+    static void forget() { memory = null; }
+    Fieldbook.@Nullable Symbol symbol() { return hover; }
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void extractBackground(GuiGraphicsExtractor g) {}
+    @Override public void onClose() {
+        remember();
+        minecraft.gui.setScreen(back);
+    }
+
+    @Override public void removed() {
+        remember();
+        super.removed();
+    }
+
+    private void remember() {
+        if (!selected.isEmpty() && map.z > 0)
+            memory = new Bookmark(selected,watching,map.targetX,map.targetY,map.targetZoom,map.overview());
+    }
+
+    static Component tr(String key, Object... args) {
+        return Component.translatable("research_map.veilmatics."+key,args);
+    }
+
+    @Override protected void init() {
+        state = ResearchClient.view();
+        compact = width < 474 || height < 282;
+        railIcons = width < 520;
+        header = compact ? 35 : 43;
+        footer = compact ? 23 : 28;
+        nav = railIcons ? 29 : Math.clamp(width / 7,78,132);
+        side = Math.clamp((width+2)/3,119,254);
+        split = width-side;
+        var saved = selected.isEmpty() ? memory :
+                new Bookmark(selected,watching,map.targetX,map.targetY,map.targetZoom,map.overview());
+        int toolbar = compact ? 20 : 25;
+        map.bounds(nav,header+toolbar,split-nav,height-header-footer-toolbar,chart.xMax,chart.yMax);
+        int extra = map.width>270 ? 112 : map.width>208 ? 85 : 66;
+        searchBox = new Box(nav+4,header+3,Math.min(170,map.width-extra-8),toolbar-6);
+        search = addWidget(new EditBox(font,searchBox.x+13,searchBox.y+(searchBox.h-8)/2,
+                searchBox.w-23,11,tr("search")));
+        search.setBordered(false);
+        search.setTextShadow(false);
+        search.setTextColor(TEXT);
+        search.setMaxLength(64);
+        search.setHint(tr("search_hint").copy().withColor(DIM&0xffffff));
+        search.setValue(query);
+        search.setResponder(this::searchChanged);
+        drag = Drag.NONE;
+        if (chart.nodes().isEmpty()) return;
+        if (selected.isEmpty() && chart.find(request) != null) {
+            select(request);
+            map.fit(true);
+            map.show(chart.find(request));
+            map.tick(1);
+        } else if (chart.find(state.project()) != null && (saved == null || !saved.active.equals(state.project()))) {
+            select(state.project());
+            map.fit(true);
+            map.show(chart.find(selected));
+            map.tick(1);
+        } else if (saved != null && chart.find(saved.id) != null) {
+            select(saved.id);
+            map.set(saved.x,saved.y,saved.zoom * map.overview()/Math.max(.01,saved.fit),true);
+        } else {
+            var first = chart.nodes().stream().filter(n->!state.known(n.id())&&available(n,state))
+                    .findFirst().orElse(chart.nodes().getFirst());
+            select(first.id());
+            map.fit(true);
+        }
+        watching = state.project();
+    }
+
+    private void select(String id) {
+        if (chart.find(id)==null) return;
+        if (!id.equals(selected)) detailScroll = 0;
+        selected = id;
+        chart.select(id);
+    }
+
+    private void locate(String id) {
+        var node = chart.find(id);
+        if (node == null) return;
+        select(id);
+        field = "";
+        map.show(node);
+    }
+
+    private String filter() { return query.strip().toLowerCase(Locale.ROOT); }
+
+    private void searchChanged(String term) {
+        query = term;
+        field = "";
+        String key = filter();
+        if (key.isEmpty()) return;
+        var hits = chart.nodes().stream().filter(n->n.matches(key)).toList();
+        if (!hits.isEmpty()) {
+            select(hits.getFirst().id());
+            map.frame(hits);
+        }
+    }
+
+    private void findNext(boolean reverse) {
+        var current=chart.find(selected);
+        var nodes=chart.nodes();
+        int idx=nodes.indexOf(current);
+        for (int i=1;i<=nodes.size();i++) {
+            Node hit=nodes.get(Math.floorMod(idx+(reverse?-i:i),nodes.size()));
+            if (hit.matches(filter())) { locate(hit.id()); break; }
+        }
+    }
+
+    private void home() {
+        search.setValue("");
+        field = "";
+        map.fit(false);
+    }
+
+    private void topic(String name) {
+        search.setValue("");
+        field = name.equals(field) ? "" : name;
+        if (field.isEmpty()) { home(); return; }
+        var list = chart.topic(field);
+        if (!list.contains(chart.find(selected)))
+            select(list.stream().filter(n->!state.known(n.id())).findFirst().orElse(list.getFirst()).id());
+        map.frame(list);
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
+        if (!e.isLeftMouse() && !e.isMiddleMouse() && !e.isRightMouse()) return false;
+        double x=e.x(), y=e.y();
+        drag=Drag.NONE;
+        if (searchBox.hit(x,y) && e.isLeftMouse()) {
+            setFocused(search);
+            if (x >= searchBox.x+searchBox.w-10) search.setValue("");
+            else search.mouseClicked(e,twice);
+            return true;
+        }
+        clearFocus();
+        if (e.isLeftMouse()) for (var action:actions) {
+            if (action.area.hit(x,y)) { action.run.run(); return true; }
+        }
+        if (viewport.hit(x,y)) {
+            if (twice || !e.isLeftMouse()) scene.reset();
+            else drag=Drag.PREVIEW;
+        } else if (map.contains(x,y)) {
+            drag=Drag.MAP;
+            travel=0;
+            doubleClick=twice;
+        } else if (grip.hit(x,y)) drag=Drag.SCROLL;
+        return true;
+    }
+
+    @Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        switch (drag) {
+            case MAP -> {
+                travel += Math.abs(dx)+Math.abs(dy);
+                if (travel>2) map.pan(dx,dy);
+            }
+            case PREVIEW -> scene.drag(dx,dy);
+            case SCROLL -> scroll((int)Math.round(dy*maxScroll/Math.max(1,scrollBox.h-grip.h)));
+            default -> { if (search.isFocused()) return search.mouseDragged(e,dx,dy); }
+        }
+        return true;
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent e) {
+        if (drag == Drag.MAP && travel<=2 && e.isLeftMouse()) {
+            var n=pick(chart,map,e.x(),e.y());
+            if (n!=null) {
+                select(n.id());
+                field="";
+                if (doubleClick) map.show(n);
+            } else if (doubleClick) home();
+        }
+        drag=Drag.NONE;
+        return super.mouseReleased(e) || map.contains(e.x(),e.y()) || viewport.hit(e.x(),e.y());
+    }
+
+    private void scroll(int dy) { detailScroll=Math.clamp(detailScroll+dy,0,maxScroll); }
+
+    @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
+        if (viewport.hit(x,y)) scene.zoom(dy);
+        else if (map.contains(x,y)) map.zoom(x,y,dy);
+        else if (x>=split) scroll((int)Math.round(-dy*22));
+        else if (topicBox.hit(x,y)) topicOffset=Math.clamp(topicOffset-(int)Math.signum(dy),0,Math.max(0,topics.size()-1));
+        return true;
+    }
+
+    @Override public boolean keyPressed(KeyEvent e) {
+        int key=e.input();
+        if (key==KEY_F && (e.modifiers() & MOD_CONTROL)!=0) {
+            setFocused(search);
+            return true;
+        }
+        if (search.isFocused()) {
+            if (key==KEY_ESCAPE) {
+                if (!search.getValue().isEmpty()) home();
+                clearFocus();
+                return true;
+            }
+            if (key==KEY_RETURN || key==KEY_NUMPADENTER) {
+                findNext((e.modifiers() & MOD_SHIFT)!=0);
+                return true;
+            }
+            return super.keyPressed(e);
+        }
+        if (Fieldbook.technologyKey(e)) { onClose(); return true; }
+        switch (key) {
+            case KEY_HOME -> home();
+            case KEY_SPACE -> locate(watching.isEmpty()?selected:watching);
+            case KEY_F -> locate(selected);
+            case KEY_PAGEDOWN -> scroll(64);
+            case KEY_PAGEUP -> scroll(-64);
+            case KEY_EQUALS -> map.zoom(map.centerX(),map.centerY(),1);
+            case KEY_MINUS -> map.zoom(map.centerX(),map.centerY(),-1);
+            case KEY_LEFT, KEY_UP -> findNext(true);
+            case KEY_RIGHT, KEY_DOWN -> findNext(false);
+            default -> { return super.keyPressed(e); }
+        }
+        return true;
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        state=ResearchClient.view();
+        if (!watching.equals(state.project())) {
+            watching=state.project();
+            if (!watching.isEmpty() && drag==Drag.NONE && !search.isFocused()) locate(watching);
+        }
+        long now=System.nanoTime();
+        double dt=Math.max(0,Math.min(.2,(now-lastFrame)*1.e-9));
+        lastFrame=now;
+        map.tick(WorkshopMotion.reduced()?1:1-Math.exp(-dt*15));
+        hover=null;
+        actions.clear();
+        g.fill(0,0,width,height,INK);
+        if (chart.nodes().isEmpty()) { g.text(font,tr("empty"),16,16,TEXT,false); return; }
+        new TechnologyPlot(chart,map,g,font,state,selected,field,filter(),now*1.e-9).draw();
+        g.nextStratum();
+        drawRail(g);
+        drawTools(g);
+        drawDetails(g,chart.find(selected));
+        drawHeader(g);
+        drawAchievements(g);
+    }
+
+    private static String shortNumber(BigInteger n) {
+        if (n.signum()<=0) return "0";
+        String digits = n.toString();
+        if (digits.length()<=5) return digits;
+        int scale = (digits.length()-1)/3;
+        int keep = digits.length()-scale*3;
+        String suffix = switch (scale) {
+            case 1 -> "k"; case 2 -> "M"; case 3 -> "G"; case 4 -> "T"; default -> "e"+(scale*3);
+        };
+        return digits.substring(0,keep)+(digits.charAt(keep)=='0' ? "" : "."+digits.charAt(keep))+suffix;
+    }
+
+    private static String metric(long watts) {
+        return watts<1000 ? watts+" W" :
+                String.format(Locale.ROOT,watts%1000==0?"%.0f kW":"%.1f kW",watts/1000.);
+    }
+
+    private String duration(String key) {
+        if (state.watts()<1 || state.paused()) return "";
+        var left=state.required(key).subtract(joules(state,key)).max(BigInteger.ZERO);
+        var time=left.add(BigInteger.valueOf(state.watts()-1)).divide(BigInteger.valueOf(state.watts()));
+        if (time.compareTo(BigInteger.valueOf(360000))>=0)
+            return shortNumber(time.divide(BigInteger.valueOf(3600)))+" h";
+        return String.format(Locale.ROOT,"%d:%02d",time.intValue()/60,time.intValue()%60);
+    }
+
+    private boolean inside(Box b, GuiGraphicsExtractor g) { return b.hover(g); }
+    private void action(Box b, Runnable run) { actions.add(new Intent(b,run)); }
+
+    private void hint(GuiGraphicsExtractor g, Box b, Component tooltip) {
+        if (b.hover(g)) g.setTooltipForNextFrame(tooltip,g.mouseX(),g.mouseY());
+    }
+
+    private void label(GuiGraphicsExtractor g, String s, int x, int y, int w, int color) {
+        if (w<5) return;
+        if (font.width(s)>w) s=font.plainSubstrByWidth(s,Math.max(1,w-font.width("…")))+"…";
+        g.text(font,s,x,y,color,false);
+    }
+
+    private void middle(GuiGraphicsExtractor g, String s, Box b, int color) {
+        int u=b.x+Math.max(2,(b.w-font.width(s))/2);
+        label(g,s,u,b.y+(b.h-8)/2,b.w-3,color);
+    }
+
+    private void button(GuiGraphicsExtractor g, Box b, String s, int color, @Nullable Runnable run, Component tooltip) {
+        boolean hot=b.hover(g) && run!=null;
+        if (run!=null) action(b,run);
+        g.fill(b.x,b.y,b.x+b.w,b.y+b.h,hot?0xff355561:PANEL);
+        if (hot) g.fill(b.x+2,b.y+b.h-1,b.x+b.w-2,b.y+b.h,color);
+        middle(g,s,b,run==null ? DIM : hot ? TEXT : color);
+        hint(g,b,tooltip);
+    }
+
+    private void drawHeader(GuiGraphicsExtractor g) {
+        g.fillGradient(0,0,width,header,0xff203b47,0xff162d38);
+        g.fill(0,header-1,width,header,EDGE);
+        int cw=compact ? 23 : 29;
+        Box close = new Box(width-cw-4,(header-cw)/2,cw,cw);
+        button(g,close,"×",SOFT,this::onClose,Component.translatable("gui.close"));
+        int mid = header/2;
+        if (!railIcons) {
+            brackets(g,18,mid,10,COPPER);
+            g.fill(14,mid-3,16,mid+4,MINT);
+            g.fill(18,mid-6,20,mid+4,MINT);
+            g.fill(22,mid-1,24,mid+4,MINT);
+            label(g,tr("title").getString(),34,mid-4,nav-36,TEXT);
+            g.fill(nav-1,6,nav,header-6,EDGE);
+        }
+        int start = railIcons?6:nav+5;
+        int end=close.x-5;
+        Node active=chart.find(state.project());
+        if (active==null) {
+            int x=start;
+            if (railIcons) {
+                g.fill(x,8,x+2,header-8,COPPER);
+                x+=7;
+            }
+            label(g,tr("idle").getString(),x,mid-10,end-x,TEXT);
+            label(g,tr("idle_tip").getString(),x,mid+2,end-x,SOFT);
+            return;
+        }
+        int queueSpace=!state.queue().isEmpty() && width>=510?Math.min(105,20*Math.min(4,state.queue().size())+9):0;
+        if (queueSpace>0) {
+            int q=end-queueSpace;
+            g.fill(q,7,q+1,header-7,EDGE);
+            for (int i=0;i<Math.min(4,state.queue().size());i++) {
+                var queued=chart.find(state.queue().get(i));
+                if (queued==null) continue;
+                var box=new Box(q+5+20*i,mid-10,19,20);
+                if (box.hover(g)) g.fill(box.x,box.y,box.x+19,box.y+20,EDGE);
+                icon(g,queued.icon(),box.x+9,mid,15);
+                action(box,()->locate(queued.id()));
+                hint(g,box,tr("queued",i+1,queued.tech().title()));
+            }
+            end=q-6;
+        }
+        int ix=start+12;
+        icon(g,active.icon(),ix,mid,compact?19:22);
+        int tx=ix+16;
+        int stopWidth=compact ? 19 : 24;
+        int right=end-stopWidth-5;
+        var box=new Box(start,1,right-start,header-3);
+        action(box,()->locate(active.id()));
+        int barWidth=Math.max(44,right-tx);
+        int filled=portion(state,active.id(),barWidth);
+        int pct=portion(state,active.id(),100);
+        var paid=joules(state,active.id());
+        var goal=state.required(active.id());
+        String volume=shortNumber(paid)+" / "+shortNumber(goal)+" J";
+        String speed=state.status()==ResearchView.Status.WORKING ?
+                metric(state.watts())+"   "+duration(active.id()):
+                tr("state."+state.status().name().toLowerCase(Locale.ROOT)).getString();
+        String percent=pct+"%";
+        int top=mid-(compact?13:15);
+        label(g,active.tech().title().getString(),tx,top,barWidth-font.width(percent)-5,TEXT);
+        g.text(font,percent,right-font.width(percent),top,COPPER,false);
+        g.fill(tx,mid-2,right,mid+1,0xff081a24);
+        if (filled>0) g.fill(tx,mid-2,tx+filled,mid+1,state.paused()?AMBER:COPPER);
+        int space=barWidth-font.width(volume)-8;
+        if (font.width(speed)>space && state.status()==ResearchView.Status.WORKING)
+            speed=metric(state.watts())+" "+duration(active.id());
+        label(g,volume,tx,mid+4,barWidth/2+10,SOFT);
+        int sx=Math.max(tx+Math.min(font.width(volume),barWidth/2+10)+6,right-font.width(speed));
+        label(g,speed,sx,mid+4,right-sx,state.status()==ResearchView.Status.WORKING?MINT:AMBER);
+        hint(g,box,tr("running",state.busy(),state.stations(),paid.toString(),goal.toString()));
+        var pause=new Box(end-stopWidth,mid-stopWidth/2,stopWidth,stopWidth);
+        button(g,pause,state.paused()?">":"II",state.paused()?MINT:COPPER,
+                state.paused()?ResearchClient::resume:ResearchClient::pause,tr(state.paused()?"resume":"pause"));
+    }
+
+    private void drawRail(GuiGraphicsExtractor g) {
+        g.fill(0,header,nav,height-footer,0xff132a34);
+        g.fill(nav-1,header,nav,height-footer,EDGE);
+        int start=header+5, end=height-footer-3;
+        int pitch=Math.clamp((end-start)/Math.max(1,topics.size()+1),21,39);
+        int visible=Math.max(1,(end-start)/pitch-1);
+        topicOffset=Math.clamp(topicOffset,0,Math.max(0,topics.size()-visible));
+        topicBox=new Box(0,start,nav,end-start);
+        var all=new Box(2,start,nav-5,pitch-1);
+        boolean overview=field.isEmpty() && query.isBlank();
+        if (overview || all.hover(g)) g.fill(2,start,nav-3,start+pitch-1,PANEL);
+        for(int j=0;j<4;j++) {
+            int x=9+6*(j%2), y=start+pitch/2-5+6*(j/2);
+            g.fill(x,y,x+4,y+4,overview?MINT:DIM);
+        }
+        if (!railIcons) label(g,tr("all").getString(),28,start+pitch/2-4,nav-30,overview?MINT:SOFT);
+        action(all,this::home);
+        hint(g,all,tr("home"));
+        int index=1;
+        for (String key:topics.subList(topicOffset,Math.min(topics.size(),topicOffset+visible))) {
+            int y=start+pitch*index++;
+            boolean picked=field.equals(key);
+            var b=new Box(1,y,nav-3,pitch-1);
+            var list=chart.topic(key);
+            Component name=Technology.fieldTitle(key);
+            if (picked || b.hover(g)) {
+                g.fill(0,y,nav-1,y+pitch-1,picked?0xff214652:0xff1b3843);
+                g.fill(0,y,2,y+pitch-1,picked?MINT:EDGE);
+            }
+            int mid=y+(pitch-1)/2;
+            icon(g,list.getFirst().icon(),14,mid,16);
+            if (!railIcons) {
+                int baseline=mid-(pitch>=27?7:4);
+                label(g,name.getString(),28,baseline,nav-31,picked?MINT:TEXT);
+                if (pitch>=27) {
+                    int unit=Math.min(9,(nav-32)/list.size());
+                    for (int k=0;k<list.size();k++) {
+                        String id=list.get(k).id();
+                        int x=28+unit*k, tone=state.known(id)?MINT:id.equals(state.project())?COPPER:EDGE;
+                        g.fill(x,mid+6,x+unit-1,mid+8,tone);
+                    }
+                }
+            }
+            action(b,()->topic(key));
+            hint(g,b,name);
+        }
+    }
+
+    private void drawTools(GuiGraphicsExtractor g) {
+        g.fill(nav,header,split,map.top,BACK);
+        var b=searchBox;
+        g.fill(b.x,b.y,b.x+b.w,b.y+b.h,INK);
+        g.fill(b.x,b.y+b.h-1,b.x+b.w,b.y+b.h,search.isFocused()?MINT:EDGE);
+        int x=b.x+4,y=b.y+b.h/2-4;
+        g.outline(x,y,6,6,DIM);
+        g.fill(x+5,y+5,x+7,y+7,DIM);
+        g.fill(x+7,y+7,x+8,y+8,DIM);
+        search.extractRenderState(g);
+        if (!query.isEmpty()) {
+            boolean hit=chart.nodes().stream().anyMatch(n->n.matches(filter()));
+            g.text(font,"×",b.x+b.w-8,y,hit?SOFT:AMBER,false);
+            if (!hit) label(g,tr("no_match").getString(),nav+7,map.top+7,map.width-14,AMBER);
+        }
+        int h=b.h,w=Math.min(21,h+2);
+        int right=split-4;
+        var focus=new Box(right-w,b.y,w,h);
+        button(g,focus,"◎",MINT,()->locate(watching.isEmpty()?selected:watching),tr("focus"));
+        button(g,new Box(right-2*w-2,b.y,w,h),"+",SOFT,()->map.zoom(map.centerX(),map.centerY(),1),tr("closer"));
+        button(g,new Box(right-3*w-4,b.y,w,h),"−",SOFT,()->map.zoom(map.centerX(),map.centerY(),-1),tr("further"));
+        if (right-3*w-6-b.x-b.w>=34)
+            label(g,Math.round(map.z*100)+"%",right-3*w-37,y,32,DIM);
+        if (right-3*w-6-b.x-b.w>=117) {
+            int count=0;
+            for (var n:chart.nodes()) if (state.known(n.id())) count++;
+            label(g,tr("count",count,chart.nodes().size()).getString(),b.x+b.w+7,y,right-3*w-48-(b.x+b.w),SOFT);
+        }
+    }
+
+    private void drawDetails(GuiGraphicsExtractor g,Node n) {
+        int x=split+8, w=side-16, top=header;
+        g.fill(split,top,width,height,0xff132933);
+        g.fill(split,top,split+1,height,EDGE);
+        var tech=n.tech();
+        boolean known=state.known(n.id()), active=n.id().equals(state.project()), ready=available(n,state);
+        int tone=known?MINT:active?COPPER:ready?TEXT:SOFT;
+        int hName=compact?30:36;
+        String title=tech.title().getString();
+        label(g,title,x,top+(compact?5:8),w,TEXT);
+        String key=known?"known":active?(state.paused()?"paused":"active"):state.queue().contains(n.id())?"waiting":ready?"ready":"locked";
+        int sy=top+(compact?18:22);
+        g.fill(x,sy+2,x+4,sy+6,tone);
+        label(g,tr("label."+key).getString(),x+8,sy,w-8,tone);
+        hint(g,new Box(x,top,w,hName),tech.title());
+        top+=hName;
+        int sceneHeight=Math.min(side*5/8,Math.clamp((height-header)/3,48,144));
+        viewport=new Box(split+1,top,side-1,sceneHeight);
+        g.fillGradient(split+1,top,width,top+sceneHeight,0xff0d202a,0xff1b3740);
+        g.enableScissor(split+1,top,width,top+sceneHeight);
+        scene.render(g,n.id(),n.icon(),split+1,top,side-1,sceneHeight,g.partialTicks());
+        g.disableScissor();
+        if (viewport.hover(g)) {
+            var reset=new Box(width-19,top+3,16,15);
+            button(g,reset,"↺",TEXT,scene::reset,tr("reset"));
+            if (side>157) label(g,tr("orbit").getString(),x,top+sceneHeight-12,w,SOFT);
+        }
+        top+=sceneHeight;
+        g.fill(split+1,top,width,top+1,EDGE);
+        int footerH=compact?41:49;
+        int floor=height-footerH;
+        int clipY=top+1;
+        scrollBox=new Box(split+1,clipY,side-1,floor-clipY);
+        g.enableScissor(split+1,clipY,width,floor);
+        int y=clipY+7-detailScroll;
+        y=paragraph(g,tech.description(),x,y,w,SOFT)+6;
+        if (!tech.prerequisites().isEmpty()) {
+            y=section(g,"requires",x,y,w);
+            for (var id:tech.prerequisites()) {
+                var dep=chart.find(id);
+                if (dep==null) continue;
+                boolean met=state.known(id);
+                var b=new Box(x-1,y-1,w,15);
+                boolean in=visible(b);
+                if (in) {
+                    boolean hot=scrollBox.hover(g)&&b.hover(g);
+                    if (hot) g.fill(b.x,b.y,b.x+b.w,b.y+b.h,0xff24434d);
+                    icon(g,dep.icon(),x+6,y+6,12);
+                    label(g,dep.tech().title().getString(),x+16,y+2,w-29,met?MINT:TEXT);
+                    if (met) check(g,x+w-7,y+5,MINT);
+                    else g.text(font,">",x+w-10,y+2,COPPER,false);
+                    if (hot) g.setTooltipForNextFrame(tr("locate",dep.tech().title()),g.mouseX(),g.mouseY());
+                    if (scrollBox.hover(g)) action(b,()->locate(id));
+                }
+                y+=16;
+            }
+            y+=3;
+        }
+        y=section(g,"supplies",x,y,w);
+        for (var cost:tech.costs()) {
+            var item=cost.item();
+            var icon=item.getDefaultInstance();
+            var total=BigInteger.valueOf(cost.count()).multiply(BigInteger.valueOf(tech.cycles()));
+            var paid=known?total:state.paid(n.id(),item);
+            String count=shortNumber(paid)+"/"+shortNumber(total);
+            var b=new Box(x-1,y-1,w,17);
+            if (visible(b)) {
+                icon(g,icon,x+7,y+7,15);
+                int cw=font.width(count);
+                label(g,icon.getHoverName().getString(),x+18,y+3,w-cw-23,TEXT);
+                g.text(font,count,x+w-cw-1,y+3,paid.compareTo(total)>=0?MINT:COPPER,false);
+                if (scrollBox.hover(g)&&b.hover(g)) {
+                    offer(icon,x,y,16,16);
+                    g.setTooltipForNextFrame(tr("submitted",icon.getHoverName(),paid.toString(),total.toString()),g.mouseX(),g.mouseY());
+                }
+            }
+            y+=18;
+        }
+        if (!known && state.required(n.id()).signum()>0) {
+            String suffix=shortNumber(state.required(n.id()))+" J";
+            int sw=font.width(suffix);
+            label(g,tr("energy").getString(),x,y+3,w-sw-2,SOFT);
+            g.text(font,suffix,x+w-sw-1,y+3,SOFT,false);
+            y+=15;
+        }
+        y=section(g,"unlocks",x,y+3,w);
+        int columns=Math.max(1,w/20);
+        for (int i=0;i<tech.unlocks().size();i++) {
+            var icon=tech.unlocks().get(i).getDefaultInstance();
+            int u=x+(i%columns)*20, v=y+(i/columns)*21;
+            var b=new Box(u,v,19,19);
+            if (!visible(b)) continue;
+            boolean hot=scrollBox.hover(g)&&b.hover(g);
+            g.fill(u,v,u+19,v+19,hot?EDGE:INK);
+            icon(g,icon,u+9,v+9,16);
+            if (hot) {
+                offer(icon,u,v,19,19);
+                g.setTooltipForNextFrame(font,icon,g.mouseX(),g.mouseY());
+            }
+        }
+        y+=21*((tech.unlocks().size()+columns-1)/columns)+5;
+        var drawing=PlantRoute.drawing(tech.milestone());
+        if (drawing!=null && PlantRoute.GUIDANCE.get()) {
+            y=section(g,"practice",x,y,w);
+            var icons = List.of(drawing.feed(),drawing.machine(),drawing.product());
+            for (int i=0;i<icons.size();i++) {
+                int u=x+w/2+(i-1)*28;
+                icon(g,icons.get(i),u,y+8,16);
+                if (i<2) g.text(font,">",u+12,y+4,DIM,false);
+                if (scrollBox.hover(g) && new Box(u-8,y,16,16).hover(g)) {
+                    offer(icons.get(i),u-8,y,16,16);
+                    g.setTooltipForNextFrame(font,icons.get(i),g.mouseX(),g.mouseY());
+                }
+            }
+            y=paragraph(g,drawing.copy("work"),x,y+20,w,SOFT);
+            y=paragraph(g,drawing.copy("why"),x,y+3,w,MINT);
+        }
+        g.disableScissor();
+        maxScroll=Math.max(0,y+detailScroll+8-floor);
+        detailScroll=Math.min(maxScroll,detailScroll);
+        grip=NONE;
+        if (maxScroll>0) {
+            int track=scrollBox.h-6;
+            int size=Math.clamp(track*track/(track+maxScroll),12,track);
+            int py=clipY+3+(track-size)*detailScroll/maxScroll;
+            g.fill(width-4,clipY+3,width-3,floor-3,EDGE);
+            g.fill(width-5,py,width-2,py+size,SOFT);
+            grip=new Box(width-8,py,8,size);
+        }
+        drawActions(g,n,floor,known,active,ready);
+    }
+
+    private void offer(ItemStack stack,int x,int y,int w,int h) {
+        hover=new Fieldbook.Symbol(stack,new Rect2i(x,y,w,h));
+    }
+
+    private boolean visible(Box b) {
+        return b.y < scrollBox.y+scrollBox.h && b.y+b.h > scrollBox.y;
+    }
+
+    private int paragraph(GuiGraphicsExtractor g,Component content,int x,int y,int width,int color) {
+        for (var line:font.split(content,width-1)) {
+            if (visible(new Box(x,y,width,10))) g.text(font,line,x,y,color,false);
+            y+=11;
+        }
+        return y;
+    }
+
+    private int section(GuiGraphicsExtractor g,String key,int x,int y,int w) {
+        if (visible(new Box(x,y,w,13))) {
+            String heading=tr(key).getString();
+            int len=font.width(heading);
+            label(g,heading,x,y+2,w,DIM);
+            if (w-len>12) g.fill(x+len+6,y+6,x+w,y+7,EDGE);
+        }
+        return y+14;
+    }
+
+    private void drawActions(GuiGraphicsExtractor g,Node n,int floor,boolean known,boolean active,boolean ready) {
+        g.fill(split+1,floor,width,height,BACK);
+        g.fill(split+1,floor,width,floor+1,EDGE);
+        String id=n.id();
+        boolean queued=state.queue().contains(id);
+        int x=split+6,w=side-12,h=compact?17:20;
+        boolean showQueue=!active && !known && !state.project().isEmpty() && (ready||queued);
+        int qw=showQueue?Math.min(55,w/3):0;
+        boolean guide=TechnologyGuide.canOpen(id);
+        String key=known?"known":active?state.paused()?"resume":"pause":
+                queued&&!ready?"remove":!ready?"plan":state.project().isEmpty()?"start":"switch";
+        Runnable run=switch(key) {
+            case "pause" -> ResearchClient::pause;
+            case "resume" -> ResearchClient::resume;
+            case "plan" -> ()->ResearchClient.plan(id);
+            case "remove" -> ()->ResearchClient.remove(id);
+            case "start","switch" -> ()->ResearchClient.start(id);
+            default -> null;
+        };
+        var main = new Box(x,floor+3,w-qw,h);
+        boolean hot=main.hover(g);
+        int bg=known?0xff214641:!ready?0xff2d4c58:hot?0xffffc986:0xffd99e5e;
+        g.fill(x,main.y,x+main.w,main.y+h,bg);
+        middle(g,tr("action."+key).getString(),main,known?MINT:!ready?TEXT:INK);
+        if (run!=null) {
+            action(main,run);
+            hint(g,main,tr("hint."+key));
+        }
+        if (showQueue) {
+            var qb=new Box(x+w-qw+2,floor+3,qw-2,h);
+            button(g,qb,queued?"−":"+ 1",queued?AMBER:MINT,
+                    queued?()->ResearchClient.remove(id):()->ResearchClient.enqueue(id),tr(queued?"hint.remove":"hint.queue"));
+        }
+        var handbook=new Box(x,height-h-2,w,h);
+        button(g,handbook,tr("guide").getString(),MINT,guide?()->TechnologyGuide.open(id):null,tr(guide?"guide_hint":"guide_missing"));
+    }
+
+    private void drawAchievements(GuiGraphicsExtractor g) {
+        int top=height-footer;
+        g.fill(0,top,split,height,0xff152c36);
+        g.fill(0,top,split,top+1,EDGE);
+        int mid=top+footer/2;
+        int x=6;
+        boolean guidance=PlantRoute.GUIDANCE.get();
+        int stride=Math.clamp((split-37)/PlantRoute.MARKS.length,15,23);
+        int count=0;
+        for (var m:PlantRoute.MARKS) if (m.done()) count++;
+        String caption=tr("milestones").getString()+"  "+count+"/"+PlantRoute.MARKS.length;
+        if (split>stride*PlantRoute.MARKS.length+font.width(caption)+66) {
+            g.text(font,caption,x+2,mid-4,SOFT,false);
+            x+=font.width(caption)+13;
+        }
+        for (var m:PlantRoute.MARKS) {
+            var b=new Box(x,top+2,stride-1,footer-4);
+            int cx=x+stride/2;
+            if (b.hover(g)) g.fill(x,b.y,x+b.w,b.y+b.h,EDGE);
+            icon(g,m.symbol(),cx,mid-1,Math.min(16,stride-4));
+            if (!m.done() && !b.hover(g)) g.fill(x,b.y,x+b.w,b.y+b.h,0x98152c36);
+            g.fill(x+3,height-3,x+stride-3,height-2,m.done()?MINT:EDGE);
+            hint(g,b,tr(m.done()?"recorded":"possible",m.title()));
+            action(b,()->locate(m.tech));
+            x+=stride;
+        }
+        int space=split-x-8;
+        String s=space>=font.width(tr("guidance"))+10?tr("guidance").getString():"?";
+        var b=new Box(split-Math.min(space,font.width(s)+12)-4,top+3,Math.min(space,font.width(s)+12),footer-6);
+        button(g,b,s,guidance?MINT:DIM,()->{
+            PlantRoute.GUIDANCE.set(!PlantRoute.GUIDANCE.get());
+            minecraft.options.save();
+        },tr(guidance?"hide":"show"));
+        String notice = guidance?tr(state.stations()==0?"build_hint":state.project().isBlank()?"begin_hint":"feed_hint").getString():"";
+        if (b.x-x>font.width(notice)+9) label(g,notice,x+6,mid-4,b.x-x-8,SOFT);
+    }
+}

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Detail;
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
+import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -48,6 +49,28 @@ final class MeterReadouts {
         return new Row(ProcessBuffer.IDLE, label, details ? Component.translatable(DIAL + "target",
                 EngineeringUnits.energy(target * Electrical.STORAGE_STEP_J),
                 EngineeringUnits.energy(Electrical.STORAGE_STEP_J)) : null);
+    }
+
+    static Row research(AnalyzerEntity lab, long tick, boolean details) {
+        String key = "factory.veilmatics.lab.";
+        var count = lab.visibleCount();
+        var tray = details ? Component.translatable(key + "tray", count, lab.getContainerSize()) : null;
+        int power = lab.inputAt(tick);
+        return switch (lab.mode()) {
+            case WORKING -> new Row(power > 0 ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE,
+                    Component.translatable(key + (power > 0 && power < AnalyzerEntity.RATED_W ? "limited" : "analyzing"),
+                            lab.sample().getHoverName(), lab.percentAt(tick)),
+                    details && power > 0 ? Component.translatable(key + "input", EngineeringUnits.power(power), tray) : tray);
+            case OFFLINE -> new Row(ProcessBuffer.UNPOWERED,
+                    Component.translatable(key + "offline", lab.percentAt(tick)), tray);
+            case PAUSED -> new Row(ProcessBuffer.PAUSED, Component.translatable(key
+                    + (ResearchClient.view().paused() ? "paused" : "signal")), tray);
+            case WAITING -> new Row(count == lab.getContainerSize() ? ProcessBuffer.JAMMED : ProcessBuffer.NO_STOCK,
+                    lab.nextSample() == null ? Component.translatable(key + (count == lab.getContainerSize() ? "full" : "waiting"))
+                            : Component.translatable("factory.veilmatics.missing", lab.nextSample().getDefaultInstance().getHoverName()), tray);
+            case IDLE -> new Row(ProcessBuffer.IDLE, Component.translatable(key + (ResearchClient.view().project().isEmpty()
+                    ? count == 0 ? "choose" : "spare" : "standby")), tray);
+        };
     }
 
     static Row weight(int marker, boolean details) {

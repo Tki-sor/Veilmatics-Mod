@@ -58,7 +58,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         long trayStrokes;
         float turn, carriage, quota, pickup;
         float dx, dy, dz, yaw;
-        boolean near, jig, locating, docking;
+        boolean near, jig, locating, docking, preview;
         SolidView eye = SolidView.RELATIVE;
         FittingMotion.Pose head;
         FittingMotion.Lip lip;
@@ -223,6 +223,10 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        draw(state, poses, collector);
+    }
+
+    static void draw(State state, PoseStack poses, SubmitNodeCollector collector) {
         boolean tray = !state.locating && !state.jig;
         int heights = state.heights, light = state.lightCoords;
         if (tray && heights == 0) return;

@@ -67,11 +67,11 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
         event.registerStaticPipeline(CLEAR,RenderPassLayouts.COLOR_DEPTH);
     }
 
-    interface Subject {
+    public interface Subject {
         void submit(Canvas canvas);
     }
 
-    record View(ScreenRectangle frame, float yaw, float pitch, float size, Subject subject)
+    public record View(ScreenRectangle frame, float yaw, float pitch, float size, Subject subject)
             implements PictureInPictureRenderState {
         @Override public int x0() { return frame.left(); }
         @Override public int x1() { return frame.right(); }
@@ -93,19 +93,19 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
         view.subject.submit(new Canvas(pose,out,view.yaw,view.pitch));
     }
 
-    record Canvas(PoseStack pose, SubmitNodeCollector out, float yaw, float pitch) {
+    public record Canvas(PoseStack pose, SubmitNodeCollector out, float yaw, float pitch) {
         void solid(Consumer<BenchMesh> parts) {
             out.submitCustomGeometry(pose,PARTS,(frame,vertices) -> parts.accept(new BenchMesh(frame,vertices,yaw,pitch)));
         }
         void glass(Consumer<BenchMesh> liquid) {
             out.order(1).submitCustomGeometry(pose,GLASS,(frame,vertices) -> liquid.accept(new BenchMesh(frame,vertices,yaw,pitch)));
         }
-        void block(BlockState state,double x,double y,double z,double edge) {
+        public void block(BlockState state,double x,double y,double z,double edge) {
             var model = new BlockModelRenderState();
             Minecraft.getInstance().getBlockModelResolver().update(model,state,BlockDisplayContext.create());
             block(model,x,y,z,edge);
         }
-        void belt(BlockState state,Direction exit,Direction inlet,double x,double y,double z) {
+        public void belt(BlockState state,Direction exit,Direction inlet,double x,double y,double z) {
             var baked = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
             if (baked instanceof ConnectedBeltModel line) {
                 var model = new BlockModelRenderState();

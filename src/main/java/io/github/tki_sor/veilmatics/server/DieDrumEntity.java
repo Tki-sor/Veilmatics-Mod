@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.research.TechTree;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -26,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /// to the die that acknowledged it, never to a stream of observed item IDs.
 /// Removing the head leaves that one job, its spent power and its parts intact.
 public final class DieDrumEntity extends BlockEntity {
-    public enum Phase { EMPTY, TURN, WORK, STOP, NO_TABLE, BUSY, SPARES, CLEAR, UNSUPPORTED, LOST, DONE }
+    public enum Phase { EMPTY, TURN, WORK, STOP, NO_TABLE, BUSY, SPARES, CLEAR, UNSUPPORTED, LOST, DONE, RESEARCH }
     public static final int TURN = 16;
     private static final String KEY = "status.veilmatics.die_drum.";
 
@@ -150,6 +151,11 @@ public final class DieDrumEntity extends BlockEntity {
         }
         if (server.getGameTime() - enteredAt < TURN) return Phase.TURN;
         if (table.booked()) return Phase.BUSY;
+        // An issued die belongs to the old workshop, not to today's unlock
+        // catalogue. Only a change of product needs a newly learned pattern.
+        // Leave the previous offcut in its slide until the change can start.
+        if (table.product() != line.item() && Manufacturing.missing(server, line.item()) != null)
+            return Phase.RESEARCH;
         if (JigPattern.find(server, line.item(), null) == null) return Phase.UNSUPPORTED;
         if (table.product() != line.item()) {
             if (!table.isEmpty()) return Phase.CLEAR;
@@ -187,12 +193,21 @@ public final class DieDrumEntity extends BlockEntity {
         });
     }
 
+    public Component stage() {
+        if (phase == Phase.RESEARCH) {
+            var tech = TechTree.forItem(sign);
+            if (tech != null) return Component.translatable(KEY + "research", tech.title());
+            return Component.translatable(KEY + "busy");
+        }
+        return Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT));
+    }
+
     Component read() {
         if (bill == null || row >= size) return skipped == 0
                 ? Component.translatable(KEY + (bill == null ? "empty" : "done"))
                 : Component.translatable(KEY + "skipped", skipped, size);
         return Component.translatable(KEY + "row", row + 1, size, sign.getDefaultInstance().getHoverName(),
-                bill.rows().get(row).target(), Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT)));
+                bill.rows().get(row).target(), stage());
     }
 
     /// The drum reads an order by reference: the player keeps the paper.

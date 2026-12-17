@@ -209,6 +209,8 @@ import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.server.SiteCaseItem;
+import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
+import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
 import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
@@ -330,6 +332,8 @@ public final class ContentRegistry {
     public static final DeferredItem<Item> COPPER_STRIP = ITEMS.registerSimpleItem("copper_strip");
     public static final DeferredItem<Item> MACHINE_CASING = ITEMS.registerSimpleItem("machine_casing");
     public static final DeferredItem<Item> CONTROL_CIRCUIT = ITEMS.registerSimpleItem("control_circuit");
+    public static final DeferredItem<Item> LOAD_SPECIMEN = ITEMS.registerSimpleItem("load_specimen");
+    public static final DeferredItem<Item> INDUCTION_SPECIMEN = ITEMS.registerSimpleItem("induction_specimen");
     public static final DeferredItem<Item> PRECISION_BEARING = ITEMS.registerSimpleItem("precision_bearing");
 
     public static final DeferredBlock<MoonInfuserBlock> MOON_INFUSER = BLOCKS.registerBlock(
@@ -855,6 +859,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BLUEPRINT_BENCH_ITEM = ITEMS.registerSimpleBlockItem(BLUEPRINT_BENCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlueprintEntity>> BLUEPRINT_ROLLER =
             ENTITIES.register("blueprint_roller", () -> new BlockEntityType<>(BlueprintEntity::new, true, BLUEPRINT_BENCH.get()));
+    public static final DeferredBlock<IndustrialAnalyzerBlock> INDUSTRIAL_ANALYZER = BLOCKS.registerBlock(
+            "industrial_analyzer", IndustrialAnalyzerBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> INDUSTRIAL_ANALYZER_ITEM = ITEMS.registerSimpleBlockItem(INDUSTRIAL_ANALYZER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnalyzerEntity>> ANALYZER =
+            ENTITIES.register("industrial_analyzer", () -> new BlockEntityType<>(AnalyzerEntity::new, INDUSTRIAL_ANALYZER.get()));
     public static final DeferredBlock<PickingBenchBlock> PICKING_BENCH = BLOCKS.registerBlock(
             "picking_bench", PickingBenchBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PICKING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(PICKING_BENCH);

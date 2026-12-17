@@ -1,0 +1,132 @@
+package io.github.tki_sor.veilmatics.client.jei;
+
+import io.github.tki_sor.veilmatics.client.ResearchClient;
+import io.github.tki_sor.veilmatics.client.TechnologyGuide;
+import io.github.tki_sor.veilmatics.client.TechnologyScreen;
+import io.github.tki_sor.veilmatics.client.process.ProcessArt;
+import io.github.tki_sor.veilmatics.research.TechTree;
+import io.github.tki_sor.veilmatics.research.Technology;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+/// One index for the lifetime of this JEI runtime. Links point at registered
+/// processes, never an entry in an ordered list of tabs or a translated label.
+final class TechnologyAtlas implements TechnologyGuide.Handbook {
+    private static @Nullable TechnologyAtlas live;
+    private final Map<Identifier, Technology> projects = new HashMap<>();
+    private final Map<String, Identifier> chapters = new HashMap<>();
+
+    static void attach(@Nullable IJeiRuntime runtime) {
+        live = runtime == null ? null : new TechnologyAtlas(runtime);
+        TechnologyGuide.bind(live);
+    }
+
+    private TechnologyAtlas(IJeiRuntime runtime) {
+        var ranks = new HashMap<String, Integer>();
+        for (var machine : MachineRecipe.Machine.values()) {
+            var cards = runtime.getRecipeManager().createRecipeLookup(machine.type).get().toList();
+            for (var card : cards) {
+                Technology owner = subject(machine, card);
+                if (owner == null) continue;
+                projects.put(card.id(), owner);
+                int rating = rank(machine, card, owner);
+                if (rating <= ranks.getOrDefault(owner.id(), -1)) continue;
+                ranks.put(owner.id(), rating);
+                chapters.put(owner.id(), card.id());
+            }
+        }
+    }
+
+    /// A working line takes precedence over a parts list. Shared desks (e.g.
+    /// mining and freight) have a separate subject for each production floor.
+    private static @Nullable Technology subject(MachineRecipe.Machine machine, MachineRecipe card) {
+        String path = card.id().getPath();
+        if (machine == MachineRecipe.Machine.ANALYSIS) return TechTree.find(path.substring(path.indexOf('/') + 1));
+        String chapter = switch (path) {
+            case "conveying/belt_line", "warehousing/belt_spur" -> "handling";
+            case "warehousing/swing_picker" -> "motors";
+            case "power_grid/span", "power_grid/relay" -> "storage";
+            case "warehousing/drop_gauge", "warehousing/rail_yard", "warehousing/check_rail" -> "cranes";
+            case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
+            case "steam_power/expansion", "steam_power/header" -> "steam_bank";
+            case "steam_power/bank", "steam_power/exhaust" -> "recovery";
+            case "warehousing/die_table", "warehousing/paired_die" -> "assembly";
+            default -> "";
+        };
+        if (!chapter.isEmpty() && TechTree.find(chapter) != null) return TechTree.find(chapter);
+        var product = owner(card.outputs());
+        if (product != null) return product;
+        var kept = owner(card.kept());
+        if (kept != null) return kept;
+        return TechTree.forItem(machine.blockItem().asItem());
+    }
+
+    private static @Nullable Technology owner(List<MachineRecipe.Stack> slots) {
+        for (var slot : slots) for (var item : slot.alternatives()) {
+            var match = TechTree.forItem(item.asItem());
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static int rank(MachineRecipe.Machine machine, MachineRecipe card, Technology subject) {
+        if (machine == MachineRecipe.Machine.ANALYSIS) return 0;
+        var main = subject.unlocks().getFirst();
+        if (machine == MachineRecipe.Machine.KITTING) {
+            if (!card.outputs().isEmpty() && card.outputs().getFirst().alternatives().getFirst().asItem() == main)
+                return subject.id().equals("assembly") ? 70 : 20;
+            return 10;
+        }
+        return switch (card.id().getPath()) {
+            case "warehousing/belt_spur", "warehousing/swing_picker", "warehousing/rail_yard",
+                    "warehousing/ropeway", "warehousing/freight", "steam_power/expansion", "steam_power/bank",
+                    "mining/crush_iron", "mining/raw_iron", "blast/steel", "rolling/plate", "power_grid/span" -> 100;
+            default -> machine.blockItem().asItem() == main ? 80 : 50;
+        };
+    }
+
+    @Override public boolean contains(String id) { return chapters.containsKey(id); }
+
+    @Override public boolean open(String id) {
+        var page = chapters.get(id);
+        return page != null && MachineBook.open(page);
+    }
+
+    static @Nullable Technology chapter(MachineRecipe card) {
+        return live == null ? null : live.projects.get(card.id());
+    }
+
+    static void follow(MachineRecipe card) {
+        var chapter = chapter(card);
+        var mc = Minecraft.getInstance();
+        if (chapter != null && mc.level != null) TechnologyScreen.open(mc.gui.screen(), chapter.id());
+    }
+
+    static void describe(ITooltipBuilder tip, Technology chapter) {
+        var view = ResearchClient.view();
+        String phase = view.known(chapter.id()) ? "studied" : chapter.id().equals(view.project()) ?
+                (view.paused() ? "paused" : "active") : "future";
+        tip.add(MachineRecipe.text("analysis." + phase, chapter.title()));
+    }
+
+    static void badge(GuiGraphicsExtractor g, Technology chapter, boolean hot) {
+        var view = ResearchClient.view();
+        int color = hot ? ProcessArt.PAPER : view.known(chapter.id()) ? ProcessArt.MINT
+                : chapter.id().equals(view.project()) ? ProcessArt.GOLD : ProcessArt.SILVER;
+        g.fill(2, 2, 17, 16, hot ? 0xFF32515D : ProcessArt.INK);
+        g.fill(5, 9, 10, 10, color);
+        g.fill(9, 5, 10, 14, color);
+        g.fill(9, 5, 13, 6, color);
+        g.fill(9, 13, 13, 14, color);
+        g.fill(4, 8, 7, 11, color);
+        g.fill(12, 4, 15, 7, color);
+        g.fill(12, 12, 15, 15, color);
+    }
+}

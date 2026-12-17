@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR, THROTTLE, DRUM }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR, THROTTLE, DRUM, ANALYZER }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -45,6 +45,7 @@ final class SeatCasting {
 
     static List<Piece> pieces(Mill mill, Port face) {
         if (face == Port.DOWN) return List.of(); // The machine foot is flush.
+        if (mill == Mill.ANALYZER) return List.of();
         if (mill == Mill.CELL) return CellSocket.pieces(face);
         if (mill == Mill.THROTTLE || mill == Mill.DRUM) return pressure(mill,face);
         if (mill == Mill.RIFFLE) return riffle(face);
@@ -70,6 +71,19 @@ final class SeatCasting {
     /// without running a wire through a flywheel, a gauge or the cell bath.
     static List<Piece> terminal(Mill mill, Port face) {
         if (face == Port.DOWN || mill == Mill.LADLE || mill == Mill.FURNACE || mill == Mill.DRUM) return List.of();
+        if (mill == Mill.ANALYZER) {
+            if (face == Port.UP) return List.of();
+            // An insulated shoe above the foot, never over the travelling specimen.
+            var shoe = new Piece(6,6,.04f,4,4,1.3f,BLACK,false);
+            var lug = new Piece(6.53f,3.20f,.28f,2.94f,2.8f,1.02f,IRON,false);
+            var strip = new Piece(6.89f,4.25f,.2f,2.22f,.75f,.08f,BRASS,true);
+            for (int i=0; i<face.ordinal(); i++) {
+                shoe = shoe.turn();
+                lug = lug.turn();
+                strip = strip.turn();
+            }
+            return List.of(shoe, lug, strip);
+        }
         if (mill == Mill.CELL && face == Port.UP) {
             // Over the rectifier, not under the moving electrodes.
             return List.of(new Piece(6.25f,15.22f,6.08f,3.5f,.74f,3.84f,BLACK,false),

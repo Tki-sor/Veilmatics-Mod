@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "G": "minecraft:glass",
+    "S": "veilmatics:shaft",
+    "T": "minecraft:crafting_table",
+    "C": "veilmatics:power_cable",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "IGI",
+    "STC",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:industrial_analyzer",
+    "count": 1
+  }
+}

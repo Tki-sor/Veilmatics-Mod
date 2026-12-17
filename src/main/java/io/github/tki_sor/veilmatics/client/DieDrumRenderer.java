@@ -72,7 +72,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         var light = switch (head.phase()) {
             case TURN -> f < 1 ? RunLight.WORK : RunLight.IDLE;
             case SPARES, CLEAR -> RunLight.BLOCKED;
-            case NO_TABLE, UNSUPPORTED, BUSY, LOST -> RunLight.FULL;
+            case NO_TABLE, UNSUPPORTED, BUSY, LOST, RESEARCH -> RunLight.FULL;
             case EMPTY, DONE, WORK -> RunLight.IDLE;
             case STOP -> RunLight.OFF;
         };

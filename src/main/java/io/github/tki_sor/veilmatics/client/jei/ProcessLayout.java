@@ -65,8 +65,10 @@ enum ProcessLayout {
     CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
+    FREIGHT(FreightPlate::paint, FreightPlate::slots, FreightPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
+    ANALYSIS(AnalysisPlate::paint, AnalysisPlate::slots, AnalysisPlate::new),
     KITTING(KittingPlate::paint, KittingPlate::slots, KittingPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
@@ -147,6 +149,7 @@ enum ProcessLayout {
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
+            case ANALYSIS -> ANALYSIS;
             case KITTING -> KITTING;
             case WAREHOUSING -> RACK;
             case THERMAL -> THERMAL;
@@ -174,6 +177,7 @@ enum ProcessLayout {
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
+            case "warehousing/freight" -> FREIGHT;
             case "warehousing/belt_spur" -> BELT_SPUR;
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;

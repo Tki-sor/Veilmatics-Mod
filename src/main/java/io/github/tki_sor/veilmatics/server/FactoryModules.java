@@ -24,7 +24,8 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
+        return b instanceof IndustrialAnalyzerBlock
+                || b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
                 || b instanceof CrystalRetortBlock || b instanceof CrystalBedBlock
@@ -151,6 +152,9 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean removable(Source source) {
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof IndustrialAnalyzerBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof AnalyzerEntity lab
+                    && lab.getBlockState() == state && lab.clearForRemoval();
         if (state.getBlock() instanceof RollStandBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof RollStandBlock.Spindle spindle
                     && spindle.getBlockState() == state && spindle.joules() == 0

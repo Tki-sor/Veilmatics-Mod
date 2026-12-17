@@ -341,6 +341,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        draw(state, poses, out);
+    }
+
+    static void draw(State state, PoseStack poses, SubmitNodeCollector out) {
         if (!state.show) return;
         poses.pushPose();
         poses.translate(.5f, .5f, .5f);

@@ -194,6 +194,8 @@ final class AssemblyModules implements ModuleRule {
         if (s.state().getBlock() instanceof AssemblyGantryBlock)
             return s.note().equals(Note.EMPTY) && AssemblyGantryBlock.fits(s.state(), s.planned(s.pos().below()));
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
+        if (s.state().getBlock() instanceof JigTableBlock && !s.note().ids().isEmpty()
+                && Manufacturing.missing(s.level(), item(s.note(), 0)) != null) return false;
         if (s.state().getBlock() instanceof TwinOutfeedBlock)
             return s.note().ids().isEmpty() && s.note().numbers().size() == 1
                     && (s.note().number(0) == 0 || s.note().number(0) == 1);

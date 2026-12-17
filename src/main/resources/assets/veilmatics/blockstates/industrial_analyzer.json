@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/industrial_analyzer"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/industrial_analyzer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/industrial_analyzer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/industrial_analyzer",
+      "y": 270
+    }
+  }
+}

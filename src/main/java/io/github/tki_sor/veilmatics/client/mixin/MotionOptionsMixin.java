@@ -13,5 +13,6 @@ abstract class MotionOptionsMixin {
     @Inject(method = "processOptions", at = @At("TAIL"))
     private void veilmatics$motion(Options.FieldAccess fields, CallbackInfo ci) {
         fields.process("veilmaticsReduceMotion", WorkshopMotion.REDUCE);
+        fields.process("veilmaticsResearchTips", io.github.tki_sor.veilmatics.client.PlantRoute.GUIDANCE);
     }
 }

@@ -1,0 +1,84 @@
+package io.github.tki_sor.veilmatics.research;
+
+import com.google.gson.Gson;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import org.jspecify.annotations.Nullable;
+
+/// Read the same bundled catalogue on both sides after item registration. A
+/// missing or ambiguous node must never silently make a recipe public.
+public final class TechTree {
+    private TechTree() {}
+
+    private record Row(String id, String field, List<String> needs, Map<String, Integer> cost,
+                       int cycles, List<String> unlocks, String preview, String milestone) {}
+    private record Tree(List<String> fields, List<Row> nodes) {}
+    private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
+                         Map<Item, Technology> products) {}
+
+    private static final class Data {
+        static final Index TREE = load();
+    }
+
+    public static List<Technology> all() { return Data.TREE.order(); }
+    public static List<String> fields() { return Data.TREE.fields(); }
+    public static @Nullable Technology find(String id) { return Data.TREE.ids().get(id); }
+    public static @Nullable Technology forItem(Item item) { return Data.TREE.products().get(item); }
+
+    public static boolean ready(Technology technology, Predicate<String> known) {
+        for (String id : technology.prerequisites()) if (!known.test(id)) return false;
+        return true;
+    }
+
+    private static Index load() {
+        String path = "/data/" + Veilmatics.MOD_ID + "/research/tree.json";
+        try (var source = TechTree.class.getResourceAsStream(path)) {
+            if (source == null) throw new IllegalStateException("Missing " + path);
+            var data = new Gson().fromJson(new InputStreamReader(source, StandardCharsets.UTF_8), Tree.class);
+            Map<String, Technology> ids = new LinkedHashMap<>();
+            Map<Item, Technology> products = new HashMap<>();
+            for (Row row : data.nodes()) {
+                if (!row.id().matches("[a-z][a-z0-9_]{0,47}") || !data.fields().contains(row.field())
+                        || ids.containsKey(row.id()) || !ids.keySet().containsAll(row.needs())
+                        || row.needs().stream().distinct().count() != row.needs().size()) {
+                    throw new IllegalStateException("Invalid or out-of-order technology: " + row.id());
+                }
+                var costs = new ArrayList<Technology.Cost>();
+                row.cost().forEach((key, amount) -> costs.add(new Technology.Cost(item(key), amount)));
+                var tech = new Technology(row.id(), row.field(), row.needs(), costs, row.cycles(),
+                        row.unlocks().stream().map(TechTree::item).toList(),
+                        row.preview() != null ? row.preview() : row.unlocks().getFirst(),
+                        row.milestone() != null ? row.milestone() : "");
+                ids.put(row.id(), tech);
+                for (var item : tech.unlocks()) {
+                    if (products.put(item, tech) != null) {
+                        throw new IllegalStateException("Duplicate unlock: " + BuiltInRegistries.ITEM.getKey(item));
+                    }
+                }
+            }
+            if (data.fields().stream().distinct().count() != data.fields().size()
+                    || data.fields().stream().anyMatch(f -> ids.values().stream().noneMatch(t -> t.field().equals(f)))) {
+                throw new IllegalStateException("Duplicate or empty research field");
+            }
+            return new Index(List.copyOf(data.fields()), List.copyOf(ids.values()), Map.copyOf(ids), Map.copyOf(products));
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot read " + path, exception);
+        }
+    }
+
+    private static Item item(String name) {
+        var id = name.contains(":") ? Identifier.parse(name) : Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);
+        return BuiltInRegistries.ITEM.getOptional(id).orElseThrow(() -> new IllegalStateException("No research item " + id));
+    }
+}
