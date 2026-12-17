@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int batches,
                    int milliItemsPerMinute, Stop stop, int supply) {
-    public enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING, OUT_OF_REACH, REPLACED, DRAWING }
+    public enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING, OUT_OF_REACH, REPLACED, DRAWING,
+        PREPARING, RECLAIMING, RESEARCH }
 
     static final ModuleBench NONE = new ModuleBench(0, -1, 0, 0, 0, 0, Stop.UNKNOWN);
 
@@ -48,10 +49,14 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
     /// public name of an unmet requirement, not a list of neighbouring stocks.
     static ModuleBench read(ServerLevel level, BlockPos pos) {
         var source = capture(level, pos);
-        if (source.stop != Stop.MATERIAL) return source;
-        int missing = AssemblyTrace.supply(level, pos);
-        return missing <= 0 ? source : new ModuleBench(source.itemId, source.watts, source.sampleTicks,
-                source.items, source.batches, source.milliItemsPerMinute, source.stop, missing);
+        return source.stop == Stop.MATERIAL || source.stop == Stop.IDLE
+                ? AssemblyTrace.follow(level, pos, source) : source;
+    }
+
+    /// A related tool can explain a pause, but it cannot sign a receipt for the bench.
+    ModuleBench waiting(Stop why, int part) {
+        if (stop == why && supply == part) return this;
+        return new ModuleBench(itemId, watts, sampleTicks, items, batches, 0, why, part);
     }
 
     private static ModuleBench capture(ServerLevel level, BlockPos pos) {

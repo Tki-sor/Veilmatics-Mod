@@ -30,7 +30,7 @@ final class PreassemblyPlan {
         this.parent = parent;
     }
 
-    /// Cap the tool rack at these eight components. The strict order is also
+    /// Only these components can be cut overhead. The strict order is also
     /// a cycle barrier if a datapack reverses a recipe. Shaft blanks are
     /// shared by bearings and trays, so expand their demands first.
     static int rank(Item part) {
@@ -50,6 +50,45 @@ final class PreassemblyPlan {
     int missing() { return missing; }
 
     @Nullable JigPattern next(JigPattern finish) {
+        return choose(finish, null);
+    }
+
+    /// Split only the winning recipe tree. Parent slots are already spoken
+    /// for. A lower head can make its shafts now; a bearing that needs those
+    /// same shafts cannot start until they actually reach a store.
+    List<JigPattern> ready(JigPattern finish, int width) {
+        if (width <= 1) {
+            var one = next(finish);
+            return one == null ? List.of() : List.of(one);
+        }
+        var wave = new Wave(width);
+        choose(finish, wave);
+        return wave.cuts;
+    }
+
+    private final class Wave {
+        private final int width;
+        private final List<JigPattern> cuts = new ArrayList<>();
+        private final Map<Item, Integer> left = new HashMap<>();
+
+        Wave(int width) { this.width = width; }
+
+        void include(JigPattern die, int batches) {
+            if (cuts.size() >= width) return;
+            var inputs = new HashMap<Item, Integer>();
+            for (int i = 0; i < PickSheet.AREA; ++i)
+                if (die.icon(i) != Items.AIR) inputs.merge(die.icon(i), 1, Integer::sum);
+            int copies = Math.min(width - cuts.size(), batches);
+            for (var row : inputs.entrySet())
+                copies = Math.min(copies, left.computeIfAbsent(row.getKey(), parent::spare) / row.getValue());
+            if (copies <= 0) return;
+            for (var row : inputs.entrySet())
+                left.put(row.getKey(), left.get(row.getKey()) - row.getValue() * copies);
+            for (int n = 0; n < copies; ++n) cuts.add(die);
+        }
+    }
+
+    private @Nullable JigPattern choose(JigPattern finish, @Nullable Wave wave) {
         var demand = new LinkedHashMap<Item, Integer>();
         var full = new ArrayList<>(parent.stacks());
         for (int i = 0; i < PickSheet.AREA; i++) if ((parent.missing() & 1 << i) != 0) {
@@ -65,10 +104,10 @@ final class PreassemblyPlan {
             full.set(i, new ItemStack(item));
         }
         if (finish.proof(level, CraftingInput.of(3, 3, full)).isEmpty()) return null;
-        return expand(demand, null);
+        return expand(demand, null, wave);
     }
 
-    private @Nullable JigPattern expand(Map<Item, Integer> demand, @Nullable JigPattern first) {
+    private @Nullable JigPattern expand(Map<Item, Integer> demand, @Nullable JigPattern first, @Nullable Wave wave) {
         Item part = Items.AIR;
         for (var line : demand.entrySet()) if (line.getValue() > 0) {
             int tier = rank(line.getKey());
@@ -92,8 +131,11 @@ final class PreassemblyPlan {
                 int prior = branch.computeIfAbsent(blank, item -> -parent.spare(item));
                 branch.put(blank, prior + batches);
             }
-            var result = expand(branch, die);
-            if (result != null) return result;
+            var result = expand(branch, die, wave);
+            if (result != null) {
+                if (wave != null) wave.include(die, batches);
+                return result;
+            }
         }
         if (shortage == Items.AIR) {
             shortage = part;

@@ -111,12 +111,7 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         if (entry < 1) {
             if (hub.intake() > 0) {
                 if (pos.getY() >= WorkshopCutaway.ceiling()) return;
-                float fall = 1 - CableFeed.sweep(entry);
-                float shift = GondolaRig.LANE * fall;
-                s.x += hub.intake() == 2 ? shift : hub.intake() == 4 ? -shift : 0;
-                s.z += hub.intake() == 3 ? shift : hub.intake() == 1 ? -shift : 0;
-                s.y += (16 + CableFeed.PLATFORM - s.y) * fall;
-                s.width = Mth.lerp(fall, s.width, CableFeed.width(1));
+                lower(s, entry, hub.intake());
             } else {
                 Direction from = Direction.from3DDataValue(-hub.intake());
                 var grip = CellRackRenderer.pickup(level, pos, from, hub.article(), hub.receivedAt(), entry, s.y);
@@ -161,6 +156,15 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
         var out = hub.face(pivot);
         var in = pivot == 0 ? out : hub.face(pivot-1);
         corner(s, in, out, 16 * (travel - pivot));
+    }
+
+    static void lower(State s, float entry, int intake) {
+        float fall = 1 - CableFeed.sweep(entry);
+        float shift = GondolaRig.LANE * fall;
+        s.x += intake == 2 ? shift : intake == 4 ? -shift : 0;
+        s.z += intake == 3 ? shift : intake == 1 ? -shift : 0;
+        s.y += (16 + CableFeed.PLATFORM - s.y) * fall;
+        s.width = Mth.lerp(fall, s.width, CableFeed.width(1));
     }
 
     static void corner(State s, Direction in, Direction out, float t) {

@@ -1,0 +1,161 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "case": "veilmatics:block/timber_mill",
+    "cloth": "veilmatics:block/pulp_screen",
+    "particle": "veilmatics:block/timber_mill"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        218,
+        0
+      ],
+      "scale": [
+        0.675,
+        0.675,
+        0.675
+      ]
+    }
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        5,
+        0
+      ],
+      "to": [
+        10,
+        9,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            1,
+            13,
+            5
+          ],
+          "texture": "#case"
+        },
+        "south": {
+          "uv": [
+            3,
+            1,
+            13,
+            5
+          ],
+          "texture": "#case"
+        },
+        "west": {
+          "uv": [
+            3,
+            1,
+            13,
+            5
+          ],
+          "texture": "#case"
+        },
+        "east": {
+          "uv": [
+            3,
+            1,
+            13,
+            5
+          ],
+          "texture": "#case"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#cloth"
+        },
+        "down": {
+          "uv": [
+            2,
+            12,
+            14,
+            15
+          ],
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        1
+      ],
+      "to": [
+        11,
+        9,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        },
+        "south": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        },
+        "west": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        },
+        "east": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        },
+        "up": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        },
+        "down": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#case"
+        }
+      }
+    }
+  ]
+}

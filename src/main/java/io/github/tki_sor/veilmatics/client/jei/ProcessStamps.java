@@ -27,7 +27,7 @@ final class ProcessStamps {
             case CELL_POWER -> new Mark(8);
             case STEAM_POWER -> new Mark(9);
             case LAVA_BUCKETING -> new Mark(10);
-            case CRYSTALLIZING, FORESTRY, PLATING, REFLUX, CONDENSING -> new Mark(11);
+            case CRYSTALLIZING, FORESTRY, PLATING, POLISHING, REFLUX, CONDENSING -> new Mark(11);
             case MINING -> new Mark(12);
             case CONVEYING -> new Mark(13);
             case ANALYSIS -> new AnalysisPlate.Mark();
@@ -39,6 +39,7 @@ final class ProcessStamps {
             case INTERLOCK -> new Mark("interlock_mark");
             case GEARWORK -> new LathePlate.Mark();
             case WIREWORK -> new WirePlate.Mark();
+            case RESAW -> new TimberPlate.Mark();
             case ROLLING -> new Mark("rolling_mark");
         };
     }

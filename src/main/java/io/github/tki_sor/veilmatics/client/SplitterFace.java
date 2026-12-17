@@ -39,14 +39,14 @@ record SplitterFace(Direction front, SplitGuide guide, RunLight.Lens lens, float
         poses.scale(.0625F, .0625F, .0625F);
         poses.translate(-8, 0, -8);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
-            if (guide != SplitGuide.SIDES) {
+            if (guide == SplitGuide.FRONT || guide == SplitGuide.ANY) {
                 shoe(pose, out, light, 2F, .75F, 4.5F, 2.25F);
                 shoe(pose, out, light, 11.5F, .75F, 14F, 2.25F);
             }
-            if (guide != SplitGuide.FRONT) {
+            if (guide == SplitGuide.LEFT || guide == SplitGuide.SIDES || guide == SplitGuide.ANY)
                 shoe(pose, out, light, .375F, 4F, 1.875F, 6.5F);
+            if (guide == SplitGuide.RIGHT || guide == SplitGuide.SIDES || guide == SplitGuide.ANY)
                 shoe(pose, out, light, 14.125F, 4F, 15.625F, 6.5F);
-            }
         });
         poses.popPose();
     }

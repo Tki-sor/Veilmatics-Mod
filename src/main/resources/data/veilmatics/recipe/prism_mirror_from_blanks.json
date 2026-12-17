@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:lens_blank",
+    "M": "veilmatics:moon_steel",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "LLL",
+    "MEM"
+  ],
+  "result": {
+    "id": "veilmatics:prism_mirror",
+    "count": 3
+  }
+}

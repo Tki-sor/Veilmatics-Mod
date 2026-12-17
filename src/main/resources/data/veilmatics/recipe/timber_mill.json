@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "W": "veilmatics:motor_coil",
+    "C": "veilmatics:machine_casing",
+    "P": "veilmatics:power_cable",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "SAS",
+    "BWB",
+    "PCF"
+  ],
+  "result": {
+    "id": "veilmatics:timber_mill",
+    "count": 1
+  }
+}

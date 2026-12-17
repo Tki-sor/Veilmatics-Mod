@@ -36,6 +36,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class SplitterGameTests {
     private static final Identifier SLUICE = id("splitter_sluice");
     private static final Identifier BLOCKED = id("splitter_blocked");
+    private static final Identifier INDEX = id("splitter_indexed");
     private static final Identifier LOAD = id("splitter_load");
     private static final BlockPos POS = new BlockPos(6, 0, 5);
 
@@ -51,13 +52,14 @@ public final class SplitterGameTests {
             registry.register(SLUICE, SplitterGameTests::sluice);
             registry.register(BLOCKED, SplitterGameTests::blocked);
             registry.register(LOAD, SplitterGameTests::load);
+            registry.register(INDEX, SplitterGameTests::indexed);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(SLUICE);
-        for (Identifier id : List.of(SLUICE, BLOCKED, LOAD)) {
+        for (Identifier id : List.of(SLUICE, BLOCKED, LOAD, INDEX)) {
             var data = new TestData<>(environment, id("workshop_test"), id.equals(SLUICE) ? 3500 : 400, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -175,6 +177,57 @@ public final class SplitterGameTests {
                     test.assertValueEqual(line.front.countItem(Items.COPPER_NUGGET), 3, "三批铜粒");
                     test.assertValueEqual(line.left.countItem(Items.IRON_NUGGET), 2, "直行不重置侧线轮次");
                     test.assertValueEqual(line.right.countItem(Items.IRON_NUGGET), 1, "右线有货");
+                })
+                .thenSucceed();
+    }
+
+    private static void notch(GameTestHelper test) {
+        var player = new FakePlayer(test.getLevel(), new GameProfile(UUID.randomUUID(), "split-index"));
+        var pos = test.absolutePos(POS);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+        var bearing = ContentRegistry.PRECISION_BEARING.get().getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, bearing);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        var result = player.gameMode.useItemOn(player, test.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        test.assertTrue(result.consumesAction(), "用精密轴承选择出口");
+        test.assertTrue(player.getMainHandItem().is(ContentRegistry.PRECISION_BEARING.get()), "设定出口不消耗轴承");
+    }
+
+    private static void indexed(GameTestHelper test) {
+        var line = line(test);
+        notch(test);
+        test.assertValueEqual(save(test).getIntOr("indexed_exits", 0), 5, "第一次对准前方与右侧");
+        fill(line.right);
+        line.input.setItem(0, new ItemStack(Items.SAND, 8));
+        test.startSequence()
+                .thenExecuteAfter(56, () -> {
+                    test.assertValueEqual(line.front.countItem(Items.SAND), 1, "右侧已满，不能跳过这一份");
+                    test.assertValueEqual(line.left.countItem(Items.SAND), 0, "不会借用预留的第三个出口");
+                    var node = test.getBlockEntity(POS, TransportBlockEntity.class);
+                    test.assertValueEqual(node.splitGuide(), TransportBlockEntity.SplitGuide.RIGHT, "预告唯一待交接的方向");
+                    restore(test, save(test));
+                    test.setBlock(POS.above(), Blocks.REDSTONE_BLOCK);
+                })
+                .thenExecuteAfter(24, () -> {
+                    test.assertValueEqual(line.front.countItem(Items.SAND), 1, "重载或红石信号均不得破坏等分");
+                    line.right.clearContent();
+                    test.setBlock(POS.above(), Blocks.AIR);
+                })
+                .thenExecuteAfter(154, () -> {
+                    test.assertValueEqual(line.front.countItem(Items.SAND), 4, "前方四份");
+                    test.assertValueEqual(line.right.countItem(Items.SAND), 4, "右侧四份");
+                    test.assertValueEqual(line.left.countItem(Items.SAND), 0, "空侧不占配额");
+                    notch(test);
+                    notch(test);
+                    notch(test);
+                    test.assertValueEqual(save(test).getIntOr("indexed_exits", 0), 7, "三路各一份");
+                    line.input.setItem(0, new ItemStack(Items.CALCITE, 6));
+                })
+                .thenExecuteAfter(135, () -> {
+                    for (var box : List.of(line.front, line.left, line.right))
+                        test.assertValueEqual(box.countItem(Items.CALCITE), 2, "三路均分");
+                    use(test, true, ItemStack.EMPTY);
+                    test.assertTrue(!save(test).contains("indexed_exits"), "空手清除等分");
                 })
                 .thenSucceed();
     }

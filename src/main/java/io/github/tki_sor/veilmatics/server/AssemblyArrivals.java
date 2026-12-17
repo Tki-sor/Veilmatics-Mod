@@ -96,16 +96,24 @@ final class AssemblyArrivals {
         return fits(bin, part, docking);
     }
 
+    int room(Container bin, Item part) { return room(bin, part, docking); }
+
     static boolean fits(Container bin, Item part, Map<Item, Integer> docking) {
+        return room(bin, part, docking) > 0;
+    }
+
+    private static int room(Container bin, Item part, Map<Item, Integer> docking) {
         var parcel = part.getDefaultInstance();
-        if (!bin.canPlaceItem(0, parcel)) return false;
-        if (docking.isEmpty()) return FreightBay.landing(bin, parcel) >= 0;
+        if (!bin.canPlaceItem(0, parcel)) return 0;
+        if (docking.isEmpty()) return FreightBay.capacity(bin, parcel);
         var loads = new HashMap<>(docking);
-        loads.merge(part, 1, Integer::sum);
-        int empty = 0;
+        int empty = 0, space = -loads.getOrDefault(part, 0);
+        loads.remove(part);
         for (int i = 0; i < bin.getContainerSize(); i++) {
             var held = bin.getItem(i);
             if (held.isEmpty()) ++empty;
+            else if (held.is(part) && held.isComponentsPatchEmpty() && bin.canPlaceItem(i, parcel))
+                space += Math.max(0, bin.getMaxStackSize(held) - held.getCount());
             else if (held.isComponentsPatchEmpty() && loads.containsKey(held.getItem())) {
                 int gap = Math.max(0, bin.getMaxStackSize(held) - held.getCount());
                 loads.merge(held.getItem(), -gap, Integer::sum);
@@ -113,6 +121,6 @@ final class AssemblyArrivals {
         }
         for (var entry : loads.entrySet()) if (entry.getValue() > 0)
             empty -= Math.ceilDiv(entry.getValue(), bin.getMaxStackSize(entry.getKey().getDefaultInstance()));
-        return empty >= 0;
+        return empty < 0 ? 0 : Math.max(0, space + empty * bin.getMaxStackSize(parcel));
     }
 }

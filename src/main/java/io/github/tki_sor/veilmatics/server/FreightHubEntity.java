@@ -247,7 +247,7 @@ public final class FreightHubEntity extends RopePortEntity {
         return offer(level, one, true, null, null).lab;
     }
 
-    private Offer offer(ServerLevel level, ItemStack cargo, boolean research, @Nullable BlockPos addressee,
+    Offer offer(ServerLevel level, ItemStack cargo, boolean research, @Nullable BlockPos addressee,
                         @Nullable BlockPos warehouse) {
         if (!load.isEmpty() || isRemoved() || level.hasNeighborSignal(worldPosition)
                 || CraneManifest.direct(cargo) == null) return Offer.BLOCKED;
@@ -266,8 +266,13 @@ public final class FreightHubEntity extends RopePortEntity {
         land(level, cargo, offer(level, cargo));
     }
 
-    void land(ServerLevel level, ItemStack cargo, Offer quoted) {
+    void land(ServerLevel level, ItemStack cargo, Offer quoted, @Nullable AssemblyTransit order) {
+        stockOrder = order;
         accept(level, cargo, arrivalLane(level, Direction.NORTH), quoted);
+    }
+
+    void land(ServerLevel level, ItemStack cargo, Offer quoted) {
+        land(level, cargo, quoted, null);
     }
 
     private void accept(ServerLevel level, ItemStack cargo, int direction, Offer quoted) {
@@ -343,7 +348,7 @@ public final class FreightHubEntity extends RopePortEntity {
                 credit -= leg.cost(CraneManifest.units(parcel));
                 server.blockEntityChanged(worldPosition);
                 var order = stockOrder;
-                stockOrder = null;
+                stockOrder = order == null ? null : order.remainder(load);
                 gate.land(server, parcel, leg.incoming(), order);
                 if (routes.size() > 1) PlantMilestone.SORTED.earn(server);
                 intake = 0;

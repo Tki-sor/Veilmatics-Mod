@@ -191,7 +191,7 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
     private static int tint(ModuleBench value) {
         return switch (value.stop()) {
             case RUNNING -> GREEN;
-            case CALIBRATING -> BLUE;
+            case CALIBRATING, PREPARING, RECLAIMING -> BLUE;
             case IDLE, UNKNOWN, REPLACED, OUT_OF_REACH, DRAWING -> PALE;
             default -> GOLD;
         };

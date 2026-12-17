@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
+import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -87,8 +88,10 @@ final class ResearchScene {
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
             case "indexing_head" -> "gear_lathe";
+            case "pulp_screen" -> "timber_mill";
             case "winding_head" -> "wire_mill";
             case "annealing_roll" -> "glass_kiln";
+            case "lens_blank" -> "optical_polisher";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
@@ -118,6 +121,7 @@ final class ResearchScene {
             case "sample_sorter" -> new Layout(-24, 42, 3, 1.82f, 3, -.34f);
             case "splitter" -> new Layout(16, 51, 2.55f, .62f, 2.55f, .25f);
             case "bridge_crane" -> new Layout(-18, 18, 4, 3, 1, .025f);
+            case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
             case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3, -.18f);
             case "arcane_assembler" -> new Layout(-34, 30, 1, 1, 1, .09f);
@@ -139,6 +143,8 @@ final class ResearchScene {
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
+            case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
+            case "pulp_screen" -> new Layout(-26,34,1,2,1,.03f);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
@@ -152,6 +158,7 @@ final class ResearchScene {
             case "canopy_optic" -> new Layout(-27, 34, 3, 2, 2, .03f);
             case "coppice_bed" -> new Layout(137, 48, 2, 1, 2, .06f);
             case "coppice_mill" -> new Layout(-26, 31, 2, 1, 2, .06f);
+            case "optical_polisher", "lens_blank" -> new Layout(-26, 45, 1, 1, 1, .06f);
             case "plating_bath", "magnetic_separator" -> new Layout(-28, 33, 1, 1, 1, .06f);
             case "reflux_still" -> new Layout(-19, 35, 3, 1, 2, .04f);
             case "wash_gallery" -> new Layout(11, 17, 3, 2.8f, 2, .07f);
@@ -164,6 +171,7 @@ final class ResearchScene {
         };
         stand = switch (exhibit) {
             case "gear_lathe" -> new BenchStand(2, 2, -.5);
+            case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "cistern" -> new BenchStand(2, 2, -1);
@@ -173,6 +181,7 @@ final class ResearchScene {
                     : name.equals("makeup_valve") ? -.775 : -.5);
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
+            case "freight_dispatcher" -> new BenchStand(7, 2, -1);
             case "ropeway_station" -> new BenchStand(5, 1, -1);
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
@@ -209,10 +218,11 @@ final class ResearchScene {
     /// an ore bucket between decks, for example, rather than behind its station.
     float keyframe() {
         return switch (exhibit) {
-            case "bridge_crane", "ropeway_station", "roll_stand", "powered_mine" -> 24;
+            case "bridge_crane", "ropeway_station", "freight_dispatcher", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
             case "phase_lens" -> 9;
             case "coppice_mill" -> Coppice.cycle(GARDEN.size()) - 4;
+            case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
             case "cell_dock" -> 10;
             case "glass_kiln" -> 0;
@@ -251,6 +261,10 @@ final class ResearchScene {
             return;
         }
         switch (exhibit) {
+            case "optical_polisher" -> {
+                machine(canvas, ContentRegistry.OPTICAL_POLISHER.get().defaultBlockState(), 0, 0, 0, tick);
+                return;
+            }
             case "cell_dock" -> {
                 DockPreview.draw(canvas, icons, tick);
                 return;
@@ -282,6 +296,7 @@ final class ResearchScene {
             case "sample_sorter" -> new FreightPreview(canvas, icons).samples(tick, state);
             case "splitter" -> new FreightPreview(canvas, icons).splitter(tick);
             case "bridge_crane" -> new FreightPreview(canvas, icons).crane(tick);
+            case "freight_dispatcher" -> new FreightPreview(canvas, icons).dispatch(tick);
             case "ropeway_station" -> new FreightPreview(canvas, icons).crossing(tick);
             case "freight_hub" -> new FreightPreview(canvas, icons).junction(tick);
             case "electric_motor", "mechanical_press", "steam_engine" ->
@@ -294,6 +309,12 @@ final class ResearchScene {
                 canvas.block(side, -.5, 0, -.5, 1);
                 canvas.block(side, -.5, 0, .5, 1);
                 machine(canvas, ContentRegistry.GEAR_LATHE.get().defaultBlockState(), -.5f, 0, .5f, tick);
+            }
+            case "timber_mill" -> {
+                boolean wet = name.equals("pulp_screen");
+                machine(canvas, ContentRegistry.TIMBER_MILL.get().defaultBlockState(), 0, wet ? -.44f : 0, 0, tick);
+                if (wet) canvas.block(ContentRegistry.PULP_SCREEN.get().defaultBlockState()
+                        .setValue(PROPERTY_BY_DIRECTION.get(Direction.DOWN), true), 0, .56f, 0, 1);
             }
             case "wire_mill" -> {
                 var bench = ContentRegistry.WIRE_MILL.get().defaultBlockState()
@@ -475,6 +496,12 @@ final class ResearchScene {
         var out = canvas.out();
         String machine = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         switch (machine) {
+            case "timber_mill" -> {
+                s.recipe = io.github.tki_sor.veilmatics.server.TimberMillBlock.demonstration(0, name.equals("pulp_screen") ? 1 : 0);
+                s.phase = (tick % 60) / 60;
+                s.level = name.equals("pulp_screen") ? .8f : 0;
+                TimberWorks.submit(s, poses, out, camera);
+            }
             case "wire_mill" -> {
                 s.band = winding ? 1 << Direction.UP.ordinal() : 0;
                 s.recipe = io.github.tki_sor.veilmatics.simulation.WireRun.program(s.band, 1, !winding);
@@ -564,6 +591,11 @@ final class ResearchScene {
                 s.phase = (tick / period + (line ? .45f : .83f)) % 1;
                 GlassWorks.submit(s, poses, out, camera);
 
+            }
+            case "optical_polisher" -> {
+                s.recipe = name.equals("lens_blank") ? OpticalPolisherBlock.QUARTZ : OpticalPolisherBlock.CROWN;
+                s.phase = tick % OpticalPolisherBlock.CYCLE / OpticalPolisherBlock.CYCLE;
+                PolisherWorks.submit(s, poses, out, camera);
             }
             case "plating_bath" -> {
                 s.recipe = PlatingBathBlock.FILM;

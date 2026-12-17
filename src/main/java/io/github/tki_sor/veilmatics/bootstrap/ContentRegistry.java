@@ -94,6 +94,8 @@ import io.github.tki_sor.veilmatics.server.OreCrusherBlock;
 import io.github.tki_sor.veilmatics.server.GearLatheBlock;
 import io.github.tki_sor.veilmatics.server.IndexingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock;
+import io.github.tki_sor.veilmatics.server.TimberMillBlock;
+import io.github.tki_sor.veilmatics.server.PulpScreenBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.CharcoalKilnBlock;
 import io.github.tki_sor.veilmatics.server.KilnChamberBlock;
@@ -151,6 +153,8 @@ import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
 import io.github.tki_sor.veilmatics.server.FreightGateEntity;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherEntity;
 import io.github.tki_sor.veilmatics.server.FreightHubBlock;
 import io.github.tki_sor.veilmatics.server.FreightHubEntity;
 import io.github.tki_sor.veilmatics.server.FreightGalleryBlock;
@@ -204,6 +208,7 @@ import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
+import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
 import io.github.tki_sor.veilmatics.server.AnnealingRollBlock;
@@ -537,6 +542,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<OreCrusherBlock> ORE_CRUSHER = BLOCKS.registerBlock(
             "ore_crusher", OreCrusherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ORE_CRUSHER_ITEM = ITEMS.registerSimpleBlockItem(ORE_CRUSHER);
+    public static final DeferredBlock<TimberMillBlock> TIMBER_MILL = BLOCKS.registerBlock(
+            "timber_mill", TimberMillBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TIMBER_MILL_ITEM = ITEMS.registerSimpleBlockItem(TIMBER_MILL);
+    public static final DeferredBlock<PulpScreenBlock> PULP_SCREEN = BLOCKS.registerBlock(
+            "pulp_screen", PulpScreenBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> PULP_SCREEN_ITEM = ITEMS.registerSimpleBlockItem(PULP_SCREEN);
     public static final DeferredBlock<MagneticSeparatorBlock> MAGNETIC_SEPARATOR = BLOCKS.registerBlock(
             "magnetic_separator", MagneticSeparatorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> MAGNETIC_SEPARATOR_ITEM = ITEMS.registerSimpleBlockItem(MAGNETIC_SEPARATOR);
@@ -754,6 +765,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> ROPE_TURN_ITEM = ITEMS.registerSimpleBlockItem(ROPE_TURN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeTurnEntity>> ROPE_TURN_ENTITY =
             ENTITIES.register("rope_turn", () -> new BlockEntityType<>(RopeTurnEntity::new, ROPE_TURN.get()));
+    public static final DeferredBlock<FreightDispatcherBlock> FREIGHT_DISPATCHER = BLOCKS.registerBlock(
+            "freight_dispatcher", FreightDispatcherBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FREIGHT_DISPATCHER_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_DISPATCHER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FreightDispatcherEntity>> FREIGHT_DISPATCHER_ENTITY =
+            ENTITIES.register("freight_dispatcher", () -> new BlockEntityType<>(FreightDispatcherEntity::new, FREIGHT_DISPATCHER.get()));
     public static final DeferredBlock<FreightGateBlock> FREIGHT_GATE = BLOCKS.registerBlock(
             "freight_gate", FreightGateBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FREIGHT_GATE_ITEM = ITEMS.registerSimpleBlockItem(FREIGHT_GATE);
@@ -873,6 +889,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChartRecorderEntity>> PEN_BANK =
             ENTITIES.register("pen_bank", () -> new BlockEntityType<>(ChartRecorderEntity::new, CHART_RECORDER.get()));
     public static final DeferredItem<Item> SILICA_PLATE = ITEMS.registerSimpleItem("silica_plate");
+    public static final DeferredItem<Item> LENS_BLANK = ITEMS.registerSimpleItem("lens_blank");
     public static final DeferredBlock<CrystalRetortBlock> CRYSTAL_RETORT = BLOCKS.registerBlock(
             "crystal_retort", CrystalRetortBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRYSTAL_RETORT_ITEM = ITEMS.registerSimpleBlockItem(CRYSTAL_RETORT);
@@ -891,6 +908,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<AnnealingRollBlock> ANNEALING_ROLL = BLOCKS.registerBlock(
             "annealing_roll", AnnealingRollBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ANNEALING_ROLL_ITEM = ITEMS.registerSimpleBlockItem(ANNEALING_ROLL);
+    public static final DeferredBlock<OpticalPolisherBlock> OPTICAL_POLISHER = BLOCKS.registerBlock(
+            "optical_polisher", OpticalPolisherBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> OPTICAL_POLISHER_ITEM = ITEMS.registerSimpleBlockItem(OPTICAL_POLISHER);
     public static final DeferredBlock<PlatingBathBlock> PLATING_BATH = BLOCKS.registerBlock(
             "plating_bath", PlatingBathBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PLATING_BATH_ITEM = ITEMS.registerSimpleBlockItem(PLATING_BATH);
@@ -1105,7 +1125,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    GEAR_LATHE.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), GEAR_LATHE.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

@@ -52,6 +52,7 @@ enum ProcessLayout {
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
+    LAPPING(PolishingPlate::background, PolishingPlate::slots, PolishingPlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
     GLASSWORKS(GlassPlate::paint, GlassPlate::slots, GlassPlate::new),
     RECIRCULATION(RefluxPlate::background, RefluxPlate::slots, RefluxPlate::new),
@@ -60,6 +61,7 @@ enum ProcessLayout {
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
     WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
+    RESAW(TimberPlate::paint, TimberPlate::slots, TimberPlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
@@ -156,6 +158,7 @@ enum ProcessLayout {
             case ALLOYING -> HEARTH;
             case GEARWORK -> GEARWORK;
             case WIREWORK -> WIREWORK;
+            case RESAW -> RESAW;
             case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;
             case WASHING -> SLUICE;
@@ -167,6 +170,7 @@ enum ProcessLayout {
             case LAVA_BUCKETING -> MAGMA;
             case CRYSTALLIZING -> CRYSTAL;
             case FORESTRY -> GROVE;
+            case POLISHING -> LAPPING;
             case PLATING -> COATING;
             case GLASSWORKS -> GLASSWORKS;
             case REFLUX -> RECIRCULATION;
@@ -269,6 +273,7 @@ enum ProcessLayout {
         if (plate instanceof BandingPlate line) line.focus(focuses);
         if (plate instanceof WitnessPlate relay) relay.focus(focuses);
         if (plate instanceof LotPlate lot) lot.focus(focuses);
+        if (plate instanceof TimberPlate saw) saw.focus(focuses);
         if (plate instanceof ShiftPlate clock) clock.focus(focuses);
         if (plate instanceof YokePlate yoke) yoke.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);

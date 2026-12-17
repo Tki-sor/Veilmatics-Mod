@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CFC",
+    "I I"
+  ],
+  "result": {
+    "id": "veilmatics:pulp_screen",
+    "count": 2
+  }
+}

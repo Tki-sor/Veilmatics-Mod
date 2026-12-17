@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:lens_blank",
+    "C": "veilmatics:copper_strip",
+    "M": "veilmatics:moon_steel"
+  },
+  "pattern": [
+    "LLL",
+    "CLC",
+    " M "
+  ],
+  "result": {
+    "id": "veilmatics:moon_lens",
+    "count": 4
+  }
+}

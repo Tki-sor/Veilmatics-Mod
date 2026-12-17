@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.CraneIndexerBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
@@ -34,6 +35,17 @@ final class HoistGhost {
             part(center, Direction.NORTH, ink, 2,4,3.5, 14,6.3,12.5);
         } else if (block instanceof RopewayStationBlock || block instanceof RopeMastBlock) {
             tower(center, state, ink);
+        } else if (block instanceof FreightDispatcherBlock) {
+            var f = state.getValue(FreightDispatcherBlock.FACING);
+            part(center,f,ink, .25,0,.3, 15.75,4.875,15.6);
+            part(center,f,ink, .35,4.875,.75, 3.3,9.65,11.25);
+            part(center,f,ink, 12.7,4.875,.75, 15.65,9.65,11.25);
+            part(center,f,ink, 1.15,4.875,12.6, 14.85,10.4,15.25);
+            if (GalleryGhost.close(center)) {
+                double x = 5.57 + 1.75 * state.getValue(FreightDispatcherBlock.LOT);
+                part(center,f,ink, x-.65,10,12.63, x+.65,10.69,15.29);
+            }
+            WorkshopOverlay.facingArrow(center.add(0,.03,0),f,ink.stroke());
         } else if (block instanceof RopeLoaderBlock) {
             // FACING marks the belt mouth, not an unconditional output.
             var f = state.getValue(RopeLoaderBlock.FACING);

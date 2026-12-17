@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.DispatchSlip;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
@@ -59,6 +60,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         GondolaRig.Loading approach;
         RelayGrip relay;
         boolean openFloor, upright;
+        DispatchSlip slip = DispatchSlip.NONE;
         int latch;
         int stationLight, terminalLight, cabinLight;
         RunLight.Lens flag = RunLight.OFF.still();
@@ -105,6 +107,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.approach = null;
         s.relay = null;
         s.latch = 0;
+        s.slip = DispatchSlip.NONE;
         var level = station.getLevel();
         if (level == null) return;
         var pos = station.getBlockPos();
@@ -178,6 +181,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.detail = square < 30 * 30;
         if (!s.freight) return;
         s.latch = Math.min(4, Math.ceilDiv(quantity, 4));
+        s.slip = station.clip();
         if (square > FreightSight.READ_LOAD * FreightSight.READ_LOAD) return;
         var plain = station.plainLayer();
         if (plain != null) s.item = deck.icon(plain, level);
@@ -369,6 +373,16 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         int side = s.amber ? 0xFFC77939 : 0xFF338E8D;
         bar(eye,p,v,light,-.38F,-2.5F,-.38F,.38F,-1.13F,.38F,0xFF8F9C9D,0xFF446170);
         bar(eye,p,v,light,-2.96F,-3.34F,-.44F,2.96F,-2.5F,.44F,upper,side);
+        // The teal single seal or split copper tab is the shipping
+        // ticket. Keep it on the crosshead above the moving goods.
+        if (s.detail && s.slip != DispatchSlip.NONE) {
+            if (s.slip == DispatchSlip.KIT) {
+                for (int sign = -1; sign <= 1; sign += 2) {
+                    float x = sign*1.69F;
+                    bar(eye,p,v,light,x-.48F,-3.42F,-.51F,x+.48F,-2.38F,.51F,0xffffcb8c,0xffbe6e37);
+                }
+            } else bar(eye,p,v,light,-2.38F,-3.42F,-.51F,2.38F,-2.38F,.51F,0xff8debdb,0xff3eada2);
+        }
         if (s.openFloor) {
             bar(eye,p,v,light,-2.98F,-11,-2.98F,-2.29F,-10,2.98F,0xFF81969D,0xFF344B63);
             bar(eye,p,v,light,2.29F,-11,-2.98F,2.98F,-10,2.98F,0xFF81969D,0xFF344B63);

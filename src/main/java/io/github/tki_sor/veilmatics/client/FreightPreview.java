@@ -4,7 +4,11 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer.Canvas;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.FreightDispatcherBlock;
 import io.github.tki_sor.veilmatics.server.FreightGateBlock;
+import io.github.tki_sor.veilmatics.server.FreightGateEntity;
+import io.github.tki_sor.veilmatics.server.FreightHubEntity;
+import io.github.tki_sor.veilmatics.server.IndustrialAnalyzerBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
@@ -236,7 +240,6 @@ final class FreightPreview {
         float period = SPAN.strokes() * RopeSpan.PERIOD + 12;
         float t = tick % period;
         boolean returning = (int) (tick / period) % 2 != 0;
-        float stroke = Math.clamp((t - 6) / RopeSpan.PERIOD, 0, SPAN.strokes());
         /// The feeding mouth must face the arriving belt, away from the drive.
         /// Route a charged buffer up into the drive instead of floating both over the deck.
         var battery = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
@@ -248,21 +251,26 @@ final class FreightPreview {
         var loader = ROPE_LOADER.get().defaultBlockState().setValue(RopeLoaderBlock.FACING, WEST);
         c.block(loader, 2, .5, 0, 1);
         c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, UP), -2, -.5, 0, 1);
+        bridge(t, returning, -1, 0, Items.COPPER_INGOT, 8, period - 5, false);
+    }
+
+    private void bridge(float t, boolean returning, float origin, float z, Item article, int quantity, float landing, boolean toHub) {
+        float stroke = Math.clamp((t - (toHub ? CableFeed.FEED_TICKS : 6)) / RopeSpan.PERIOD, 0, SPAN.strokes());
         for (int side = 1; side >= -1; side -= 2) {
             boolean drive = side == 1;
             var face = drive ? EAST : WEST;
-            float x = drive ? -1 : 2;
+            float x = drive ? origin : origin + SPAN.run();
             var block = ROPEWAY_STATION.get().defaultBlockState().setValue(RopewayStationBlock.FACING, face);
-            c.block(block, -x, .5, 0, 1);
+            c.block(block, -x, .5, -z, 1);
             var s = new RopewayStationRenderer.State();
             s.active = s.cabin = s.drawLead = s.detail = s.close = true;
-            s.eye = new SolidView(-side * eye.z * 16, eye.y * 16, side * (eye.x - x) * 16);
+            s.eye = new SolidView(-side * (eye.z - z) * 16, (eye.y - .5) * 16, side * (eye.x - x) * 16);
             s.yaw = -face.toYRot();
             s.stationLight = s.cabinLight = s.terminalLight = LIGHT;
             s.drive = s.clearLine = drive;
             s.span = SPAN;
             s.ceiling = 10_000;
-            s.flag = RunLight.WORK.still();
+            s.flag = (t < landing ? RunLight.WORK : RunLight.IDLE).still();
             double distance = SPAN.distance(stroke);
             s.z = (float) distance * 16;
             s.y = (float) SPAN.height(distance) * 16;
@@ -273,19 +281,114 @@ final class FreightPreview {
             double run = returning ? SPAN.run() - distance : distance;
             s.arm = (float) Math.toDegrees(16 * run / GondolaRig.DRUM) % 360;
             s.takeUp = (float) Math.sin(Math.PI * run / SPAN.run()) * GondolaRig.SLACK;
-            s.openFloor = drive && t >= period - 5;
-            s.freight = drive && !s.openFloor;
+            s.openFloor = drive && t >= landing && t < landing + 5;
+            s.freight = drive && t < landing;
             if (s.freight) {
-                s.item = icons.icon(Items.COPPER_INGOT, Minecraft.getInstance().level);
-                s.latch = 2;
+                s.item = icons.icon(article, Minecraft.getInstance().level);
+                s.latch = Math.ceilDiv(quantity, 4);
                 s.loading = CableFeed.slide((long) t, t % 1);
-                RopewayStationRenderer.load(s, Items.COPPER_INGOT, 8, 0, returning, 8);
+                RopewayStationRenderer.load(s, article, quantity, 0, returning, quantity);
             }
-            start(x, .5f, 0);
+            start(x, .5f, z);
             RopewayStationRenderer.display(s, c.pose(), c.out());
             c.pose().popPose();
-            if (s.openFloor) stock(Items.COPPER_INGOT, 2, .22f - .093f * (t - period + 5), -s.x / 16, 90);
+            if (s.openFloor && !toHub)
+                stock(article, x + SPAN.run(), .22f - .093f * (t - landing), z - s.x / 16, 90);
         }
+    }
+
+    /// One item at a time, requested by the receiving analyzer. The last
+    /// sample stays on the bench while the next one crosses the river.
+    void dispatch(float tick) {
+        int crossing = CableFeed.FEED_TICKS + SPAN.strokes() * RopeSpan.PERIOD;
+        int release = FreightHubEntity.LOAD_TICKS + FreightHubEntity.journeyTicks(1);
+        int period = Math.max(crossing + release, AnalyzerPreview.SCAN);
+        int turn = (int) (tick / period);
+        float now = tick % period;
+        boolean back = (turn & 1) != 0;
+        float arrival = now - crossing;
+        var item = sample(turn);
+
+        // The dispatcher's store lies directly under its tray. The three
+        // accumulators on the back row feed the winch, the hub and the lab.
+        var battery = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, NORTH)
+                .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY);
+        c.block(battery, 2, -.5, -.5, 1);
+        c.block(battery, -1, -.5, -.5, 1);
+        c.block(battery, -3, -.5, -.5, 1);
+        var cable = POWER_CABLE.get().defaultBlockState()
+                .setValue(PROPERTY_BY_DIRECTION.get(SOUTH), true).setValue(PROPERTY_BY_DIRECTION.get(UP), true);
+        c.block(cable, 2, -.5, .5, 1);
+        c.block(WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, UP), 3, -.5, .5, 1);
+        var feeder = FREIGHT_DISPATCHER.get().defaultBlockState().setValue(FreightDispatcherBlock.FACING, EAST)
+                .setValue(FreightDispatcherBlock.LOT, 0);
+        c.block(feeder, 3, .5, .5, 1);
+        start(-3, .5f, -.5f);
+        FreightDispatcherRenderer.sample(c.pose(), c.out(), LIGHT, EAST, CableFeed.slide((long) now, now % 1), true);
+        c.pose().popPose();
+        bridge(now, back, -2, -.5f, item, 1, crossing, true);
+
+        float age = arrival < 0 ? period + arrival : arrival;
+        var previous = sample(arrival < 0 ? turn - 1 : turn);
+        discharge(previous, age, arrival < 0 ? !back : back);
+        var lab = INDUSTRIAL_ANALYZER.get().defaultBlockState().setValue(IndustrialAnalyzerBlock.FACING, NORTH);
+        c.block(lab, -3, -.5, .5, 1);
+        var camera = ResearchScene.observer(c);
+        camera.pos = camera.pos.add(-3, .5, .5);
+        start(3, -.5f, -.5f);
+        AnalyzerRenderer.draw(AnalyzerPreview.stage(icons, previous, age - release), c.pose(), c.out(), camera);
+        c.pose().popPose();
+    }
+
+    private static Item sample(int turn) {
+        // First project: two plates for every length of cable.
+        return Math.floorMod(turn, 3) == 2 ? POWER_CABLE_ITEM.get() : IRON_PLATE.get();
+    }
+
+    private void discharge(Item article, float age, boolean back) {
+        int land = FreightHubEntity.LOAD_TICKS + FreightHubEntity.journeyTicks(1) - FreightGateEntity.SLIDE;
+        float slide = (age - land) / FreightGateEntity.SLIDE;
+        c.block(FREIGHT_HUB.get().defaultBlockState(), -1, -.5, .5, 1);
+        c.block(FREIGHT_GATE.get().defaultBlockState().setValue(FreightGateBlock.FACING, EAST), -2, -.5, .5, 1);
+        var hub = new FreightHubRenderer.State();
+        hub.eye = new SolidView((eye.x - .5) * 16, (eye.y + 1) * 16, (eye.z + 1) * 16);
+        hub.panel = (slide < 0 ? RunLight.WORK : RunLight.IDLE).still();
+        hub.lightCoords = LIGHT;
+        hub.pad = true;
+        if (slide < 0) {
+            hub.icon = icons.icon(article, Minecraft.getInstance().level);
+            hub.upright = CarriedPart.upright(article, hub.icon);
+            hub.x = hub.z = 8;
+            hub.y = 9.02f;
+            hub.height = 4.12f;
+            hub.width = FreightGateRenderer.WIDTH;
+            float entry = age / FreightHubEntity.LOAD_TICKS;
+            if (entry < 1) {
+                FreightHubRenderer.lower(hub, entry, back ? 3 : 1);
+            } else {
+                float travel = Math.min(.5f, (age - FreightHubEntity.LOAD_TICKS) / (land - FreightHubEntity.LOAD_TICKS));
+                hub.phase = 2 * travel;
+                FreightHubRenderer.corner(hub, EAST, EAST, 16 * travel);
+            }
+        }
+        start(1, -.5f, -.5f);
+        FreightHubRenderer.display(hub, c.pose(), c.out());
+        c.pose().popPose();
+
+        var gate = new FreightGateRenderer.State();
+        boolean pushing = slide >= 0 && slide < 1;
+        gate.signal = (pushing ? RunLight.WORK : RunLight.IDLE).still();
+        gate.lightCoords = LIGHT;
+        gate.angle = 180 - EAST.toYRot();
+        gate.eye = SolidView.facing(eye.x - 2, eye.y + .5, eye.z + .5, 1, 0);
+        if (pushing) {
+            gate.cargo = icons.icon(article, Minecraft.getInstance().level);
+            gate.standing = CarriedPart.upright(article, gate.cargo);
+            FreightGateRenderer.align(gate, WEST, EAST, slide);
+        }
+        start(2, -.5f, -.5f);
+        FreightGateRenderer.display(gate, c.pose(), c.out());
+        c.pose().popPose();
     }
 
     void junction(float tick) {

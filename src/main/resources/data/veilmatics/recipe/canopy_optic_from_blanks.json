@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:lens_blank",
+    "E": "veilmatics:etched_crystal",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "LEL",
+    "LPL"
+  ],
+  "result": {
+    "id": "veilmatics:canopy_optic",
+    "count": 4
+  }
+}

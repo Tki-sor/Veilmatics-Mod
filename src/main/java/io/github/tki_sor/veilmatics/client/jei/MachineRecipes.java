@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client.jei;
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port.*;
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 
+import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
@@ -32,6 +33,7 @@ final class MachineRecipes {
             case ALLOYING -> MetallurgyRecipes.alloy();
             case GEARWORK -> List.of(LathePlate.recipe());
             case WIREWORK -> WirePlate.recipes();
+            case RESAW -> TimberPlate.recipes();
             case CARBONIZATION -> KilnPlate.recipes();
             case BLAST -> BlastPlate.recipes();
             case WASHING -> WashPlate.recipes();
@@ -42,6 +44,8 @@ final class MachineRecipes {
             case STEAM_POWER -> UtilityMachineRecipes.steamPower();
             case CRYSTALLIZING -> CrystallizationPlate.recipes();
             case FORESTRY -> List.of(CoppicePlate.card(), CoppicePlate.moon());
+            case POLISHING -> List.of(PolishingPlate.card(OpticalPolisherBlock.CROWN),
+                    PolishingPlate.card(OpticalPolisherBlock.QUARTZ));
             case PLATING -> List.of(PlatingPlate.card());
             case GLASSWORKS -> GlassPlate.cards();
             case REFLUX -> RefluxPlate.cards();

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:precision_bearing",
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:demand_feeder",
+    "R": "veilmatics:rope_loader"
+  },
+  "pattern": [
+    "PCP",
+    "SDS",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:freight_dispatcher",
+    "count": 1
+  }
+}

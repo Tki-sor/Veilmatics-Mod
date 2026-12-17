@@ -16,13 +16,13 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "magnetic_separator", "timber_mill", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cistern", "hydro_hoist", "hoist_frame", "return_tray", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "blast_foundry", "blast_section", "blast_stove", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
           "industrial_analyzer", "sample_carousel", "phase_lens", "canopy_optic", "cell_rack", "cell_dock", "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "sample_sorter", "merge_gate", "freight_gate", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "blueprint_bench", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "rope_loader", "freight_dispatcher", "freight_hub", "freight_gallery", "point_stand", "jig_table", "locator_table", "assembly_gantry", "kitting_rail", "stock_grip", "preassembly_head", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -34,6 +34,7 @@ ITEMS = ("iron_plate", "iron_blank", "copper_strip", "copper_wire", "motor_coil"
          "induction_specimen",
          "precision_bearing",
          "silica_plate",
+         "lens_blank",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
@@ -450,7 +451,9 @@ def check_blockstates():
     horizontal("indexing_head", lambda: ["indexing_head"])
     horizontal("magnetic_separator", lambda: ["magnetic_separator"])
     horizontal("glass_kiln", lambda: ["glass_kiln"])
+    horizontal("optical_polisher", lambda: ["optical_polisher"])
     horizontal("annealing_roll", lambda: ["annealing_roll"])
+    horizontal("timber_mill", lambda: ["timber_mill"])
     compare("winding_head", lambda facing: [
         rotation("winding_head", y=90 * DIRECTIONS.index(facing)) if facing in DIRECTIONS
         else rotation("winding_head", x=270 if facing == "up" else 90)
@@ -481,6 +484,16 @@ def check_blockstates():
             parts.append(rotation("wash_gallery_riser", x=180))
         return parts
     compare("wash_gallery", wash, up=boolean, down=boolean, **frame_sides)
+
+    def pulp(up, down, **links):
+        parts = [rotation("pulp_screen")]
+        parts += [rotation("pulp_screen_arm", y=90 * DIRECTIONS.index(d)) for d in DIRECTIONS if links[d]]
+        if up:
+            parts.append(rotation("pulp_screen_riser"))
+        if down:
+            parts.append(rotation("pulp_screen_riser", x=180))
+        return parts
+    compare("pulp_screen", pulp, up=boolean, down=boolean, **frame_sides)
     compare("crystal_bed", lambda up, down, **sides: [
         rotation("crystal_bed"),
         *(rotation("crystal_bed_joint", y=90 * DIRECTIONS.index(side)) for side in DIRECTIONS if sides[side]),
@@ -956,6 +969,7 @@ def check_blockstates():
         rotation("freight_gallery_arm" if ports[direction] else "freight_gallery_stop", y=90 * i)
         for i, direction in enumerate(DIRECTIONS)
     ], **{side: boolean for side in DIRECTIONS})
+    horizontal("freight_dispatcher", lambda lot: ["freight_dispatcher"], lot=range(4))
     horizontal("rope_loader", lambda lot: ["rope_loader"], lot=range(4))
     for name in ("ropeway_station", "rope_mast"):
         horizontal(name, lambda crown: [name if crown else name + "_open"], crown=boolean)
@@ -1234,11 +1248,16 @@ def check_recipes(client_files):
         ("veilmatics:copper_wire", {"veilmatics:wire_mill", "minecraft:copper_ingot", "veilmatics:water_wheel", "veilmatics:shaft"}),
         ("veilmatics:copper_wire", {"veilmatics:wire_mill", "veilmatics:copper_strip", "veilmatics:power_cable", "veilmatics:steam_generator"}),
         ("veilmatics:steel_gear", {"veilmatics:gear_lathe", "veilmatics:steel_plate", "veilmatics:power_cable", "veilmatics:steam_generator"}),
+        ("minecraft:oak_log", {"veilmatics:coppice_mill", "veilmatics:coppice_bed"}),
         ("veilmatics:motor_coil", {"veilmatics:wire_mill", "veilmatics:winding_head", "veilmatics:copper_wire"}),
         ("veilmatics:moon_steel", {"veilmatics:moon_infuser", "veilmatics:iron_plate"}),
         ("veilmatics:steel_plate", {"veilmatics:alloy_furnace", "veilmatics:iron_plate"}),
         ("veilmatics:silica_plate", {"veilmatics:crystal_retort", "veilmatics:power_cable",
                                    "veilmatics:steam_generator", "minecraft:sand", "minecraft:amethyst_shard"}),
+        ("veilmatics:lens_blank", {"veilmatics:optical_polisher", "veilmatics:power_cable", "veilmatics:steam_generator",
+                                  "minecraft:amethyst_shard", "minecraft:glass", "veilmatics:fluid_pipe"}),
+        ("veilmatics:lens_blank", {"veilmatics:optical_polisher", "veilmatics:power_cable", "veilmatics:steam_generator",
+                                  "minecraft:amethyst_shard", "veilmatics:silica_plate", "veilmatics:fluid_pipe"}),
         ("veilmatics:charged_moon_cell", {"veilmatics:moon_infuser", "veilmatics:moon_cell"}),
         ("veilmatics:charged_moon_cell", {"veilmatics:moon_resonator", "veilmatics:moon_cell",
                                          "veilmatics:water_wheel", "veilmatics:shaft"}),
@@ -1272,6 +1291,7 @@ def check_recipes(client_files):
               "induction_specimen",
               "precision_bearing",
               "return_casing_from_bearing",
+              "moon_lens_from_blanks", "canopy_optic_from_blanks", "prism_mirror_from_blanks",
               "moon_lens_from_substrates", "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
@@ -1294,6 +1314,7 @@ def check_recipes(client_files):
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "annealing_roll": ("veilmatics:annealing_roll", 4),
         "wash_gallery": ("veilmatics:wash_gallery", 4),
+        "pulp_screen": ("veilmatics:pulp_screen", 2),
         "cell_rack": ("veilmatics:cell_rack", 2),
         "cell_dock": ("veilmatics:cell_dock", 2),
         "picker_from_gears": ("veilmatics:picker_arm", 2),
@@ -1311,6 +1332,9 @@ def check_recipes(client_files):
         "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
         "return_casing_from_bearing": ("veilmatics:return_casing", 4),
+        "moon_lens_from_blanks": ("veilmatics:moon_lens", 4),
+        "canopy_optic_from_blanks": ("veilmatics:canopy_optic", 4),
+        "prism_mirror_from_blanks": ("veilmatics:prism_mirror", 3),
         "moon_lens_from_substrates": ("veilmatics:moon_lens", 4),
         "moon_lens": ("veilmatics:moon_lens", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
@@ -1347,6 +1371,7 @@ def check_recipes(client_files):
         "rope_turn": ("veilmatics:rope_turn", 2),
         "freight_hub": ("veilmatics:freight_hub", 1),
         "freight_gallery": ("veilmatics:freight_gallery", 6),
+        "freight_dispatcher": ("veilmatics:freight_dispatcher", 1),
         "rope_loader": ("veilmatics:rope_loader", 1),
         "canopy_optic": ("veilmatics:canopy_optic", 4),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -1402,11 +1427,25 @@ def check_recipes(client_files):
                                   "veilmatics:steel_plate": 2}),
         "roll_stand": Counter({"veilmatics:electric_motor": 1, "veilmatics:shaft": 2,
                                "veilmatics:steel_plate": 2, "minecraft:copper_ingot": 2}),
+        "optical_polisher": Counter({"minecraft:glass": 2, "veilmatics:precision_bearing": 1,
+                                     "veilmatics:shaft": 2, "veilmatics:machine_casing": 1,
+                                     "veilmatics:power_cable": 1, "veilmatics:control_circuit": 1,
+                                     "veilmatics:fluid_pipe": 1}),
+        "moon_lens_from_blanks": Counter({"veilmatics:lens_blank": 4, "veilmatics:copper_strip": 2,
+                                          "veilmatics:moon_steel": 1}),
+        "canopy_optic_from_blanks": Counter({"veilmatics:lens_blank": 4, "veilmatics:etched_crystal": 1,
+                                             "veilmatics:fluid_pipe": 1}),
+        "prism_mirror_from_blanks": Counter({"veilmatics:lens_blank": 3, "veilmatics:moon_steel": 2,
+                                             "veilmatics:etched_crystal": 1}),
         "glass_kiln": Counter({"veilmatics:steel_plate": 2, "veilmatics:control_circuit": 1,
                                "veilmatics:iron_plate": 2, "veilmatics:machine_casing": 1,
                                "veilmatics:fluid_pipe": 2, "veilmatics:power_cable": 1}),
         "annealing_roll": Counter({"veilmatics:shaft": 2, "veilmatics:precision_bearing": 1,
                                    "veilmatics:iron_plate": 2, "veilmatics:fluid_pipe": 1}),
+        "timber_mill": Counter({"veilmatics:steel_plate": 2, "veilmatics:shaft": 1, "veilmatics:motor_coil": 1,
+                                "veilmatics:precision_bearing": 2, "veilmatics:machine_casing": 1,
+                                "veilmatics:power_cable": 1, "veilmatics:fluid_pipe": 1}),
+        "pulp_screen": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1}),
         "magnetic_separator": Counter({"veilmatics:steel_plate": 2, "veilmatics:shaft": 1, "veilmatics:motor_coil": 2,
                                          "veilmatics:power_cable": 1, "veilmatics:copper_strip": 2, "veilmatics:fluid_pipe": 1}),
         "gear_lathe": Counter({"veilmatics:precision_bearing": 2, "veilmatics:shaft": 1, "veilmatics:steel_plate": 2,
@@ -1498,6 +1537,8 @@ def check_recipes(client_files):
                                 "veilmatics:control_circuit": 1, "veilmatics:electric_motor": 1,
                                 "veilmatics:machine_casing": 1}),
         "freight_gallery": Counter({"veilmatics:shaft": 2, "veilmatics:iron_plate": 3, "veilmatics:copper_strip": 1}),
+        "freight_dispatcher": Counter({"veilmatics:precision_bearing": 2, "veilmatics:control_circuit": 1,
+                                       "veilmatics:steel_plate": 2, "veilmatics:demand_feeder": 1, "veilmatics:rope_loader": 1}),
         "rope_loader": Counter({"veilmatics:transfer_tray": 1, "veilmatics:shaft": 2,
                                "minecraft:hopper": 1, "veilmatics:iron_plate": 2}),
         "rope_turn": Counter({"minecraft:rail": 2, "veilmatics:shaft": 2,

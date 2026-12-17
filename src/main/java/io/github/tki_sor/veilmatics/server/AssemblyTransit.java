@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -13,7 +14,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/// A single piece ordered by a stock grip. This address lives on its carrier,
+/// A parcel ordered by a stock grip. This address lives on its carrier,
 /// never in an item component. Count it until the last spur, where the grip's
 /// ordinary belt survey picks it up. No warehouse balance or material credit.
 final class AssemblyTransit {
@@ -27,6 +28,9 @@ final class AssemblyTransit {
     private final BlockPos target;
     private final Item part;
     private ItemStack held;
+    // Splitting a stack changes it in place. Keep the number registered
+    // before the handover so that no units can be orphaned in the ledger.
+    private int units;
     // The last belt is visible to the gripper's physical stock survey.
     // Keep its label, but never book it in the upstream manifest as well.
     private final boolean last;
@@ -37,6 +41,7 @@ final class AssemblyTransit {
         this.target = target.immutable();
         this.part = held.getItem();
         this.held = held;
+        this.units = held.getCount();
     }
 
     static Map<Item, Integer> onOrder(ServerLevel level, BlockPos target) {
@@ -54,10 +59,11 @@ final class AssemblyTransit {
     }
 
     private static boolean plain(ItemStack stack) {
-        return stack.getCount() == 1 && stack.isComponentsPatchEmpty();
+        return !stack.isEmpty() && stack.getCount() <= Math.min(RopeSpan.BATCH, stack.getMaxStackSize())
+                && stack.isComponentsPatchEmpty();
     }
 
-    boolean carries(ItemStack stack) { return held == stack && stack.is(part) && plain(stack); }
+    boolean carries(ItemStack stack) { return held == stack && stack.getCount() == units && stack.is(part) && plain(stack); }
 
     @Nullable BlockPos destination(ItemStack stack) {
         return (last || listed) && carries(stack) ? target : null;
@@ -65,18 +71,31 @@ final class AssemblyTransit {
 
     /// At the exit table the hub hands over a copy, not a second dispatch.
     @Nullable AssemblyTransit retie(ServerLevel server, ItemStack stack) {
-        if (!stack.is(part) || !plain(stack)) {
+        if (!stack.is(part) || !plain(stack) || stack.getCount() > units) {
             release(server);
             return null;
         }
+        if (units != stack.getCount()) release(server);
         held = stack;
+        units = stack.getCount();
+        resume(server);
         return this;
+    }
+
+    /// A gate may have less room than when a gondola left. Split the
+    /// existing address, leaving the manifest total unchanged.
+    @Nullable AssemblyTransit remainder(ItemStack rest) {
+        if (rest.isEmpty() || !rest.is(part) || rest.getCount() >= units) return null;
+        var retained = new AssemblyTransit(target, rest, false);
+        retained.listed = listed;
+        units -= retained.units;
+        return retained;
     }
 
     void resume(ServerLevel level) {
         if (last || listed || !carries(held)) return;
         MANIFESTS.computeIfAbsent(level, k -> new HashMap<>())
-                .computeIfAbsent(target, k -> new IdentityHashMap<>()).merge(part, 1, Integer::sum);
+                .computeIfAbsent(target, k -> new IdentityHashMap<>()).merge(part, units, Integer::sum);
         listed = true;
     }
 
@@ -86,7 +105,7 @@ final class AssemblyTransit {
         var index = MANIFESTS.get(level);
         var entry = index == null ? null : index.get(target);
         if (entry == null) return;
-        entry.computeIfPresent(part, (key, n) -> n <= 1 ? null : n - 1);
+        entry.computeIfPresent(part, (key, n) -> n <= units ? null : n - units);
         if (entry.isEmpty()) index.remove(target);
         if (index.isEmpty()) MANIFESTS.remove(level);
     }

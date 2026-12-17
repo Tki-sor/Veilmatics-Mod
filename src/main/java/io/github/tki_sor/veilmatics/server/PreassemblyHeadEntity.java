@@ -6,8 +6,11 @@ import static io.github.tki_sor.veilmatics.server.JigTableEntity.WORK_J;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
@@ -25,7 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-/// The locator drives a single head instead of grabbing an incomplete kit.
+/// The locator can drive several heads instead of grabbing an incomplete kit.
 /// No extra ticker, stored recipe, item buffer or copy of the parent order.
 /// A paid return stroke deposits a complete standard batch into the world.
 public final class PreassemblyHeadEntity extends BlockEntity {
@@ -101,51 +104,75 @@ public final class PreassemblyHeadEntity extends BlockEntity {
         return false;
     }
 
-    /// Same accessible faces as the pickup. If the closest tray is full,
-    /// a later head with a free bin may take over; never run both at once.
+    // One electrical inlet, one ten-tick meter. An idle post has no load.
+    private static final int LANES = Electrical.CABLE_W * STEP / Electrical.TICKS_PER_SECOND / STEP_J;
+    private record Stroke(PreassemblyHeadEntity head, Container end, JigPattern die, int due) {}
+
+    /// Pick disjoint cuts, then draw their real combined load. Brownouts
+    /// reach the nearest tool first; later posts wait without taking blanks.
     static boolean advance(ServerLevel level, LocatorTableEntity bed, JigTableEntity jig,
                            MachinePorts ports, KitReach rail, JigPattern finish, PickSheet.Ticket parent) {
         BlockPos origin = bed.getBlockPos();
-        JigPattern cut = null;
+        int width = Math.min(LANES, rail.tools().size());
+        List<JigPattern> cuts = null;
+        var jobs = new ArrayList<Stroke>(width);
+        int requested = 0;
         for (var pos : rail.tools()) {
             BlockPos store = pos.below();
             if (!reachable(origin, store, ports) || !KitReach.live(level, store) || !PickSheet.stockroom(level, store)
                     || !(level.getBlockEntity(pos) instanceof PreassemblyHeadEntity head)
                     || head.busy || head.isRemoved()) continue;
-            if (cut == null) {
+            if (cuts == null) {
                 var plan = new PreassemblyPlan(level, parent);
-                cut = plan.next(finish);
-                if (cut == null) {
-                    if (plan.shortage() != Items.AIR) head.mark(level, Phase.SHORT, plan.shortage(), 0);
+                cuts = new ArrayList<>(plan.ready(finish, width));
+                if (cuts.isEmpty()) {
+                    if (plan.shortage() != Items.AIR) {
+                        bed.engaged(pos);
+                        head.mark(level, Phase.SHORT, plan.shortage(), 0);
+                    }
                     return false;
                 }
             }
             Container end = FreightBay.find(level, store);
             if (end == null) continue;
-            var product = new ItemStack(cut.product(), cut.amount());
-            if (FreightBay.landing(end, product) < 0) {
-                head.mark(level, Phase.FULL, cut.product(), 0);
+            int at = 0;
+            while (at < cuts.size()) {
+                var cut = cuts.get(at);
+                if (FreightBay.landing(end, new ItemStack(cut.product(), cut.amount())) >= 0) break;
+                ++at;
+            }
+            if (at == cuts.size()) {
+                if (jobs.isEmpty()) bed.engaged(pos);
+                head.mark(level, Phase.FULL, cuts.getFirst().product(), 0);
                 continue;
             }
-            head.busy = true;
-            try {
-                head.stroke(level, bed, jig, ports, rail, finish, cut, end, product);
-            } finally {
-                head.busy = false;
-            }
-            return true;
+            int due = Math.min(WORK_J - head.charge, STEP_J);
+            jobs.add(new Stroke(head, end, cuts.remove(at), due));
+            requested += due;
+            if (cuts.isEmpty()) break;
         }
-        return false;
+        if (jobs.isEmpty() || jig.stalled(level) || level.hasNeighborSignal(jig.getBlockPos())) return false;
+        bed.engaged(jobs.getFirst().head.worldPosition);
+        for (var job : jobs) job.head.busy = true;
+        try {
+            int budget = requested == 0 ? 0 : PowerCableBlock.transfer(level, origin, ports.side(Role.POWER),
+                    requested, jobs.size() * STEP_J, true);
+            for (var job : jobs) {
+                int paid = Math.min(budget, job.due);
+                budget -= paid;
+                job.head.stroke(level, bed, jig, ports, rail, finish, job.die, job.end, paid);
+            }
+        } finally {
+            for (var job : jobs) job.head.busy = false;
+        }
+        return true;
     }
 
     private void stroke(ServerLevel level, LocatorTableEntity bed, JigTableEntity jig, MachinePorts ports,
-                        KitReach rail, JigPattern finish, JigPattern cut, Container end, ItemStack product) {
+                        KitReach rail, JigPattern finish, JigPattern cut, Container end, int paid) {
         BlockPos origin = bed.getBlockPos();
         BlockPos bridge = origin.above();
         BlockPos store = worldPosition.below();
-        if (jig.stalled(level) || level.hasNeighborSignal(jig.getBlockPos())) return;
-        int due = Math.min(WORK_J - charge, STEP_J);
-        int paid = due == 0 ? 0 : PowerCableBlock.transfer(level, origin, ports.side(Role.POWER), due, STEP_J, true);
         if (paid > 0) {
             charge += paid;
             setChanged();
@@ -166,8 +193,17 @@ public final class PreassemblyHeadEntity extends BlockEntity {
                 || !KitReach.live(level, store) || FreightBay.find(level, store) != end) return;
         var request = finish.collect(level, origin, ports, rail);
         if (request.missing() == 0) return;
-        var confirm = new PreassemblyPlan(level, request).next(finish);
-        if (confirm == null || confirm.product() != cut.product() || confirm.amount() != cut.amount()) return;
+        // A preceding post may already have delivered or changed our bill.
+        var ready = new PreassemblyPlan(level, request).ready(finish, Math.min(LANES, rail.tools().size()));
+        JigPattern confirm = null;
+        for (var candidate : ready) {
+            if (candidate.key().equals(cut.key()) && candidate.amount() == cut.amount()) {
+                confirm = candidate;
+                break;
+            }
+        }
+        if (confirm == null) return;
+        var product = new ItemStack(cut.product(), cut.amount());
         int slot = FreightBay.landing(end, product);
         if (slot < 0) return;
         var bill = confirm.collect(level, origin, ports, rail);

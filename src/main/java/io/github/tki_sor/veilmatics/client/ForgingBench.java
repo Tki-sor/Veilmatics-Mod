@@ -66,13 +66,13 @@ final class ForgingBench {
             if (y < 20) return null;
             if (x < 56) return Role.FEED;
             if (x >= 135) return y < 58 ? Role.PRODUCT : Role.BYPRODUCT;
-        } else if (type == PortStencil.RETORT || type == PortStencil.PLATING || type == PortStencil.GLASS) {
+        } else if (type == PortStencil.RETORT || type == PortStencil.PLATING || type == PortStencil.POLISHER || type == PortStencil.GLASS) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;
             if (x < 74) return y < 61 ? Role.FEED : Role.REAGENT;
             if (x >= 140) return type == PortStencil.RETORT && y < 58 ? Role.COOLING : Role.PRODUCT;
-        } else if (type == PortStencil.RIFFLE || type == PortStencil.MAGNET) {
+        } else if (type == PortStencil.RIFFLE || type == PortStencil.MAGNET || type == PortStencil.SAWMILL) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;

@@ -189,12 +189,17 @@ public final class TransportBlockEntity extends BlockEntity {
         return filterBand == 0 ? ParcelItem.carries(stack, sample) : ParcelItem.exact(stack, sample, filterBand);
     }
 
-    public enum SplitGuide { ANY, FRONT, SIDES, CLOSED }
+    public enum SplitGuide { ANY, FRONT, SIDES, CLOSED, LEFT, RIGHT }
 
     /// A filter constrains which way this load can leave. An unguided hub
     /// commits to a particular receiver only after the receiver accepts it.
     public SplitGuide splitGuide() {
         if (cargo.isEmpty()) return SplitGuide.CLOSED;
+        if (indexMask() != 0) return switch (SplitIndex.due(selector)) {
+            case 1 -> SplitGuide.LEFT;
+            case 2 -> SplitGuide.RIGHT;
+            default -> SplitGuide.FRONT;
+        };
         var sample = filterItem();
         if (sample == null) return SplitGuide.ANY;
         if (sample == Items.AIR) return SplitGuide.CLOSED;
@@ -211,6 +216,7 @@ public final class TransportBlockEntity extends BlockEntity {
         var selected = sample.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(kind);
         int pieces = band == null ? 0 : band.count();
         if (!Objects.equals(selected, filter) || filterBand != pieces) lastWarehouseMatch = null;
+        if (indexMask() != 0 && selected != null) selector = 0;
         filter = selected;
         filterBand = pieces;
         wakeInput();
@@ -245,6 +251,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!splitter && !flatBelt() && !(state.getBlock() instanceof LandingHeadBlock)
                 && !(state.getBlock() instanceof LotGateBlock) && !state.is(ContentRegistry.CHUTE.get())) return false;
         if (pieces != 0 && (!splitter || key == null || pieces < 2 || pieces > 64)) return false;
+        if (indexMask() != 0) selector = 0;
         filter = key;
         filterBand = pieces;
         lastWarehouseMatch = null;
@@ -839,7 +846,28 @@ public final class TransportBlockEntity extends BlockEntity {
         return handoffToBox(server, target, box, false).readout("full");
     }
 
-    enum SplitMode { ROUND_ROBIN, FRONT_FIRST, WAITING }
+    /// Store the fixed outlets in unused high bits of the existing cursor,
+    /// without an extra array, per-tick neighbour scan or field on every belt.
+    int indexMask() {
+        return getBlockState().getBlock() instanceof TransportBlock.Splitter ? selector >>> 2 : 0;
+    }
+
+    int duePort() { return SplitIndex.due(selector); }
+
+    boolean indexOutlets(ServerLevel server, int mask) {
+        if ((mask != 0 && !SplitIndex.valid(mask)) || filter != null || isRemoved() || level != server
+                || !(getBlockState().getBlock() instanceof TransportBlock.Splitter)
+                || present(server, worldPosition) != this) return false;
+        if (mask == indexMask()) return true;
+        selector = mask << 2;
+        wakeInput();
+        server.blockEntityChanged(worldPosition);
+        var state = getBlockState();
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        return true;
+    }
+
+    enum SplitMode { ROUND_ROBIN, FRONT_FIRST, WAITING, INDEXED }
 
     private enum Handoff {
         ACCEPTED, REJECTED, DEFERRED;
@@ -860,6 +888,7 @@ public final class TransportBlockEntity extends BlockEntity {
     /// 邻区未激活时不能把未知的信号或主路容量当作溢流。
     SplitMode splitMode(ServerLevel server) {
         if (!server.isAreaLoaded(worldPosition, 2)) return SplitMode.WAITING;
+        if (indexMask() != 0) return SplitMode.INDEXED;
         if (!server.hasNeighborSignal(worldPosition)) return SplitMode.ROUND_ROBIN;
         var front = worldPosition.relative(TransportBlock.output(getBlockState()));
         if (!available(server, front)) return SplitMode.WAITING;
@@ -991,6 +1020,12 @@ public final class TransportBlockEntity extends BlockEntity {
         if (sample != null) return splitMatch(cargo, sample) ? push(server, front) : rotate(server, front, true);
         return switch (splitMode(server)) {
             case ROUND_ROBIN -> rotate(server, front, false);
+            case INDEXED -> {
+                int before = selector, due = duePort();
+                boolean accepted = push(server, SplitIndex.side(front, due));
+                if (accepted && selector == before) selector = (before & ~3) | ((due + 1) % 3);
+                yield accepted;
+            }
             case FRONT_FIRST -> switch (offer(server, front)) {
                 case ACCEPTED -> true;
                 case REJECTED -> rotate(server, front, true);
@@ -1005,11 +1040,7 @@ public final class TransportBlockEntity extends BlockEntity {
         for (int i = 0; i < 3; i++) {
             int port = (selector + i) % 3;
             if (sidesOnly && port == 0) continue;
-            Direction side = switch (port) {
-                case 1 -> front.getCounterClockWise();
-                case 2 -> front.getClockWise();
-                default -> front;
-            };
+            Direction side = SplitIndex.side(front, port);
             if (push(server, side)) {
                 selector = (port + 1) % 3;
                 return true;
@@ -1754,6 +1785,10 @@ public final class TransportBlockEntity extends BlockEntity {
                 : null;
         filterBand = filter != null && getBlockState().getBlock() instanceof TransportBlock.Splitter
                 ? input.getIntOr("filter_band", 0) : 0;
+        if (filter == null && getBlockState().getBlock() instanceof TransportBlock.Splitter) {
+            int mask = input.getIntOr("indexed_exits", 0);
+            if (SplitIndex.valid(mask)) selector |= mask << 2;
+        }
         lastWarehouseMatch = filter != null && getBlockState().is(ContentRegistry.SPLITTER.get())
                 ? input.read("last_warehouse_match", Codec.BOOL).orElse(null) : null;
         liftRefusals = getBlockState().getBlock() instanceof TransportBlock.Lift
@@ -1771,7 +1806,10 @@ public final class TransportBlockEntity extends BlockEntity {
         if (stockOrder != null) stockOrder.save(output, cargo);
         if (getBlockState().getBlock() instanceof LotGateBlock) output.putInt("lot_ticket", ticket().packed());
         else if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
-        else output.putInt("next_port", selector);
+        else if (indexMask() != 0) {
+            output.putInt("next_port", selector & 3);
+            output.putInt("indexed_exits", indexMask());
+        } else output.putInt("next_port", selector);
         if (filter != null) output.store("filter", Identifier.CODEC, filter);
         if (filterBand != 0) output.putInt("filter_band", filterBand);
         if (lastWarehouseMatch != null) output.store("last_warehouse_match", Codec.BOOL, lastWarehouseMatch);

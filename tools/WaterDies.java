@@ -722,6 +722,47 @@ final class WaterDies {
             "1111111111baaaaa");
     }
 
+    private void optics() throws IOException {
+        // Twelve-square lap inset. The copper, iron and zinc bevels
+        // down its right edge also serve the cantilever and its pivot.
+        plate("optical_polisher",
+            "33367dd76533effe",
+            "345ddddddd34dded",
+            "35dcbbabbcd5cddc",
+            "6dcb123321cdcccb",
+            "5db12344321dbbca",
+            "6da23455432daaba",
+            "5da23455432d4554",
+            "5db12344321d3443",
+            "4dca123321cd2232",
+            "34dcbaabbcd42322",
+            "334bcccccb341211",
+            "33345bbbb4330110",
+            "5566555554458898",
+            "4333333323445666",
+            "2233333223224344",
+            "1111222111112223");
+        // A thick, stepped puck: white glint at the crown, teal
+        // refraction at the opposing edge, no metal before mounting.
+        plate("lens_blank",
+            "1111222112221111",
+            "111222pqqp222111",
+            "1122psstttsp2211",
+            "122qtuuttttsq221",
+            "12ptuuttttttsp21",
+            "12stuttttssstq21",
+            "1ptuttttsssstsp1",
+            "1qtttttssssrssp1",
+            "1qttttssrrrsstp1",
+            "1pstssrrrrrsstp1",
+            "12qtssrrrssstq21",
+            "12psssssssstsp21",
+            "122qsttttttsq221",
+            "1122pssttssp2211",
+            "111222pqqp222111",
+            "1111222112221111");
+    }
+
     private void glassworks() throws IOException {
         // Left: the mold aperture and firebrick sleeve. Right: crown,
         // draw lip, copper cheek and plinth. The molten pool is not baked.
@@ -775,5 +816,6 @@ final class WaterDies {
         paint.plating();
         paint.reflux();
         paint.glassworks();
+        paint.optics();
     }
 }

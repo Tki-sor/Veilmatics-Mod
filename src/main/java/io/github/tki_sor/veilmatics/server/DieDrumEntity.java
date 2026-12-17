@@ -206,10 +206,17 @@ public final class DieDrumEntity extends BlockEntity {
         return ReturnLoop.find(server, worldPosition.relative(side().getOpposite()));
     }
 
+    boolean monitors(ServerLevel server, JigTableEntity table) {
+        return restocking() && bill != null && row < size && active(server)
+                && worldPosition.relative(side()).equals(table.getBlockPos())
+                && (ticket == 0 || table.signed(ticket));
+    }
+
+    Item shortage() { return phase == Phase.DRY && shortBy > 0 ? needed : Items.AIR; }
+
     List<Item> requests(ServerLevel server, JigTableEntity table) {
-        if (phase != Phase.DRY || busy || bill == null || row >= size || warehouse == null
-                || !worldPosition.relative(side()).equals(table.getBlockPos()) || !active(server)
-                || server.hasNeighborSignal(worldPosition) || ticket != 0 && !table.signed(ticket)
+        if (phase != Phase.DRY || busy || bill == null || warehouse == null || !monitors(server, table)
+                || server.hasNeighborSignal(worldPosition)
                 || table.booked() || !table.isEmpty()
                 || !table.canReturnOffcut(server, worldPosition.relative(side().getOpposite()))) return List.of();
         var at = StockSchedule.at(server, table, warehouse);

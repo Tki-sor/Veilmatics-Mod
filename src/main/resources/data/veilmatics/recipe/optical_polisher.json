@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "A": "veilmatics:machine_casing",
+    "P": "veilmatics:power_cable",
+    "C": "veilmatics:control_circuit",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "GBG",
+    "SAS",
+    "PCF"
+  ],
+  "result": {
+    "id": "veilmatics:optical_polisher",
+    "count": 1
+  }
+}

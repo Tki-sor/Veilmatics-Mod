@@ -43,6 +43,7 @@ final class RefluxPlate extends ProcessPlate {
     private static MachineRecipe page(int stages) {
         int returned = Reflux.capture(ProcessWater.BUCKET_MB, stages, 0);
         var sources = new Stack(Port.REAR, List.of(ContentRegistry.PLATING_BATH_ITEM.get(),
+                ContentRegistry.OPTICAL_POLISHER_ITEM.get(),
                 ContentRegistry.GLASS_KILN_ITEM.get(), ContentRegistry.RIFFLE_TABLE_ITEM.get(), ContentRegistry.BLAST_FOUNDRY_ITEM.get(),
                 ContentRegistry.HYDRO_HOIST_ITEM.get()), 1);
         return MachineRecipes.card(Machine.REFLUX, name(stages), "reflux.title", List.of(),

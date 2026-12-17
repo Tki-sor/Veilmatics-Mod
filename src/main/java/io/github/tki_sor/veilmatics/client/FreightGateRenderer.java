@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -79,7 +80,10 @@ public final class FreightGateRenderer implements BlockEntityRenderer<FreightGat
         s.slip = d2 <= 30*30 ? gate.slip() : DispatchSlip.NONE;
         s.cargo = deck.icon(gate.article(), level);
         s.standing = CarriedPart.upright(gate.article(), s.cargo);
-        var side = gate.incoming();
+        align(s, gate.incoming(), face, t);
+    }
+
+    static void align(State s, Direction side, Direction face, float t) {
         float slip = 8 * (1-t) * (1-.5f*t);
         s.x = 8 + side.getStepX() * slip;
         s.z = 8 + side.getStepZ() * slip;
@@ -88,6 +92,10 @@ public final class FreightGateRenderer implements BlockEntityRenderer<FreightGat
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        display(s, poses, out);
+    }
+
+    static void display(State s, PoseStack poses, SubmitNodeCollector out) {
         var lens = s.signal;
         if (lens == null) return;
         int light = s.lightCoords;

@@ -131,6 +131,7 @@ final class WaterDrawing {
                 yield beds == 0 ? 0 : Coppice.WATER_MB * WaterSketch.MINUTE / Coppice.cycle(beds);
             }
             case GlassKilnBlock kiln -> GlassRun.water(part.note().number(0)) * WaterSketch.MINUTE / GlassRun.CYCLE;
+            case OpticalPolisherBlock lap -> OpticalPolisherBlock.WATER_MB * WaterSketch.MINUTE / OpticalPolisherBlock.CYCLE;
             case PlatingBathBlock bath -> PlatingBathBlock.WATER_MB * WaterSketch.MINUTE / PlatingBathBlock.CYCLE;
             case CrystalRetortBlock autoclave -> {
                 var tank = parts.get(pos.relative(ports.side(Role.COOLING)));

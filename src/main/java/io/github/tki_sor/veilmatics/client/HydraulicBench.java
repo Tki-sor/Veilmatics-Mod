@@ -46,7 +46,7 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
+        return machine == PortStencil.SAWMILL || machine == PortStencil.POLISHER || machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
                 || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
@@ -92,6 +92,8 @@ final class HydraulicBench {
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
                 if (machine == PortStencil.LATHE) {
                     tip = LatheGauge.draw(g, m, mouseX, mouseY);
+                } else if (machine == PortStencil.SAWMILL) {
+                    tip = TimberGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.MAGNET) {
                     tip = MagnetGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.WIRE) {
@@ -110,6 +112,8 @@ final class HydraulicBench {
                     tip = RefluxGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.GLASS) {
                     tip = GlassGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.POLISHER) {
+                    tip = PolisherGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.PLATING) {
                     tip = PlatingGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.RETORT) {

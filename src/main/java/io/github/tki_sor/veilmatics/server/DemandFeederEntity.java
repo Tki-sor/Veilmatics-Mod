@@ -39,7 +39,12 @@ public final class DemandFeederEntity extends BlockEntity {
     // A quotation lives only for the current server operation. The bench
     // is never retained across ticks, even during a stock arm's sweep.
     record Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient,
-                @Nullable BlockPos callTarget) {
+                @Nullable BlockPos callTarget, int batch) {
+        Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient,
+             @Nullable BlockPos callTarget) {
+            this(phase, slot, sample, pocket, recipient, callTarget, phase == Phase.SENT ? 1 : 0);
+        }
+
         Pull(Phase phase, int slot, Item sample, int pocket, @Nullable SampleIntake recipient) {
             this(phase, slot, sample, pocket, recipient, null);
         }
@@ -216,7 +221,7 @@ public final class DemandFeederEntity extends BlockEntity {
     /// The analyzer asks for individual samples rather than grid positions.
     /// Count only the real pieces still moving on this feeder's belt. Requote
     /// the entire route when a rotary arm returns with a sample in its jaws.
-    private static Pull samples(ServerLevel server, SupplyLine line, List<ItemStack> trail,
+    static Pull samples(ServerLevel server, SupplyLine line, List<ItemStack> trail,
                                 int depth, Container stock, int cursor) {
         var direct = line.endpoint() instanceof SampleIntake target ? target : null;
         if (direct != null && server.hasNeighborSignal(direct.getBlockPos())) return Pull.IDLE;
@@ -235,7 +240,7 @@ public final class DemandFeederEntity extends BlockEntity {
         if (trail.size() >= depth) return Pull.READY;
 
         Item missing = Items.AIR, waiting = Items.AIR;
-        int best = Integer.MAX_VALUE, selected = -1;
+        int best = Integer.MAX_VALUE, selected = -1, batch = 0;
         SampleIntake recipient = null;
         for (var part : ledger.requirements()) {
             if (ledger.dispatch.covered(part, ledger.requested(part))) continue;
@@ -264,11 +269,13 @@ public final class DemandFeederEntity extends BlockEntity {
                     best = i;
                     selected = slot;
                     recipient = lab;
+                    batch = Math.min(lab.room(server) - occupied,
+                            Math.min(due, ledger.dispatch.uncovered(part, ledger.requested(part))));
                     break;
                 }
             }
         }
-        if (selected >= 0) return new Pull(Phase.SENT, selected, stock.getItem(selected).getItem(), -1, recipient);
+        if (selected >= 0) return new Pull(Phase.SENT, selected, stock.getItem(selected).getItem(), -1, recipient, null, batch);
         if (missing != Items.AIR) return Pull.shortage(missing, -1);
         return waiting == Items.AIR ? Pull.READY : new Pull(Phase.DOCK, -1, waiting, -1, null);
     }

@@ -198,6 +198,12 @@ final class ModuleLinks {
         return WorksCrateBlock.dock(state) || state.getBlock() instanceof PalletRackBlock;
     }
 
+    static boolean dispatch(BlockState head, Direction side, BlockState other) {
+        return head.getValue(FreightDispatcherBlock.FACING) == side
+                ? other.getBlock() instanceof RopewayStationBlock && other.getValue(RopewayStationBlock.FACING) == side
+                : stockBay(other) || other.getBlock() instanceof WeighPanBlock;
+    }
+
     private static boolean draws(BlockState head, Direction side, BlockState other) {
         var out = head.getValue(DemandFeederBlock.FACING);
         if (out == side) return other.getBlock() instanceof TransportBlock.Belt
@@ -222,6 +228,8 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof FreightDispatcherBlock) return dispatch(a, side, b);
+        if (b.getBlock() instanceof FreightDispatcherBlock) return dispatch(b, back, a);
         if (a.getBlock() instanceof CanopyOpticBlock) return canopy(a, side, b, bPorts);
         if (b.getBlock() instanceof CanopyOpticBlock) return canopy(b, back, a, aPorts);
         if (a.getBlock() instanceof PhaseLensBlock) return optics(side, b, bPorts);
@@ -304,6 +312,7 @@ final class ModuleLinks {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
+                || state.getBlock() instanceof FreightDispatcherBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
                 || state.getBlock() instanceof PhaseLensBlock || state.getBlock() instanceof CanopyOpticBlock
                 || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
@@ -389,6 +398,7 @@ final class ModuleLinks {
         var state = site.state();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
                 || BeltSeam.sample(state) || state.getBlock() instanceof CellDockBlock
+                || state.getBlock() instanceof FreightDispatcherBlock
                 || state.getBlock() instanceof FreightHubBlock || BeltSeam.nozzle(state)
                 || state.getBlock() instanceof StockCarouselBlock || stockBay(state)
                 || warehouse(state) || site.ports() != null)) return 0;

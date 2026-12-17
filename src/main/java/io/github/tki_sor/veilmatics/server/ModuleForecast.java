@@ -262,6 +262,7 @@ public final class ModuleForecast {
     /// Descend at most once: no recursion through arbitrary factories or loops.
     private Lane branch(int index, Part splitter, Direction read, Lane lower) {
         var front = TransportBlock.output(splitter.shape());
+        if (!SplitIndex.opens(splitter.note().number(1), front, read.getOpposite())) return lower;
         var rear = front.getOpposite();
         if (!read.getAxis().isHorizontal() || read == front || !splitter.note().ids().isEmpty()
                 || (splitter.links() & (ModuleRule.bit(rear) | ModuleRule.bit(Direction.UP)

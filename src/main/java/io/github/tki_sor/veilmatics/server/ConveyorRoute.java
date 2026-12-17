@@ -234,7 +234,13 @@ public final class ConveyorRoute {
         if (side.getAxis().isHorizontal()) reverse(null, mouth, source.below(), flow, -1);
     }
 
+    private boolean lockedOut(BlockPos pivot, Direction front, Direction flow) {
+        return level.getBlockEntity(pivot) instanceof TransportBlockEntity hub
+                && !SplitIndex.opens(hub.indexMask(), front, flow);
+    }
+
     private void forward(Step step, Direction flow) {
+        if (step.splitter && lockedOut(step.pos, step.exit, flow)) return;
         BlockPos pos = ConveyorGeometry.outlet(step.pos, flow, step.rise);
         if (!inBounds(pos)) return;
         boolean descending = flow.getAxis().isHorizontal() && level.isEmptyBlock(pos);
@@ -248,6 +254,7 @@ public final class ConveyorRoute {
         var state = segment(from);
         if (state == null) return;
         Direction exit = TransportBlock.output(state);
+        if (state.getBlock() instanceof TransportBlock.Splitter && lockedOut(from, exit, flow)) return;
         if (exit != flow) {
             if (state.getBlock() instanceof TransportBlock.Splitter) {
                 if (flow.getAxis().isVertical() || exit == flow.getOpposite()) return;

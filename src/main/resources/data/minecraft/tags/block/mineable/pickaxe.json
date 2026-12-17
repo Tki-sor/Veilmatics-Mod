@@ -122,6 +122,7 @@
     "veilmatics:indexing_head",
     "veilmatics:wire_mill",
     "veilmatics:magnetic_separator",
+    "veilmatics:optical_polisher",
     "veilmatics:glass_kiln",
     "veilmatics:annealing_roll",
     "veilmatics:winding_head",
@@ -181,8 +182,11 @@
     "veilmatics:freight_hub",
     "veilmatics:freight_gallery",
     "veilmatics:freight_gate",
+    "veilmatics:freight_dispatcher",
     "veilmatics:roll_stand",
     "veilmatics:works_crate",
-    "veilmatics:inset_lamp"
+    "veilmatics:inset_lamp",
+    "veilmatics:timber_mill",
+    "veilmatics:pulp_screen"
   ]
 }

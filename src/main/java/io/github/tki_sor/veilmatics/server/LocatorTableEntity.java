@@ -40,6 +40,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     private long paidAt = -100, handedAt = -100;
     private long pickedAt = -100;
     private @Nullable KitReach reach;
+    private @Nullable BlockPos tool;
     private long @Nullable [] paths;
     private long retryStock;
     private int shortSlot = -1;
@@ -156,6 +157,7 @@ public final class LocatorTableEntity extends AssemblyBed {
     }
 
     private void clear(ServerLevel server, Phase next) {
+        tool = null;
         if (phase == next && product == Items.AIR && direction == output(server)) return;
         int before = signal();
         phase = next;
@@ -272,6 +274,7 @@ public final class LocatorTableEntity extends AssemblyBed {
             return Phase.PARTS;
         }
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        tool = null;
         track(server, bridge);
         var ticket = die.collect(server, worldPosition, ports, reach);
         if (ticket.missing() != 0) {
@@ -358,8 +361,12 @@ public final class LocatorTableEntity extends AssemblyBed {
                 stencil[i] = feed.die().icon(i);
             }
             issue = -1;
-            if (changed) shortSlot = -1;
+            if (changed) {
+                shortSlot = -1;
+                tool = null;
+            }
             phase = align(server, jig, feed);
+            if (phase != Phase.PARTS) tool = null;
             if (!active(server)) return;
             if (phase == Phase.SLIDE) {
                 setChanged();
@@ -374,8 +381,25 @@ public final class LocatorTableEntity extends AssemblyBed {
         }
     }
 
+    void engaged(BlockPos at) { tool = at; }
+
+    /// Follow only the head selected for this kit. A second, full return
+    /// bin on the same bridge is irrelevant when another head is cutting.
+    @Nullable PreassemblyHeadEntity engaged(ServerLevel server) {
+        if (phase != Phase.PARTS || reach == null || tool == null || !isEmpty() || !active(server)
+                || !(TransportBlockEntity.present(server, tool) instanceof PreassemblyHeadEntity head)
+                || head.phase(server.getGameTime()) == PreassemblyHeadEntity.Phase.WAIT
+                || !KitReach.live(server, tool.below())
+                || KitTrussBlock.SHAPE.read(server, worldPosition.above()) != reach.view()) return null;
+        return head;
+    }
+
     Component read() {
         if (isLocked()) return Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (phase == Phase.PARTS && level instanceof ServerLevel server) {
+            var head = engaged(server);
+            if (head != null) return head.read(server);
+        }
         var text = phase == Phase.PARTS && issue >= 0
                 ? Component.translatable(KEY + "parts", issue + 1, stencil[issue].getDefaultInstance().getHoverName())
                 : Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT));

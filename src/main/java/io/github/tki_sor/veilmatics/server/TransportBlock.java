@@ -620,6 +620,23 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (hand == InteractionHand.MAIN_HAND && stack.is(ContentRegistry.PRECISION_BEARING.get())
+                    && !player.isSecondaryUseActive()) {
+                if (!stack.getComponentsPatch().isEmpty() || !canUseTransport(level, pos, player, true))
+                    return InteractionResult.FAIL;
+                if (level instanceof ServerLevel server) {
+                    if (player.getMainHandItem() != stack || PowerCableBlock.loaded(server, pos) != state
+                            || !(TransportBlockEntity.present(server, pos) instanceof TransportBlockEntity node)
+                            || node.getBlockState() != state) return InteractionResult.FAIL;
+                    if (node.filterKey() != null) {
+                        player.sendOverlayMessage(Component.translatable(STATUS + "clear_filter"));
+                    } else {
+                        if (!node.indexOutlets(server, SplitIndex.cycle(node.indexMask()))) return InteractionResult.FAIL;
+                        player.sendOverlayMessage(unfiltered(node, server, false));
+                    }
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (hand == InteractionHand.MAIN_HAND && stack.is(ContentRegistry.MOON_DRIVE.get())
                     && !player.isSecondaryUseActive()) return installDrive(stack, state, level, pos, player, hand);
             if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) {
@@ -642,6 +659,14 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     var sample = player.getOffhandItem();
                     if (sample.is(ContentRegistry.PARCEL.get()) && !ParcelItem.authorized(sample))
                         return InteractionResult.FAIL;
+                    if (node.indexMask() != 0) {
+                        if (!sample.isEmpty()) {
+                            player.sendOverlayMessage(Component.translatable(STATUS + "clear_index"));
+                            return InteractionResult.SUCCESS;
+                        }
+                        if (PowerCableBlock.loaded(server, pos) != state || !node.indexOutlets(server, 0))
+                            return InteractionResult.FAIL;
+                    }
                     if (!node.sameSplitTag(sample)) {
                         if (node.getBlockState() != state || PowerCableBlock.loaded(server, pos) != state)
                             return InteractionResult.FAIL;
@@ -658,11 +683,16 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         }
 
         private static Component unfiltered(TransportBlockEntity node, ServerLevel server, boolean compact) {
+            if (node.indexMask() != 0) {
+                return Component.translatable(STATUS + "indexed",
+                        Component.translatable(STATUS + "plan." + node.indexMask()),
+                        Component.translatable(STATUS + "exit." + node.duePort()));
+            }
             String prefix = compact ? "probe." : "";
             String mode = switch (node.splitMode(server)) {
                 case ROUND_ROBIN -> prefix + "round_robin";
                 case FRONT_FIRST -> prefix + "priority";
-                case WAITING -> "unloaded";
+                case INDEXED, WAITING -> "unloaded";
             };
             return Component.translatable(STATUS + mode);
         }
@@ -672,7 +702,12 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             var cargo = node.cargo();
             if (cargo.isEmpty()) return status(node, server, false);
             var sample = node.filterItem();
-            if (sample == null) return node.withCargo(unfiltered(node, server, true));
+            if (sample == null) {
+                var plan = unfiltered(node, server, true);
+                if (node.indexMask() == 0 || !node.waitingForOutput(server.getGameTime())) return node.withCargo(plan);
+                Direction side = SplitIndex.side(output(node.getBlockState()), node.duePort());
+                return Component.translatable(STATUS + "read_index", plan, node.readOutlet(server, side));
+            }
             if (sample == Items.AIR) return node.withCargo(Component.translatable(STATUS + "invalid"));
             boolean front = node.splitMatch(cargo, sample);
             boolean ready = node.waitingForOutput(server.getGameTime());

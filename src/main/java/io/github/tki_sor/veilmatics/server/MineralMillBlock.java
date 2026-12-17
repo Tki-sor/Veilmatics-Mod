@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock, TimberMillBlock, OpticalPolisherBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 
@@ -57,9 +57,16 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
                 && batch.reserve(stock, need.item(), -need.count());
     }
 
+    /// Flat mills have no configurable dressing. When a mounted part changes
+    /// while power is being supplied, preserve the credit and retry next stroke.
+    int tooling(Level level, BlockPos pos) { return 0; }
+    int idleProgram(int tooling) { return 0; }
+    int rinse(int tooling) { return wash; }
+    Cuts finish(Cuts direct, int tooling) { return direct; }
     int feedCount() { return 1; }
     abstract boolean accepts(Item material);
     abstract Cuts cuts(BlockState state, Item material);
+    int program(Cuts cut, MachinePorts ports) { return cut.program(); }
     int strokeMark(int beforeJ, int endPercent) { return endPercent; }
     abstract void delivered(ServerLevel level, int program);
 
@@ -113,15 +120,21 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             report(level, pos, ports, PAUSED, 0, 0, null);
             return;
         }
+        int tooling = tooling(level, pos);
+        if (tooling < 0) {
+            report(level, pos, ports, PAUSED, idleProgram(tooling), progress(tank), null);
+            return;
+        }
         var input = pos.relative(ports.side(FEED));
         var source = WorkshopHatch.input(level, pos, FEED, input);
         var material = raw(source);
         if (material == null || source == null) {
-            report(level, pos, ports, NO_STOCK, 0, 0, FEED);
+            report(level, pos, ports, NO_STOCK, idleProgram(tooling), 0, FEED);
             return;
         }
-        var cuts = cuts(state, material);
-        int recipe = cuts.program();
+        var cuts = finish(cuts(state, material), tooling);
+        int wash = rinse(tooling);
+        int recipe = program(cuts, ports);
         if (tank.waterMb() < wash) {
             report(level, pos, ports, DRY, recipe, progress(tank), WATER);
             return;
@@ -159,7 +172,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         }
 
         // Power transfer can synchronously change the attached inventories.
-        if (level.hasNeighborSignal(pos)) return;
+        if (level.hasNeighborSignal(pos) || tooling(level, pos) != tooling) return;
         try (var water = wash == 0 ? null : ProcessBuffer.reserveWater(level, pos, wash)) {
             if (wash != 0 && water == null) return;
             var current = WorkshopHatch.input(level, pos, FEED, input);

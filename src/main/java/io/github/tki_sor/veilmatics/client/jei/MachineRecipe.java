@@ -38,6 +38,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         LAVA_BUCKETING("lava_bucketing", ContentRegistry.METERED_FEEDER_ITEM::get),
         CRYSTALLIZING("crystallizing", ContentRegistry.CRYSTAL_RETORT_ITEM::get),
         FORESTRY("forestry", ContentRegistry.COPPICE_MILL_ITEM::get),
+        POLISHING("polishing", ContentRegistry.OPTICAL_POLISHER_ITEM::get),
         PLATING("plating", ContentRegistry.PLATING_BATH_ITEM::get),
         GLASSWORKS("glassworks", ContentRegistry.GLASS_KILN_ITEM::get),
         REFLUX("reflux", ContentRegistry.REFLUX_STILL_ITEM::get),
@@ -55,6 +56,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get),
         CARBONIZATION("carbonization", ContentRegistry.CHARCOAL_KILN_ITEM::get),
         GEARWORK("gearwork", ContentRegistry.GEAR_LATHE_ITEM::get),
+        RESAW("resaw", ContentRegistry.TIMBER_MILL_ITEM::get),
         WIREWORK("wirework", ContentRegistry.WIRE_MILL_ITEM::get);
 
         private final String path;

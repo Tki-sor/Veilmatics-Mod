@@ -525,6 +525,27 @@
       ]
     },
     {
+      "id": "district_freight",
+      "rank": 2,
+      "field": "logistics",
+      "column": 6,
+      "needs": [
+        "ropeway",
+        "freight",
+        "sample_routing"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "precision_bearing": 1,
+        "induction_specimen": 1,
+        "power_cable": 2
+      },
+      "cycles": 5,
+      "unlocks": [
+        "freight_dispatcher"
+      ]
+    },
+    {
       "id": "thermal_recovery",
       "field": "materials",
       "column": 5,
@@ -639,6 +660,46 @@
         "gear_lathe",
         "indexing_head",
         "steel_gear"
+      ]
+    },
+    {
+      "id": "timberworks",
+      "field": "materials",
+      "lane": "mechanics",
+      "column": 5,
+      "needs": [
+        "coppice",
+        "wire_drawing"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "motor_coil": 1,
+        "minecraft:oak_log": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "timber_mill",
+        "pulp_screen"
+      ]
+    },
+    {
+      "id": "optics",
+      "field": "precision",
+      "column": 7,
+      "needs": [
+        "glassworks",
+        "arbor_light",
+        "assembly"
+      ],
+      "cost": {
+        "minecraft:glass": 2,
+        "minecraft:amethyst_shard": 1,
+        "load_specimen": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "optical_polisher",
+        "lens_blank"
       ]
     }
   ]

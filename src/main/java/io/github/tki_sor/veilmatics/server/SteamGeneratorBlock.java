@@ -553,7 +553,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         return InteractionResult.SUCCESS;
     }
 
-    private static String inspectionPhase(ServerLevel level, BlockPos pos, BlockState state) {
+    static String inspectionPhase(ServerLevel level, BlockPos pos, BlockState state) {
         return PowerCableBlock.activePosition(level, pos) ? preview(level, pos, state, true).phase : "unloaded";
     }
 

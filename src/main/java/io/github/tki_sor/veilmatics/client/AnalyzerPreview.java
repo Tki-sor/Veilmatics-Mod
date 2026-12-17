@@ -37,7 +37,7 @@ final class AnalyzerPreview {
     private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
     private static final int STEP = BeltTransfer.STANDARD_TICKS;
     private static final int ARRIVAL = (int) BeltTransfer.firstTicks(2, false);
-    private static final int SCAN = ResearchView.SAMPLE_J * Electrical.TICKS_PER_SECOND / AnalyzerEntity.RATED_W;
+    static final int SCAN = ResearchView.SAMPLE_J * Electrical.TICKS_PER_SECOND / AnalyzerEntity.RATED_W;
     private static final float Y = -.23f;
     private final BlockState lab = INDUSTRIAL_ANALYZER.get().defaultBlockState().setValue(IndustrialAnalyzerBlock.FACING, NORTH);
     private final BlockState boiler = STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST);
@@ -140,7 +140,7 @@ final class AnalyzerPreview {
         p.popPose();
     }
 
-    private static AnalyzerRenderer.State stage(DeckIcons icons, Item sample, float work) {
+    static AnalyzerRenderer.State stage(DeckIcons icons, Item sample, float work) {
         var scope = new AnalyzerRenderer.State();
         scope.blockPos = BlockPos.ZERO;
         scope.lightCoords = LIGHT;

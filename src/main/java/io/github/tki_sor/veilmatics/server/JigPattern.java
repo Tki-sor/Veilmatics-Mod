@@ -60,7 +60,10 @@ final class JigPattern {
             new Form("cell_dock", "cell_dock_from_coil"),
             new Form("picker_arm", "picker_from_gears"),
             new Form("shaft_clutch", "clutch_from_gears"),
-            new Form("shaft_elbow", "elbow_from_gears"));
+            new Form("shaft_elbow", "elbow_from_gears"),
+            new Form("moon_lens", "moon_lens_from_blanks"),
+            new Form("canopy_optic", "canopy_optic_from_blanks"),
+            new Form("prism_mirror", "prism_mirror_from_blanks"));
 
     private static final Map<Identifier, Identifier> PRODUCTS;
     private static final Map<Identifier, List<Identifier>> ROUTES;

@@ -39,17 +39,22 @@ final class SupplyDial {
         wire = Component.translatable(KEY + "cable", EngineeringUnits.power(audit.throughW()));
         delivered = audit.generatedW() + audit.supportW();
         int shortage = audit.loadW() - delivered;
-        accent = shortage > 0 || audit.missingW() > 0 ? ALERT : delivered > 0 ? CYAN : MUTED;
+        boolean constraint = audit.signal() != SupplyAudit.Signal.NONE;
+        accent = shortage > 0 || audit.missingW() > 0 ? ALERT : constraint ? COPPER : delivered > 0 ? CYAN : MUTED;
         if (audit.capacityW() > 0 || audit.generatedW() > 0) {
             add("output", EngineeringUnits.power(audit.generatedW()) + " / "
                     + EngineeringUnits.power(audit.capacityW()), CYAN);
-            add("spare", EngineeringUnits.power(Math.max(0, audit.capacityW() - audit.generatedW())), PAPER);
+            if (!constraint) add("spare", EngineeringUnits.power(Math.max(0, audit.capacityW() - audit.generatedW())), PAPER);
         }
         if (audit.supportW() > 0 || audit.reserveJ() >= 0)
             add("imported", EngineeringUnits.power(audit.supportW()), COPPER);
         add("load", EngineeringUnits.power(audit.loadW()), PAPER);
         if (shortage > 0) add("short", EngineeringUnits.power(shortage), ALERT);
         if (audit.missingW() > shortage) add("branch", EngineeringUnits.power(audit.missingW()), ALERT);
+        if (constraint) {
+            String condition = audit.signal().name().toLowerCase(java.util.Locale.ROOT);
+            rows.add(new Row(Component.translatable(KEY + "check"), Component.translatable(KEY + condition), accent));
+        }
         if (audit.reserveJ() >= 0) add("storage", EngineeringUnits.energy(audit.reserveJ()), COPPER);
         if (audit.lunarJ() >= 0) {
             add("bank", EngineeringUnits.energy(audit.lunarJ()), audit.lunarJ() > 0 ? CYAN : MUTED);

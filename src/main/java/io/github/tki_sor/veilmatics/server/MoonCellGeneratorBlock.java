@@ -159,6 +159,10 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         static Pulse blocked(String phase) { return new Pulse(phase, null, null); }
     }
 
+    static String inspectionPhase(ServerLevel level, BlockPos pos, BlockState state) {
+        return preview(level, pos, state, null, null).phase;
+    }
+
     private static Pulse preview(ServerLevel level, BlockPos pos, BlockState state, @Nullable BlockPos consumer,
                                  @Nullable SlotChange plate) {
         if (!level.isAreaLoaded(pos, 2)) return Pulse.blocked("unloaded");

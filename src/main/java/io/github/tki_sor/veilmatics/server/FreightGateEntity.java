@@ -187,8 +187,9 @@ public final class FreightGateEntity extends BlockEntity {
         boolean ready = FreightBay.online(level, worldPosition) && FreightBay.online(level, out)
                 && !level.hasNeighborSignal(worldPosition);
         if (ready && dispatch(level, out)) {
-            // The last belt or real store is visible to the gripper now.
-            releaseOrder(level);
+            // The discharged part now appears in the gripper's belt survey
+            // or bin. Keep only the undischarged balance on order.
+            if (stockOrder != null) stockOrder = stockOrder.retie(level, stock);
             if (TransportBlockEntity.present(level, worldPosition) == this) {
                 publish(level);
                 wake(level, 4);

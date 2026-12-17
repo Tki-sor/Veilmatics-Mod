@@ -31,6 +31,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
                 || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
                 || b instanceof CrystalRetortBlock || b instanceof CrystalBedBlock
+                || b instanceof PulpScreenBlock
                 || b instanceof CoppiceMillBlock || b instanceof CoppiceBedBlock
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
@@ -75,7 +76,7 @@ final class FactoryModules implements ModuleRule {
         if (b instanceof CanopyOpticBlock) return keep(live, CanopyOpticBlock.HUB);
         if (b instanceof CellDockBlock || b instanceof ReturnCasingBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock) return live;
         if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
-        if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock)
+        if (b instanceof CrystalBedBlock || b instanceof CoppiceBedBlock || b instanceof PulpScreenBlock)
             return keep(live, BlockStateProperties.UP, BlockStateProperties.DOWN,
                 BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST);
         if (live.is(Blocks.BARREL) || b instanceof WindingHeadBlock) return keep(live, BlockStateProperties.FACING);
@@ -94,9 +95,11 @@ final class FactoryModules implements ModuleRule {
 
     @Override public boolean complete(Source source) {
         var element = source.live().getBlock();
+        boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
         boolean orchard = element instanceof CoppiceMillBlock || element instanceof CoppiceBedBlock;
-        if (orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
-            var shape = orchard ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
+        if (paper || orchard || element instanceof CrystalRetortBlock || element instanceof CrystalBedBlock) {
+            var shape = paper ? TimberMillBlock.CROWN
+                    : orchard ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
             var garden = shape.read(source.level(), source.pos());
             if (garden.status() == PlantShape.Status.EMPTY) return true;
             if (!garden.active() || garden.owner() == null || !source.inside(garden.owner())) return false;
@@ -202,6 +205,10 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
+        if (source.live().getBlock() instanceof TimberMillBlock) {
+            int screens = TimberMillBlock.screens(source.level(), source.pos());
+            return screens <= 0 ? Note.EMPTY : Note.of(screens);
+        }
         if (source.live().getBlock() instanceof CrystalRetortBlock || source.live().getBlock() instanceof CoppiceMillBlock) {
             var shape = source.live().getBlock() instanceof CoppiceMillBlock ? CoppiceBedBlock.ORCHARD : CrystalBedBlock.GARDEN;
             var grove = shape.read(source.level(), source.pos());
@@ -211,6 +218,11 @@ final class FactoryModules implements ModuleRule {
         }
         var live = source.live();
         var b = live.getBlock();
+        if (b instanceof OpticalPolisherBlock) {
+            // Throughput estimate only, never paste the previous stock or work.
+            return source.level().getBlockEntity(source.pos()) instanceof ProcessBuffer buffer
+                    ? Note.of(buffer.recipe() & (OpticalPolisherBlock.CROWN | OpticalPolisherBlock.QUARTZ)) : Note.EMPTY;
+        }
         if (b instanceof GlassKilnBlock) {
             var pos = source.pos();
             var exit = MachinePorts.resolve(source.level(), pos, live).side(MachinePorts.Role.PRODUCT);
@@ -257,7 +269,7 @@ final class FactoryModules implements ModuleRule {
             }
             var key = node.filterKey();
             if (key == null && b instanceof TransportBlock.Belt) return Note.EMPTY;
-            return new Note(List.of(node.parcelSize(), b instanceof LotGateBlock ? node.ticket().goal() : 0),
+            return new Note(List.of(node.parcelSize(), b instanceof LotGateBlock ? node.ticket().goal() : node.indexMask()),
                     key == null ? List.of() : List.of(key));
         }
         if (b instanceof SteamDuctBlock) {
@@ -294,6 +306,12 @@ final class FactoryModules implements ModuleRule {
         }
         if (b instanceof TransportBlock) {
             var front = TransportBlock.output(shell);
+            if (b instanceof TransportBlock.Splitter && SplitIndex.valid(note.number(1))) {
+                int exits = bit(front.getOpposite());
+                for (int i = 0; i < 3; i++)
+                    if ((note.number(1) & (1 << i)) != 0) exits |= bit(SplitIndex.side(front, i));
+                return exits;
+            }
             int mask = bit(front);
             if (!(b instanceof PairingDrumBlock)) mask |= bit(front.getOpposite());
             if (b instanceof PairingDrumBlock || b instanceof TransportBlock.Splitter)
@@ -309,6 +327,8 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        if (state.getBlock() instanceof PulpScreenBlock)
+            return PulpScreenBlock.fitted(state, site::planned, site.pos());
         if (!(state.getBlock() instanceof SteamDuctBlock)) return state;
         for (var side : Direction.values()) {
             var p = site.pos().relative(side);
@@ -350,6 +370,17 @@ final class FactoryModules implements ModuleRule {
 
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
+        if (block instanceof PulpScreenBlock || block instanceof TimberMillBlock) {
+            int blocked = 0;
+            for (var side : Direction.values()) {
+                if (block instanceof TimberMillBlock && side != Direction.UP) continue;
+                var near = site.pos().relative(side);
+                if (site.inside(near) || !site.level().isInWorldBounds(near)) continue;
+                var old = PowerCableBlock.loaded(site.level(), near);
+                if (old == null || PulpScreenBlock.joins(old, side)) blocked |= bit(side);
+            }
+            return blocked;
+        }
         boolean orchard = block instanceof CoppiceMillBlock || block instanceof CoppiceBedBlock;
         boolean rack = block instanceof CrystalBedBlock || block instanceof CoppiceBedBlock;
         if (orchard || rack || block instanceof CrystalRetortBlock) {
@@ -390,6 +421,9 @@ final class FactoryModules implements ModuleRule {
             node.indexPlate(site.level(), setting);
             return node.indexPlate().equals(setting);
         }
+        if (state.getBlock() instanceof TransportBlock.Splitter && note.number(1) != 0) {
+            return note.ids().isEmpty() && note.number(0) == 0 && node.indexOutlets(site.level(), note.number(1));
+        }
         if (!node.restoreFilter(note.id(0), note.number(0))) return false;
         if (state.getBlock() instanceof LotGateBlock) {
             var ticket = LotTicket.PARKED.preset(note.number(1));
@@ -407,6 +441,8 @@ final class FactoryModules implements ModuleRule {
             CrystalBedBlock.GARDEN.changed(server, p);
         if (state.getBlock() instanceof CoppiceBedBlock || state.getBlock() instanceof CoppiceMillBlock)
             CoppiceBedBlock.ORCHARD.changed(server, p);
+        if (state.getBlock() instanceof PulpScreenBlock || state.getBlock() instanceof TimberMillBlock)
+            TimberMillBlock.CROWN.changed(server, p);
         if (site.ports() == null) return;
         PowerCableBlock.refreshMachinePorts(server, p, state);
         FluidPipeBlock.refreshMachinePorts(server, p, state);

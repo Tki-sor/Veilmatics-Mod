@@ -730,6 +730,11 @@ public final class JigTableEntity extends AssemblyBed {
 
     Component read() {
         if (isLocked()) return Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (level instanceof ServerLevel server && (blank() || phase == Phase.DEFERRED
+                || phase == Phase.FILLED || phase == Phase.PARTS)) {
+            var status = AssemblyTrace.status(server, this);
+            if (status != null) return status;
+        }
         if (blank()) return Component.translatable(KEY + "blank");
         var message = Component.translatable(KEY + "product", product.getDefaultInstance().getHoverName());
         if (phase == Phase.PARTS && issue >= 0) {

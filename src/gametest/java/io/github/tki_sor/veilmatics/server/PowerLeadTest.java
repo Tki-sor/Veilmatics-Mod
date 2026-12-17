@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.FEEDER_GOVERNOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.INDUSTRIAL_ANALYZER;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_ACCUMULATOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
@@ -79,13 +80,15 @@ public final class PowerLeadTest {
         var face = SupplyAudit.measure(level, tap, level.getBlockState(tap));
         test.assertValueEqual(face.reserveJ(), 20_000, "Read stored energy without spending it");
         test.assertValueEqual(face.capacityW(), 8000, "Reserve does not count as generation");
+        test.assertValueEqual(face.signal(), SupplyAudit.Signal.NONE, "Stored power needs no fresh fuel");
         test.assertValueEqual(face.generatedW() + face.supportW() + face.throughW(), 0, "No test load");
         test.setBlock(store, Blocks.AIR);
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling-1), End.UNKNOWN, "Cut above the camera");
         test.setBlock(SITE.west(2), gate.setValue(PowerDisconnectBlock.OPEN, true));
         test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.OPEN, "Open knife");
-        test.assertValueEqual(SupplyAudit.measure(level, tap, level.getBlockState(tap)).capacityW(), 0,
-                "A disconnected generator never contributes to supply");
+        var open = SupplyAudit.measure(level, tap, level.getBlockState(tap));
+        test.assertValueEqual(open.capacityW(), 0, "A disconnected generator never contributes to supply");
+        test.assertValueEqual(open.signal(), SupplyAudit.Signal.SWITCH, "A fault beyond an open knife is invisible");
         test.assertValueEqual(lead.point(lead.size()-1), load.west(2), "Halt before searching past a break");
         var diode = POWER_DISCONNECT.get().getStateDefinition().getPossibleStates().stream()
                 .filter(s -> PowerDisconnectBlock.port(s, Direction.WEST) && !s.getValue(PowerDisconnectBlock.OPEN)
@@ -117,6 +120,34 @@ public final class PowerLeadTest {
         test.assertValueEqual(lead.traceAny(level, load, ceiling+1), End.SOCKET, "No wiring left");
         test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 20_000, "Zero cost");
         test.assertValueEqual(PowerCircuit.actualW(level, load), 0, "Not a paid edge");
+        var local = source.east();
+        test.setBlock(SITE.west(4), level.getBlockState(source).setValue(SteamGeneratorBlock.CHARGE, 0));
+        test.assertValueEqual(SupplyAudit.measure(level, local, level.getBlockState(local)).signal(),
+                SupplyAudit.Signal.STEAM_WATER, "No load is recorded when a dry boiler refuses a bid");
+        test.setBlock(SITE.west(4).above(), Blocks.BARREL);
+        var full = Blocks.WATER_CAULDRON.defaultBlockState().setValue(
+                net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3);
+        test.setBlock(SITE.west(5), full);
+        test.assertValueEqual(SupplyAudit.measure(level, local, level.getBlockState(local)).signal(),
+                SupplyAudit.Signal.STEAM_FUEL, "A full cauldron changes the next required supply");
+        test.assertTrue(level.getBlockState(source.west()) == full, "Reading a dry fuel box never drains the vessel");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 0, "Metering cannot fire the boiler");
+        test.setBlock(SITE.west(4).south(), Blocks.REDSTONE_BLOCK);
+        test.assertValueEqual(SupplyAudit.measure(level, local, level.getBlockState(local)).signal(),
+                SupplyAudit.Signal.LOCKED, "Redstone stops the machine before any fuel check");
+        test.setBlock(SITE.west(4).south(), Blocks.AIR);
+
+        test.setBlock(SITE.west(4), level.getBlockState(source).setValue(SteamGeneratorBlock.CHARGE, 5));
+        test.setBlock(SITE.west(2), FEEDER_GOVERNOR.get().defaultBlockState()
+                .setValue(FeederGovernorBlock.AXIS, Direction.Axis.X).setValue(FeederGovernorBlock.LIMIT, 1));
+        test.setBlock(SITE.west(), POWER_CABLE.get());
+        test.assertValueEqual(PowerCableBlock.transfer(level, load, Direction.WEST, 2000, 2000, true),
+                500, "One kW feeder on a four kW bid");
+        var limited = SupplyAudit.measure(level, tap, level.getBlockState(tap));
+        test.assertValueEqual(limited.signal(), SupplyAudit.Signal.LIMITER, "Check a saturated governor before the boiler");
+        test.assertValueEqual(limited.missingW(), 3000, "Report the unpaid part only on the load side");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 19_500,
+                "Metering cannot consume the partial release");
         test.succeed();
     }
 }

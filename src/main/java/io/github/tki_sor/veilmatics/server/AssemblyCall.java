@@ -100,12 +100,14 @@ final class AssemblyCall {
             if (due.count() == 0) return Pull.READY;
             for (var row : slots.entrySet()) {
                 var part = row.getKey();
-                if (due.parts().getOrDefault(part, 0) <= 0) continue;
-                if (!arrivals.fits(bin, part)) {
+                int units = due.parts().getOrDefault(part, 0);
+                if (units <= 0) continue;
+                int room = arrivals.room(bin, part);
+                if (room == 0) {
                     fallback = Pull.stopped(Phase.CLOSED);
                     continue;
                 }
-                return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay);
+                return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay, Math.min(units, room));
             }
             if (fallback == Pull.IDLE) {
                 for (var row : due.parts().entrySet()) {

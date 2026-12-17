@@ -96,7 +96,12 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
 
     @Override public boolean demonstrate(Item item) {
         var operation = examples.get(item);
-        return operation != null && Minecraft.getInstance().level != null && MachineBook.open(operation.page());
+        if (operation == null || Minecraft.getInstance().level == null) return false;
+        if (item == io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.PULP_SCREEN_ITEM.get())
+            return MachineBook.open(operation.page(), page -> {
+                if (page instanceof TimberPlate saw) saw.inspect(4);
+            });
+        return MachineBook.open(operation.page());
     }
 
     @Override public boolean crafting(ItemStack stack) {

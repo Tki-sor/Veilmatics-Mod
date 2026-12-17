@@ -21,6 +21,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -49,6 +50,8 @@ public final class DieTicketTest {
 
     private static final Identifier LOOP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_surplus_loop");
 
+    private static final Identifier TWIN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_parallel_cuts");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -60,11 +63,12 @@ public final class DieTicketTest {
             registry.register(RAW, t -> supply(t, RAW));
             registry.register(LATE, t -> supply(t, LATE));
             registry.register(LOOP, t -> supply(t, LOOP));
+            registry.register(TWIN, t -> supply(t, TWIN));
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -116,6 +120,53 @@ public final class DieTicketTest {
         t.succeed();
     }
 
+    /// A real Analyzer needs one shaft and a cable. Both tools draw from
+    /// the same stack of copper and the same terminal. Two of three plates
+    /// must be left for the parent; the third can go into the cable die.
+    private static void parallel(GameTestHelper t, BlockPos bed, BlockPos bay, BlockPos jig, BlockPos power,
+                                 BarrelBlockEntity store, BarrelBlockEntity out) {
+        var level = t.getLevel();
+        var other = bay.north();
+        t.setBlock(other, WORKS_CRATE.get());
+        t.setBlock(other.above(), PREASSEMBLY_HEAD.get());
+        var spare = t.getBlockEntity(other, BarrelBlockEntity.class);
+        var one = t.getBlockEntity(bay.above(), PreassemblyHeadEntity.class);
+        var two = t.getBlockEntity(other.above(), PreassemblyHeadEntity.class);
+        store.setItem(0, new ItemStack(IRON_PLATE.get(), 3));
+        store.setItem(1, new ItemStack(Items.GLASS));
+        store.setItem(2, new ItemStack(Items.CRAFTING_TABLE));
+        store.setItem(3, new ItemStack(Items.REDSTONE));
+        store.setItem(4, new ItemStack(Items.COPPER_INGOT, 3));
+        store.setItem(5, new ItemStack(Items.IRON_INGOT, 2));
+        var product = INDUSTRIAL_ANALYZER_ITEM.get();
+        var table = t.getBlockEntity(jig, JigTableEntity.class);
+        table.setSample(level, new ItemStack(product));
+        var sent = PreassemblyHeadEntity.Phase.SENT;
+        t.startSequence().thenWaitUntil(() -> {
+            long now = level.getGameTime();
+            t.assertTrue(one.phase(now) == sent && two.phase(now) == sent && one.last() == two.last(),
+                    "Shaft and cable must land on one stroke: " + one.phase(now) + "/" + two.phase(now));
+        }).thenExecute(() -> {
+            t.assertTrue(one.part() != two.part(), "The second tool must not duplicate the first die");
+            t.assertValueEqual(store.countItem(IRON_PLATE.get()), 2, "Parent material reserved");
+            t.assertValueEqual(store.countItem(Items.COPPER_INGOT), 0, "Each tool debits once");
+            var condition = ModuleBench.read(level, t.absolutePos(bed));
+            t.assertValueEqual(condition.stop(), ModuleBench.Stop.PREPARING, "Follow the loaded tools");
+            t.assertValueEqual(condition.supply(), 0, "Do not flag a missing blank while it is being cut");
+            t.assertValueEqual(condition.items(), 0, "No phantom final products");
+        }).thenWaitUntil(() -> t.assertValueEqual(out.countItem(product), 1, "Analyzer delivered"))
+                .thenIdle(24).thenExecute(() -> {
+                    var shaft = SHAFT_ITEM.get();
+                    var cable = POWER_CABLE_ITEM.get();
+                    t.assertValueEqual(store.countItem(shaft) + spare.countItem(shaft), 3, "Three spare shafts");
+                    t.assertValueEqual(store.countItem(cable) + spare.countItem(cable), 7, "Seven spare cables");
+                    t.assertValueEqual(store.countItem(IRON_PLATE.get()), 0, "The final die used both plates");
+                    int left = EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power));
+                    t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                            3 * JigTableEntity.WORK_J, "Pay for both tools and exactly one Analyzer");
+                }).thenSucceed();
+    }
+
     /// Two opposing suppliers may see the same empty shelf in the same tick.
     /// A dry drum should ask for one kit, not two. A preassembly head may
     /// convert real ingots and retain the spare shafts for the next job.
@@ -141,7 +192,7 @@ public final class DieTicketTest {
         t.setBlock(jig.north(), DIE_DRUM.get().defaultBlockState().setValue(DieDrumBlock.FACING, SOUTH));
         t.setBlock(bay, WORKS_CRATE.get());
         t.setBlock(bed.west().above(), KITTING_RAIL.get());
-        t.setBlock(bay.above(), raw ? PREASSEMBLY_HEAD.get() : STOCK_GRIP.get());
+        t.setBlock(bay.above(), raw || task == TWIN ? PREASSEMBLY_HEAD.get() : STOCK_GRIP.get());
         t.setBlock(jig.east(), Blocks.BARREL);
         t.setBlock(power, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING, EAST)
                 .setValue(PowerAccumulatorBlock.CHARGE, PowerAccumulatorBlock.CAPACITY));
@@ -150,6 +201,10 @@ public final class DieTicketTest {
         var store = t.getBlockEntity(bay, BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
         var drum = t.getBlockEntity(jig.north(), DieDrumEntity.class);
+        if (task == TWIN) {
+            parallel(t, bed, bay, jig, power, store, out);
+            return;
+        }
         for (var side : List.of(NORTH, SOUTH)) {
             var flow = side.getOpposite();
             var feeder = bay.relative(side, 3);
@@ -189,8 +244,19 @@ public final class DieTicketTest {
         var rows = mixed ? List.of(new KitOrder(WATER_WHEEL_ITEM.get(), 1), order) : List.of(order);
         drum.restock(level, actor, new KitDocketItem.Bill(rows));
         var expected = mixed ? DieDrumEntity.Phase.DRY : DieDrumEntity.Phase.READY;
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(out.countItem(target) == amount && drum.phase() == expected,
-                "Converging supply belts reckon one bill: " + drum.phase())).thenIdle(26).thenExecute(() -> {
+        var trace = java.util.EnumSet.noneOf(ModuleBench.Stop.class);
+        t.startSequence().thenWaitUntil(() -> {
+            if (returning) trace.add(ModuleBench.read(level, t.absolutePos(jig)).stop());
+            t.assertTrue(out.countItem(target) == amount && drum.phase() == expected,
+                    "Converging supply belts reckon one bill: " + drum.phase());
+        }).thenIdle(26).thenExecute(() -> {
+            if (returning) t.assertTrue(trace.contains(ModuleBench.Stop.RECLAIMING),
+                    "A returning cable is not a request for a fresh batch: " + trace);
+            if (mixed) {
+                var read = ModuleBench.read(level, t.absolutePos(jig));
+                t.assertValueEqual(read.stop(), ModuleBench.Stop.MATERIAL, "Trace the missing water wheel kit");
+                t.assertValueEqual(read.supply(), Item.getId(drum.shortage()), "Report the missing component, not the old floor die");
+            }
             t.assertValueEqual(out.countItem(target), amount, "One finished kit");
             var north = t.getBlockEntity(bay.north(4), BarrelBlockEntity.class);
             var south = t.getBlockEntity(bay.south(4), BarrelBlockEntity.class);
