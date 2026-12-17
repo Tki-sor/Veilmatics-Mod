@@ -44,7 +44,7 @@ final class PrecisionExhibit {
         for(var e:cells.entrySet()){
             var s=e.getValue().defaultBlockState().setValue(VoxelPlantBlock.FORMED,true);
             for(var d:Direction.values())s=s.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d),cells.containsKey(e.getKey().relative(d)));
-            pieces.add(new Piece(e.getKey(),s));
+            pieces.add(new Piece(e.getKey(),io.github.tki_sor.veilmatics.server.MillGantryFrame.dressed(s,"precision")));
         }
         return List.copyOf(pieces);
     }

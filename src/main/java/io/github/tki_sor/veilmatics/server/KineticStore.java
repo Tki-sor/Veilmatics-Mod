@@ -20,6 +20,8 @@ import org.jspecify.annotations.Nullable;
 public final class KineticStore extends EnergyBuffer {
     private InertiaRotor rotor=InertiaRotor.EMPTY;
     VoxelPlant.@Nullable Snapshot survey;
+    private java.util.List<BlockPos> intakes=java.util.List.of();
+    java.util.List<BlockPos> intakes(){return intakes;}
     private int joules;
     private long delivered, checked=Long.MIN_VALUE, epoch, slot=Long.MIN_VALUE;
     private int speed;
@@ -39,7 +41,7 @@ public final class KineticStore extends EnergyBuffer {
     }
     void formed(ServerLevel l,VoxelPlant.Snapshot s){
         if(survey==s)return;
-        survey=s;checked=Long.MIN_VALUE;boolean before=formed;int priorSignal=signal();formed=s.formed();
+        survey=s;intakes=s.formed()?s.parts().values().stream().filter(p->p.state().getBlock() instanceof InertiaBlock.Clutch&&p.state().getValue(InertiaBlock.Clutch.WINDING)).map(VoxelPlant.Part::pos).toList():java.util.List.of();checked=Long.MIN_VALUE;boolean before=formed;int priorSignal=signal();formed=s.formed();
         // A chunk boundary or a conflicting machine isn't evidence of a lost weight.
         // Account only for a complete survey rooted at this physical bearing.
         if(worldPosition.equals(s.core())&&(s.phase()==VoxelPlant.Phase.INCOMPLETE||s.formed())){

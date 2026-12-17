@@ -382,6 +382,7 @@ public final class WorkshopItemTooltips {
                 about(COOLING_HOOD_ITEM, "vent"),
                 about(EXHAUST_DUCT_ITEM, "vent"),
                 about(STEAM_RESERVOIR_ITEM), about(STEAM_VESSEL_ITEM), about(STEAM_RECEIVER_ITEM), about(STEAM_HEADER_ITEM),
+                about(COASTAL_STILL_ITEM, "setup"), about(FLASH_VESSEL_ITEM, "setup"), about(DISTILLER_BUNDLE_ITEM, "setup"), about(DESAL_PORT_ITEM, "setup"),
                 about(CONDENSER_CORE_ITEM), about(CONDENSER_RECEIVER_ITEM),
                 about(CONDENSER_FINS_ITEM), about(CONDENSER_DRAIN_ITEM),
                 direct(PLANT_FRAME_ITEM), direct(ISOLATION_FRAME_ITEM),

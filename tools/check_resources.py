@@ -24,7 +24,7 @@ FOUNDRY_DESIGN = {
     'charge_regenerator': ('plant_viewport', 'plant_vent'),
 }
 CRAFTED_BLOCKS = ("wash_headworks", "wash_flume", "gravity_screen", "magnetic_drum", "foundry_tuyere", *FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "lunarium", "lunar_aperture", "lunar_feed", "lunar_discharge", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "machining_drive", "boring_slide", "profile_spindle", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator", "rotary_fixture", "traverse_way", "brine_works", "brine_vat", "growth_rack", "brine_header",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "lunarium", "lunar_bank", "lunar_aperture", "lunar_feed", "lunar_discharge", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "machining_drive", "boring_slide", "profile_spindle", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "coastal_still", "desal_port", "flash_vessel", "distiller_bundle", "glass_kiln", "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator", "rotary_fixture", "traverse_way", "brine_works", "brine_vat", "growth_rack", "brine_header",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "isolation_frame", "plant_frame", "steam_condenser", "condenser_receiver", "condenser_fins", "condenser_drain", "steam_reservoir", "steam_vessel", "steam_receiver", "steam_header", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff", "wind_mast", "wind_foot", "sail_bearing", "canvas_vane", "copper_vane", "rotor_weight", "switchboard", "incoming_feeder", "outgoing_feeder", "bus_winding", "storage_bay", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner", "inertia_spindle", "flywheel_axle", "flywheel_spoke", "flywheel_rim", "flywheel_clutch",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve", "waterworks_core", "vessel_chamber", "vessel_glass", "vessel_impeller", "vessel_port",
@@ -879,7 +879,11 @@ def check_blockstates():
             base.append(rotation("isolation_frame_face", *bus_ports[facing]))
         return base
     compare("isolation_frame", isolation_shell, formed=boolean, facing=plant_faces, **dict.fromkeys(plant_faces,boolean))
-    compare("plant_frame", plant_shell, formed=boolean, **dict.fromkeys(plant_faces, boolean))
+    def machine_frame(formed, girder, **neighbors):
+        if not formed or not girder:
+            return plant_shell(formed, **neighbors)
+        return [rotation("mill_portal_splice")] + [rotation("mill_portal_" + face) for face in plant_faces if neighbors[face]]
+    compare("plant_frame", machine_frame, formed=boolean, girder=boolean, **dict.fromkeys(plant_faces, boolean))
     def warehouse_shell(name, formed, band=0, lit=False, facing="north", outlet=False, **neighbors):
         if not formed:
             if name == "warehouse_port":
@@ -950,12 +954,14 @@ def check_blockstates():
                 **dict.fromkeys(plant_faces,boolean), **extra)
 
     # The spinning links come once from the actual body mesh, not from every static cell.
-    def wheel_part(name,formed,facing="north",**neighbors):
+    def wheel_part(name,formed,facing="north",winding=False,**neighbors):
         if name in {"flywheel_spoke","flywheel_rim"}:
             return [] if formed else [rotation(name+"_unfitted")]
         clutch=name=="flywheel_clutch"
         main={"inertia_spindle":"inertia_spindle_bed","flywheel_axle":"flywheel_axle_bearing","flywheel_clutch":"flywheel_clutch_body"}[name]
         models=[rotation(main,*bus_ports[facing]) if clutch else rotation(main)]
+        if clutch and winding:
+            models.append(rotation("flywheel_clutch_pawl",*bus_ports[facing]))
         if formed:
             seat="inertia_spindle_service" if name=="inertia_spindle" else name+"_seat"
             for face in (plant_faces if clutch else ("north","south","east","west")):
@@ -964,7 +970,7 @@ def check_blockstates():
         return models
     for name in ("inertia_spindle","flywheel_axle","flywheel_spoke","flywheel_rim","flywheel_clutch"):
         compare(name,lambda **n:wheel_part(name,**n),formed=boolean,**dict.fromkeys(plant_faces,boolean),
-                **({"facing":plant_faces} if name=="flywheel_clutch" else {}))
+                **({"facing":plant_faces,"winding":boolean} if name=="flywheel_clutch" else {}))
 
     def switchyard_model(name,formed,facing="north",reserve=0,band=0,**neighbors):
         terminal=name in {"switchboard","incoming_feeder","outgoing_feeder"}
@@ -990,9 +996,10 @@ def check_blockstates():
                       ("outgoing_feeder",{"facing":DIRECTIONS,"reserve":range(3)}),("bus_winding",{}),("storage_bay",{"band":range(5)})]:
         compare(n,lambda **state:switchyard_model(n,**state),formed=boolean,**dict.fromkeys(plant_faces,boolean),**details)
 
-    def wet_floor(n, formed, facing="north", washing=False, **nb):
+    def wet_floor(n, formed, facing="north", washing=False, bank=0, **nb):
         isdeck=n in ("gravity_screen","magnetic_drum")
-        body=rotation(n+("_run" if washing and isdeck else ""),y=bus_ports[facing][1] if isdeck else 0)
+        mask=("_"+{1:"left",2:"right",3:"wide"}[bank]) if n=="gravity_screen" and formed and bank else ""
+        body=rotation(n+mask+("_run" if washing and isdeck else ""),y=bus_ports[facing][1] if isdeck else 0)
         if not formed:return [body]
         out=plant_shell(True,**nb)
         for d in plant_faces:
@@ -1004,7 +1011,29 @@ def check_blockstates():
         return out
     for n in ("wash_headworks","wash_flume","gravity_screen","magnetic_drum"):
         ext={"facing":DIRECTIONS,"washing":boolean} if n in ("gravity_screen","magnetic_drum") else {}
+        if n=="gravity_screen":ext["bank"]=range(4)
         compare(n,lambda **s:wet_floor(n,**s),formed=boolean,**dict.fromkeys(plant_faces,boolean),**ext)
+
+    def coastal_shell(name, formed, facing="north", mode=0, charge=0, active=False, **neighbors):
+        if not formed:
+            if name == "desal_port":
+                return [rotation("desal_port_loose_" + str(mode), *bus_ports[facing])]
+            return [rotation(name + "_loose")]
+        result = []
+        for d in plant_faces:
+            if neighbors[d]:
+                continue
+            m = "plant_panel_floor" if d == "down" else "plant_panel_roof" if d == "up" else "plant_panel"
+            if name == "coastal_still" and d not in ("up", "down"): m = "coastal_still_panel"
+            if name == "desal_port" and d == facing: m = "desal_port_face_" + str(mode)
+            if name == "flash_vessel" and d != "down": m = "flash_vessel_" + ("roof_" if d == "up" else "view_") + str(charge)
+            if name == "distiller_bundle" and d != "down": m = "distiller_bundle_" + ("flutes_" if d == "up" else "ends_") + ("wet" if active else "cold")
+            result.append(rotation(m, *bus_ports[d]))
+        return result
+
+    for n, state in [("coastal_still", {}), ("desal_port", {"facing": plant_faces, "mode": range(3)}),
+                     ("flash_vessel", {"charge": range(4)}), ("distiller_bundle", {"active": boolean})]:
+        compare(n, lambda **s: coastal_shell(n, **s), formed=boolean, **dict.fromkeys(plant_faces, boolean), **state)
 
     def glassworks_shell(name, formed, facing="north", outlet=False, melt=0, lit=False, **neighbors):
         if not formed:
@@ -1083,10 +1112,10 @@ def check_blockstates():
         compare(part, lambda **n:pressure_shell(part,**n), formed=boolean,
                 **dict.fromkeys(plant_faces,boolean), **extra)
 
-    def lunarium_shell(name, formed, facing="north", active=False, **neighbors):
+    def lunarium_shell(name, formed, facing="north", active=False, band=0, **neighbors):
         port=name in ("lunar_feed","lunar_discharge")
         if not formed:
-            return [rotation(name,*bus_ports[facing])] if port else [rotation(name)]
+            return [rotation(name,*bus_ports[facing])] if port else [rotation("lunar_bank_open" if name=="lunar_bank" else name)]
         base=plant_shell(True, **neighbors)
         for face in plant_faces:
             if neighbors[face]:
@@ -1101,12 +1130,14 @@ def check_blockstates():
                 base.append(rotation("lunar_aperture_deck"))
                 if active:
                     base.append(rotation("lunar_aperture_charged"))
-            if name=="lunarium" and face not in ("up","down"):
+            if name in ("lunarium","lunar_bank") and face not in ("up","down"):
                 base.remove(rotation(native,*bus_ports[face]))
-                base.append(rotation("plant_service",*bus_ports[face]))
+                base.append(rotation("plant_service" if name=="lunarium" else "lunar_bank_face",*bus_ports[face]))
+                if name=="lunar_bank" and band:
+                    base.append(rotation("lunar_bank_charge_"+str(band),*bus_ports[face]))
         return base
 
-    for part, extra in (("lunarium",{}),("lunar_aperture",{"active":boolean}),
+    for part, extra in (("lunarium",{}),("lunar_bank",{"band":range(5)}),("lunar_aperture",{"active":boolean}),
                         ("lunar_feed",{"facing":plant_faces}),("lunar_discharge",{"facing":plant_faces})):
         compare(part, lambda **n:lunarium_shell(part,**n), formed=boolean,
                 **dict.fromkeys(plant_faces,boolean), **extra)
@@ -2091,6 +2122,10 @@ def check_recipes(client_files):
         "wash_flume": Counter({"veilmatics:copper_strip": 2, "veilmatics:iron_plate": 1}),
         "gravity_screen": Counter({"veilmatics:iron_plate": 2, "veilmatics:copper_strip": 2, "veilmatics:plant_frame": 1, "veilmatics:shaft": 1}),
         "magnetic_drum": Counter({"veilmatics:iron_plate": 1, "veilmatics:motor_coil": 2, "veilmatics:plant_frame": 1, "veilmatics:shaft": 1}),
+        "coastal_still": Counter({"veilmatics:copper_strip": 2, "veilmatics:plant_frame": 2, "veilmatics:steam_drum": 1}),
+        "desal_port": Counter({"veilmatics:fluid_pipe": 2, "veilmatics:copper_strip": 2, "minecraft:hopper": 1}),
+        "flash_vessel": Counter({"minecraft:glass": 2, "veilmatics:fluid_pipe": 2, "veilmatics:iron_plate": 2, "minecraft:brick": 1}),
+        "distiller_bundle": Counter({"veilmatics:copper_strip": 6, "veilmatics:iron_plate": 2, "veilmatics:fluid_pipe": 1}),
         "glassworks_core": Counter({"veilmatics:iron_plate": 2, "veilmatics:plant_frame": 2, "veilmatics:glass_kiln": 1}),
         "glassworks_bath": Counter({"minecraft:brick": 4, "minecraft:furnace": 1, "veilmatics:iron_plate": 3}),
         "glassworks_electrode": Counter({"veilmatics:copper_wire": 1, "veilmatics:iron_plate": 3, "veilmatics:motor_coil": 1}),

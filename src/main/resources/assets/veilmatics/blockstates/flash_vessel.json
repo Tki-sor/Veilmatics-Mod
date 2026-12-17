@@ -1,0 +1,238 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "charge": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_roof_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_roof_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_roof_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_roof_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "charge": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "charge": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "charge": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "charge": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/flash_vessel_view_3",
+        "y": 90
+      }
+    }
+  ]
+}

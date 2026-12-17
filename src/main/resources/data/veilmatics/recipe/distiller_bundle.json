@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "ICI",
+    "SSS"
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:distiller_bundle",
+    "count": 1
+  }
+}

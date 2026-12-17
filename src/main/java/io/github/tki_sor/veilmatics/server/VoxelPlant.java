@@ -263,6 +263,7 @@ public final class VoxelPlant {
             var now = PowerCableBlock.loaded(level,part.pos);
             if (now == null || now.getBlock() != part.state.getBlock()) continue;
             var formed = VoxelPlantBlock.shell(now,snapshot.formed(),~part.exposedMask);
+            formed=MillGantryFrame.dressed(formed,snapshot.family());
             formed=((VoxelPlantBlock)formed.getBlock()).formSurface(formed,part.pos(),neighbor);
             if (formed != now) {
                 level.setBlock(part.pos,formed,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

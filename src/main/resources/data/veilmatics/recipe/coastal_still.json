@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CSC",
+    "F F"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:steam_drum"
+  },
+  "result": {
+    "id": "veilmatics:coastal_still",
+    "count": 1
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cage": "veilmatics:block/plant_shell_enamel",
+    "wood": "veilmatics:block/moon_brass",
+    "glass": "veilmatics:block/moon_optic",
+    "light": "veilmatics:block/moon_lit",
+    "particle": "#glass"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        3,
+        -0.05
+      ],
+      "to": [
+        12,
+        4,
+        0.1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#light"
+        },
+        "up": {
+          "texture": "#light"
+        },
+        "north": {
+          "texture": "#light"
+        },
+        "south": {
+          "texture": "#light"
+        },
+        "west": {
+          "texture": "#light"
+        },
+        "east": {
+          "texture": "#light"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        6,
+        -0.05
+      ],
+      "to": [
+        12,
+        7,
+        0.1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#light"
+        },
+        "up": {
+          "texture": "#light"
+        },
+        "north": {
+          "texture": "#light"
+        },
+        "south": {
+          "texture": "#light"
+        },
+        "west": {
+          "texture": "#light"
+        },
+        "east": {
+          "texture": "#light"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        9,
+        -0.05
+      ],
+      "to": [
+        12,
+        10,
+        0.1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#light"
+        },
+        "up": {
+          "texture": "#light"
+        },
+        "north": {
+          "texture": "#light"
+        },
+        "south": {
+          "texture": "#light"
+        },
+        "west": {
+          "texture": "#light"
+        },
+        "east": {
+          "texture": "#light"
+        }
+      }
+    }
+  ]
+}

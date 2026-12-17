@@ -90,6 +90,7 @@ final class ResearchScene {
     private final SwitchyardPreview switchyard;
     private final CrystalHousePreview crystalHouse;
     private final InertiaExhibit inertia;
+    private final CoastalStillExhibit coast;
     private final GlassworksExhibit glassPlant;
     private final WarehouseExhibit warehouse;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
@@ -136,6 +137,7 @@ final class ResearchScene {
         crystalHouse = switch(name){
             case "brine_works","brine_vat","growth_rack","brine_header"->new CrystalHousePreview(name);
             default->null;};
+        coast = switch(name){case "coastal_still","desal_port","flash_vessel","distiller_bundle" -> new CoastalStillExhibit();default -> null;};
         glassPlant = switch(name) {
             case "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth" -> new GlassworksExhibit(name);
             default -> null;
@@ -175,7 +177,7 @@ final class ResearchScene {
             default -> null;
         };
         lunarium = switch (name) {
-            case "lunarium", "lunar_aperture" -> new LunariumExhibit(true);
+            case "lunarium", "lunar_aperture", "lunar_bank" -> new LunariumExhibit(true);
             case "lunar_feed", "lunar_discharge" -> new LunariumExhibit(false);
             default -> null;
         };
@@ -189,7 +191,7 @@ final class ResearchScene {
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+        layout = coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
             case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
@@ -285,7 +287,7 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new BenchStand(3,3,-1.5);
             case "flywheel_rim","flywheel_spoke" -> new BenchStand(5,5,-2.5);
             case "switchboard","incoming_feeder","outgoing_feeder" -> new BenchStand(5,5,-2.5);
@@ -413,6 +415,7 @@ final class ResearchScene {
         if (switchyard != null) { switchyard.render(canvas); return; }
         if(crystalHouse!=null){crystalHouse.draw(canvas,tick);return;}
         if (washFloor != null) { washFloor.draw(canvas,tick); return; }
+        if (coast != null) {coast.draw(canvas,tick);return;}
         if (glassPlant != null) { glassPlant.draw(canvas,tick); return; }
         if (ridge != null) { ridge.draw(canvas,tick); return; }
         if (foundry != null) {

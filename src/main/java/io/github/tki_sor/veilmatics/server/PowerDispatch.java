@@ -26,7 +26,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int demand;
     private final int rating;
     private final int priority;
-    private final boolean windOnly, steamOnly, surplusOnly, yardCharging;
+    private final boolean windOnly, steamOnly, surplusOnly, yardCharging, winding;
     private @Nullable Long2IntOpenHashMap yardPreview;
     final int coilMask;
     private final boolean charging;
@@ -84,6 +84,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
         /// storage inlet and background priority on both sides of the span.
         var client = destination instanceof SpanMastBlock ? PowerCableBlock.loaded(level, inventoryOwner) : null;
         this.yardCharging=destination instanceof SwitchyardBlock.Incoming || client!=null&&client.getBlock() instanceof SwitchyardBlock.Incoming;
+        this.winding=destination instanceof InertiaBlock.Spindle||client!=null&&client.getBlock() instanceof InertiaBlock.Spindle;
         this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
         boolean accumulator = destination instanceof PowerAccumulatorBlock
                 || client != null && client.getBlock() instanceof PowerAccumulatorBlock;
@@ -92,7 +93,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                 ? SurplusCoilBlock.mounts(level, inventoryOwner) : 0;
         this.surplusOnly = coilMask != 0;
         this.steamOnly = accumulator && !surplusOnly;
-        this.priority = windOnly || steamOnly || surplusOnly || yardCharging ? -1 : 0;
+        this.priority = windOnly || steamOnly || surplusOnly || yardCharging || winding ? -1 : 0;
         this.commit = commit;
     }
 
@@ -147,6 +148,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private boolean visitOne(Link link,BlockPos pos,BlockState source,Direction output,BlockPos physical) {
         boolean plinth=!physical.equals(pos);
         boolean wind=source.getBlock() instanceof RidgeTurbineBlock;
+        if((winding||steamOnly||yardCharging)&&source.getBlock() instanceof AlternatorBlock&&AlternatorBlock.secondary(level,physical,source))return false;
         if(yardCharging && (PowerCableBlock.storageHead(source) || source.getBlock() instanceof CapacitorTapBlock
                 || source.getBlock() instanceof SwitchyardBlock.Feeder))return false;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;

@@ -181,7 +181,13 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         Direction shaft = ports.side(SHAFT);
         boolean water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
         int electric = demand.lanes - (water ? 1 : 0);
-        if (electric > 0) GridWork.advance(level, pos, state, WORK_J * electric, CYCLE);
+        int tooth=io.github.tki_sor.veilmatics.simulation.CrankTravel.TOOTH_J;
+        int prior=unit.joules();
+        int turns=water?0:MechanicalPressBlock.shopTeeth(level,pos,shaft,Math.ceilDiv(Math.max(0,WORK_J*electric-prior),tooth));
+        if(turns>0&&!unit.isRemoved()&&ports.holds(level,pos,state))unit.store(unit.joules()+turns*tooth);
+        int afterShaft=unit.joules();
+        if (electric > 0&&afterShaft<WORK_J*electric) GridWork.advance(level, pos, state, WORK_J * electric, CYCLE);
+        boolean drewGrid=unit.joules()>afterShaft;
         if (unit.isRemoved() || !ports.holds(level, pos, state) || SignalLanes.held(level, pos)
                 || WindingHeadBlock.sockets(level, pos) != heads) return;
         if (water && electric > 0)
@@ -198,9 +204,9 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         if (cost > 0) GridWork.spend(level, pos, state, cost);
         live.plan.release();
         if (unit.isRemoved() || !ports.holds(level, pos, state)) return;
-        WorkshopMeter.observe(unit, level.getGameTime(), live.product, live.pieces, cost > 0);
+        WorkshopMeter.observe(unit, level.getGameTime(), live.product, live.pieces, drewGrid);
         int program = live.payoff == 0 ? WireRun.program(heads, live.lanes, live.strip) : WireRun.payoff(heads, live.payoff);
-        ProcessBuffer.signal(level, pos, RUNNING, program, water, CellEnvelope.outlets(ports, false), 1, null);
+        ProcessBuffer.signal(level, pos, RUNNING, program | (Math.min(3,Math.ceilDiv(turns*tooth,WORK_J))<<14), water, CellEnvelope.outlets(ports, false), 1, null);
     }
 
     private static void rest(ServerLevel level, BlockPos pos, MachinePorts ports, int heads, int mode, @Nullable Role fault) {

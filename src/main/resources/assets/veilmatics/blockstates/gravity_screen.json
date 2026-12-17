@@ -491,7 +491,8 @@
         "formed": "true",
         "down": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -502,7 +503,44 @@
         "formed": "true",
         "down": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -512,8 +550,45 @@
       "when": {
         "formed": "true",
         "down": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -525,7 +600,47 @@
         "formed": "true",
         "down": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -536,8 +651,48 @@
       "when": {
         "formed": "true",
         "down": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -549,10 +704,89 @@
         "formed": "true",
         "down": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -561,7 +795,8 @@
         "formed": "true",
         "down": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -573,10 +808,89 @@
         "formed": "true",
         "down": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     },
@@ -586,7 +900,8 @@
         "down": "true",
         "up": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -598,7 +913,47 @@
         "down": "true",
         "up": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -609,8 +964,48 @@
         "formed": "true",
         "down": "true",
         "up": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -623,7 +1018,50 @@
         "down": "true",
         "up": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -635,8 +1073,51 @@
         "formed": "true",
         "down": "true",
         "up": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -649,10 +1130,95 @@
         "down": "true",
         "up": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -662,7 +1228,8 @@
         "down": "true",
         "up": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -675,10 +1242,95 @@
         "down": "true",
         "up": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     },
@@ -689,7 +1341,8 @@
         "up": "true",
         "north": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -702,7 +1355,50 @@
         "up": "true",
         "north": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -714,8 +1410,51 @@
         "down": "true",
         "up": "true",
         "north": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -729,7 +1468,53 @@
         "up": "true",
         "north": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -742,8 +1527,54 @@
         "down": "true",
         "up": "true",
         "north": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -757,10 +1588,101 @@
         "up": "true",
         "north": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -771,7 +1693,8 @@
         "up": "true",
         "north": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -785,10 +1708,101 @@
         "up": "true",
         "north": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     },
@@ -800,7 +1814,8 @@
         "north": "true",
         "south": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -814,7 +1829,53 @@
         "north": "true",
         "south": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -827,8 +1888,54 @@
         "up": "true",
         "north": "true",
         "south": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -843,7 +1950,56 @@
         "north": "true",
         "south": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -857,8 +2013,57 @@
         "up": "true",
         "north": "true",
         "south": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -873,10 +2078,107 @@
         "north": "true",
         "south": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -888,7 +2190,8 @@
         "north": "true",
         "south": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -903,10 +2206,107 @@
         "north": "true",
         "south": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     },
@@ -919,7 +2319,8 @@
         "south": "true",
         "west": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -934,7 +2335,56 @@
         "south": "true",
         "west": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -948,8 +2398,57 @@
         "north": "true",
         "south": "true",
         "west": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -965,7 +2464,59 @@
         "south": "true",
         "west": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -980,8 +2531,60 @@
         "north": "true",
         "south": "true",
         "west": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -997,10 +2600,113 @@
         "south": "true",
         "west": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -1013,7 +2719,8 @@
         "south": "true",
         "west": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -1029,10 +2736,113 @@
         "south": "true",
         "west": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     },
@@ -1046,7 +2856,8 @@
         "west": "true",
         "east": "false",
         "facing": "north",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen"
@@ -1062,7 +2873,59 @@
         "west": "true",
         "east": "false",
         "facing": "north",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "north",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run"
@@ -1077,8 +2940,60 @@
         "south": "true",
         "west": "true",
         "east": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "north",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
         "facing": "east",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -1095,7 +3010,62 @@
         "west": "true",
         "east": "false",
         "facing": "east",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "east",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
@@ -1111,8 +3081,63 @@
         "south": "true",
         "west": "true",
         "east": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "east",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
         "facing": "south",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -1129,10 +3154,119 @@
         "west": "true",
         "east": "false",
         "facing": "south",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "south",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 180
       }
     },
@@ -1146,7 +3280,8 @@
         "west": "true",
         "east": "false",
         "facing": "west",
-        "washing": "false"
+        "washing": "false",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen",
@@ -1163,10 +3298,119 @@
         "west": "true",
         "east": "false",
         "facing": "west",
-        "washing": "true"
+        "washing": "false",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "false",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "0"
       },
       "apply": {
         "model": "veilmatics:block/gravity_screen_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_left_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_right_run",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true",
+        "east": "false",
+        "facing": "west",
+        "washing": "true",
+        "bank": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/gravity_screen_wide_run",
         "y": 270
       }
     }

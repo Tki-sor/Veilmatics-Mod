@@ -1,0 +1,130 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_flutes_cold",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_flutes_wet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_cold"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_wet"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_cold",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_wet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_cold",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_wet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_cold",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/distiller_bundle_ends_wet",
+        "y": 90
+      }
+    }
+  ]
+}

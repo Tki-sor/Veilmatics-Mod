@@ -385,7 +385,11 @@
         "steam_reservoir",
         "steam_vessel",
         "steam_receiver",
-        "steam_header"
+        "steam_header",
+        "coastal_still",
+        "flash_vessel",
+        "distiller_bundle",
+        "desal_port"
       ]
     },
     {
@@ -1034,6 +1038,7 @@
       "unlocks": [
         "lunarium",
         "lunar_aperture",
+        "lunar_bank",
         "lunar_feed",
         "lunar_discharge"
       ]

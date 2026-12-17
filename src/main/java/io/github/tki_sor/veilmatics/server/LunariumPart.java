@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import org.jspecify.annotations.Nullable;
 
 /// Each roof aperture admits existing moonlight, not a second kind of energy.
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 public class LunariumPart extends VoxelPlantBlock {
     static final String FAMILY="lunarium";
     static final String STATUS="status.veilmatics.lunarium.";
-    static final String LIGHT="aperture", IN="cell_intake", OUT="cell_discharge";
+    static final String LIGHT="aperture", IN="cell_intake", OUT="cell_discharge", STORAGE="light_bank";
 
     private LunariumPart(Properties p,String role,boolean core) { super(p,FAMILY,role,core); }
 
@@ -85,13 +86,34 @@ public class LunariumPart extends VoxelPlantBlock {
         @Override protected BlockState planState(BlockState s) {return super.planState(s).setValue(EXPOSED,false);}
         @Override protected void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource r) {
             var shape=VoxelPlant.read(l,p);
-            if(s.getValue(EXPOSED) && (!shape.formed() || !LunariumStore.night(l) || !SkyExposure.above(l,p)))
+            if(s.getValue(EXPOSED) && (!shape.formed() || !LunariumStore.night(l) || MoonLensBlock.skyPath(l,p,false)<0))
                 l.setBlock(p,s.setValue(EXPOSED,false),UPDATE_CLIENTS);
         }
         static void show(ServerLevel l,BlockPos p,boolean light) {
             var s=PowerCableBlock.loaded(l,p);
             if(s!=null && s.getBlock() instanceof Aperture && s.getValue(EXPOSED)!=light)
                 l.setBlock(p,s.setValue(EXPOSED,light),UPDATE_CLIENTS);
+        }
+    }
+
+    /// Gauges show the real reserve currently occupying this bank.
+    public static final class Bank extends LunariumPart {
+        public static final IntegerProperty BAND=IntegerProperty.create("band",0,4);
+        public Bank(Properties p){
+            super(p,STORAGE,false);
+            registerDefaultState(defaultBlockState().setValue(BAND,0));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block,BlockState> b){
+            super.createBlockStateDefinition(b);b.add(BAND);
+        }
+        @Override protected boolean shapeChanged(BlockState old,BlockState next){
+            return super.shapeChanged(old.setValue(BAND,0),next.setValue(BAND,0));
+        }
+        @Override protected BlockState planState(BlockState s){return super.planState(s).setValue(BAND,0);}
+        static void show(ServerLevel l,BlockPos p,int band){
+            var s=PowerCableBlock.loaded(l,p);
+            if(s!=null && s.getBlock() instanceof Bank && s.getValue(BAND)!=band)
+                l.setBlock(p,s.setValue(BAND,band),UPDATE_CLIENTS);
         }
     }
 

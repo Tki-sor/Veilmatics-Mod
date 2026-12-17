@@ -174,6 +174,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addCraftingStation(MachineRecipe.Machine.MINING.type, ContentRegistry.BRINE_WORKS_ITEM.get());
         for(var item:java.util.List.of(ContentRegistry.WASH_HEADWORKS_ITEM,ContentRegistry.GRAVITY_SCREEN_ITEM,ContentRegistry.MAGNETIC_DRUM_ITEM))
             registration.addCraftingStation(MachineRecipe.Machine.MINING.type,item.get());
+        registration.addCraftingStation(MachineRecipe.Machine.PUMPING.type, ContentRegistry.COASTAL_STILL_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.GLASSWORKS.type, ContentRegistry.GLASSWORKS_CORE_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.GLASSWORKS.type, ContentRegistry.GLASSWORKS_MOUTH_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.POLISHING.type, ContentRegistry.OPTICAL_SPINDLE_ITEM.get());

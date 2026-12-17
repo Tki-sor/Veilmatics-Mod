@@ -280,6 +280,7 @@
     "veilmatics:brine_header",
     "veilmatics:lunarium",
     "veilmatics:lunar_aperture",
+    "veilmatics:lunar_bank",
     "veilmatics:lunar_feed",
     "veilmatics:lunar_discharge",
     "veilmatics:charge_regenerator",
@@ -291,6 +292,10 @@
     "veilmatics:flywheel_axle",
     "veilmatics:flywheel_spoke",
     "veilmatics:flywheel_rim",
-    "veilmatics:flywheel_clutch"
+    "veilmatics:flywheel_clutch",
+    "veilmatics:coastal_still",
+    "veilmatics:flash_vessel",
+    "veilmatics:distiller_bundle",
+    "veilmatics:desal_port"
   ]
 }

@@ -599,7 +599,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             return link==null?NONE:new Shaft(Drive.NO_SHAFT,link.crank(),l.getBlockState(link.crank()),link.crankOut(),link);
         }
         private Drive steamTurn(ServerLevel level,int cost,DriveIntent intent){
-            var result=SteamEngineBlock.turn(level,motor,towardLoad,cost,intent);
+            var result=flywheel()?InertiaBlock.Clutch.turn(level,motor,towardLoad,cost,intent):SteamEngineBlock.turn(level,motor,towardLoad,cost,intent);
             if(takeoff!=null && result==Drive.CRANK_READY && (intent==DriveIntent.RUN||intent==DriveIntent.RUN_STORED)
                     && TransportBlockEntity.present(level,takeoff.collector()) instanceof AlternatorBlock.CoilBuffer collector)
                 collector.mechanicalWork(level,takeoff.collector(),cost);
@@ -639,18 +639,39 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
 
         Drive lift(ServerLevel level, BlockPos source, DriveIntent intent) {
-            if(flywheel())return InertiaBlock.Clutch.turn(level,motor,towardLoad,1,intent);
+            if(flywheel())return steamTurn(level,1,intent);
             return steam() ? steamTurn(level,1,intent)
                     : ElectricMotorBlock.lift(level, motor, towardLoad, source, intent);
         }
 
         Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
                      @Nullable SlotChange plate, DriveIntent intent) {
-            if(flywheel())return InertiaBlock.Clutch.turn(level,motor,towardLoad,upgraded?1:2,intent);
+            if(flywheel())return steamTurn(level,upgraded?1:2,intent);
             if (steam()) return steamTurn(level,upgraded?1:2,intent);
             return motor == null ? Drive.NO_SHAFT
                     : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
         }
+    }
+
+    /// The direct-work coupling is deliberately separate from a live waterwheel.
+    /// A winding port cannot also be an output. Preview first so a small remaining
+    /// charge can still run one head of an otherwise larger fabrication line.
+    static int shopTeeth(ServerLevel level,BlockPos load,Direction towardSource,int max){
+        if(max<=0)return 0;
+        var shaft=towardSource.getAxis().isVertical()?vertical(level,load,towardSource):trace(level,load,towardSource,false);
+        if((!shaft.steam()&&!shaft.flywheel())||!shaft.fits(level))return 0;
+        for(int teeth=Math.min(max,5);teeth>0;teeth--)
+            if(shaft.steamTurn(level,teeth,DriveIntent.PREVIEW)==Drive.CRANK_READY)
+                return shaft.steamTurn(level,teeth,DriveIntent.RUN)==Drive.CRANK_READY?teeth:0;
+        return 0;
+    }
+
+    /// A winding tooth must originate in flowing water or work actually paid
+    /// by a steam crank. Neither an electric motor nor a second reserve can
+    /// charge this reserve through a zero-cost circular shaft.
+    static boolean windingStroke(ServerLevel level,BlockPos clutch,Direction towardSource){
+        Shaft shaft=towardSource.getAxis().isVertical()?vertical(level,clutch,towardSource):trace(level,clutch,towardSource,false);
+        return shaft.water==Drive.RUNNING||shaft.steam()&&shaft.fits(level)&&shaft.steamTurn(level,1,DriveIntent.RUN)==Drive.CRANK_READY;
     }
 
     private static Shaft vertical(ServerLevel level, BlockPos pos, Direction side) {

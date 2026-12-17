@@ -42,6 +42,7 @@ final class WireGauge {
         int turning = running ? WireRun.active(pass) : 0;
         int n = Integer.bitCount(heads);
         int active = Integer.bitCount(turning);
+        int mechanical=running?(pass>>>14)&3:0;
         boolean strip = WireRun.strip(pass), drawingStrip = running && WireRun.payingOff(pass);
         boolean jam = m.mode() == ProcessBuffer.JAMMED;
         float phase = running && !WorkshopMotion.reduced() ? (float)(time % CYCLE) / CYCLE : .25f;
@@ -61,13 +62,13 @@ final class WireGauge {
         g.fill(94, 93, 95, 117, FRAME);
         g.item(DRIVE, 9, 97);
         text(g, face(m, SHAFT), 46, 101, 34, SILVER);
-        g.fill(71, 103, 85, 107, hydraulic ? MINT : FRAME);
+        g.fill(71, 103, 85, 107, hydraulic||mechanical>0 ? MINT : FRAME);
         g.item(CABLE, 102, 97);
         text(g, face(m, POWER), 136, 101, 34, SILVER);
         text(g, Component.literal(power(m.watts())), 175, 101, 43, m.faultPort() == POWER ? RED : MINT);
         Role role = target(PortStencil.WIRE, mx, my);
         if (role == null) return null;
-        int electric = Math.max(1, n) - (hydraulic ? 1 : 0);
+        int electric = Math.max(0,Math.max(1,n) - (hydraulic ? 1 : mechanical));
         Component hint = Component.translatable("tooltip.veilmatics.item." + (role == POWER || role == SHAFT
                 ? n == 0 ? "wire_mill.drive" : "winding_head.power" : n == 0 ? "wire_mill.purpose" : "winding_head.purpose"));
         return explain(m, role, electric * WORK_J, CYCLE, hint);

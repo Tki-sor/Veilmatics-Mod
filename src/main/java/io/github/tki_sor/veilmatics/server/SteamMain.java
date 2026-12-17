@@ -304,7 +304,7 @@ public final class SteamMain {
                 } else if (next.getBlock() instanceof SteamReservoirBlock.Port port) {
                     if (!downstream && !charging && !port.intake) gallery(level,pos,hop,side);
                     else if (port.intake) uses++;
-                } else if (next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
+                } else if (next.getBlock() instanceof CoastalStillBlock.Core || next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
                     uses++;
                 }
             }

@@ -26,11 +26,11 @@ import org.jspecify.annotations.Nullable;
 /// The existing eight collection steps still buy one cell. Captured light
 /// can keep the production hall running after sunrise.
 public final class LunariumStore extends BlockEntity {
-    private static final int CELL=MoonCycle.CAPACITY, MAX=VoxelPlant.PART_LIMIT*CELL;
-    private int reserve, offset;
+    private static final int CELL=MoonCycle.CAPACITY, BANK_CAPACITY=CELL*4, MAX=VoxelPlant.PART_LIMIT*BANK_CAPACITY;
+    private int reserve, offset, roofCapacity;
     private boolean busy;
     private VoxelPlant.@Nullable Snapshot last;
-    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of();
+    private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of();
     private final SnapshotJournal<Integer> ledger=new SnapshotJournal<>() {
         @Override protected Integer createSnapshot(){return reserve;}
         @Override protected void revertToSnapshot(Integer n){reserve=n;}
@@ -48,18 +48,33 @@ public final class LunariumStore extends BlockEntity {
         aperture=s.parts().values().stream().filter(p->p.role().equals(LIGHT)).sorted(sort).toList();
         intake=s.parts().values().stream().filter(p->p.role().equals(IN)).sorted(sort).toList();
         outlet=s.parts().values().stream().filter(p->p.role().equals(OUT)).sorted(sort).toList();
+        roofCapacity=(int)aperture.stream().filter(p->p.exposed(Direction.UP)).count()*CELL;
+        banks=s.parts().values().stream().filter(p->p.role().equals(STORAGE)).sorted(sort).toList();
         last=s;
     }
-    private int capacity() {
-        return (int)aperture.stream().filter(p->p.exposed(Direction.UP)).count()*CELL;
+    private int capacity(){return roofCapacity+banks.size()*BANK_CAPACITY;}
+    private void paintBanks(ServerLevel l){
+        int remaining=Math.max(0,reserve-roofCapacity);
+        for(var bank:banks){
+            if(bank.exposed(Direction.WEST)||bank.exposed(Direction.EAST)
+                    ||bank.exposed(Direction.NORTH)||bank.exposed(Direction.SOUTH))
+                Bank.show(l,bank.pos(),Math.clamp((remaining+CELL-1)/CELL,0,4));
+            remaining=Math.max(0,remaining-BANK_CAPACITY);
+        }
     }
     private int gather(ServerLevel l,boolean active,boolean paint) {
         int open=0;
+        int capacityLeft=paint?capacity()-reserve:Integer.MAX_VALUE;
         for(var p:aperture) {
-            boolean clear=active && p.exposed(Direction.UP) && SkyExposure.above(l,p.pos())
-                    && !l.hasNeighborSignal(p.pos());
-            if(paint)Aperture.show(l,p.pos(),clear);
-            if(clear)open++;
+            int path=-1;
+            if(active && open<capacityLeft && p.exposed(Direction.UP) && !SignalLanes.held(l,p.pos()))
+                path=MoonLensBlock.skyPath(l,p.pos(),paint);
+            if(paint)Aperture.show(l,p.pos(),path>=0);
+            if(path<0)continue;
+            open++;
+            // Real routed doses reserve the shared collector for this tick.
+            // Looking at a meter never consumes anybody else's moonlight.
+            if(paint && path>0)MoonLensBlock.collected(l,p.pos(),path);
         }
         return open;
     }
@@ -82,6 +97,7 @@ public final class LunariumStore extends BlockEntity {
                 }
             } finally {busy=false;}
         }
+        paintBanks(l);
         return paused || !night(l) && reserve<CELL?40:MoonCycle.STEP;
     }
     private @Nullable ResourceHandler<ItemResource> handler(ServerLevel l,VoxelPlant.Part p) {

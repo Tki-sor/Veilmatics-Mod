@@ -30,6 +30,7 @@ enum ProcessLayout {
     STAMP(PressPlate::background, PressPlate::slots, PressPlate::new),
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
+    COAST(CoastalPlate::paint, CoastalPlate::slots, CoastalPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
     TANK_LINK(LinkPlate::sheet, LinkPlate::slots, LinkPlate::new),
     WEIR("weir_bench", WeirPlate::slots, WeirPlate::new),
@@ -282,6 +283,7 @@ enum ProcessLayout {
             case "steam_power/shaft_alternator" -> ALTERNATOR;
             case "steam_power/exhaust" -> EXHAUST;
             case "steam_power/bank" -> TURBINE_BANK;
+            case "pumping/coast_single","pumping/coast_cascade" -> COAST;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/equalize" -> TANK_LINK;

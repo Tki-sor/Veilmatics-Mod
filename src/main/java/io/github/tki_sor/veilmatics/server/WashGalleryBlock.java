@@ -39,7 +39,8 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
 
     public static boolean drains(BlockState state) {
         var block = state.getBlock();
-        return block instanceof FoundryTuyere && state.getValue(VoxelPlantBlock.FORMED)
+        return block instanceof VoxelPlantBlock cell && GravityWash.FAMILY.equals(cell.family()) && GravityWash.CHANNEL.equals(cell.role()) && state.getValue(VoxelPlantBlock.FORMED)
+                || block instanceof FoundryTuyere && state.getValue(VoxelPlantBlock.FORMED)
                 || block instanceof RecoverySluiceBlock && state.getValue(RecoverySluiceBlock.OUTLET) == RecoverySluiceBlock.Outlet.END
                 || block instanceof RiffleBlock || block instanceof PlatingBathBlock || block instanceof GlassKilnBlock || block instanceof OpticalPolisherBlock || block instanceof TimberMillBlock || block instanceof MagneticSeparatorBlock
                 || block instanceof BlastFoundryBlock || block instanceof HydroHoistBlock
@@ -48,7 +49,8 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
     }
 
     public static boolean drains(BlockState state, Direction outlet) {
-        return drains(state) && (!(state.getBlock() instanceof FoundryTuyere) || !VoxelPlantBlock.joined(state,outlet))
+        return drains(state) && (!(state.getBlock() instanceof VoxelPlantBlock part) || !GravityWash.FAMILY.equals(part.family())
+                || outlet!=Direction.UP&&!VoxelPlantBlock.joined(state,outlet)) && (!(state.getBlock() instanceof FoundryTuyere) || !VoxelPlantBlock.joined(state,outlet))
                 && (!(state.getBlock() instanceof RecoverySluiceBlock)
                 || state.getValue(RecoverySluiceBlock.FACING).getOpposite() == outlet);
     }

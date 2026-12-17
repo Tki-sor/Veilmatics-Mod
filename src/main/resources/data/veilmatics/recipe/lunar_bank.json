@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CMC",
+    "GFG",
+    "CMC"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "M": "veilmatics:moon_steel",
+    "F": "veilmatics:plant_frame",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "veilmatics:lunar_bank",
+    "count": 1
+  }
+}

@@ -70,7 +70,8 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         for(int distance=1;distance<=MAX_DRUMS+1;distance++){
             var at=p.relative(back,distance);var s=PowerCableBlock.loaded(l,at);
             if(s==null)break;
-            if(s.getBlock() instanceof SteamEngineBlock && n>0 && SteamEngineBlock.output(l,at,s)==front)
+            if(n>0 && (s.getBlock() instanceof SteamEngineBlock && SteamEngineBlock.output(l,at,s)==front
+                    || s.getBlock() instanceof InertiaBlock.Clutch && !s.getValue(InertiaBlock.Clutch.WINDING) && s.getValue(InertiaBlock.Clutch.FACING)==front))
                 return new Train(n,poles,pairs,at);
             if(distance>MAX_DRUMS||!(s.getBlock() instanceof RotorBedBlock)||s.getValue(RotorBedBlock.FACING).getAxis()!=front.getAxis())break;
             n++;
@@ -80,6 +81,12 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         }
         return new Train(n,poles,pairs,null);
     }
+    static boolean secondary(ServerLevel l,BlockPos p,BlockState s){
+        var end=shaft(l,p,s).crank();return end!=null&&l.getBlockState(end).getBlock() instanceof InertiaBlock.Clutch;
+    }
+    private static MechanicalPressBlock.Drive turn(ServerLevel l,BlockPos p,Direction face,int teeth,MechanicalPressBlock.DriveIntent intent){
+        return l.getBlockState(p).getBlock() instanceof InertiaBlock.Clutch?InertiaBlock.Clutch.turn(l,p,face,teeth,intent):SteamEngineBlock.turn(l,p,face,teeth,intent);
+    }
     @Override public int generate(ServerLevel l,BlockPos p,BlockState s,Direction output,int joules,boolean exact,boolean commit){
         if(!(TransportBlockEntity.present(l,p) instanceof CoilBuffer buffer)||buffer.busy||joules<=0)return 0;
         var train=shaft(l,p,s);if(train.watts()==0)return 0;
@@ -87,17 +94,20 @@ public final class AlternatorBlock extends Block implements EnergyBuffer.Host, P
         if(exact&&quoted!=joules)return 0;
         int need=Math.ceilDiv(Math.max(0,quoted-credit),OUT_PER_TOOTH);var front=s.getValue(FACING);
         var crank=train.crank();
-        if(need>0 && SteamEngineBlock.turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.PREVIEW)!=MechanicalPressBlock.Drive.CRANK_READY){
+        if(need>0 && turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.PREVIEW)!=MechanicalPressBlock.Drive.CRANK_READY){
             var engine=l.getBlockState(crank);
-            int available=EnergyBuffer.storedJ(l,crank,engine)/CrankTravel.TOOTH_J;
+            int available;
+            if(engine.getBlock() instanceof InertiaBlock.Clutch){
+                available=Math.min(5,need);while(available>0&&turn(l,crank,front,available,MechanicalPressBlock.DriveIntent.LOCAL)!=MechanicalPressBlock.Drive.CRANK_READY)available--;
+            }else available=EnergyBuffer.storedJ(l,crank,engine)/CrankTravel.TOOTH_J;
             need=Math.min(need,available);
-            if(need>0 && SteamEngineBlock.turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.LOCAL)!=MechanicalPressBlock.Drive.CRANK_READY)need=0;
+            if(need>0 && turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.LOCAL)!=MechanicalPressBlock.Drive.CRANK_READY)need=0;
             quoted=Math.min(quoted,credit+need*OUT_PER_TOOTH);
         }
         if(quoted==0||exact&&quoted!=joules||!commit)return exact&&quoted!=joules?0:quoted;
         buffer.busy=true;
         try{
-            if(need>0 && SteamEngineBlock.turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.RUN)!=MechanicalPressBlock.Drive.CRANK_READY)return 0;
+            if(need>0 && turn(l,crank,front,need,MechanicalPressBlock.DriveIntent.RUN)!=MechanicalPressBlock.Drive.CRANK_READY)return 0;
             buffer.store(credit+need*OUT_PER_TOOTH-quoted);
             buffer.electricAt=l.getGameTime();
             buffer.paid(l,p,s,need);

@@ -12,7 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /// Two buildable roof apertures with very different profiles.
 public final class LunariumLayouts {
     private LunariumLayouts(){}
-    public static Map<BlockPos,BlockState> cells(boolean wide) {
+    public static Map<BlockPos,BlockState> cells(boolean wide){return cells(wide,false);}
+    public static Map<BlockPos,BlockState> cells(boolean wide,boolean bank) {
         var cells=new LinkedHashMap<BlockPos,BlockState>();
         var steel=PLANT_FRAME.get().defaultBlockState();
         var skylight=LUNAR_APERTURE.get().defaultBlockState();
@@ -32,6 +33,7 @@ public final class LunariumLayouts {
             cells.put(new BlockPos(3,2,3),steel);
             cells.put(new BlockPos(3,3,3),skylight);
         }
+        if(bank)cells.put(new BlockPos(0,1,1),LUNAR_BANK.get().defaultBlockState());
         return Collections.unmodifiableMap(cells);
     }
 }

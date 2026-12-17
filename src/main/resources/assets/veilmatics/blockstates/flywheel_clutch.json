@@ -312,6 +312,65 @@
         "model": "veilmatics:block/flywheel_clutch_seat",
         "y": 180
       }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "winding": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/flywheel_clutch_pawl",
+        "y": 90
+      }
     }
   ]
 }

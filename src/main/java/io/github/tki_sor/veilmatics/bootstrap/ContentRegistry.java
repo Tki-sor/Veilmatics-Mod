@@ -149,6 +149,8 @@ import io.github.tki_sor.veilmatics.server.WarehouseBlock;
 import io.github.tki_sor.veilmatics.server.WarehouseStock;
 import io.github.tki_sor.veilmatics.server.WarehouseGate;
 import io.github.tki_sor.veilmatics.server.CondenserBody;
+import io.github.tki_sor.veilmatics.server.CoastalStillBlock;
+import io.github.tki_sor.veilmatics.server.DistillationBody;
 import io.github.tki_sor.veilmatics.server.SteamCondenserBlock;
 import io.github.tki_sor.veilmatics.server.GlassworksBlock;
 import io.github.tki_sor.veilmatics.server.BrineWorksBlock;
@@ -652,7 +654,7 @@ public final class ContentRegistry {
             "wash_flume", GravityWash::channel, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WASH_FLUME_ITEM = ITEMS.registerSimpleBlockItem(WASH_FLUME);
     public static final DeferredBlock<GravityWash.Deck> GRAVITY_SCREEN = BLOCKS.registerBlock(
-            "gravity_screen", p -> new GravityWash.Deck(p,false), p -> machine(p).noOcclusion());
+            "gravity_screen", GravityWash.Screen::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GRAVITY_SCREEN_ITEM = ITEMS.registerSimpleBlockItem(GRAVITY_SCREEN);
     public static final DeferredBlock<GravityWash.Deck> MAGNETIC_DRUM = BLOCKS.registerBlock(
             "magnetic_drum", p -> new GravityWash.Deck(p,true), p -> machine(p).noOcclusion());
@@ -1426,6 +1428,15 @@ public final class ContentRegistry {
     public static final DeferredBlock<BrineWorksBlock.Port> BRINE_HEADER=BLOCKS.registerBlock("brine_header",BrineWorksBlock.Port::new,p->machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BRINE_HEADER_ITEM=ITEMS.registerSimpleBlockItem(BRINE_HEADER);
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<BrineWorksEntity>> BRINE_WORKS_DATA=ENTITIES.register("brine_works_data",()->new BlockEntityType<>(BrineWorksEntity::new,BRINE_WORKS.get()));
+    public static final DeferredBlock<CoastalStillBlock.Core> COASTAL_STILL=BLOCKS.registerBlock("coastal_still",CoastalStillBlock.Core::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> COASTAL_STILL_ITEM=ITEMS.registerSimpleBlockItem(COASTAL_STILL);
+    public static final DeferredBlock<CoastalStillBlock.Vessel> FLASH_VESSEL=BLOCKS.registerBlock("flash_vessel",CoastalStillBlock.Vessel::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLASH_VESSEL_ITEM=ITEMS.registerSimpleBlockItem(FLASH_VESSEL);
+    public static final DeferredBlock<CoastalStillBlock.Bundle> DISTILLER_BUNDLE=BLOCKS.registerBlock("distiller_bundle",CoastalStillBlock.Bundle::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DISTILLER_BUNDLE_ITEM=ITEMS.registerSimpleBlockItem(DISTILLER_BUNDLE);
+    public static final DeferredBlock<CoastalStillBlock.Port> DESAL_PORT=BLOCKS.registerBlock("desal_port",CoastalStillBlock.Port::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DESAL_PORT_ITEM=ITEMS.registerSimpleBlockItem(DESAL_PORT);
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<DistillationBody>> DISTILLATION_BODY=ENTITIES.register("distillation_body",()->new BlockEntityType<>(DistillationBody::new,COASTAL_STILL.get()));
     public static final DeferredBlock<GlassworksBlock.Core> GLASSWORKS_CORE=BLOCKS.registerBlock("glassworks_core",GlassworksBlock.Core::new,p->machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GLASSWORKS_CORE_ITEM=ITEMS.registerSimpleBlockItem(GLASSWORKS_CORE);
     public static final DeferredBlock<GlassworksBlock.Bath> GLASSWORKS_BATH=BLOCKS.registerBlock("glassworks_bath",GlassworksBlock.Bath::new,p->machine(p).noOcclusion());
@@ -1504,6 +1515,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<LunariumPart.Core> LUNARIUM = BLOCKS.registerBlock(
             "lunarium", LunariumPart.Core::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LUNARIUM_ITEM = ITEMS.registerSimpleBlockItem(LUNARIUM);
+    public static final DeferredBlock<LunariumPart.Bank> LUNAR_BANK = BLOCKS.registerBlock(
+            "lunar_bank", LunariumPart.Bank::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> LUNAR_BANK_ITEM = ITEMS.registerSimpleBlockItem(LUNAR_BANK);
     public static final DeferredBlock<LunariumPart.Aperture> LUNAR_APERTURE = BLOCKS.registerBlock(
             "lunar_aperture", LunariumPart.Aperture::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LUNAR_APERTURE_ITEM = ITEMS.registerSimpleBlockItem(LUNAR_APERTURE);

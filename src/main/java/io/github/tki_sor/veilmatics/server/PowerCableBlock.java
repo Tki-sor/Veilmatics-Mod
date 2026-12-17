@@ -843,7 +843,7 @@ public final class PowerCableBlock extends PipeBlock {
                 } else if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
                             : SteamGeneratorBlock.canDraw(level, pos, output);
-                } else if (!surplus && steamInlet != null && !steamDriven(state)) {
+                } else if (!surplus && steamInlet != null && (!steamDriven(state) || state.getBlock() instanceof AlternatorBlock && AlternatorBlock.secondary(level,pos,state))) {
                     /// 测蓄能器背口时只辨认朝向，不向其他电源试取电。
                     if (request == Request.PROBE && !sawNonSteamPort && supplyPort(level, pos, state, side))
                         sawNonSteamPort = true;

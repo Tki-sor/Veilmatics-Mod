@@ -48,7 +48,7 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
     }
 
     public static VoxelPlantBlock frame(Properties properties) {
-        return new VoxelPlantBlock(properties,null,"frame",false);
+        return new MillGantryFrame(properties);
     }
 
     /// Membership, highlights and drawing previews all use this two-sided contract.
@@ -100,6 +100,7 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
 
     static BlockState shell(BlockState state, boolean formed, int joined) {
         state = state.setValue(FORMED,formed);
+        if (!formed) state = MillGantryFrame.dressed(state,null);
         for (var face : Direction.values()) {
             var index = face.get3DDataValue();
             state = state.setValue(JOINED[index],formed && (joined & (1 << index)) != 0);

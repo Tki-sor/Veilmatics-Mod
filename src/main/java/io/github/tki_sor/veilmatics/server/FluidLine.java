@@ -301,6 +301,12 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube, boolean second) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
         BlockPos valve = null;
+        if(state.getBlock() instanceof CoastalStillBlock.Port){
+            waterRoot=true;var tap=intake?DistillationBody.tap(level,pos,side):null;
+            if(tap==null)return;var owner=tap.body().getBlockPos();
+            for(var sink:sinks)if(sink.pos.equals(owner))return;
+            shared=true;sinks.add(new Sink(owner,side,tube,false,true,0,tap.body().fresh(),tap.body().fresh(),tap.body().storage(),pos));return;
+        }
         if (state.getBlock() instanceof SteamCondenserBlock.Drain) {
             waterRoot = true;
             var drain = intake ? CondenserBody.drain(level,pos,side) : null;
@@ -571,6 +577,10 @@ final class FluidLine {
         // Recheck the wall, selected direction and effective owner at transaction time.
         if (sink.valve != null) {
             var shell = PowerCableBlock.loaded(level,sink.valve);
+            if(shell!=null&&shell.getBlock() instanceof CoastalStillBlock.Port){
+                var tap=intake?DistillationBody.tap(level,sink.valve,sink.face):null;
+                return tap!=null&&tap.body().getBlockPos().equals(sink.pos)?tap:null;
+            }
             if (shell!=null && shell.getBlock() instanceof SteamCondenserBlock.Drain) {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;
                 return drain!=null && sink.pos.equals(drain.owner().getBlockPos()) ? drain : null;

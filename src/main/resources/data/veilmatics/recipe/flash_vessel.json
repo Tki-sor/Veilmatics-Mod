@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GPG",
+    "IPI",
+    " B "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "P": "veilmatics:fluid_pipe",
+    "I": "veilmatics:iron_plate",
+    "B": "minecraft:brick"
+  },
+  "result": {
+    "id": "veilmatics:flash_vessel",
+    "count": 1
+  }
+}

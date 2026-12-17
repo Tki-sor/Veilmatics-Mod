@@ -341,6 +341,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public static void capabilities(RegisterCapabilitiesEvent registry) {
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?DistillationBody.tap(server,p,f):null,ContentRegistry.DESAL_PORT.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
                 level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->

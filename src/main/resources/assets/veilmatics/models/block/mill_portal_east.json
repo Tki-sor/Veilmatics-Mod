@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle":"veilmatics:block/plant_shell_metal","metal":"veilmatics:block/plant_shell_metal"},
+  "ambientocclusion": true,
+  "elements": [
+    {"from":[8,3.8,4.25],"to":[16,5,11.75],"faces":{"up":{"texture":"#metal","uv":[4,0,8,4]},"down":{"texture":"#metal","uv":[0,0,4,4]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]}}},
+    {"from":[8,11,4.25],"to":[16,12.2,11.75],"faces":{"up":{"texture":"#metal","uv":[8,0,12,4]},"down":{"texture":"#metal","uv":[0,0,4,4]},"north":{"texture":"#metal","uv":[8,0,12,4]},"south":{"texture":"#metal","uv":[8,0,12,4]},"west":{"texture":"#metal","uv":[8,0,12,4]},"east":{"texture":"#metal","uv":[8,0,12,4]}}},
+    {"from":[8,5,7.25],"to":[16,11,8.75],"faces":{"up":{"texture":"#metal","uv":[4,0,8,4]},"down":{"texture":"#metal","uv":[0,0,4,4]},"north":{"texture":"#metal","uv":[4,0,8,4]},"south":{"texture":"#metal","uv":[4,0,8,4]},"west":{"texture":"#metal","uv":[4,0,8,4]},"east":{"texture":"#metal","uv":[4,0,8,4]}}}
+  ]
+}

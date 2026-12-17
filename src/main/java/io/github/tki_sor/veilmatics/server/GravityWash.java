@@ -41,7 +41,7 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
         return ProcessBuffer.bucket(held)?ProcessBuffer.interact(held,s,l,p,u,hand,hit.getDirection()):super.useItemOn(held,s,l,p,u,hand,hit);
     }
 
-    public static final class Deck extends VoxelPlantBlock implements ProcessBuffer.Host {
+    public static class Deck extends VoxelPlantBlock implements ProcessBuffer.Host {
         public static final EnumProperty<Direction> FACING=BlockStateProperties.HORIZONTAL_FACING;
         public static final BooleanProperty MOVING=BooleanProperty.create("washing");
         public Deck(Properties p,boolean magnetic){
@@ -62,6 +62,21 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
                     role().equals(MAGNET)?MagneticSeparatorBlock.WORK_J:RiffleBlock.WORK_J);
         }
     }
+    /// Adjacent, parallel screen beds share a transverse feed trough. This is
+    /// derived from physical neighbors, not copied when placing a blueprint.
+    public static final class Screen extends Deck {
+        public static final IntegerProperty BANK=IntegerProperty.create("bank",0,3);
+        public Screen(Properties p){super(p,false);registerDefaultState(defaultBlockState().setValue(BANK,0));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(BANK);}
+        private static boolean joins(@Nullable BlockState s,Direction facing){return s!=null&&s.getBlock() instanceof Screen&&s.getValue(FACING)==facing;}
+        @Override public BlockState formSurface(BlockState s,BlockPos p,java.util.function.Function<BlockPos,@Nullable BlockState> near){
+            if(!s.getValue(FORMED))return s.setValue(BANK,0);
+            var f=s.getValue(FACING);
+            return s.setValue(BANK,(joins(near.apply(p.relative(f.getCounterClockWise())),f)?1:0)
+                    |(joins(near.apply(p.relative(f.getClockWise())),f)?2:0));
+        }
+        @Override protected BlockState planState(BlockState live){return super.planState(live).setValue(BANK,0);}
+    }
     private static void mark(ServerLevel l,BlockPos p,boolean active){var s=l.getBlockState(p);
         if(s.getBlock() instanceof Deck&&s.getValue(Deck.MOVING)!=active)l.setBlock(p,s.setValue(Deck.MOVING,active),Block.UPDATE_CLIENTS);}
     static boolean bed(VoxelPlant.Part p){return p!=null&&(p.role().equals(SCREEN)||p.role().equals(MAGNET));}
@@ -79,13 +94,41 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
                 else if(part.role().equals(CHANNEL))q.addLast(n);
             }
         }
+        // A bank only shares the head, never its dose: work() reserves another
+        // full stream for each parallel lane. Cross-facing beds have an end wall.
+        var fronts=new ArrayDeque<BlockPos>(found);
+        while(!fronts.isEmpty()){
+            var p=fronts.removeFirst();var origin=s.parts().get(p);
+            if(!origin.role().equals(SCREEN))continue;
+            var f=origin.state().getValue(Deck.FACING);
+            for(var dir:List.of(f.getCounterClockWise(),f.getClockWise())){
+                var n=p.relative(dir);var part=s.parts().get(n);
+                if(part!=null&&part.role().equals(SCREEN)&&Screen.joins(part.state(),f)&&found.add(n))fronts.addLast(n);
+            }
+        }
         return List.copyOf(found);
     }
-    record Circuit(VoxelPlant.Snapshot shape,List<BlockPos> first,Map<BlockPos,List<BlockPos>> below,Set<BlockPos> running){}
+    /// The stream exits only the final wet deck of a paid pass. A branch may
+    /// fall or run level, not climb another deck or go through a support post.
+    /// Snapshot coordinates are cheap to reuse; the still itself is checked
+    /// live each time, so replacing a gallery cannot conjure recovered water.
+    static List<BlockPos> tailrace(VoxelPlant.Snapshot s,BlockPos bed){
+        var seen=new HashSet<BlockPos>();var queue=new ArrayDeque<BlockPos>();var drains=new TreeSet<BlockPos>();
+        seen.add(bed);queue.add(bed);
+        while(!queue.isEmpty()){
+            var p=queue.removeFirst();boolean lower=p.getY()<bed.getY();
+            for(var d:FLOW){var next=p.relative(d);var part=s.parts().get(next);
+                if(part==null){if(lower)drains.add(next);continue;}
+                if(part.role().equals(CHANNEL)&&seen.add(next))queue.addLast(next);
+            }
+        }
+        return List.copyOf(drains);
+    }
+    record Circuit(VoxelPlant.Snapshot shape,List<BlockPos> first,Map<BlockPos,List<BlockPos>> below,Set<BlockPos> running,Map<BlockPos,List<BlockPos>> outlets){}
     static Circuit map(VoxelPlant.Snapshot s){
         var graph=new HashMap<BlockPos,List<BlockPos>>();
         for(var part:s.parts().values())if(bed(part)){graph.put(part.pos(),reachable(s,part.pos(),true));}
-        return new Circuit(s,reachable(s,s.core(),false),Map.copyOf(graph),new HashSet<>());
+        return new Circuit(s,reachable(s,s.core(),false),Map.copyOf(graph),new HashSet<>(),new HashMap<>());
     }
     @Override protected boolean accepts(VoxelPlant.Snapshot s){return s.core()!=null&&!reachable(s,s.core(),false).isEmpty();}
     @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot s){return accepts(s)?null:Component.translatable("status.veilmatics.gravity_wash.no_head");}
@@ -185,6 +228,8 @@ public final class GravityWash extends VoxelPlantBlock implements ProcessBuffer.
                 for(var a:run.steps()){a.bed().store(a.bed().joules()-a.cut().work());active.add(a.p());}
                 fresh.release();coolant.commit();
             }
+            var last=run.steps().getLast().p();
+            RefluxStillBlock.captureAt(l,run.water(),graph.outlets().computeIfAbsent(last,at->tailrace(shape,at)));
             for(var a:run.steps())WorkshopMeter.observe(core,l.getGameTime(),a.cut().main(),a.cut().amount(),true);
         }
     }

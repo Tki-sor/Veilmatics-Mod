@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "CHC",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:desal_port",
+    "count": 1
+  }
+}

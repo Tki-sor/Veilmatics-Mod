@@ -112,7 +112,8 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
 
     public static boolean receiver(Level level, BlockPos pos) {
         var base = PowerCableBlock.loaded(level, pos.below());
-        return base != null && base.getBlock() instanceof MoonInfuserBlock;
+        return base != null && (base.getBlock() instanceof MoonInfuserBlock
+                || base.getBlock() instanceof LunariumPart.Aperture && base.getValue(VoxelPlantBlock.FORMED));
     }
 
     /// The observer looks out from the etched moon above the infuser. A

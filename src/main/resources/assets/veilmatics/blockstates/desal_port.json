@@ -1,0 +1,477 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "mode": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "mode": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "mode": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_loose_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "mode": "0",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "mode": "1",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "mode": "2",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "east|south|west|up|down"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "mode": "0",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "mode": "1",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "mode": "2",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "north|south|west|up|down"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "mode": "0",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "mode": "1",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "mode": "2",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "north|east|west|up|down"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "mode": "0",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "mode": "1",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "mode": "2",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "north|east|south|up|down"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "mode": "0",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "mode": "1",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "mode": "2",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "facing": "north|east|south|west|down"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_roof",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "mode": "0",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "mode": "1",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "mode": "2",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/desal_port_face_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "facing": "north|east|south|west|up"
+      },
+      "apply": {
+        "model": "veilmatics:block/plant_panel_floor",
+        "x": 90
+      }
+    }
+  ]
+}

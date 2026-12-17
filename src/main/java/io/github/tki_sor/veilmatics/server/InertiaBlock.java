@@ -68,7 +68,14 @@ public class InertiaBlock extends VoxelPlantBlock {
             if(!b.clear(l))return;
             // Bearing drag is paid, even when the shaft is turning under no load.
             if(b.reserve()>0)b.change(l,-Math.max(1,b.rotor().decks()));
-            int want=Math.min(INTAKE_J,b.rotor().capacity()-b.reserve());if(want<=0||SignalLanes.held(l,p))return;
+            if(SignalLanes.held(l,p))return;
+            for(var port:b.intakes()){
+                if(b.rotor().capacity()-b.reserve()<CrankTravel.TOOTH_J)break;
+                var drive=PowerCableBlock.loaded(l,port);
+                if(drive==null||!(drive.getBlock() instanceof Clutch)||!drive.getValue(Clutch.WINDING)||SignalLanes.held(l,port)||l.hasNeighborSignal(port))continue;
+                if(MechanicalPressBlock.windingStroke(l,port,drive.getValue(Clutch.FACING)))b.change(l,CrankTravel.TOOTH_J);
+            }
+            int want=Math.min(INTAKE_J,b.rotor().capacity()-b.reserve());if(want<=0)return;
             var dir=MachinePorts.resolved(l,p,MachinePorts.Role.POWER,Direction.DOWN);
             int paid=PowerCableBlock.transfer(l,p,dir,want,INTAKE_J,true);
             if(paid>0&&b==TransportBlockEntity.present(l,p)&&!b.isRemoved())b.change(l,paid);
@@ -77,19 +84,31 @@ public class InertiaBlock extends VoxelPlantBlock {
     }
     public static final class Clutch extends InertiaBlock {
         public static final EnumProperty<Direction> FACING=BlockStateProperties.FACING;
-        public Clutch(Properties p){super(p,"clutch",false);registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH));}
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(FACING);}
+        public static final net.minecraft.world.level.block.state.properties.BooleanProperty WINDING=net.minecraft.world.level.block.state.properties.BooleanProperty.create("winding");
+        public Clutch(Properties p){super(p,"clutch",false);registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(WINDING,false));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(FACING,WINDING);}
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getNearestLookingDirection().getOpposite());}
         @Override protected BlockState rotate(BlockState s,Rotation r){return super.rotate(s,r).setValue(FACING,r.rotate(s.getValue(FACING)));}
         @Override protected BlockState mirror(BlockState s,Mirror m){return super.mirror(s,m).setValue(FACING,m.mirror(s.getValue(FACING)));}
         @Override protected LayoutPort layoutPort(BlockState s){return new LayoutPort(s.getValue(FACING),Component.translatable(TEXT+"shaft"));}
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,net.minecraft.world.entity.player.Player who,net.minecraft.world.phys.BlockHitResult hit){
+            if(who.isSecondaryUseActive()&&MachineHints.handsEmpty(who)){
+                if(l instanceof ServerLevel server&&who instanceof net.minecraft.server.level.ServerPlayer player&&MachinePorts.permitted(player,server,p)){
+                    server.setBlockAndUpdate(p,s.cycle(WINDING));
+                    player.sendOverlayMessage(Component.translatable(TEXT+(s.getValue(WINDING)?"clutch_out":"clutch_in")));
+                }
+                return net.minecraft.world.InteractionResult.SUCCESS;
+            }
+            return super.useWithoutItem(s,l,p,who,hit);
+        }
         static boolean charged(ServerLevel l,BlockPos p,int teeth){
+            var s=PowerCableBlock.loaded(l,p);if(s==null||!(s.getBlock() instanceof Clutch)||s.getValue(WINDING))return false;
             var b=InertiaPlant.get(l,p);return b!=null&&b.clear(l)&&b.canTurn(l,p,teeth*CrankTravel.TOOTH_J,false);
         }
         static MechanicalPressBlock.Drive turn(ServerLevel l,BlockPos p,Direction face,int teeth,MechanicalPressBlock.DriveIntent mode){
             var s=PowerCableBlock.loaded(l,p);if(s==null||!PowerCableBlock.activePosition(l,p))return MechanicalPressBlock.Drive.UNLOADED;
             if(!(s.getBlock() instanceof Clutch)||s.getValue(FACING)!=face)return MechanicalPressBlock.Drive.CRANK_AXIS;
-            if(SignalLanes.held(l,p)||l.hasNeighborSignal(p))return MechanicalPressBlock.Drive.MOTOR_PAUSED;
+            if(s.getValue(WINDING)||SignalLanes.held(l,p)||l.hasNeighborSignal(p))return MechanicalPressBlock.Drive.MOTOR_PAUSED;
             var b=InertiaPlant.get(l,p);if(b==null||!b.clear(l))return MechanicalPressBlock.Drive.CRANK_STANDBY;
             int cost=teeth*CrankTravel.TOOTH_J;
             boolean commit=mode==MechanicalPressBlock.DriveIntent.RUN||mode==MechanicalPressBlock.DriveIntent.RUN_STORED;

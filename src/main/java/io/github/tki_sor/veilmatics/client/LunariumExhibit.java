@@ -23,7 +23,7 @@ final class LunariumExhibit {
 
     LunariumExhibit(boolean high) {
         this.high=high;
-        var cells=LunariumLayouts.cells(high);
+        var cells=LunariumLayouts.cells(high,high);
         var view=new ArrayList<Piece>();
         cells.forEach((p,state)-> {
             var body=state.setValue(VoxelPlantBlock.FORMED,true);
