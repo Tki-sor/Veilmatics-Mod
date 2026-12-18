@@ -36,7 +36,10 @@ public final class IndexCarrier extends BlockEntity {
         if(registered&&level instanceof ServerLevel l)IndexFrameWatch.forget(l,worldPosition);
         registered=false;cached=null;super.setRemoved();
     }
-    private long lastSweep=Long.MIN_VALUE;
+    // A render sample represents one *completed* servo step, not time spent
+    // waiting since the first step. Redstone or missing structure may hold it.
+    private long sampledSweep=Long.MIN_VALUE;
+    private int sweepStep;
     private int sync=-1,oldPlaten;
     private String fault="nests";
     private Status phase=Status.IDLE;
@@ -50,7 +53,10 @@ public final class IndexCarrier extends BlockEntity {
     public boolean reverse(){return reversed;}
     public boolean formed(){return formed;}
     public Direction main(){return feed;}
-    public long sweepTime(){return lastSweep;}
+    public float turnPose(long tick,float partial){
+        float blend=sweepStep==0?1:Math.clamp((float)(tick-sampledSweep)+partial,0,1);
+        return visualTurns(deck.offset,deck.turn,sweepStep,blend);
+    }
     public boolean turning(){return deck.turn>0;}
     boolean select(ServerLevel l,int r){if(!deck.select(r))return false;publish(l);setChanged();return true;}
     Component describe(){return Component.translatable("status.veilmatics.assembly_indexer."+
@@ -110,11 +116,13 @@ public final class IndexCarrier extends BlockEntity {
                         }
                     };
                     int before=deck.turn;oldPlaten=ram();phase=deck.step(io);
-                    if(before==0&&deck.turn>0)lastSweep=l.getGameTime();
+                    if(before>0 && deck.turn==before-1){
+                        sweepStep=TURN_TICKS-deck.turn;sampledSweep=l.getGameTime();
+                    }else if(before==0 && deck.turn>0)sweepStep=0;
                     if(phase==Status.TURN||phase==Status.WORK||!deck.empty())setChanged();
                 }else fault="signal";
             }
-            int key=Objects.hash(formed,fault,phase,feed,reversed,deck.recipe,deck.offset,deck.turn>0,Arrays.hashCode(deck.pieces),stationWork(0)/250,stationWork(1)/250,ram()/250,stationWork(3)/250);
+            int key=Objects.hash(formed,fault,phase,feed,reversed,deck.recipe,deck.offset,deck.turn,Arrays.hashCode(deck.pieces),stationWork(0),stationWork(1),ram(),stationWork(3));
             if(key!=sync){sync=key;publish(l);}
             return formed && (phase==Status.TURN || phase==Status.WORK || !deck.empty())?1:5;
         } finally {running=false;}
@@ -132,7 +140,7 @@ public final class IndexCarrier extends BlockEntity {
     }
     @Override protected void saveAdditional(ValueOutput o){
         super.saveAdditional(o);o.putInt("job",deck.recipe);o.putInt("offset",deck.offset);o.putInt("index",deck.turn);
-        o.putInt("feed",feed.get3DDataValue());o.putBoolean("mirror",reversed);o.putLong("sweep",lastSweep);
+        o.putInt("feed",feed.get3DDataValue());o.putBoolean("mirror",reversed);
         for(int i=0;i<4;i++){o.putInt("nest"+i,deck.pieces[i]);o.putInt("joules"+i,deck.work[i]);}
     }
     @Override protected void loadAdditional(ValueInput v){
@@ -140,14 +148,14 @@ public final class IndexCarrier extends BlockEntity {
         deck.turn=Math.clamp(v.getIntOr("index",0),0,TURN_TICKS);feed=Direction.from3DDataValue(v.getIntOr("feed",2));
         if(!feed.getAxis().isHorizontal())feed=Direction.NORTH;
         reversed=v.getBooleanOr("mirror",false);formed=v.getBooleanOr("formed",false);
-        lastSweep=v.getLongOr("sweep",Long.MIN_VALUE);oldPlaten=v.getIntOr("oldRam",0);
+        sweepStep=Math.clamp(v.getIntOr("sweepStep",0),0,TURN_TICKS);sampledSweep=v.getLongOr("sweepAt",Long.MIN_VALUE);oldPlaten=v.getIntOr("oldRam",0);
         for(int i=0;i<4;i++){deck.pieces[i]=Math.clamp(v.getIntOr("nest"+i,0),0,EJECTED);deck.work[i]=Math.clamp(v.getIntOr("joules"+i,0),0,STAGE_J);}
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries){
         var t=new CompoundTag();t.putInt("job",deck.recipe);t.putInt("offset",deck.offset);t.putInt("index",deck.turn);
         t.putInt("feed",feed.get3DDataValue());t.putBoolean("mirror",reversed);t.putBoolean("formed",formed);
-        t.putLong("sweep",lastSweep);t.putInt("oldRam",oldPlaten);
+        t.putInt("sweepStep",sweepStep);t.putLong("sweepAt",sampledSweep);t.putInt("oldRam",oldPlaten);
         for(int i=0;i<4;i++){t.putInt("nest"+i,deck.pieces[i]);t.putInt("joules"+i,deck.work[i]);}return t;
     }
 }

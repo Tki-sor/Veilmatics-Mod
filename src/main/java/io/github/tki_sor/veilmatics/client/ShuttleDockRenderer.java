@@ -44,7 +44,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
-        int rotary,spillMaterial,spillSize;float rotaryTick,spillAge;boolean detailed;
+        int rotary,spillMaterial,spillSize,spillDepth;float rotaryTick,spillAge;boolean detailed;
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
         boolean active, loading, stroke, wayside, paired, flexible, tank;
@@ -56,7 +56,8 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     @Override public AABB getRenderBoundingBox(ShuttleDockEntity station) {
         var d = station.face();
-        return new AABB(station.getBlockPos()).expandTowards(d.getStepX()*2, 2, d.getStepZ()*2).inflate(1,1,1);
+        var box = new AABB(station.getBlockPos()).expandTowards(d.getStepX()*2, 2, d.getStepZ()*2).inflate(1,1,1);
+        return station.tippler.attached()?box.expandTowards(0,-station.tippler.spillDepth()-1,0):box;
     }
 
     @Override public void extractRenderState(ShuttleDockEntity station, State s, float sub,
@@ -76,9 +77,10 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.active = true;
         s.yaw = -station.face().toYRot();
         s.rotary=station.tippler.attached()?station.tippler.sign():0;
+        if(s.rotary!=0)TipplerRailRender.claim(station);
         s.rotaryTick=station.tippler.visualStep(level.getGameTime(),sub);
         s.spillAge=station.tippler.spillAge(level.getGameTime(),sub);
-        s.spillMaterial=station.tippler.spillMaterial();s.spillSize=station.tippler.spillSize();
+        s.spillMaterial=station.tippler.spillMaterial();s.spillSize=station.tippler.spillSize();s.spillDepth=station.tippler.spillDepth();
         s.signal = station.signal();
         s.flexible = station.flexible();
         s.tank = station.tankView();
@@ -186,7 +188,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, s.yaw);
         poses.scale(1/16F, 1/16F, 1/16F);
-        if(s.rotary!=0){TipplerDisplay.draw(poses,out,s.lightCoords,s.rotary,s.rotaryTick,s.detailed,s.spillAge,s.spillMaterial,s.spillSize);poses.popPose();return;}
+        if(s.rotary!=0){TipplerDisplay.draw(poses,out,s.lightCoords,s.rotary,s.rotaryTick,s.detailed,s.spillAge,s.spillMaterial,s.spillSize,s.spillDepth);poses.popPose();return;}
         // Local +X points to the other side for the opposing dock. Keep
         // the two sliding claws on separate lanes underneath the crossbeam.
         if (s.span > 0) mast(poses, out, s);

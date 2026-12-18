@@ -79,7 +79,12 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
     }
     private static AssemblyGeometry.Plan buildFrame(){
         var b=new AssemblyGeometry.Builder();var a=b.part("quartz_register_and_press_arch",AssemblyGeometry.Layer.FRAME);
-        a.box(0xff969d99,-.255,.502,-.251,.255,.582,.251);
+        // Cold quartz sits below the copper ram and is dry even when
+        // the neighboring basin is full. The two seats leave the entry open.
+        a.box(0xff5c7375,-.271,.499,-.257,.271,.544,.257)
+         .box(0xffb9c1bc,-.252,.542,-.248,.252,.582,.248);
+        for(double x:new double[]{-.236,.236})
+            a.box(0xff788c8c,x-.014,.582,-.212,x+.014,.610,.182);
         for(double sign:new double[]{-1,1}){
             double x=sign*.318;
             a.box(SEAL,x-.049,.495,-.27,x+.049,.605,-.15)

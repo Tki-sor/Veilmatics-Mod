@@ -2004,6 +2004,11 @@ def check_blockstates():
         if not formed:
             return [rotation(name,*bus_ports[facing])] if port else [rotation("lunar_bank_open" if name=="lunar_bank" else name)]
         base=plant_shell(True, **neighbors)
+        if name=="lunar_aperture":
+            # The optical leaves sweep above a shallow saddle, not inside
+            # a full-height structural wall.
+            tall_edges=("plant_edge_up_", "plant_joint_up_", "plant_edge_north_", "plant_edge_south_")
+            base=[part for part in base if not part[0].removeprefix("veilmatics:block/").startswith(tall_edges)]
         for face in plant_faces:
             if neighbors[face]:
                 continue
@@ -2012,6 +2017,9 @@ def check_blockstates():
                 base.remove(rotation(native,*bus_ports[face]))
                 base.append(rotation("plant_socket",*bus_ports[face]))
                 base.append(rotation(name+"_lip",*bus_ports[face]))
+            if name=="lunar_aperture" and face not in ("up","down"):
+                base.remove(rotation(native,*bus_ports[face]))
+                base.append(rotation("lunar_aperture_saddle",*bus_ports[face]))
             if name=="lunar_aperture" and face=="up":
                 base.remove(rotation(native,*bus_ports[face]))
                 base.append(rotation("lunar_aperture_deck"))

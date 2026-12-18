@@ -48,16 +48,19 @@ final class BucketCircuitPlate extends ProcessPlate {
     }
     @Override void drawProcess(GuiGraphicsExtractor g,ProcessPreview.Frame f){
         float phase=f.phase()*path.top();int h=path.height(),base=85,high=base-unit*h,x=111;
-        g.fill(x-13,high-5,x+13,high+3,NORTH);g.fill(x-13,base-2,x+13,base+4,NORTH);
-        g.fill(x-9,high-1,x-7,base+2,RIM);g.fill(x+7,high-1,x+9,base+2,RIM);
-        for(int i=0;i<h;i++){int yy=base-i*unit;g.fill(x-7,yy,x+8,yy+1,NORTH);}
+        g.fill(x-12,high-6,x+11,high+3,NORTH);
+        g.fill(x-8,high-8,x+8,high-6,RIM);g.fill(x-13,base-2,x+13,base+5,NORTH);
+        g.fill(x-12,base+3,x-8,base+5,RIM);g.fill(x+8,base+3,x+12,base+5,RIM);
+        g.fill(x-10,high-1,x-7,base+2,RIM);g.fill(x+7,high-1,x+10,base+2,RIM);
+        for(int i=0;i<h;i+=2){int yy=base-i*unit;g.fill(x-7,yy,x+8,yy+1,NORTH);}
         g.fill(79,82,x-11,85,NORTH);g.fill(81,81,x-10,82,COPPER);
         int e=high+2;for(int k=0;k<9;k++){int y=e+k,xx=h==7?x-14-3*k:x+11+3*k;g.fill(xx,y,xx+3,y+2,RIM);}
         for(int j=0;j<path.buckets();j++){
             var p=path.pose(phase+j*BucketCircuit.PITCH);
             int u=x+Math.round((p.x()-.5f)*22),v=base-Math.round((p.y()-.5f)*unit);
             boolean ascend=p.roll()<90||p.roll()>270;
-            g.fill(u-3,v-1,u+3,v+2,ascend?0xff96a9a8:0xff57717a);
+            g.fill(u-3,v-1,u+3,v+2,ascend?0xff808f8d:0xff57717a);
+            g.fill(u-2,v,u+2,v+1,0xff273d45);
             g.fill(u-3,v+(ascend?1:-2),u+3,v+(ascend?2:-1),COPPER);
             if(j==0&&phase<path.top()-.1f){g.fill(u-2,v-3,u+2,v-1,ORE);g.fill(u,v-4,u+2,v-3,ORE);}
         }

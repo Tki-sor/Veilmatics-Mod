@@ -18,6 +18,8 @@ import net.minecraft.world.phys.AABB;
 public final class EtchGantryBody {
     private static final int BEAM=0xff3e585e, BASE=0xff263c43, RAIL=0xff728b8b,
             SPUR=0xff557070, INNER=0xff172d33, COPPER=0xffad825b, DARK_COPPER=0xff775139;
+    static final double RUNWAY_GAUGE=.176;
+    private static final double RAIL_CROWN=.790;
     private static final List<Direction> RUNS=List.of(Direction.EAST,Direction.UP,Direction.SOUTH);
     private static final Direction[] FACES=Direction.values();
     private static final Plan EMPTY_MESH=new AssemblyGeometry.Builder().build();
@@ -101,22 +103,13 @@ public final class EtchGantryBody {
                 }
             }
         }else{
-            var cross=new Point(first.getX()+.5,first.getY()+.680,first.getZ()+.5);
-            for(int sign:new int[]{-1,1}){
-                double p=sign*.223;
-                section(support,axis,cross,a,b,p-.061,p+.061,-.072,.012,BASE);
-                section(support,axis,cross,a,b,p-.043,p+.043,.010,.089,BEAM);
-                section(support,axis,cross,a,b,p-.068,p+.068,.086,.110,RAIL);
+            var cross=new Point(first.getX()+.5,first.getY(),first.getZ()+.5);
+            runway(support,axis,cross,a,b);
+            if(b-a>.42){
+                var bus=draft.detail("feed_"+first.asLong()+"_"+axis,Layer.SERVICES);
+                section(bus,axis,cross,a+.09,b-.09,.204,.222,.659,.677,DARK_COPPER);
+                bus.finish();
             }
-            int length=axis==Direction.Axis.X?last.getX()-first.getX():last.getZ()-first.getZ();
-            for(int i=0;i<=length;i+=2){
-                double at=along(first,axis)+i+.444;
-                section(support,axis,cross,at,at+.116,-.302,-.171,.061,.089,SPUR);
-                section(support,axis,cross,at,at+.116,.171,.302,.061,.089,SPUR);
-            }
-            var bus=draft.detail("feed_"+first.asLong()+"_"+axis,Layer.SERVICES);
-            section(bus,axis,cross,a+.09,b-.09,.277,.293,-.040,-.013,DARK_COPPER);
-            bus.finish();
         }
         support.finish();
     }
@@ -133,34 +126,57 @@ public final class EtchGantryBody {
     }
     private static int along(BlockPos p,Direction.Axis axis){return switch(axis){case X->p.getX();case Y->p.getY();case Z->p.getZ();};}
 
-    private static void junction(AssemblyGeometry.Builder b,BlockPos pos,int exits){
-        int x=pos.getX(),y=pos.getY(),z=pos.getZ();
-        var joint=b.part("yoke_"+pos.asLong(),Layer.FRAME);
-        // No bulkhead across the working axis. The same real opening can
-        // receive a vertical run, a tray from below, or the forming bath.
-        band(joint,x,y,z,.192,.327,.612,.672,BASE);
-        band(joint,x,y,z,.228,.326,.672,.738,BEAM);
-        band(joint,x,y,z,.270,.306,.737,.772,INNER);
-        if(Integer.bitCount(exits)<=1){
-            var stop=b.part("limit_"+pos.asLong(),Layer.COVER);
-            boolean cross=has(exits,Direction.EAST)||has(exits,Direction.WEST);
-            for(double u:new double[]{.262,.738})
-                if(cross)stop.box(DARK_COPPER,x+.444,y+.744,z+u-.038,x+.556,y+.815,z+u+.038);
-                else stop.box(DARK_COPPER,x+u-.038,y+.744,z+.444,x+u+.038,y+.815,z+.556);
-            stop.finish();
-        }else{
-            var clamp=b.detail("bolts_"+pos.asLong(),Layer.WORKING);
-            for(double dx:new double[]{.265,.695})for(double dz:new double[]{.265,.695})
-                clamp.box(COPPER,x+dx,y+.733,z+dz,x+dx+.035,y+.766,z+dz+.035);
-            clamp.finish();
+    /// Continuous narrow steel heads, deep on the side but not seen as a
+    /// roof from above. The center is always left open for the downward falls.
+    private static void runway(Part destination,Direction.Axis axis,Point hub,double a,double b){
+        for(int sign:new int[]{-1,1}){
+            double p=sign*RUNWAY_GAUGE;
+            section(destination,axis,hub,a,b,p-.035,p+.035,.667,.684,BASE);
+            section(destination,axis,hub,a,b,p-.019,p+.019,.684,.767,BEAM);
+            section(destination,axis,hub,a,b,p-.030,p+.030,.767,RAIL_CROWN,RAIL);
         }
-        joint.finish();
     }
 
-    private static void band(Part out,int x,int y,int z,double o,double i,double bottom,double top,int color){
-        out.box(color,x+o,y+bottom,z+o,x+1-o,y+top,z+i)
-           .box(color,x+o,y+bottom,z+1-i,x+1-o,y+top,z+1-o)
-           .box(color,x+o,y+bottom,z+i,x+i,y+top,z+1-i)
-           .box(color,x+1-i,y+bottom,z+i,x+1-o,y+top,z+1-i);
+    private static void junction(AssemblyGeometry.Builder b,BlockPos pos,int exits){
+        int x=pos.getX(),y=pos.getY(),z=pos.getZ();
+        double cx=x+.5,cz=z+.5;
+        var hub=new Point(cx,y,cz);
+        var joint=b.part("rail_chair_"+pos.asLong(),Layer.FRAME);
+        boolean xRun=has(exits,Direction.EAST)||has(exits,Direction.WEST);
+        boolean zRun=has(exits,Direction.NORTH)||has(exits,Direction.SOUTH);
+        boolean lift=has(exits,Direction.UP)||has(exits,Direction.DOWN);
+        // The shoes overlap the real rail heads at the splices. A bend has
+        // both sets of heads but no independent square ring or roof panel.
+        if(xRun||!zRun&&!lift)runway(joint,Direction.Axis.X,hub,cx-.245,cx+.245);
+        if(zRun)runway(joint,Direction.Axis.Z,hub,cz-.245,cz+.245);
+        if(lift){
+            // Vertical sleeves surround the path and tie to the landing's
+            // wheels, rather than running a plate across the hanging piece.
+            for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
+                double lx=cx+sx*.237,lz=cz+sz*.237;
+                joint.box(BASE,lx-.048,y+.265,lz-.048,lx+.048,y+.748,lz+.048)
+                     .box(RAIL,lx-.044,y+.733,lz-.044,lx+.044,y+.785,lz+.044);
+            }
+        }
+        joint.finish();
+        var fit=b.detail("rail_splice_"+pos.asLong(),Layer.SERVICES);
+        if(xRun^zRun){
+            var axis=xRun?Direction.Axis.X:Direction.Axis.Z;
+            var positive=xRun?Direction.EAST:Direction.SOUTH;
+            double center=xRun?cx:cz;
+            for(int sign:new int[]{-1,1}){
+                double u=sign*RUNWAY_GAUGE;
+                if(has(exits,positive)&&has(exits,positive.getOpposite()))continue;
+                double end=has(exits,positive)?center-.223:center+.223;
+                section(fit,axis,hub,end-.020,end+.020,u-.035,u+.035,.786,.831,DARK_COPPER);
+            }
+        }else if(xRun){
+            // Fasteners on the flange at the four intersecting running heads.
+            for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
+                double px=cx+sx*RUNWAY_GAUGE,pz=cz+sz*RUNWAY_GAUGE;
+                fit.box(COPPER,px-.016,y+.652,pz-.016,px+.016,y+.677,pz+.016);
+            }
+        }
+        fit.finish();
     }
 }

@@ -35,10 +35,11 @@ public final class RotaryTippler {
     private int publicId = -1;
     private boolean previousMoving;
     private long receivedAt=-1,spillAt=-100;
-    private int spillMaterial,spillSize;
+    private int spillMaterial,spillSize,spillDepth=1;
     public float spillAge(long now,float partial){return (float)(now-spillAt)+partial;}
     public int spillMaterial(){return spillMaterial;}
     public int spillSize(){return spillSize;}
+    public int spillDepth(){return spillDepth;}
     public float visualStep(long now,float partial){
         if(receivedAt<0)receivedAt=now;
         return Math.min(END,step+(previousMoving?Math.clamp(now-receivedAt+partial,0f,3.99f):0));
@@ -179,7 +180,7 @@ public final class RotaryTippler {
         var drive=bed.relative(sign>0?side:side.getOpposite());
         var dischargeSide=sign>0?side.getOpposite():side;
         // A lower pit is legal; a vertical mouth must be empty through to its box.
-        Container pit=null;
+        Container pit=null;int foundDepth=1;
         var throat=bed.relative(dischargeSide);
         // The pit and drive may straddle a chunk border. Do not buy another swing
         // step while the receiving installation is only visible, not ticking.
@@ -189,7 +190,8 @@ public final class RotaryTippler {
             var p=throat.below(depth);
             if(depth==1&&!emptySpace(l,throat))break;
             pit=FreightBay.find(l,p);
-            if(pit!=null||!emptySpace(l,p))break;
+            if(pit!=null){foundDepth=depth;break;}
+            if(!emptySpace(l,p))break;
         }
         ItemStack sample=bulk(car);
         if(!active()){
@@ -221,7 +223,7 @@ public final class RotaryTippler {
         if(!retreat && step==TURN && sample!=null && !sample.isEmpty() && pit!=null) {
             Item cargo=sample.getItem(); int moved=discharge(car,pit);handed+=moved;
             if(moved>0){
-                spillAt=l.getGameTime();spillSize=Math.min(5,moved);
+                spillAt=l.getGameTime();spillSize=Math.min(5,moved);spillDepth=foundDepth;
                 spillMaterial=cargo==net.minecraft.world.item.Items.RAW_COPPER||cargo==CRUSHED_COPPER.get()?1:
                         cargo==net.minecraft.world.item.Items.SAND?2:cargo==net.minecraft.world.item.Items.GRAVEL?3:0;
                 dock.tipplerPublish(l);
@@ -267,6 +269,7 @@ public final class RotaryTippler {
         if(publicId>=0)out.putInt("rotary_view",publicId);
         out.putInt("rotary_tick",step);out.putInt("rotary_charge",charge);
         out.putLong("rotary_spill",spillAt);out.putInt("rotary_spill_kind",spillMaterial);out.putInt("rotary_spill_size",spillSize);
+        if(spillDepth!=1)out.putInt("rotary_spill_depth",spillDepth);
         out.putInt("rotary_delivered",handed);
         out.putString("rotary_reason",reason);out.putBoolean("rotary_return",retreat);
         out.putBoolean("rotary_moving",previousMoving);
@@ -279,6 +282,7 @@ public final class RotaryTippler {
         publicId=in.getIntOr("rotary_view",-1);step=Math.clamp(in.getIntOr("rotary_tick",0),0,END);
         charge=Math.clamp(in.getIntOr("rotary_charge",0),0,J);handed=Math.max(0,in.getIntOr("rotary_delivered",0));
         spillAt=in.getLongOr("rotary_spill",-100);spillMaterial=in.getIntOr("rotary_spill_kind",0);spillSize=Math.clamp(in.getIntOr("rotary_spill_size",0),0,5);
+        spillDepth=Math.clamp(in.getIntOr("rotary_spill_depth",1),1,4);
         reason=in.getStringOr("rotary_reason","idle");retreat=in.getBooleanOr("rotary_return",false);
         previousMoving=in.getBooleanOr("rotary_moving",false); previousBand=-1;previousReason="";receivedAt=-1;
     }

@@ -17,7 +17,8 @@ import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 /// renderer rotates around the same world axis; no stand-in vehicle is drawn.
 public final class TipplerDisplay {
     private static final int STEEL=0xff617b7d,SHADOW=0xff243b43,BRONZE=0xffad7850,
-            LIGHT=0xffb5aaa0,DARK=0xff23313a,ORE=0xffa27b62;
+            LIGHT=0xffb5aaa0,DARK=0xff23313a,ORE=0xffbc9577,
+            MACHINED=0xffadbdba,INNER=0xff192c34,TOP_EDGE=0xff688889;
     private record Roll(float angle,float axisX,float axisZ,float x,float y,float z){}
     private static final ContextKey<Roll> ROLL=new ContextKey<>(Identifier.fromNamespaceAndPath("veilmatics","tippler_roll"));
     private TipplerDisplay(){}
@@ -66,11 +67,11 @@ public final class TipplerDisplay {
         p.popPose();
     }
     static void draw(PoseStack p,SubmitNodeCollector out,int light,int sign,float tick) {
-        draw(p,out,light,sign,tick,true,tick-40,0,5);
+        draw(p,out,light,sign,tick,true,tick-40,0,5,1);
     }
-    static void draw(PoseStack p,SubmitNodeCollector out,int light,int sign,float tick,boolean near,float spillAge,int material,int count) {
+    static void draw(PoseStack p,SubmitNodeCollector out,int light,int sign,float tick,boolean near,float spillAge,int material,int count,int depth) {
         out.submitCustomGeometry(p,RenderTypes.entitySolid(LiquidMesh.SPRITE),(base,mesh)->{
-            PoseStack draw=new PoseStack();draw.last().set(base);emit(draw,mesh,light,sign,tick,near,spillAge,material,count);
+            PoseStack draw=new PoseStack();draw.last().set(base);emit(draw,mesh,light,sign,tick,near,spillAge,material,count,depth);
         });
     }
     private record V(float x,float y,float z,float nx,float ny,float nz,int rgba){}
@@ -93,7 +94,7 @@ public final class TipplerDisplay {
             out.add(new V(u*c-v*s,u*s+v*c,(bits&4)==0?z:Z,face[4]*c-face[5]*s,face[4]*s+face[5]*c,face[6],face[5]<0?shade(color):color));
         }
     }
-    private static void emit(PoseStack p,VertexConsumer mesh,int light,int sign,float tick,boolean near,float spillAge,int material,int count){
+    private static void emit(PoseStack p,VertexConsumer mesh,int light,int sign,float tick,boolean near,float spillAge,int material,int count,int depth){
         // Entered in station coordinates, sixteen pixels to a metre, track along Z.
         p.pushPose();p.translate(0,8.16,16);
         float angle=-sign*RotaryTippler.angle(tick);
@@ -105,10 +106,22 @@ public final class TipplerDisplay {
             box(p,mesh,light,-1.1f,-2.55f,-1.85f,1.1f,2.55f,1.85f,LIGHT);
             p.popPose();
         }
-        // Pit baffle and sloping side chute stay on the ground.
-        p.pushPose();p.translate(sign*13,-10,0);p.rotateDegrees(Axis.ZP,-sign*25);
-        box(p,mesh,light,-4,-1,-7,4,0,7,BRONZE);
-        for(int k:new int[]{-1,1})box(p,mesh,light,-4,0,k*6.7f-.35f,4,2,k*6.7f+.35f,SHADOW);
+        // Separate, fixed receiving cheek. Its throat faces the real pit column.
+        // All steel stays within the chute space already reserved by the ring.
+        p.pushPose();p.translate(sign*14,-12,0);if(sign<0)p.rotateDegrees(Axis.YP,180);
+        box(p,mesh,light,-3.4f,-1.6f,-6.6f,3.4f,-.75f,6.6f,INNER);
+        p.pushPose();p.rotateDegrees(Axis.ZP,-26);
+        box(p,mesh,light,-4.2f,-.8f,-6.5f,3.4f,0,6.5f,STEEL);
+        for(int side:new int[]{-1,1}){
+            float z=side*6.35f;
+            box(p,mesh,light,-4.2f,0,z-.42f,3.4f,2.2f,z+.42f,SHADOW);
+            box(p,mesh,light,-4.15f,2.1f,z-.39f,3.33f,2.65f,z+.39f,MACHINED);
+        }
+        p.popPose();
+        box(p,mesh,light,2.2f,-3.3f,-6.9f,3.25f,1,6.9f,STEEL);
+        box(p,mesh,light,2.17f,.7f,-6.9f,3.28f,1.3f,6.9f,BRONZE);
+        box(p,mesh,light,-2.7f,-3.3f,-6.4f,2.2f,-2.7f,-5.3f,SHADOW);
+        box(p,mesh,light,-2.7f,-3.3f,5.3f,2.2f,-2.7f,6.4f,SHADOW);
         p.popPose();
         p.pushPose();p.rotateDegrees(Axis.ZP,angle);
         var pose=p.last();
@@ -119,25 +132,46 @@ public final class TipplerDisplay {
             float z=end*8.3f;
             box(p,mesh,light,-8.8f,-9.1f,z-1.12f,8.8f,-7.8f,z+1.12f,SHADOW);
         }
-        float clamp=Math.clamp(Math.min(tick,90-tick)/10f,0,1);
+        for(int z:new int[]{-6,-2,2,6}){
+            box(p,mesh,light,-7.15f,-8.9f,z-.62f,7.15f,-7.42f,z+.62f,SHADOW);
+            box(p,mesh,light,-6.4f,-7.52f,z-.42f,6.4f,-7.21f,z+.42f,STEEL);
+        }
+        float t=Math.clamp(Math.min(tick,90-tick)/10f,0,1);
+        float clamp=t*t*(3-2*t);
         for(int i:new int[]{-1,1}) {
-            box(p,mesh,light,i*5.4f-.55f,-7.8f,-9.2f,i*5.4f+.55f,-7,9.2f,STEEL);
-            float x=i*(9-.95f*clamp);
+            // Track carried by the inner cradle only: the approach rails remain in the world.
+            float rail=i*5.4f;
+            box(p,mesh,light,rail-.76f,-8.1f,-8,rail+.76f,-7.46f,8,STEEL);
+            box(p,mesh,light,rail-.53f,-7.51f,-8,rail+.53f,-6.92f,8,MACHINED);
             for(int j:new int[]{-1,1}){
-                float z=5.1f*j;
-                box(p,mesh,light,x-.6f,-8,z-.8f,x+.6f,1.5f+clamp,z+.8f,SHADOW);
-                box(p,mesh,light,x-1.05f,1.2f+clamp,z-1.2f,x+1.05f,2+clamp,z+1.2f,BRONZE);
+                float z=5.1f*j,x=i*8.2f;
+                box(p,mesh,light,x-1.1f,-8.35f,z-1.64f,x+1.1f,-6.4f,z+1.64f,SHADOW);
+                if(!near)continue;
+                // The low wheel shoe enters at rail height before the upper dog takes the wagon flange.
+                float shoe=i*(7.65f-1.75f*clamp),high=-5.7f+1.65f*clamp;
+                box(p,mesh,light,shoe-.72f,-6.7f,z-.73f,shoe+.72f,high,z+.73f,BRONZE);
+                box(p,mesh,light,x-.71f,-6.56f,z-.69f,x+.71f,-.1f,z+.69f,STEEL);
+                box(p,mesh,light,x-1.08f,-1,z-1.37f,x+1.08f,.6f,z+1.37f,TOP_EDGE);
+                float toe=i*(7.9f-1.05f*clamp),padY=1.16f-1.65f*clamp;
+                box(p,mesh,light,Math.min(x,toe)-.58f,padY,z-.8f,Math.max(x,toe)+.58f,padY+1.05f,z+.8f,BRONZE);
+                box(p,mesh,light,toe-.59f,padY-.28f,z-.77f,toe+.59f,padY+.2f,z+.77f,INNER);
             }
         }
         p.popPose();
         // A short, non-looping fall is keyed to cargo the receiving pit actually accepted.
         // It may finish falling after a power cut, but a stopped gate cannot emit more.
-        if(near&&spillAge>=0&&spillAge<12){
-            int tint=switch(material){case 1->0xffb47959;case 2->0xffc0a87d;case 3->0xff838582;default->ORE;};
+        if(near&&spillAge>=0&&spillAge<22){
+            int tint=switch(material){case 1->0xffda9163;case 2->0xffd6b78a;case 3->0xffa9afb1;default->ORE;};
+            float endY=-8.16f-16*depth+.25f; // top of actual container at throat.below(depth)
+            float duration=9+(depth-1)*2.65f;
             for(int i=0;i<count;i++){
-                float t=(spillAge-i*.7f)/8f;if(t<0||t>=1)continue;
-                float x=sign*(6+9*t),y=-1-12*t*t,z=(i%3-1)*2.3f;
-                box(p,mesh,light,x-.65f,y-.65f,z-.75f,x+.65f,y+.65f,z+.75f,tint);
+                float flight=(spillAge-i*.67f)/duration;if(flight<0||flight>=1)continue;
+                float x=sign*(6.6f+9.2f*flight+(i%3-1)*.82f),y=-3.4f+(endY+3.4f)*flight*flight;
+                float z=(i%5-2)*1.33f,weight=.68f+(i%3)*.23f;
+                p.pushPose();p.translate(x,y,z);p.rotateDegrees(Axis.ZP,sign*(29*i+45*flight));
+                box(p,mesh,light,-weight,-weight*.74f,-weight*.82f,weight,weight*.74f,weight*.82f,tint);
+                box(p,mesh,light,-weight,-weight*.6f,-weight*.4f,-weight*.5f,weight*.65f,weight*.56f,shade(tint));
+                p.popPose();
             }
         }
         p.popPose();

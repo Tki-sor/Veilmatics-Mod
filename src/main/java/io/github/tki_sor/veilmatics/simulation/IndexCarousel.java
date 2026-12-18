@@ -27,6 +27,15 @@ public final class IndexCarousel {
         if(r!=CELLS && r!=CABLE || r!=recipe && (!empty()||turn!=0))return false;
         recipe=r; return true;
     }
+    /// Interpolate only the last acknowledged physical step. Modulo wrapping
+    /// from stop three to zero still interpolates ahead (3.5..4), not backwards.
+    /// With no short-lived sample (disk load), use the saved mechanical stop.
+    public static float visualTurns(int offset,int remaining,int step,float blend){
+        if(step==0 || blend>=1)return offset+(TURN_TICKS-remaining)%TURN_TICKS/(float)TURN_TICKS;
+        int start=remaining==0?(offset+3)&3:offset;
+        float t=(step-1+Math.clamp(blend,0,1))/TURN_TICKS;
+        return start+t*t*(3-2*t);
+    }
     public int at(int station){return Math.floorMod(station-offset,4);}
     public Status step(IO io) {
         if(recipe==NO_JOB)return Status.IDLE;

@@ -15,6 +15,13 @@ public final class IndexCarouselTest {
         public int power(int wanted){int j=Math.min(wanted,budget);energy+=j;return j;}
     }
     public static void main(String[] args){
+        check(visualTurns(3,2,0,.5f)==3);
+        check(visualTurns(3,1,1,.5f)>3 && visualTurns(3,1,1,.5f)<3.5f);
+        check(visualTurns(3,1,1,1)==3.5f);
+        check(visualTurns(3,1,0,1)==3.5f); // saved halfway, no stale wall clock
+        check(visualTurns(0,0,2,0)==3.5f); // actual movement across wrap
+        check(visualTurns(0,0,2,.75f)>3.5f && visualTurns(0,0,2,.75f)<4);
+        check(visualTurns(0,0,2,1)==0);
         for(int recipe:new int[]{CELLS,CABLE}){
             var rig=new Rig();rig.chips=0;var q=new IndexCarousel();check(q.select(recipe));
             for(int t=0;t<120;t++)q.step(rig);

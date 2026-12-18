@@ -133,6 +133,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        if(entity.getBlockState().is(ContentRegistry.GEAR_LATHE.get())){
+            int rack=GearLatheBlock.rack(entity.recipe());
+            for(int i=1;i<io.github.tki_sor.veilmatics.server.ToolRackBlock.size(rack);i++){
+                int x=io.github.tki_sor.veilmatics.server.ToolRackBlock.x(rack,i);
+                int z=io.github.tki_sor.veilmatics.server.ToolRackBlock.z(rack,i);
+                bounds=bounds.minmax(new AABB(entity.getBlockPos().offset(x,0,z)));
+            }
+        }
         var center=entity.latheCentre();if(center!=null)return bounds.expandTowards(center.getX()-entity.getBlockPos().getX(),0,center.getZ()-entity.getBlockPos().getZ());
         var turn=entity.table();if(turn!=null){int reach=turn.envelope();if(reach>0)return bounds.inflate(reach+.45,.5,reach+.45);}
         var tail=entity.beamTail();if(tail!=null)return bounds.expandTowards(tail.getX()-entity.getBlockPos().getX(),.1,tail.getZ()-entity.getBlockPos().getZ());

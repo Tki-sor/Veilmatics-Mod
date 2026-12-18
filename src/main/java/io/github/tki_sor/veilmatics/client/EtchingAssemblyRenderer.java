@@ -198,9 +198,11 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             }
         }
         if(b.sample!=null){
-            float low=-.057f-.103f*b.immersion;
+            float low=-.063f-.038f*b.immersion;
             pose.translate(0,low,0);
-            CarriedPart.hold(b.sample,pose,out,light,.162f,.036f-.024f*b.immersion,0);
+            // A shallow tilt puts the actual chip's face toward the usual
+            // isometric view. It still clears the guide's .17-deep seat.
+            CarriedPart.hold(b.sample,pose,out,light,.209f,.025f,24);
         }
         pose.popPose();
     }
@@ -223,16 +225,17 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
     private static Plan truck(){
         var b=new AssemblyGeometry.Builder();var a=b.part("wet_hoist_truck",Layer.WORKING);
         for(int sign:new int[]{-1,1}){
-            double x=.223*sign;
-            a.box(METAL,x-.026,.025,-.130,x+.026,.078,.130);
-            for(double z:new double[]{-.093,.093})
+            double x=EtchGantryBody.RUNWAY_GAUGE*sign;
+            a.box(METAL,x-.024,.027,-.112,x+.024,.063,.112);
+            for(double z:new double[]{-.081,.081})
                 a.tube(DARK,new AssemblyGeometry.Point(x-.037,.009,z),new AssemblyGeometry.Point(x+.037,.009,z),
                         .043,0,10,true,true);
         }
-        a.box(DARK,-.219,.050,-.072,.219,.088,.072)
-         .box(LIP,-.146,.084,-.081,.146,.099,-.058)
-         .tube(PIN,new AssemblyGeometry.Point(-.100,.017,0),new AssemblyGeometry.Point(.100,.017,0),.050,0,12,true,true);
-        for(double x:new double[]{-.095,.095})a.box(METAL,x-.018,-.002,-.061,x+.018,.058,.061);
+        a.box(DARK,-.189,.048,-.044,.189,.085,.044)
+         .box(LIP,-.198,.084,-.045,.198,.101,-.018)
+         .tube(PIN,new AssemblyGeometry.Point(-.087,.026,0),new AssemblyGeometry.Point(.087,.026,0),.042,0,10,true,true);
+        for(double x:new double[]{-.088,.088})
+            a.box(METAL,x-.013,.001,-.045,x+.013,.067,.045);
         a.finish();return b.build();
     }
     private static Plan bead(){
@@ -243,7 +246,8 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
     }
     private static Plan falls(){
         var b=new AssemblyGeometry.Builder();var a=b.part("twin_hoist_falls",Layer.WORKING);
-        for(double x:new double[]{-.055,.055})a.box(LIP,x-.007,0,-.007,x+.007,1,.007);
+        for(double x:new double[]{-.070,.070})
+            a.box(LIP,x-.009,0,-.009,x+.009,1,.009);
         a.finish();return b.build();
     }
 
@@ -261,20 +265,22 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
     /// unloaded. No dangling actuator crosses the free aisle during a lift.
     private static Plan clamp(boolean cargo,boolean active){
         var b=new AssemblyGeometry.Builder();var a=b.part("shuttle",Layer.WORKING);
-        a.box(DARK,-.120,.022,-.120,.120,.086,.120)
-         .box(METAL,-.090,-.020,-.080,.090,.023,.080);
+        // Hands stay open above the part: a slim tie on the rear edge
+        // holds both jaw blocks, never a full plate over the wafer.
+        a.box(DARK,-.141,.030,-.111,.141,.062,-.069)
+         .box(LIP,-.119,.063,-.106,.119,.075,-.083);
         for(int sign:new int[]{-1,1}){
-            double x=sign*(cargo?.085:.110);
-            a.box(LIP,x-.018,-.131,-.071,x+.018,-.012,.071)
-             .box(METAL,x-.028,-.123,-.062,x+.028,-.097,.062)
-             .tube(active?PIN:LIP,new AssemblyGeometry.Point(x,.017,-.113),new AssemblyGeometry.Point(x,.017,.113),.022,0,8,true,true);
+            double x=sign*(cargo?.109:.122);
+            a.box(METAL,x-.019,-.021,-.083,x+.019,.070,.039)
+             .box(LIP,x-.012,-.124,-.078,x+.012,-.009,.073)
+             .box(METAL,x-.025,-.127,-.066,x+.025,-.105,.069)
+             .tube(active?PIN:LIP,new AssemblyGeometry.Point(x,.015,-.083),
+                     new AssemblyGeometry.Point(x,.015,.080),.017,0,8,true,true);
         }
         if(cargo){
-            // An open three-sided cassette, not another closed metal block:
-            // the slice remains visible from overhead while both jaws bear it.
-            a.box(METAL,-.096,-.116,-.090,.096,-.099,-.072)
-             .box(LIP,-.096,-.116,-.073,-.079,-.100,.091)
-             .box(LIP,.079,-.116,-.073,.096,-.100,.091);
+            a.box(DARK,-.108,-.115,-.106,.108,-.099,-.084)
+             .box(LIP,-.117,-.115,-.102,-.103,-.090,.090)
+             .box(LIP,.103,-.115,-.102,.117,-.090,.090);
         }
         a.finish();return b.build();
     }

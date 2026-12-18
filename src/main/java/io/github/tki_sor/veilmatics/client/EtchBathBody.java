@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 /// The only per-frame transform is the actual liquid height of each connected pool.
 public final class EtchBathBody {
     private static final int STEEL=0xff3e555c, STEEL_SIDE=0xff253a41, STEEL_DARK=0xff18282d;
-    private static final int ENAMEL=0xff708b88, ENAMEL_SIDE=0xff516e70, ENAMEL_DARK=0xff3a555a;
+    private static final int ENAMEL=0xffa2b2a8, ENAMEL_SIDE=0xff64817f, ENAMEL_DARK=0xff334f55;
     private static final int COPPER=0xffad805c, COPPER_SIDE=0xff825b48, COPPER_DARK=0xff533d36;
     private static final float INSET=1f/256;
 
@@ -22,6 +22,7 @@ public final class EtchBathBody {
                            int top,int side,int floor) {}
     private record Mouth(int basin,Side outward,int edge,int at) {}
     private record Water(Basin basin,Panel panel) {}
+    private record Meniscus(Basin basin,Rim rim,int start,int end) {}
     public record Point(float x,float y,float z) {}
     public record Quad(Point a,Point b,Point c,Point d,int argb) {}
     private record Flange(Rim rim,float low,float high,float inward0,float y0,float inward1,float y1,int tone) {}
@@ -29,15 +30,17 @@ public final class EtchBathBody {
     private final EtchBathLayout fitted;
     private final List<Section> skin, closeDetails;
     private final List<Water> water;
+    private final List<Meniscus> wetEdges;
     private final List<Flange> bends;
     private volatile List<Quad> ghost;
     private int lastWater=-1;
     private int[] depths=new int[0];
-    private EtchBathBody(EtchBathLayout fitted,List<Section> skin,List<Section> closeDetails,List<Water> water,List<Flange> bends){
+    private EtchBathBody(EtchBathLayout fitted,List<Section> skin,List<Section> closeDetails,List<Water> water,List<Meniscus> wetEdges,List<Flange> bends){
         this.fitted=fitted;
         this.skin=List.copyOf(skin);
         this.closeDetails=List.copyOf(closeDetails);
         this.water=List.copyOf(water);
+        this.wetEdges=List.copyOf(wetEdges);
         this.bends=List.copyOf(bends);
     }
 
@@ -45,6 +48,7 @@ public final class EtchBathBody {
         var skin=new ArrayList<Section>();
         var fine=new ArrayList<Section>();
         var wetted=new ArrayList<Water>();
+        var wetEdges=new ArrayList<Meniscus>();
         var bends=new ArrayList<Flange>();
         Set<Mouth> mouths=new HashSet<>();
         for(var mouth:fitted.handoffs()){
@@ -64,21 +68,24 @@ public final class EtchBathBody {
                 int start=rim.from();
                 for(int at=rim.from();at<rim.to();at++){
                     if(!mouths.contains(new Mouth(basin.index(),rim.side(),rim.edge(),at)))continue;
-                    if(start<at)span(skin,fine,bends,y,rim,start,at);
+                    if(start<at)span(skin,fine,bends,wetEdges,basin,rim,start,at);
                     // The receiving caster has a chamfered open lip. Leave the actual
                     // insertion corridor clear rather than rendering a fake full wall.
                     strip(skin,y,rim,at+.055f,at+.13f,.035f,.13f,.107f,.34f,COPPER,COPPER_SIDE,COPPER_DARK);
                     strip(skin,y,rim,at+.87f,at+.945f,.035f,.13f,.107f,.34f,COPPER,COPPER_SIDE,COPPER_DARK);
                     start=at+1;
                 }
-                if(start<rim.to())span(skin,fine,bends,y,rim,start,rim.to());
+                if(start<rim.to())span(skin,fine,bends,wetEdges,basin,rim,start,rim.to());
             }
             for(var joint:basin.elbows())joint(fine,y,joint);
         }
-        return new EtchBathBody(fitted,skin,fine,wetted,bends);
+        return new EtchBathBody(fitted,skin,fine,wetted,wetEdges,bends);
     }
 
-    private static void span(List<Section> skin,List<Section> fine,List<Flange> folds,int y,Rim rim,int from,int to){
+    private static void span(List<Section> skin,List<Section> fine,List<Flange> folds,
+                             List<Meniscus> edges,Basin basin,Rim rim,int from,int to){
+        int y=basin.y();
+        edges.add(new Meniscus(basin,rim,from,to));
         // The metal is a continuous folded profile: skirt, slanted shoulder,
         // rolled ceramic rim and the sloping lining. It does not repeat extrusions
         // or connector rings at the original construction cell boundary.
@@ -203,7 +210,20 @@ public final class EtchBathBody {
                 if(clipped<=a.basin.y()+EtchBathLayout.FLOOR)continue;
                 var p=a.panel;
                 LiquidMesh.joinedVolume(1<<net.minecraft.core.Direction.UP.get3DDataValue(),pose,mesh,light,
-                        p.x0(),clipped-.002f,p.z0(),p.x1(),clipped,p.z1(),0xb05f9494,0x98578486,0x703c6270);
+                        p.x0(),clipped-.002f,p.z0(),p.x1(),clipped,p.z1(),0xb66baba6,0x98578486,0x703c6270);
+            }
+            // A single fine band marks the actual line against the
+            // ceramic face. No strip across a shared pool or hand-off.
+            for(var edge:wetEdges){
+                int amount=pools[edge.basin.index()];if(amount<=0)continue;
+                float y=EtchBathLayout.surface(edge.basin,amount)+.0015f;
+                if(y>=cutAbove||y<=edge.basin.y()+EtchBathLayout.FLOOR+.004f)continue;
+                var d=edge.rim.side();float wall=edge.rim.edge();
+                float left=wall-(d.dx+d.dz)*.158f,right=wall-(d.dx+d.dz)*.181f;
+                float lo=Math.min(left,right),hi=Math.max(left,right);
+                float start=edge.start+.15f,end=edge.end-.15f;
+                if(d.runsAlongX())LiquidMesh.cap(pose,mesh,light,start,y,lo,end,hi,0xbe8fc0b0);
+                else LiquidMesh.cap(pose,mesh,light,lo,y,start,hi,end,0xbe8fc0b0);
             }
         });
     }

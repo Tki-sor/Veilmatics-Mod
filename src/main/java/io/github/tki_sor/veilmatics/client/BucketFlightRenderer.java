@@ -37,7 +37,7 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
         v.phase=l==null?0:f.shownTravel(l.getGameTime(),partial);v.near=eye.distanceToSqr(pos.getX()+.5,Math.clamp(eye.y,pos.getY(),pos.getY()+v.h),pos.getZ()+.5)<25*25;
         v.cut=(float)(WorkshopCutaway.upperEdge()-pos.getY());
     }
-    static final int METAL=0xff49636b,HUB=0xff99704f,DARK=0xff283c43;
+    static final int METAL=0xff556f76,HUB=0xffbb8f68,DARK=0xff233941,LIP=0xff879f9f;
     static void box(PoseStack.Pose m,VertexConsumer b,int light,float x,float y,float z,float X,float Y,float Z,int rgb){
         LiquidMesh.volume(m,b,light,x,y,z,X,Y,Z,rgb,shade(rgb,0.82f),shade(rgb,0.59f));
     }
@@ -57,8 +57,8 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
         float dx=e.x()-a.x(),dy=e.y()-a.y(),inv=.025f/(float)Math.sqrt(dx*dx+dy*dy);
         float nx=-dy*inv,ny=dx*inv;
         for(int side=-1;side<=1;side+=2){
-            float z=.5f+side*((index&1)==0?.095f:.108f);
-            int tint=(index&1)==0?0xff455b62:0xff75858a;
+            float z=.5f+side*((index&1)==0?.100f:.112f);
+            int tint=(index&1)==0?0xff526b76:0xff839897;
             if(side==1){
                 vertex(m,b,light,a.x()+nx,a.y()+ny,z,tint,side); vertex(m,b,light,a.x()-nx,a.y()-ny,z,tint,side);
                 vertex(m,b,light,e.x()-nx,e.y()-ny,z,tint,side); vertex(m,b,light,e.x()+nx,e.y()+ny,z,tint,side);
@@ -88,6 +88,54 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
             box(m,b,light,x-.021f,top,z-.026f,x+.017f,top+.020f,z+.025f,col);
         }
     }
+    /// The back ties follow only installed guides, never cross the viewing side,
+    /// and stay independent of the loop phase. No extra member above the actual head.
+    private static void braces(View v,PoseStack.Pose m,VertexConsumer out,int light){
+        for(int y=2;y<v.h;y+=2){
+            if(y+.18f>v.cut)break;
+            box(m,out,light,.089f,y+.095f,.752f,.911f,y+.17f,.819f,METAL);
+            box(m,out,light,.084f,y+.062f,.744f,.151f,y+.178f,.829f,DARK);
+            box(m,out,light,.849f,y+.062f,.744f,.916f,y+.178f,.829f,DARK);
+        }
+    }
+    private static void spindle(PoseStack pose,SubmitNodeCollector out,int light,int level,float phase){
+        final var layer=RenderTypes.entityCutoutCull(LiquidMesh.SPRITE);
+        pose.pushPose();pose.translate(.5,level+.5,.5);pose.rotateDegrees(Axis.ZP,phase*18);
+        out.submitCustomGeometry(pose,layer,(m,b)->{
+            box(m,b,light,-.067f,-.067f,-.202f,.067f,.067f,.198f,HUB);
+            box(m,b,light,-.096f,-.096f,-.17f,.096f,.096f,-.10f,DARK);
+            box(m,b,light,-.095f,-.095f,.113f,.095f,.095f,.165f,METAL);
+            box(m,b,light,-.055f,-.055f,-.229f,.055f,.055f,-.202f,LIP);
+        });
+        for(int tooth=0;tooth<8;tooth++){
+            int number=tooth;
+            pose.rotateDegrees(Axis.ZP,45);
+            out.submitCustomGeometry(pose,layer,(m,b)->{
+                box(m,b,light,-.032f,.061f,-.080f,.032f,.275f,.080f,METAL);
+                box(m,b,light,-.115f,.248f,-.091f,.115f,.292f,.091f,DARK);
+                box(m,b,light,-.036f,.285f,-.093f,.036f,.32f,.093f,number==0?HUB:LIP);
+            });
+        }
+        pose.popPose();
+    }
+    private static void bucket(PoseStack.Pose m,VertexConsumer b,int light,int mark,boolean near){
+        // Wide along the pin, narrow across the running clearance. Draw the low
+        // outward lip and the rising rear against a genuinely open interior.
+        box(m,b,light,-.069f,-.105f,-.181f,.060f,-.066f,.181f,DARK);
+        box(m,b,light,-.087f,-.067f,-.199f,-.062f,.125f,.199f,METAL);
+        box(m,b,light,.050f,-.069f,-.198f,.075f,.039f,.198f,METAL);
+        box(m,b,light,.063f,.036f,-.207f,.087f,.073f,.207f,LIP);
+        for(int side=-1;side<=1;side+=2){
+            float z=side<0?-.203f:.174f;
+            box(m,b,light,-.065f,-.072f,z,.063f,.026f,z+.029f,METAL);
+            box(m,b,light,-.064f,.025f,z,.022f,.081f,z+.027f,DARK);
+        }
+        if(near){
+            box(m,b,light,-.101f,.037f,-.11f,-.078f,.09f,-.066f,HUB);
+            box(m,b,light,-.101f,.037f,.066f,-.078f,.09f,.11f,HUB);
+        }
+        if(mark!=0)cargo(m,b,light,mark,near);
+    }
     @Override public void submit(View v,PoseStack pose,SubmitNodeCollector out,CameraRenderState camera){
         draw(v,pose,out);
     }
@@ -96,39 +144,21 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
         var path=new BucketCircuit(v.h);int light=v.lightCoords;
         var layer=RenderTypes.entityCutoutCull(LiquidMesh.SPRITE);
         out.submitCustomGeometry(pose,layer,(m,b)->{
-            for(float x:new float[]{.182f,.818f})box(m,b,light,x-.012f,.5f,.48f,x+.012f,Math.min(v.cut,v.h+.5f),.52f,DARK);
+            braces(v,m,b,light);
+            if(v.cut>.5f)for(float x:new float[]{.182f,.818f})
+                box(m,b,light,x-.012f,.5f,.475f,x+.012f,Math.min(v.cut,v.h+.5f),.525f,DARK);
             if(v.near)for(int t=0;t<path.period();t+=4){
                 var a=path.pose(v.phase+t+.12f);var e=path.pose(v.phase+t+3.88f);
                 if(a.y()<=v.cut&&e.y()<=v.cut)plate(m,b,light,a,e,t/4);
             }
         });
-        for(int d:new int[]{0,v.h}){
-            if(d+.5f>v.cut)continue;
-            pose.pushPose();pose.translate(.5,d+.5,.5);pose.rotateDegrees(Axis.ZP,v.phase*18);
-            for(int spoke=0;spoke<4;spoke++){
-                pose.rotateDegrees(Axis.ZP,45);
-                out.submitCustomGeometry(pose,layer,(m,b)->{
-                    box(m,b,light,-.31f,-.031f,-.05f,.31f,.031f,.05f,HUB);
-                    box(m,b,light,-.13f,.25f,-.055f,.13f,.30f,.055f,METAL);
-                    box(m,b,light,-.13f,-.30f,-.055f,.13f,-.25f,.055f,METAL);
-                });
-            }pose.popPose();
-        }
+        for(int d:new int[]{0,v.h})if(d+.5f<=v.cut)spindle(pose,out,light,d,v.phase);
         for(int i=0;i<path.buckets();i++){
             float angle=v.phase+i*BucketCircuit.PITCH;var at=path.pose(angle);
             if(at.y()>.18f+v.cut)continue;int mark=i<v.marks.length?v.marks[i]:0;
             pose.pushPose();pose.translate(at.x(),at.y(),.5);pose.rotateDegrees(Axis.ZP,at.roll());
-            out.submitCustomGeometry(pose,layer,(m,b)->{
-                box(m,b,light,-.1f,-.11f,-.17f,.1f,-.065f,.17f,METAL);
-                box(m,b,light,-.10f,-.07f,-.17f,-.07f,.12f,.17f,METAL);
-                box(m,b,light,.07f,-.07f,-.17f,.1f,.065f,.17f,METAL);
-                if(v.near){
-                    box(m,b,light,-.07f,-.065f,-.17f,.07f,.07f,-.14f,DARK);
-                    box(m,b,light,-.07f,-.065f,.14f,.07f,.07f,.17f,DARK);
-                    box(m,b,light,-.13f,.075f,.072f,-.07f,.115f,.128f,HUB);
-                }
-                if(mark!=0)cargo(m,b,light,mark,v.near);
-            });pose.popPose();
+            out.submitCustomGeometry(pose,layer,(m,b)->bucket(m,b,light,mark,v.near));
+            pose.popPose();
         }
     }
 }

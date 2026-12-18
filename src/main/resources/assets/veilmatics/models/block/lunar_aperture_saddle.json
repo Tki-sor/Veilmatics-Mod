@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/lunar_condenser_slate",
+    "metal": "veilmatics:block/lunar_condenser_slate",
+    "dark": "veilmatics:block/plant_shell_metal"
+  },
+  "elements": [
+    {"name":"Foot moulding","from":[0.15,1.6,0.27],"to":[15.85,3.05,2.08],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Left anchored shoe","from":[0.68,2.06,0.36],"to":[2.09,6.93,1.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Right anchored shoe","from":[13.92,2.06,0.36],"to":[15.32,6.93,1.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Recessed mounting web","from":[2.04,3.02,1.22],"to":[13.96,5.75,2.01],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Sill carrying the upper pan","from":[0.67,6.68,0.63],"to":[15.33,8.92,2.29],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[0.15,12.15,3.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Light upper seam","from":[0.73,8.43,0.32],"to":[15.27,9.07,0.68],"faces":{"north":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Two raised fixings, left","from":[2.43,6.64,0.21],"to":[3.51,7.51,0.65],"faces":{"north":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
+    {"name":"Two raised fixings, right","from":[12.49,6.64,0.21],"to":[13.57,7.51,0.65],"faces":{"north":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}}
+  ]
+}

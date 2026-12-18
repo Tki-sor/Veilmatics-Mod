@@ -34,7 +34,20 @@ public final class IndexCarouselGameTest {
         test.assertTrue(IndexFrame.inspect(l,p).ok(),"Clockwise station routing");
         test.assertTrue(machine.select(l,CELLS),"Player sample sets cell recipe");
         plates.setItem(0,new ItemStack(STEEL_PLATE.get(),8));
-        test.startSequence().thenExecuteAfter(95,()->{
+        float[] held=new float[1];
+        int[] pallets=new int[4];
+        test.startSequence().thenWaitUntil(()->{
+            float pose=machine.turnPose(l.getGameTime(),1);
+            test.assertTrue(machine.turning()&&pose%1==.5f,"Real index reaches its mechanical midpoint");
+        }).thenExecute(()->{
+            put(l,p.above(),Blocks.REDSTONE_BLOCK);
+            held[0]=machine.turnPose(l.getGameTime()+1,0);
+            for(int i=0;i<4;i++)pallets[i]=machine.nest(i);
+        }).thenExecuteAfter(12,()->{
+            test.assertTrue(machine.turning()&&machine.turnPose(l.getGameTime(),1)==held[0],"A redstone stop holds the actual halfway angle");
+            for(int i=0;i<4;i++)test.assertTrue(machine.nest(i)==pallets[i],"Same workpieces stay on the same pallets during the stop");
+            l.removeBlock(p.above(),false);
+        }).thenExecuteAfter(95,()->{
             test.assertTrue(plates.countItem(STEEL_PLATE.get())==4 && output.isEmpty(),"Starving insert arm keeps two loaded pallets: "+machine.describe().getString());
             test.assertTrue(!machine.select(l,CABLE),"Cannot change a loaded recipe");
             chips.setItem(0,new ItemStack(ETCHED_CRYSTAL.get(),4));

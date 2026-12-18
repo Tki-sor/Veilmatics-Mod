@@ -29,25 +29,31 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
             () -> (BlockEntityRendererProvider<IndexCarrier,State>) c -> new IndexCarouselRenderer());
     }
     public static final class State extends BlockEntityRenderState {
-        int[] nest=new int[4];float[] arms=new float[4];int route,feed,sense;float turn,ram,fraction;boolean formed;SolidView eye;
+        int[] nest=new int[4];float[] arms=new float[4], work=new float[4];int route,feed,sense;float turn,ram,fraction;boolean formed,unlock;SolidView eye;
     }
     @Override public State createRenderState(){return new State();}
-    @Override public AABB getRenderBoundingBox(IndexCarrier c){return new AABB(c.getBlockPos()).inflate(2.1,.25,2.1);}
+    @Override public AABB getRenderBoundingBox(IndexCarrier c){return new AABB(c.getBlockPos()).inflate(2.1,.9,2.1);}
     @Override public void extractRenderState(IndexCarrier c,State s,float partial,Vec3 camera,ModelFeatureRenderer.CrumblingOverlay overlay){
         BlockEntityRenderer.super.extractRenderState(c,s,partial,camera,overlay);
         var pos=c.getBlockPos();var l=c.getLevel();s.formed=l!=null&&c.formed()&&pos.getY()<=WorkshopCutaway.ceiling();
         if(!s.formed)return;
         s.eye=new SolidView((camera.x()-pos.getX()-.5)*16,(camera.y()-pos.getY())*16,(camera.z()-pos.getZ()-.5)*16);
         s.feed=switch(c.main()){case EAST->1;case SOUTH->2;case WEST->3;default->0;};s.sense=c.reverse()?-1:1;
-        s.fraction=c.turning()?Math.clamp((l.getGameTime()-c.sweepTime()+partial)/IndexCarousel.TURN_TICKS,0,1):0;
-        s.turn=c.angle()+s.fraction*s.fraction*(3-2*s.fraction);s.route=c.job();
+        s.turn=c.turnPose(l.getGameTime(),partial);
+        s.fraction=s.turn-(float)Math.floor(s.turn);
+        s.unlock=c.turning()||s.fraction>0;
+        s.route=c.job();
         for(int i=0;i<4;i++){
             s.nest[i]=c.nest(i);
             float paid=c.stationWork(i)/(float)IndexCarousel.STAGE_J;
-            s.arms[i]=c.turning()?0:Math.min(1,Math.min(paid/.4f,(1-paid)/.31f));
+            s.work[i]=paid;
+            s.arms[i]=s.unlock?0:Math.min(1,Math.min(paid/.4f,(1-paid)/.31f));
         }
-        float t=(float)c.ram()/IndexCarousel.STAGE_J;
-        s.ram=Math.min(1,Math.min(t/.55f,(1-t)/.27f)); // all jaws clear before the table turns
+        float t=s.work[2];
+        s.ram=s.unlock?0:Math.min(1,Math.min(rise(t,.10f,.87f),(1-t)/.05f));
+    }
+    private static float rise(float a,float lo,float hi){
+        float x=Math.clamp((a-lo)/(hi-lo),0,1);return x*x*(3-2*x);
     }
     private static final int DARK=0xff223540,EDGE=0xff48616a,BASE=0xff334953,BRONZE=0xff995e40,BRASS=0xffd79a62,IRON=0xffa8b9b9,INK=0xff17282f,CYAN=0xff70cbbd;
     private static final float[] X=new float[33],Z=new float[33];
@@ -83,7 +89,7 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
         c.block(ContentRegistry.TRANSFER_TRAY.get().defaultBlockState(),2,0,0,1);
         var s=new State();s.lightCoords=net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;s.formed=true;s.feed=2;s.sense=1;s.route=IndexCarousel.CELLS;
         float q=(tick%40)/10f;int step=(int)q;float dwell=q-step;float t=Math.clamp((dwell-.8f)*5,0,1);s.turn=step+t*t*(3-2*t);
-        s.fraction=t;for(int i=0;i<4;i++)s.arms[i]=dwell>.8f?0:Math.min(1,Math.min(dwell/.32f,(.8f-dwell)/.25f));
+        s.fraction=t;s.unlock=t>0;for(int i=0;i<4;i++){s.work[i]=Math.min(1,dwell/.8f);s.arms[i]=dwell>.8f?0:Math.min(1,Math.min(dwell/.32f,(.8f-dwell)/.25f));}
         s.ram=dwell>.8f?0:Math.min(1,Math.min(dwell/.44f,(.8f-dwell)/.22f));
         for(int i=0;i<4;i++)s.nest[i]=switch((i+step)&3){case 0->IndexCarousel.PLATES;case 1->IndexCarousel.INSERT;case 2->dwell>.78f?IndexCarousel.PRODUCT:IndexCarousel.INSERT;default->dwell<.8f?IndexCarousel.PRODUCT:0;};
         // The workbench rotates displayed world coordinates by 180 degrees.
@@ -96,8 +102,13 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
             int l=s.lightCoords;
             // A bearing race carries the annular tooling plate. Material is only
             // present under the four pallet mounts; their open webs reveal the drive.
+            annulus(p,v,l,12.9f,15.8f,2.0f,4.46f,BASE,INK);
             annulus(p,v,l,15.15f,18.5f,4.4f,5.86f,BASE,DARK);
-            annulus(p,v,l,13.2f,18.75f,6.15f,7.32f,EDGE,BRONZE);
+            annulus(p,v,l,17.12f,18.12f,5.5f,5.98f,IRON,BASE);
+            b(s.eye,p,v,l,-6.6f,0,-6.6f,6.6f,1.65f,6.6f,BASE,INK);
+            annulus(p,v,l,.18f,4.26f,1.65f,5.79f,BASE,INK);
+            annulus(p,v,l,13.2f,18.67f,5.99f,7.29f,EDGE,INK);
+            annulus(p,v,l,16.9f,18.71f,7.02f,7.26f,BASE,BRONZE);
             annulus(p,v,l,17.55f,18.29f,7.32f,7.46f,BRONZE,DARK);
             annulus(p,v,l,3.17f,5.02f,5.8f,8.06f,BASE,DARK);
             annulus(p,v,l,2.08f,3.94f,8.07f,8.49f,BRONZE,BASE);
@@ -112,16 +123,27 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                 }
                 b(e,t,v,l,-3.57f,6.66f,-9.64f,3.57f,7.73f,-6.75f,BASE,DARK);
                 b(e,t,v,l,-3.6f,7.46f,-17.85f,3.6f,8.0f,-8.35f,BASE,DARK);
-                b(e,t,v,l,-1.08f,5.76f,-19.15f,1.08f,6.30f,-17.63f,BRASS,BRONZE);
+                b(e,t,v,l,-1.03f,5.82f,-18.85f,1.03f,6.30f,-17.38f,BASE,DARK);
+                // A single mark on pallet zero, deliberately absent from the
+                // other three identical nests and the fixed bearing ring.
+                if(i==0){
+                    b(e,t,v,l,-1.36f,7.35f,-18.64f,1.36f,7.68f,-17.06f,BRASS,BRONZE);
+                    b(e,t,v,l,-.47f,6.63f,-18.93f,.47f,7.38f,-18.60f,BRASS,BRONZE);
+                }
                 b(e,t,v,l,-3.55f,8.0f,-17.65f,-2.95f,8.75f,-10.1f,IRON,EDGE);
                 b(e,t,v,l,2.96f,8.0f,-17.65f,3.55f,8.75f,-10.1f,IRON,EDGE);
                 b(e,t,v,l,-2.5f,8.0f,-11.35f,-1.8f,8.8f,-10.7f,BRASS,BRONZE);
                 b(e,t,v,l,1.8f,8.0f,-11.35f,2.5f,8.8f,-10.7f,BRASS,BRONZE);
                 int piece=s.nest[i];
+                // While seating at the next stop don't draw the next workhead's
+                // new operation on the incoming pallet.
+                int rotor=(i+Math.round(s.turn))&3;
+                boolean placing=rotor==1&&!s.unlock;
+                float insert=s.work[1];
                 if(piece==IndexCarousel.PLATES || piece==IndexCarousel.INSERT){
                     int metal=s.route==IndexCarousel.CABLE?BRASS:IRON;
                     for(int layer=0;layer<2;layer++)b(e,t,v,l,-2.45f,8.01f+.55f*layer,-16.5f,2.45f,8.49f+.55f*layer,-12.1f,metal,EDGE);
-                    if(piece==IndexCarousel.INSERT)b(e,t,v,l,-1.45f,9.07f,-15.7f,1.45f,9.55f,-13.05f,s.route==IndexCarousel.CELLS?CYAN:IRON,BASE);
+                    if(piece==IndexCarousel.INSERT && (!placing||insert>=.64f))b(e,t,v,l,-1.45f,9.07f,-15.7f,1.45f,9.55f,-13.05f,s.route==IndexCarousel.CELLS?CYAN:IRON,BASE);
                 }else if(piece==IndexCarousel.PRODUCT){
                     if(s.route==IndexCarousel.CELLS){for(int j=-1;j<=1;j+=2){
                         b(e,t,v,l,j*1.5f-1.05f,8,-16.3f,j*1.5f+1.05f,10.25f,-12f,BRONZE,BASE);
@@ -134,35 +156,63 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                 b(e,t,v,l,-2.35f,5.0f,-27.5f,2.35f,6.35f,-19.1f,BASE,DARK);
                 float arm=s.arms[i];
                 if(i==0){
-                    float z=3.7f*arm; // loading fork is out of the swept diameter during indexing
-                    b(e,t,v,l,-2.35f,6.4f,-26+z,2.35f,7.25f,-20+z,IRON,BASE);
-                    for(int sign=-1;sign<=1;sign+=2)b(e,t,v,l,sign*1.1f-.35f,7.15f,-20.2f+z,sign*1.1f+.35f,7.85f,-18.8f+z,BRASS,BRONZE);
-                    // Detent comes out of the toothed rim before it turns.
-                    float detent= s.fraction>0 && s.fraction<1 ? 1.1f : 0;
-                    b(e,t,v,l,5.25f,5.15f,-19.95f-detent,6.25f,6.42f,-17.2f-detent,BRASS,BRONZE);
+                    b(e,t,v,l,-3.6f,5.82f,-29.5f,3.6f,7.1f,-21.4f,BASE,INK);
+                    for(int dir=-1;dir<=1;dir+=2){
+                        float x=dir*2.18f;
+                        b(e,t,v,l,x-.38f,7.11f,-28,x+.38f,7.63f,-18.9f,IRON,EDGE);
+                        b(e,t,v,l,x-.38f,7.62f,-25.7f,x+.38f,8.25f,-25f,BRASS,BRONZE);
+                    }
+                    float z=3.7f*arm;
+                    b(e,t,v,l,-1.74f,7.34f,-27.7f+z,1.74f,8.43f,-23+z,EDGE,BASE);
+                    b(e,t,v,l,-1.35f,7.51f,-23.75f+z,1.35f,8.51f,-20.3f+z,IRON,EDGE);
+                    b(e,t,v,l,5.0f,1.1f,-21.2f,9.22f,6.3f,-15.97f,BASE,INK);
+                    b(e,t,v,l,5.52f,5.99f,-20.61f,8.64f,6.62f,-16.26f,EDGE,BASE);
+                    float detent=s.unlock?1.72f:0;
+                    b(e,t,v,l,5.71f,6.13f,-19.93f-detent,6.87f,7.19f,-17.15f-detent,BRASS,BRONZE);
                 }
                 if(i==1){
-                    float z=3.65f*arm,gap=2.17f-.71f*arm;
-                    b(e,t,v,l,-2.6f,7.48f,-24.3f+z,2.6f,8.1f,-22.4f+z,EDGE,BASE);
-                    for(int sign=-1;sign<=1;sign+=2)b(e,t,v,l,sign*gap-.35f,7.65f,-22.6f+z,sign*gap+.35f,8.62f,-18.8f+z,BRASS,BRONZE);
-                }
-                if(i==3){
-                    var fork=t.copy();fork.translate(-3.8f,0,-21.4f);float angle=-9-32*arm;fork.rotateDegrees(Axis.YP,angle);
-                    var fe=eye(e.relativeTo(-3.8f,0,-21.4f),angle);
-                    b(fe,fork,v,l,-.7f,6.45f,-.7f,.7f,8.18f,.7f,IRON,BASE);
-                    b(fe,fork,v,l,-.45f,7.4f,-.2f,.45f,8.12f,3.95f,BRASS,BRONZE);
-                    b(fe,fork,v,l,.1f,7.4f,3.32f,2.65f,8.13f,3.95f,BRASS,BRONZE);
+                    b(e,t,v,l,-3.29f,1.3f,-28.8f,3.27f,6.27f,-23.37f,BASE,INK);
+                    b(e,t,v,l,-2.3f,6.08f,-27.4f,2.3f,13.45f,-23.7f,BASE,DARK);
+                    b(e,t,v,l,-2.0f,11.66f,-25.91f,2,13.55f,-15.29f,EDGE,BASE);
+                    b(e,t,v,l,-1.38f,11.24f,-23.9f,1.38f,11.72f,-14.2f,IRON,EDGE);
+                    float w=s.work[1], sliding=rise(w,0,.38f)*(1-rise(w,.74f,.99f));
+                    float grab=rise(w,.24f,.60f)*(1-rise(w,.64f,.83f));
+                    float z=-22.2f+7.96f*sliding,y=11.28f-2.07f*grab;
+                    b(e,t,v,l,-1.51f,10.95f,z-1.16f,1.51f,11.87f,z+1.04f,BASE,INK);
+                    float gap=w<.64f?1.74f:2.07f;
+                    for(int dir=-1;dir<=1;dir+=2){
+                        float x=dir*.81f, finger=dir*gap;
+                        b(e,t,v,l,x-.21f,y+.16f,z-.55f,x+.21f,11.18f,z+.53f,IRON,EDGE);
+                        b(e,t,v,l,finger-.25f,y-.12f,z-1,finger+.25f,y+.68f,z+1,BRASS,BRONZE);
+                    }
+                    b(e,t,v,l,-1.7f,y+.35f,z-.64f,1.7f,y+.76f,z+.64f,EDGE,BASE);
+                    if(!s.unlock&&w<.64f && s.nest[(1-Math.round(s.turn))&3]==IndexCarousel.INSERT)
+                        b(e,t,v,l,-1.45f,y-.14f,z-1.34f,1.45f,y+.34f,z+1.31f,s.route==IndexCarousel.CELLS?CYAN:IRON,BASE);
                 }
                 if(i==2){
-                    b(e,t,v,l,-3.65f,0,-32.8f,3.65f,13.8f,-26.9f,BASE,EDGE);
-                    b(e,t,v,l,-2.75f,12.3f,-31,2.75f,15.05f,-12.3f,EDGE,BASE);
-                    for(int side=-1;side<=1;side+=2){
-                        b(e,t,v,l,side*2.42f-.24f,14.91f,-29.75f,side*2.42f+.24f,15.50f,-15.38f,BASE,DARK);
-                        b(e,t,v,l,side*1.56f-.24f,15.04f,-15.9f,side*1.56f+.24f,15.52f,-13.57f,BRASS,BRONZE);
+                    b(e,t,v,l,-4.5f,0,-33.25f,4.52f,3.5f,-26.4f,BASE,INK);
+                    b(e,t,v,l,-3.22f,2.9f,-32.55f,3.24f,17.9f,-27.01f,BASE,DARK);
+                    b(e,t,v,l,-3.0f,15.8f,-31.25f,3.0f,18.73f,-11.75f,EDGE,BASE);
+                    for(int dir=-1;dir<=1;dir+=2){
+                        float x=dir*2.47f;
+                        b(e,t,v,l,x-.25f,14.98f,-31,x+.25f,17.3f,-12.65f,IRON,EDGE);
+                        b(e,t,v,l,x-.34f,11.08f,-15.45f,x+.34f,16.1f,-13.72f,IRON,EDGE);
                     }
-                    b(e,t,v,l,-1.10f,15.06f,-16.08f,1.10f,16.30f,-13.42f,BRONZE,BASE);
-                    b(e,t,v,l,-1.0f,10.5f-1.8f*s.ram,-15.85f,1,13f,-13.85f,IRON,BRONZE);
-                    b(e,t,v,l,-2.5f,10.30f-1.8f*s.ram,-16.6f,2.5f,11.2f-1.8f*s.ram,-13.0f,BRONZE,BASE);
+                    b(e,t,v,l,-1.36f,16.86f,-16.28f,1.36f,20.21f,-12.96f,BRONZE,BASE);
+                    b(e,t,v,l,-1.13f,12.4f-1.88f*s.ram,-15.77f,1.13f,16.27f,-13.44f,IRON,BRONZE);
+                    b(e,t,v,l,-2.64f,11.60f-1.88f*s.ram,-16.72f,2.64f,12.5f-1.88f*s.ram,-12.9f,BRONZE,BASE);
+                }
+                if(i==3){
+                    b(e,t,v,l,-3.2f,6,-30.2f,3.2f,7.32f,-19.07f,EDGE,BASE);
+                    for(int dir=-1;dir<=1;dir+=2){
+                        float x=dir*2.99f;
+                        b(e,t,v,l,x-.27f,7.15f,-30.45f,x+.27f,8.11f,-19.77f,IRON,EDGE);
+                    }
+                    var fork=t.copy();fork.translate(-3.7f,0,-22.35f);float angle=-8-43*arm;fork.rotateDegrees(Axis.YP,angle);
+                    var fe=eye(e.relativeTo(-3.7f,0,-22.35f),angle);
+                    b(fe,fork,v,l,-.78f,6.25f,-.82f,.78f,8.18f,.82f,IRON,BASE);
+                    b(fe,fork,v,l,-.65f,7.8f,-.35f,.65f,8.31f,5.46f,BRONZE,DARK);
+                    b(fe,fork,v,l,-.2f,7.82f,4.5f,2.94f,8.47f,5.6f,BRASS,BRONZE);
                 }
             }
         });stack.popPose();
