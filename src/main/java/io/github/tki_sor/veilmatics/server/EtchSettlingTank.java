@@ -49,11 +49,21 @@ public final class EtchSettlingTank extends BlockEntity {
         var part=shape.parts().get(bath);var below=bath.below();
         if(part==null||!part.role().equals(EtchingPart.BATH)||part.exposed(Direction.DOWN))return;
         if(!shape.parts().containsKey(below)||SignalLanes.held(l,below))return;
-        if(TransportBlockEntity.present(l,below) instanceof EtchSettlingTank trap){
-            int captured=Math.min(RECOVERED_PER_BATCH,CAPACITY-trap.volume);
-            if(captured<=0)return;
-            trap.meter.updateSnapshots(tx);trap.volume+=captured;
-        }
+        storePaid(l,below,tx);
+    }
+
+    static int connectedTrap(ServerLevel l,VoxelPlant.Snapshot shape,BlockPos destination,TransactionContext tx){
+        var part=shape.parts().get(destination);
+        if(part==null||!(part.state().getBlock() instanceof EtchingPart.Settler)||!EtchingPart.reaches(part)
+                ||SignalLanes.held(l,destination))return 0;
+        return storePaid(l,destination,tx);
+    }
+
+    private static int storePaid(ServerLevel l,BlockPos at,TransactionContext tx){
+        if(!(TransportBlockEntity.present(l,at) instanceof EtchSettlingTank trap))return 0;
+        int captured=Math.min(RECOVERED_PER_BATCH,CAPACITY-trap.volume);
+        if(captured>0){trap.meter.updateSnapshots(tx);trap.volume+=captured;}
+        return captured;
     }
 
     public static @Nullable Drain drain(ServerLevel l,BlockPos p,@Nullable Direction face){

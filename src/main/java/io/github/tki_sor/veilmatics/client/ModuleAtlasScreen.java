@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.client.processscene.AssemblyDrawingBench;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
 import io.github.tki_sor.veilmatics.server.ConduitBlock;
 import io.github.tki_sor.veilmatics.server.LoomPart;
@@ -33,7 +34,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
     private static final int W = 308, H = 228, MAP = 170, LEFT = 8, TOP = 26;
     private static final int SOURCE = 1, SITE = 2, EXIT = 3, DOWN = 4, UP = 5, MARK = 6;
     private static final int BASE = 7, CAP = 8, SINGLE = 9, ALL = 10, APPLY = 11;
-    private static final int ISSUE = 12, OPEN = 13, JOIN = 14, FACE = 15, PIVOT = 21, CELL = 22;
+    private static final int ISSUE = 12, OPEN = 13, JOIN = 14, FACE = 15, PIVOT = 21, CELL = 22, ASSEMBLY = -1;
     private static final int ROW = CELL + ModuleSpan.CELLS;
     private static final int RAIL = 21, HEADING = 16;
     private static final Rotation[] TURNS = Rotation.values();
@@ -46,7 +47,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
     private final ModuleLedgerScreen parent;
     private final ModulePlanner planner;
     private final Report survey, quote;
-    private final boolean comparison, editable;
+    private final boolean comparison, editable, assembly;
     private final int[] addresses, quantities, counts = new int[3];
     private final ItemStack[] icons;
     private final int[] faults;
@@ -63,6 +64,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
         this.planner = planner;
         this.survey = survey;
         this.quote = quote;
+        assembly = AssemblyDrawingBench.supports(survey);
         editable = planner.mayNarrow(survey);
         comparison = quote.action() == Action.REVIEW && quote.ticket() == survey.ticket()
                 && quote.cells().size() == survey.cells().size() && quote.span().equals(survey.span());
@@ -195,6 +197,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
         if (pending) return false;
         return switch (button) {
             case SITE -> comparison;
+            case ASSEMBLY -> assembly && !cropped();
             case DOWN -> floor > 0;
             case UP -> floor+1 < plot.floors();
             case MARK -> canMark();
@@ -210,6 +213,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
     private int hit(double mouseX, double mouseY) {
         double x = mouseX-(width-W)/2, y = mouseY-(height-H)/2;
         if (y >= 4 && y < 23) {
+            if (assembly && x >= 140 && x < 179) return ASSEMBLY;
             if (x >= 182 && x < 226) return SOURCE;
             if (x >= 228 && x < 272) return SITE;
             if (x >= 275 && x < 300) return EXIT;
@@ -245,6 +249,8 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
         if (which >= CELL) { select(which-CELL); return; }
         switch (which) {
             case SOURCE, SITE -> leaf(which == SITE);
+            case ASSEMBLY -> AssemblyDrawingBench.open(this,survey,sheet,selected,
+                    ()->planner==ModulePlanner.current()&&planner.source==survey);
             case DOWN -> layer(floor-1);
             case UP -> layer(floor+1);
             case PIVOT -> {
@@ -647,7 +653,8 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
         g.fill(x+W-4,y+4,x+W,y+H-4,INK);
         g.fill(x+5,y,x+58,y+2,BLUE);
         g.fill(x+59,y,x+W-5,y+1,RIM);
-        WorkshopHud.text(g,word("title",plot.width(),plot.depth(),plot.floors()),x+10,y+9,166,WHITE);
+        WorkshopHud.text(g,word("title",plot.width(),plot.depth(),plot.floors()),x+10,y+9,assembly?127:166,WHITE);
+        if(assembly)button(g,ASSEMBLY,hover,word("assembly"),x+140,y+4,39,19);
         button(g,SOURCE,hover,word("source"),x+182,y+4,44,19);
         button(g,SITE,hover,word("site"),x+228,y+4,44,19);
         button(g,EXIT,hover,Component.literal("×"),x+275,y+4,25,19);

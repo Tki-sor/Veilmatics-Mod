@@ -10,6 +10,11 @@ final class WorkshopGlyph {
 
     private static final int[] MODE = {64,224,496,952,1820,3598,7175,3598,1820,952,496,224,64};
     private static final int[] TURN = {0,256,768,2032,4088,1548,774,262,6,12,56,240,0};
+    private static final int[] ASSEMBLY={
+        0b0000011000000,0b0001100110000,0b0110001001100,0b1101011010110,
+        0b1000100100011,0b1000100111101,0b1001100011001,0b1000011110001,
+        0b1001100001110,0b1110001001100,0b0110000110000,0b0001111000000,0b0000011000000
+    };
     private static final int[] LAYER = {64,224,496,952,796,64,224,952,3598,6147,3598,952,224};
     private static final int[] EXIT = {0,4064,4064,3072,3080,3084,3582,3582,3084,3080,3072,4064,4064};
     private static final int[] PIN = {496,1016,1820,1548,1644,1548,1820,1016,496,224,224,64,64};
@@ -106,6 +111,7 @@ final class WorkshopGlyph {
         }
         int[] rows = switch (tool) {
             case STANCE -> WorkshopMode.combat() ? SWORD : HAMMER;
+            case ASSEMBLY -> ASSEMBLY;
             case MODE -> MODE;
             case BACK -> TURN;
             case UP, DOWN -> LAYER;

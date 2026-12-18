@@ -248,7 +248,15 @@
       },
       "cycles": 5,
       "unlocks": [
-        "impulse_turbine"
+        "impulse_turbine",
+        "train_alternator",
+        "train_field_end",
+        "train_thrust_bearing",
+        "train_impulse_wheel",
+        "train_expansion_wheel",
+        "train_steam_chest",
+        "train_inlet",
+        "train_exhaust"
       ],
       "milestone": "TURBINE"
     },
@@ -394,7 +402,10 @@
         "coastal_still",
         "flash_vessel",
         "distiller_bundle",
-        "desal_port"
+        "desal_port",
+        "train_diffuser",
+        "train_cooler",
+        "train_return_tap"
       ]
     },
     {
@@ -1348,6 +1359,7 @@
       "unlocks": [
         "etching_hall",
         "etching_bath",
+        "etch_gantry_rail",
         "etching_electrode",
         "etching_stock",
         "etching_crystal",
@@ -1520,7 +1532,8 @@
       },
       "cycles": 3,
       "unlocks": [
-        "etching_settler"
+        "etching_settler",
+        "etching_manifold"
       ]
     },
     {

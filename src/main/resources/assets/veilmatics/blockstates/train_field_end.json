@@ -1,0 +1,41 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "integrated": "false",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_field_end",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_field_end",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_field_end"
+      }
+    },
+    {
+      "when": {
+        "integrated": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_train_merged"
+      }
+    }
+  ]
+}

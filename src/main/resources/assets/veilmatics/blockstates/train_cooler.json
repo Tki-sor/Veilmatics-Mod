@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "integrated": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_cooler"
+      }
+    },
+    {
+      "when": {
+        "integrated": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_train_merged"
+      }
+    }
+  ]
+}

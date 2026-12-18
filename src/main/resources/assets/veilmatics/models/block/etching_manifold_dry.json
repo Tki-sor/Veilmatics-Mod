@@ -1,0 +1,114 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/etching_enamel",
+    "body": "veilmatics:block/plant_shell_metal",
+    "dark": "veilmatics:block/plant_shell_roof",
+    "seal": "veilmatics:block/bridge_ceramic",
+    "rim": "veilmatics:block/dynamo_copper",
+    "coat": "veilmatics:block/etching_enamel"
+  },
+  "elements": [
+    {
+      "from": [
+        6.13,
+        6.13,
+        0.1
+      ],
+      "to": [
+        9.87,
+        9.87,
+        0.47
+      ],
+      "faces": {
+        "down": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        6.91,
+        6.91,
+        0.002
+      ],
+      "to": [
+        9.09,
+        9.09,
+        0.21
+      ],
+      "faces": {
+        "down": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        },
+        "up": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        },
+        "north": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        },
+        "east": {
+          "texture": "#coat",
+          "uv": [
+            1,
+            0,
+            8,
+            5
+          ]
+        }
+      }
+    }
+  ]
+}

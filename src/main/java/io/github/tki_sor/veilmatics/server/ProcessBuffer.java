@@ -421,6 +421,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side)->world instanceof ServerLevel l && entity instanceof WellGalleryEntity e?e.handle(l,side):null,ContentRegistry.WELL_HEAD.get(),ContentRegistry.WELL_RECHARGE.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (level,pos,state,entity,face) ->
                 level instanceof ServerLevel server ? CondenserBody.drain(server,pos,face) : null, ContentRegistry.CONDENSER_DRAIN.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?SteamTrainCondenser.port(server,p,f):null,ContentRegistry.TRAIN_RETURN_TAP.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->
                 world instanceof ServerLevel server ? FoundryTuyere.port(server,pos,side) : null, ContentRegistry.FOUNDRY_TUYERE.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side) ->

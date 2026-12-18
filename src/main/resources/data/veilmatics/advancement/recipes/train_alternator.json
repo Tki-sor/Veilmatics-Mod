@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_part": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "veilmatics:power_cable"
+          }
+        ]
+      }
+    },
+    "crafted": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "veilmatics:train_alternator"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_part",
+      "crafted"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "veilmatics:train_alternator"
+    ]
+  }
+}

@@ -57,7 +57,10 @@ public class EtchingPart extends VoxelPlantBlock {
         @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot body){
             var need=deficiency(body);return need.isEmpty()?null:Component.translatable(STATUS+need);
         }
-        @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){if(s.formed())wake(l,p,2);}
+        @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){
+            if(TransportBlockEntity.present(l,p) instanceof EtchingGallery g)g.shapeUpdated(s);
+            if(s.formed())wake(l,p,2);
+        }
         @Override protected void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource ignored){
             var body=VoxelPlant.read(l,p);
             if(body.formed()&&TransportBlockEntity.present(l,p) instanceof EtchingGallery g)wake(l,p,g.cycle(l,body));
@@ -108,6 +111,73 @@ public class EtchingPart extends VoxelPlantBlock {
             if(s!=null&&s.getBlock() instanceof Bath&&s.getValue(FILLED)!=value)l.setBlock(p,s.setValue(FILLED,value),UPDATE_CLIENTS);
         }
     }
+    /// Open, inspectable rails are authored separately from vats and steel posts.
+    /// On assembly a contact only joins another actual rail; pipe or wall is not a fake track.
+    public static final class GantryRail extends EtchingPart {
+        private static final VoxelShape[] STEEL=sections();
+        public GantryRail(Properties p){super(p,EtchGantryPlan.GUIDE,false);}
+        private static VoxelShape[] sections(){
+            var out=new VoxelShape[64];
+            var plate=box(2.7,10,2.7,13.3,12.2,13.3);
+            var rafter=Shapes.or(plate,box(5,12.2,5,11,16,11));
+            var shape=new VoxelShape[]{
+                Shapes.empty(),Shapes.empty(),
+                box(3,9.6,0,13,12.6,8),box(3,9.6,8,13,12.6,16),
+                box(0,9.6,3,8,12.6,13),box(8,9.6,3,16,12.6,13)};
+            for(int mask=0;mask<64;mask++){
+                boolean vertical=(mask&((1<<Direction.UP.get3DDataValue())|(1<<Direction.DOWN.get3DDataValue())))!=0;
+                // A centered roof pin is useful in straight horizontal bays.
+                // At a vertical landing even its drilled rim will catch a
+                // low-hung clamp as the part exits through the cell above.
+                var rail=vertical?plate:rafter;
+                for(var dir:Direction.values())if((mask&(1<<dir.get3DDataValue()))!=0){
+                    if(dir.getAxis().isVertical()) {
+                        double low=dir==Direction.DOWN?0:10,high=dir==Direction.DOWN?11:16;
+                        for(double x:new double[]{2.7,10.9})for(double z:new double[]{2.7,10.9})
+                            rail=Shapes.or(rail,box(x,low,z,x+2.4,high,z+2.4));
+                    }else rail=Shapes.or(rail,shape[dir.get3DDataValue()]);
+                }
+                // A vertical guide must have a physically open central shaft.
+                // Its two jambs support the track; a horizontal rail runs up to
+                // the landing without dropping a beam across the moving sleeve.
+                if(vertical){
+                    var opening=box(5.36,0,5.36,10.64,16,10.64);
+                    rail=Shapes.join(rail,opening,net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST);
+                }
+                out[mask]=rail.optimize();
+            }
+            return out;
+        }
+        @Override public BlockState formSurface(BlockState s,BlockPos pos,java.util.function.Function<BlockPos,@Nullable BlockState> adjacent){
+            if(!s.getValue(FORMED))return s;
+            int mask=0;
+            for(var side:Direction.values()){
+                var mate=adjacent.apply(pos.relative(side));
+                if(mate!=null&&mate.getBlock() instanceof GantryRail&&VoxelPlantBlock.joined(s,side))mask|=1<<side.get3DDataValue();
+            }
+            return VoxelPlantBlock.shell(s,true,mask);
+        }
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,net.minecraft.world.level.Level world,
+                BlockPos pos,net.minecraft.world.entity.player.Player player,net.minecraft.world.phys.BlockHitResult hit){
+            if(player.isSecondaryUseActive()&&MachineHints.handsEmpty(player)
+                    &&world instanceof ServerLevel l&&player instanceof net.minecraft.server.level.ServerPlayer actor
+                    &&MachinePorts.permitted(actor,l,pos)){
+                var s=VoxelPlant.read(l,pos);
+                if(s.core()!=null&&TransportBlockEntity.present(l,s.core()) instanceof EtchingGallery g&&g.recoverClamp(l,pos)){
+                    actor.sendOverlayMessage(Component.translatable(STATUS+"clamp_serviced"));
+                    return net.minecraft.world.InteractionResult.SUCCESS;
+                }
+            }
+            return super.useWithoutItem(state,world,pos,player,hit);
+        }
+
+        @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
+            int mask=0;
+            if(s.getValue(FORMED))for(var side:Direction.values())if(VoxelPlantBlock.joined(s,side))mask|=1<<side.get3DDataValue();
+            return STEEL[mask];
+        }
+    }
+
     public static class Port extends EtchingPart {
         public static final EnumProperty<Direction> FACING=BlockStateProperties.FACING;
         public Port(Properties p,String role){super(p,role,false);registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH));}
@@ -184,10 +254,11 @@ public class EtchingPart extends VoxelPlantBlock {
                     EngineeringUnits.volume(t.volume()),EngineeringUnits.volume(EtchSettlingTank.CAPACITY)):body.message();
         }
     }
-    public static final class Platen extends EtchingPart {
+    public static final class Platen extends EtchingPart implements EntityBlock {
         private static final VoxelShape TABLE=Shapes.or(box(1,0,2,15,3,14),box(2,3,3,4,7,13),
                 box(12,3,3,14,7,13),box(2,7,2,14,9.4,14));
         public Platen(Properties p){super(p,PLATEN,false);}
+        @Override public EtchDryBed newBlockEntity(BlockPos p,BlockState s){return new EtchDryBed(p,s);}
         @Override protected VoxelShape getShape(BlockState state,BlockGetter l,BlockPos p,CollisionContext c){return TABLE;}
     }
     public static final class Laminator extends Electrode {

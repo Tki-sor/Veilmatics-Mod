@@ -96,6 +96,10 @@ final class ModuleOverlay {
             if (settled) submitted = sheet;
             var start = m.quotePin();
             var step = m.stride();
+            var level=net.minecraft.client.Minecraft.getInstance().level;
+            var shaped=settled&&level!=null&&m.copies==1
+                    ?m.etchFigure.inspect(level,sheet,start,turn):EtchPlacementGhost.Proposal.EMPTY;
+            shaped.draw(frustum);
             int unit = m.source.cells().size();
             int size = settled ? sheet.cells().size() : unit * m.copies;
             var bay = start;
@@ -120,7 +124,8 @@ final class ModuleOverlay {
                     in = rotated;
                 }
                 int inlet = match ? inlet(stamp, turn) : 0;
-                ghost(q, ink, turn, settled, m.pinned != null, outlets, in, inlet, badges);
+                if(!shaped.replaces(q)||ink.issue()!=ModuleIssue.CLEAR)
+                    ghost(q, ink, turn, settled, m.pinned != null, outlets, in, inlet, badges);
                 if (match && !stamp.runs().isEmpty()) m.services.draw(m.source,turn,stamp,ink,q,settled);
             }
             var tip = m.highlight();

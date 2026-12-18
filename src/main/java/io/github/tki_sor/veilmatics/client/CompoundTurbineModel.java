@@ -1,0 +1,356 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.AssemblyGeometry.Layer.*;
+import static java.lang.Math.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.client.AssemblyGeometry.*;
+import io.github.tki_sor.veilmatics.simulation.SteamTrainCycle;
+import java.util.*;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.core.Direction;
+import org.jspecify.annotations.Nullable;
+
+/// The static steel and the rotating spindle share one assembly coordinate
+/// system. Hidden construction cells provide the real stations and bores;
+/// the outline is not another model glued onto each block.
+public final class CompoundTurbineModel {
+    private static final Point HUB=new Point(.5,.5,.5);
+    private static final WeakHashMap<int[],Scene> CACHE=new WeakHashMap<>();
+    private static final int IRON=0xff273c43, COVER_TOP=0xff58747a, COVER_BELT=0xff415c64;
+    private static final int EDGE=0xff739299, DARK=0xff19292f, COPPER=0xffa8734f;
+    private static final int PIN=0xffce945f, BLADE=0xff506f79, EDGE_BLADE=0xff8ca2a1;
+    private static final int OXIDE=0xff677b73, WARM=0xff7e5843;
+    private CompoundTurbineModel(){}
+
+    public record Scene(Plan skin,Plan rotor,Plan valve,Direction axis) {}
+    private record Terminal(Point p,Direction outside,List<Point> tube){}
+
+    public static @Nullable Scene read(int[] data){
+        if(data.length<10)return null;
+        synchronized(CACHE){
+            try { return CACHE.computeIfAbsent(data,CompoundTurbineModel::construct); }
+            catch(IndexOutOfBoundsException|IllegalArgumentException invalid){ return null; }
+        }
+    }
+
+    private static Scene construct(int[] data){
+        var c=new Cursor(data);
+        var direction=c.direction();
+        var axis=vector(direction);
+        int bands=c.take();
+        if(bands<1||bands>SteamTrainCycle.MAX_STAGES)throw new IllegalArgumentException("Bad turbine stage count");
+        int[] stages=new int[bands];
+        for(int i=0;i<bands;i++)stages[i]=c.take();
+        var counterpart=c.point();
+        var inlet=c.port();
+        var exhaust=c.take()==1?c.port():null;
+        var coolers=new ArrayList<Point>();
+        var coilPipes=new ArrayList<RisingPath>();
+        if(c.i<data.length){
+            int n=c.take();if(n<0||n>512)throw new IllegalArgumentException("Condenser area outside the formed plant");
+            while(n-->0)coolers.add(c.point());
+        }
+        if(c.i<data.length){
+            int n=c.take();if(n<0||n>512)throw new IllegalArgumentException("Exhaust manifold outside the formed plant");
+            while(n-->0)coilPipes.add(new RisingPath(c.point(),c.point(),c.take()==1));
+        }
+        int fields=c.i<data.length?c.take():0;
+        if(fields<0||fields>SteamTrainCycle.MAX_STAGES)throw new IllegalArgumentException("Field row outside assembly");
+        var build=new Builder();var turn=new Builder();var motion=new Builder();
+        var basis=perpendicular(direction);
+        var cross=right(axis,basis);
+        // Generator barrel with an actual endcap and winding cover. Its
+        // central shaft key remains visible even when the hood is removed.
+        var lid=build.part("alternator-body",COVER);
+        double endFace=-fields-.44;
+        shell(lid,at(axis,endFace),at(axis,.275),axis,basis,cross,.407,.397,12);
+        for(int rib=0;rib<12;rib++){
+            double a=rib*TAU/12;var radial=basis.times(cos(a)).plus(cross.times(sin(a)));
+            lid.beam(rib<4?EDGE:COVER_BELT,at(axis,endFace+.10).plus(radial.times(.414)),
+                at(axis,.19).plus(radial.times(.404)),.048,.045);
+        }
+        // The last actual field carries the bolted two-way bus head. All interior windings remain plain.
+        var last=at(axis,-fields);var front=axis.times(-1);
+        lid.tube(IRON,last.plus(front.times(.365)),last.plus(front.times(.455)),.142,.065,8,true,true);
+        lid.tube(PIN,last.plus(front.times(.455)),last.plus(front.times(.498)),.089,.038,8,true,true);
+        if(fields>0){
+            var radial=axis.y()!=0?new Point(1,0,0):new Point(0,1,0);
+            lid.tube(DARK,last.plus(radial.times(.36)),last.plus(radial.times(.455)),.153,.065,8,true,true);
+            lid.tube(PIN,last.plus(radial.times(.455)),last.plus(radial.times(.499)),.095,.048,8,true,true);
+        }
+        lid.tube(COPPER,at(axis,endFace-.016),at(axis,endFace+.057),.420,.358,12,true,true);
+
+        lid.tube(IRON,at(axis,.215),at(axis,.284),.414,.345,12,true,true);
+        lid.finish();
+        var hub=build.part("drive-end-bearing",FRAME);
+        hub.tube(EDGE,at(axis,-.493),at(axis,-.37),.192,.096,12,true,true);
+        hub.tube(IRON,at(axis,.43),at(axis,.52),.186,.106,12,true,true);
+        hub.tube(DARK,at(axis,-.5),at(axis,-.426),.098,0,8,true,false).finish();
+
+        // One continuous tapered pressure vessel, not a row of individual
+        // drums. A flange only belongs at a real end or a pressure step.
+        var body=build.part("steam-vessel",COVER);
+        double x=.52;
+        double radius=radius(stages[bands-1]);
+        for(int index=1;index<=bands;index++){
+            int grade=stages[bands-index];double target=radius(grade);
+            if(abs(target-radius)>1e-6) {
+                double end=index-.30;
+                shell(body,at(axis,x),at(axis,end),axis,basis,cross,radius,target,12);
+                body.tube(IRON,at(axis,end-.06),at(axis,end+.075),max(radius,target)+.028,min(radius,target)-.024,12,true,true);
+                x=end;radius=target;
+            }
+            // Deliberately no spoke-ring at the spacing of the original voxels.
+        }
+        shell(body,at(axis,x),at(axis,bands+.46),axis,basis,cross,radius,radius,12);
+        body.tube(COPPER,at(axis,.48),at(axis,.558),radius(stages[bands-1])+.030,radius(stages[bands-1])-.032,12,true,true);
+        body.tube(EDGE,at(axis,bands+.39),at(axis,bands+.50),radius+.028,radius-.036,12,true,true);
+        // Uninterrupted inspection seam on the one large casting.
+        for(int side:new int[]{-1,1}){
+            // Pair of long horizontal ledges at the cylinder split, not repeated end rings.
+            var offset=cross.times(side*.33);
+            body.beam(COVER_TOP,at(axis,.61).plus(offset),at(axis,bands+.36).plus(offset),.072,.055);
+            for(int index=1;index<=bands;index+=2){
+                var bolt=at(axis,index).plus(offset);
+                body.tube(EDGE,bolt,bolt.plus(basis.times(.055)),.028,.008,6,true,true);
+            }
+        }
+        var f=at(axis,.59).plus(basis.times(.30)).plus(cross.times(.19));
+        var g=at(axis,bands+.35).plus(basis.times(.30)).plus(cross.times(.19));
+        body.beam(EDGE,f,g,.027,.036).finish();
+
+        var end=build.part("thrust-bearing",FRAME);
+        end.tube(DARK,counterpart.minus(axis.times(.50)),counterpart.plus(axis.times(.29)),.259,.118,12,true,true);
+        end.tube(EDGE,counterpart.plus(axis.times(.269)),counterpart.plus(axis.times(.42)),.348,.126,12,true,true);
+        end.tube(COPPER,counterpart.plus(axis.times(.382)),counterpart.plus(axis.times(.469)),.192,.115,12,true,true).finish();
+        widenDiffusers(build,axis,direction,stages);
+        mount(build,direction,axis,basis,cross,bands,fields);
+        service(build,"pressurized-steam",at(axis,bands),inlet,COPPER);
+        var valveBase=inlet.p;var y=new Point(0,1,0);
+        var saddle=build.part("inlet-valve-guide",SERVICES);
+        saddle.tube(IRON,valveBase.plus(y.times(.13)),valveBase.plus(y.times(.29)),.13,.052,8,true,true).finish();
+        var gate=motion.part("live-admission-valve",SERVICES);
+        gate.tube(PIN,valveBase.plus(y.times(.21)),valveBase.plus(y.times(.36)),.043,0,8,true,true);
+        gate.tube(COPPER,valveBase.plus(y.times(.345)),valveBase.plus(y.times(.385)),.113,.030,10,true,true).finish();
+        if(exhaust!=null)service(build,"return-steam",at(axis,1),exhaust,OXIDE);
+        condenserTail(build,coolers,coilPipes);
+
+        var shaft=turn.part("continuous-spindle",WORKING);
+        shaft.tube(EDGE,at(axis,-fields-.38),at(axis,bands+1.36),.073,0,12,true,true);
+        shaft.tube(DARK,at(axis,-fields-.34),at(axis,.27),.181,.073,12,true,true);
+        shaft.tube(COPPER,at(axis,.30),at(axis,.42),.219,.08,12,true,true);
+        for(int i=0;i<6;i++){
+            double phase=i*TAU/6;var off=cross.times(cos(phase)*.153).plus(basis.times(sin(phase)*.153));
+            shaft.tube(PIN,at(axis,.29).plus(off),at(axis,.435).plus(off),.024,0,6,true,true);
+        }
+        for(int i=1;i<=bands;i++){
+            int grade=stages[bands-i]&1;boolean hp=grade==0;
+            var center=at(axis,i);
+            double wheel=hp?.262:.334;
+            shaft.tube(EDGE_BLADE,center.minus(axis.times(.13)),center.plus(axis.times(.16)),.135,.058,12,true,true);
+            int vanes=hp?8:11;
+            for(int j=0;j<vanes;j++){
+                double angle=j*TAU/vanes;
+                var root=basis.times(cos(angle)*.111).plus(cross.times(sin(angle)*.111));
+                var corner=basis.times(cos(angle+.20)*wheel).plus(cross.times(sin(angle+.20)*wheel));
+                shaft.beam(hp?BLADE:EDGE_BLADE,center.plus(root).minus(axis.times(.115)),
+                           center.plus(corner).plus(axis.times(.09)),hp?.054:.064,.094);
+            }
+            shaft.tube(hp?IRON:WARM,center.minus(axis.times(.01)),center.plus(axis.times(.067)),wheel+.013,wheel-.035,12,true,true);
+        }
+        var mark=at(axis,bands+1.45).plus(basis.times(.116));
+        shaft.box(COPPER,mark.x()-.032,mark.y()-.031,mark.z()-.030,
+                   mark.x()+.032,mark.y()+.031,mark.z()+.030);
+        shaft.finish();
+        return new Scene(build.build(),turn.build(),motion.build(),direction);
+    }
+    private static double radius(int grade){return (grade&1)==0?.345:.416;}
+    private static Point at(Point axis,double s){return HUB.plus(axis.times(s));}
+    private static Point vector(Direction d){return new Point(d.getStepX(),d.getStepY(),d.getStepZ());}
+    private static Point perpendicular(Direction side){return side.getAxis().isVertical()?new Point(1,0,0):new Point(0,1,0);}
+    private static Point right(Point a,Point b){return new Point(a.y()*b.z()-a.z()*b.y(),a.z()*b.x()-a.x()*b.z(),a.x()*b.y()-a.y()*b.x());}
+
+    private static void shell(Part part,Point a,Point b,Point axis,Point u,Point v,double r1,double r2,int sides){
+        // Continuous shell, with faceted alloy panels and no checkered voxel seams.
+        for(int i=0;i<sides;i++){
+            double low=i*TAU/sides,high=(i+1)*TAU/sides;
+            var start=u.times(cos(low)).plus(v.times(sin(low)));
+            var end=u.times(cos(high)).plus(v.times(sin(high)));
+            double up=(start.y()+end.y())*.5;
+            int color=axis.y()!=0?(i%6==2?COVER_TOP:COVER_BELT):up>.38?COVER_TOP:up<-.38?IRON:COVER_BELT;
+            part.quad(color,a.plus(start.times(r1)),a.plus(end.times(r1)),b.plus(end.times(r2)),b.plus(start.times(r2)));
+        }
+    }
+    /// Adjacent fitted stators make one widened expansion gallery. The broad
+    /// contour only exists on an axis that actually has two paid cells.
+    private static void widenDiffusers(Builder b,Point shaft,Direction axis,int[] pressureOrder) {
+        int n=pressureOrder.length;
+        for(int i=1;i<=n;i++){
+            int radial=(pressureOrder[n-i]>>1)-1;
+            if(radial<0||radial>=Direction.Axis.values().length)continue;
+            var transverse=Direction.Axis.values()[radial];
+            if(transverse==axis.getAxis())continue;
+            int end=i;
+            while(end<n&&(pressureOrder[n-end-1]>>1)-1==radial)end++;
+            var wide=vector(Direction.fromAxisAndDirection(transverse,Direction.AxisDirection.POSITIVE));
+            var thin=right(shaft,wide);
+            var space=b.part("diffuser-gallery-"+i,COVER);
+            var nose=at(shaft,i-.445);var tail=at(shaft,end+.445);
+            var bevelFront=at(shaft,i-.275);var bevelRear=at(shaft,end+.275);
+            ellipse(space,nose,bevelFront,wide,thin,.417,.855,.39);
+            ellipse(space,bevelFront,bevelRear,wide,thin,.855,.855,.39);
+            ellipse(space,bevelRear,tail,wide,thin,.855,.417,.39);
+            space.beam(EDGE,bevelFront.plus(wide.times(.766)).plus(thin.times(.141)),
+                bevelRear.plus(wide.times(.766)).plus(thin.times(.141)),.041,.032);
+            space.beam(EDGE,bevelFront.minus(wide.times(.766)).plus(thin.times(.141)),
+                bevelRear.minus(wide.times(.766)).plus(thin.times(.141)),.041,.032);
+            space.finish();
+            // Inner guide saddles physically present with the covers hidden.
+            var guide=b.part("opposed-guide-vanes-"+i,WORKING);
+            for(int j=i;j<=end;j++)for(int side:new int[]{-1,1}){
+                var c=at(shaft,j).plus(wide.times(side*.42));
+                guide.beam(DARK,c,c.plus(wide.times(side*.332)),.183,.21);
+                guide.beam(COPPER,c.plus(wide.times(side*.264)).plus(thin.times(.085)),
+                    at(shaft,j+.08).plus(wide.times(side*.39)).plus(thin.times(.19)),.068,.056);
+            }
+            guide.finish();i=end;
+        }
+    }
+    private static void ellipse(Part part,Point a,Point b,Point u,Point v,
+                                double x1,double x2,double y){
+        for(int side=0;side<16;side++){
+            double t=side*TAU/16, q=(side+1)*TAU/16;
+            var p=u.times(cos(t));var r=u.times(cos(q));var j=v.times(y*sin(t));var k=v.times(y*sin(q));
+            part.quad(side%8==1?EDGE:side%4==2?COVER_TOP:COVER_BELT,
+                a.plus(p.times(x1)).plus(j),a.plus(r.times(x1)).plus(k),
+                b.plus(r.times(x2)).plus(k),b.plus(p.times(x2)).plus(j));
+        }
+    }
+
+    private static void mount(Builder build,Direction toward,Point axis,Point up,Point side,int span,int fields){
+        var base=build.part("steel-cradle",FRAME);
+        if(toward.getAxis().isHorizontal()){
+            for(int sign:new int[]{-1,1}){
+                var pad=side.times(sign*.297).plus(new Point(0,-.407,0));
+                base.beam(DARK,at(axis,-fields-.477).plus(pad),at(axis,span+1.465).plus(pad),.13,.123);
+                for(double step:new double[]{-fields,span+1}){
+                    var from=at(axis,step).plus(pad);
+                    var to=at(axis,step).plus(side.times(sign*.15)).plus(new Point(0,-.22,0));
+                    base.beam(IRON,from,to,.113,.14);
+                }
+            }
+            for(double step:new double[]{-fields,span+1}){
+                var point=at(axis,step);
+                base.box(IRON,point.x()-.43,.012,point.z()-.43,point.x()+.43,.074,point.z()+.43);
+                var caps=build.detail("anchor-bolts-"+step,FRAME);
+                for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
+                    double x=point.x()+sx*.347,z=point.z()+sz*.347;
+                    caps.box(PIN,x-.033,.072,z-.034,x+.033,.103,z+.034);
+                }
+                caps.finish();
+            }
+        } else {
+            var p=at(axis,toward.getStepY()>0?0:span+1);
+            base.box(IRON,.06,p.y()-.488,.06,.94,p.y()-.353,.94);
+            base.tube(EDGE,p.plus(new Point(0,-.36,0)),p.plus(new Point(0,-.06,0)),.328,.132,12,true,true);
+        }
+        base.finish();
+    }
+
+    private record RisingPath(Point from,Point to,boolean wet){}
+    private static void condenserTail(Builder b,List<Point> fins,List<RisingPath> paths){
+        if(fins.isEmpty())return;
+        var pressure=b.part("internal-vapor-and-return-manifolds",SERVICES);
+        for(var pipe:paths)pressure.tube(pipe.wet?WARM:OXIDE,pipe.from,pipe.to,pipe.wet?.189:.117,.074,10,false,false);
+        pressure.finish();
+        // Sweep complete connected rows of fins; side-elbows remain separate
+        // rows and don't block the void beneath a cantilevered cooler.
+        var positions=new LinkedHashSet<>(fins);
+        var axes=List.of(new Point(0,1,0),new Point(1,0,0),new Point(0,0,1));
+        int row=0;
+        while(!positions.isEmpty()){
+            var center=positions.getFirst();
+            Point left=center,right=center,bearing=axes.getFirst();int length=1;
+            for(var axis:axes){
+                var begin=center;var end=center;int n=1;
+                while(positions.contains(begin.minus(axis))){begin=begin.minus(axis);n++;}
+                while(positions.contains(end.plus(axis))){end=end.plus(axis);n++;}
+                if(n>length){length=n;left=begin;right=end;bearing=axis;}
+            }
+            for(var p=left;positions.contains(p);p=p.plus(bearing)){positions.remove(p);if(p.equals(right))break;}
+            var root=left;var n=right;var axis=bearing;
+            var u=axis.y()!=0?new Point(1,0,0):new Point(0,1,0);
+            var v=right(axis,u);
+            var housing=b.part("radiator-finned-body-"+row,FRAME);
+            for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
+                var inset=u.times(.346*sx).plus(v.times(.335*sz));
+                housing.beam(IRON,root.minus(axis.times(.43)).plus(inset),n.plus(axis.times(.43)).plus(inset),.117,.108);
+            }
+            housing.finish();
+            var cooling=b.detail("water-coil-and-open-louvers-"+row,WORKING);
+            for(int blade=-4;blade<=4;blade++){
+                var over=u.times(blade*.069);
+                cooling.beam(blade%3==0?COPPER:EDGE,root.minus(axis.times(.33)).plus(over).plus(v.times(.13)),
+                        n.plus(axis.times(.33)).plus(over).plus(v.times(.13)),.029,.14);
+                cooling.beam(OXIDE,root.minus(axis.times(.33)).plus(over).minus(v.times(.13)),
+                        n.plus(axis.times(.33)).plus(over).minus(v.times(.13)),.029,.14);
+            }
+            cooling.finish();
+            var headers=b.part("condenser-seats-"+row++,SERVICES);
+            for(var p:List.of(root.minus(axis.times(.405)),n.plus(axis.times(.405))))
+                headers.tube(COPPER,p.minus(axis.times(.06)),p.plus(axis.times(.06)),.329,.229,12,true,true);
+            headers.finish();
+        }
+    }
+
+    private static void service(Builder b,String name,Point first,Terminal term,int color){
+        var trunk=new ArrayList<Point>();
+        trunk.add(first);trunk.addAll(term.tube);trunk.add(term.p);
+        var route=b.part(name,SERVICES);
+        for(int i=0;i+1<trunk.size();i++){
+            var a=trunk.get(i);var z=trunk.get(i+1);
+            route.tube(color,a,z,.173,.119,10,false,false);
+            if(i>0){
+                var back=a.minus(trunk.get(i-1));var forth=z.minus(a);
+                if(!back.equals(forth)) {
+                    route.tube(IRON,a.minus(back.times(.05)),a.plus(back.times(.13)),.208,.12,10,true,true);
+                    route.tube(color,a,a.plus(forth.times(.117)),.181,.12,10,true,true);
+                }
+            }
+        }
+        route.finish();
+    }
+
+    private static final class Cursor {
+        int i;final int[] v;
+        Cursor(int[] source){v=source;}
+        int take(){return v[i++];}
+        Point point(){return new Point(take()+.5,take()+.5,take()+.5);}
+        Direction direction(){return Direction.from3DDataValue(take());}
+        Terminal port(){
+            var at=point();var face=direction();var n=take();
+            if(n<0||n>v.length)throw new IllegalArgumentException("Steam chamber path too long");
+            var path=new ArrayList<Point>();
+            while(n-->0)path.add(point());
+            return new Terminal(at,face,List.copyOf(path));
+        }
+    }
+
+    public static void submit(Scene shape,Mode mode,boolean detail,double ceiling,int light,double turns,float valveLift,
+                              PoseStack pose,SubmitNodeCollector out){
+        TurbineAlloyView.world(pose,out,shape.skin,mode,detail,ceiling,light);
+        if(mode==Mode.RAW)return;
+        pose.pushPose();pose.translate(0,.108*Math.clamp(valveLift,0,1),0);
+        TurbineAlloyView.world(pose,out,shape.valve,mode,detail,ceiling,light);pose.popPose();
+        if(!detail&&mode!=Mode.SECTION)return;
+        pose.pushPose();
+        var axis=shape.axis;
+        pose.translate(.5,.5,.5);
+        pose.last().rotateDegrees(switch(axis.getAxis()){case X->Axis.XP;case Y->Axis.YP;case Z->Axis.ZP;},
+                (float)(Math.IEEEremainder(turns,1.0)*360*axis.getAxisDirection().getStep()));
+        pose.translate(-.5,-.5,-.5);
+        TurbineAlloyView.world(pose,out,shape.rotor,mode,detail,ceiling,light);
+        pose.popPose();
+    }
+}

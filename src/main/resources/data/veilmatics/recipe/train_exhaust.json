@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "CPC",
+    " D "
+  ],
+  "key": {
+    "D": "veilmatics:steam_duct",
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:train_steam_chest",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:train_exhaust",
+    "count": 1
+  }
+}

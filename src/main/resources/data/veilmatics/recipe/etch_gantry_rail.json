@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "S S",
+    " A ",
+    "C C"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:etch_gantry_rail",
+    "count": 2
+  }
+}

@@ -114,13 +114,15 @@ record EtchTrackPlan(Map<BlockPos,List<BlockPos>> fromBath,Map<BlockPos,EtchTrac
 
     @Nullable EtchLinkStore exportAt(ServerLevel l,BlockPos gate){
         var feed=exports.get(gate);
-        return feed!=null&&feed.active(l)?tile(l,feed.slot):null;
+        var found=feed!=null&&feed.active(l)?tile(l,feed.slot):null;
+        return found!=null&&found.settled(l.getGameTime())?found:null;
     }
 
     @Nullable EtchLinkStore local(ServerLevel l,EtchingGallery.Station station){
         if(station.press()){
             var feed=intoPress.get(station.bench());
-            return feed!=null&&feed.active(l)?tile(l,feed.slot):null;
+            var found=feed!=null&&feed.active(l)?tile(l,feed.slot):null;
+            return found!=null&&found.settled(l.getGameTime())?found:null;
         }
         var route=routes.get(station.bench());
         return route!=null&&route.reachable(l)?tile(l,route.cells.getFirst()):null;
@@ -132,7 +134,7 @@ record EtchTrackPlan(Map<BlockPos,List<BlockPos>> fromBath,Map<BlockPos,EtchTrac
     }
     private static boolean shift(ServerLevel l,BlockPos from,BlockPos to){
         var a=tile(l,from);var b=tile(l,to);
-        if(a==null||a.getAmountAsLong(0)==0||b==null||b.getAmountAsLong(0)!=0)return false;
+        if(a==null||!a.settled(l.getGameTime())||b==null||b.getAmountAsLong(0)!=0)return false;
         var resource=a.getResource(0);
         try(var tx=Transaction.openRoot()){
             if(b.insert(0,resource,1,tx)!=1||a.extract(0,resource,1,tx)!=1)return false;

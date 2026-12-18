@@ -25,7 +25,7 @@ FOUNDRY_DESIGN = {
 }
 PRESS_LIFT_BLOCKS = ("hall_press_lift_rail", "hall_press_lift_head", "hall_press_lift_dock")
 PRESS_MATERIAL_BLOCKS = ("hall_press_intake", "hall_press_pusher", "hall_press_rollout")
-CRAFTED_BLOCKS = ("press_crown_link", *PRESS_MATERIAL_BLOCKS, *PRESS_LIFT_BLOCKS, "hall_press_eccentric", "hall_press_control", "hall_press_column", "hall_press_beam", "hall_press_ram", "hall_press_bed", "bar_turn_rack", "field_contactor", "stockyard_spillway", "bar_feed_slide", "stockyard_draw_grate", "bar_feed_cradle", "forge_rope_drum", "forge_running_block", "stockyard_stackway","stockyard_tripper", "lock_return_dock", "lock_weighbridge", "canal_lift", "lock_guide", "lock_landing", "lock_sluice", "rail_fluid_header", "rail_fluid_riser", "rail_fluid_coupler", "copying_stop", "boring_bar_guide", 'aggregate_stacker', 'stockyard_apron', 'stockyard_revetment', 'toe_reclaimer', "through_bearing", "quarry_scraper_dock", "dynamo_bearing", "armature_stack", "armature_cheek", "dynamo_tail_bearing", "field_pole", "return_yoke", "wound_yoke", "dynamo_brush", "turning_headstock", "turning_tailstock", "forming_wire","couch_roll", "clay_washer", "settling_bed", "filter_platen", "clay_cutter", "quarry_paving_rack", "hearth_lift", "etching_diverter", "kelp_capstan", "culture_float", "kelp_dropper", "mariculture_inlet", "quarry_grade_post", "quarry_backfill_chute", "etching_transfer", "hearth_charger", "walking_hearth", "hearth_firebox", "soak_arch", "hearth_exit", "quench_drain", "kiln_drying_rack", "quench_rail", "forge_pickup", "quench_hook", "quench_trough", "quench_manifold", "quench_apron", "saw_runway", "travelling_saw", "resonant_relay", "forge_hoist", "forge_upright", "forge_crossbeam", "hammer_tup", "swage_anvil", "ring_fuller", "forge_hearth", "index_bearing", "nursery_glazing", "nursery_lamp", "condensate_gutter", "dressing_motor", "dressing_bed", "dressing_saw", "quarry_water_box", "specimen_feed", "drill_jig", "resonant_engraver", "resonant_emitter", "quarry_cross_slide", "wire_saw_drive", "quarry_sheave", "quarry_slide", "cane_planter", "pressure_shell", "pressure_manway", "kiln_recuperator", "terrace_headgate", "terrace_inlet", "reed_terrace", "cane_reel", "pallet_changer", "roll_bender", "bending_roll", "roll_chock", "screwdown_chock", "sheet_feed_table", "sheet_takeoff_table", "etching_settler", "spring_lens", "spring_bowl", "tool_exchange", "quill_stage", "calcining_firebox", "kiln_draw_arch", "kiln_charge_bell", "firing_course", "kiln_crossflue", 'wheel_bearing', 'wheel_axle', 'wheel_spoke', 'wheel_bucket', 'wheel_nozzle', 'wheel_tailrace', 'wheel_shaft_end', "research_pavilion", "analysis_bus", "specimen_bay", "beam_steady", "geothermal_wellhead", "geothermal_casing", "bore_exchanger", "well_steam_valve", "crosshead_pump", "etching_platen", "etching_laminator", "etching_board_gate", "aqueduct", "aqueduct_pier", "aqueduct_weir", "gangue_screen", "seismic_recorder", "drop_hammer", "geophone", "engine_main_bearing", "engine_crank_throw", "crosshead_guide", "power_cylinder", "engine_steam_chest", "engine_exhaust_hood", "engine_output_bearing", "air_priority_valve", "spindle_turret", "twin_runway", "portal_landing", "shore_intake", "etching_hall", "etching_bath", "etching_electrode", "etching_stock", "etching_crystal", "etching_grains", "etching_rinse", "countercage_dock", "carbon_filter", "ion_column", "rinse_head", "dew_chiller", "dew_coil", "portal_headstock", "portal_spar", 'air_manifold', 'air_receiver', 'piston_compressor', 'air_expander', 'air_bottle_dock', "mine_gallery", "ore_drawbell", "well_head", "well_screen", "well_recharge", "line_pulley", "belt_take_up", "gearbox_selector", "pit_capstan", "gearbox_inlet", "gearbox_takeoff", "pinion_wheel", "bull_wheel", "line_shaft_post", "pit_winder", "shaft_collar", "skip_guide", "head_sheave", "ore_tippler", "wash_headworks", "wash_flume", "gravity_screen", "magnetic_drum", "foundry_tuyere", *FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
+CRAFTED_BLOCKS = ("etching_manifold", "etch_gantry_rail", "train_field_end", "train_cooler", "train_return_tap", "train_diffuser", "train_alternator", "train_thrust_bearing", "train_impulse_wheel", "train_expansion_wheel", "train_steam_chest", "train_inlet", "train_exhaust", "press_crown_link", *PRESS_MATERIAL_BLOCKS, *PRESS_LIFT_BLOCKS, "hall_press_eccentric", "hall_press_control", "hall_press_column", "hall_press_beam", "hall_press_ram", "hall_press_bed", "bar_turn_rack", "field_contactor", "stockyard_spillway", "bar_feed_slide", "stockyard_draw_grate", "bar_feed_cradle", "forge_rope_drum", "forge_running_block", "stockyard_stackway","stockyard_tripper", "lock_return_dock", "lock_weighbridge", "canal_lift", "lock_guide", "lock_landing", "lock_sluice", "rail_fluid_header", "rail_fluid_riser", "rail_fluid_coupler", "copying_stop", "boring_bar_guide", 'aggregate_stacker', 'stockyard_apron', 'stockyard_revetment', 'toe_reclaimer', "through_bearing", "quarry_scraper_dock", "dynamo_bearing", "armature_stack", "armature_cheek", "dynamo_tail_bearing", "field_pole", "return_yoke", "wound_yoke", "dynamo_brush", "turning_headstock", "turning_tailstock", "forming_wire","couch_roll", "clay_washer", "settling_bed", "filter_platen", "clay_cutter", "quarry_paving_rack", "hearth_lift", "etching_diverter", "kelp_capstan", "culture_float", "kelp_dropper", "mariculture_inlet", "quarry_grade_post", "quarry_backfill_chute", "etching_transfer", "hearth_charger", "walking_hearth", "hearth_firebox", "soak_arch", "hearth_exit", "quench_drain", "kiln_drying_rack", "quench_rail", "forge_pickup", "quench_hook", "quench_trough", "quench_manifold", "quench_apron", "saw_runway", "travelling_saw", "resonant_relay", "forge_hoist", "forge_upright", "forge_crossbeam", "hammer_tup", "swage_anvil", "ring_fuller", "forge_hearth", "index_bearing", "nursery_glazing", "nursery_lamp", "condensate_gutter", "dressing_motor", "dressing_bed", "dressing_saw", "quarry_water_box", "specimen_feed", "drill_jig", "resonant_engraver", "resonant_emitter", "quarry_cross_slide", "wire_saw_drive", "quarry_sheave", "quarry_slide", "cane_planter", "pressure_shell", "pressure_manway", "kiln_recuperator", "terrace_headgate", "terrace_inlet", "reed_terrace", "cane_reel", "pallet_changer", "roll_bender", "bending_roll", "roll_chock", "screwdown_chock", "sheet_feed_table", "sheet_takeoff_table", "etching_settler", "spring_lens", "spring_bowl", "tool_exchange", "quill_stage", "calcining_firebox", "kiln_draw_arch", "kiln_charge_bell", "firing_course", "kiln_crossflue", 'wheel_bearing', 'wheel_axle', 'wheel_spoke', 'wheel_bucket', 'wheel_nozzle', 'wheel_tailrace', 'wheel_shaft_end', "research_pavilion", "analysis_bus", "specimen_bay", "beam_steady", "geothermal_wellhead", "geothermal_casing", "bore_exchanger", "well_steam_valve", "crosshead_pump", "etching_platen", "etching_laminator", "etching_board_gate", "aqueduct", "aqueduct_pier", "aqueduct_weir", "gangue_screen", "seismic_recorder", "drop_hammer", "geophone", "engine_main_bearing", "engine_crank_throw", "crosshead_guide", "power_cylinder", "engine_steam_chest", "engine_exhaust_hood", "engine_output_bearing", "air_priority_valve", "spindle_turret", "twin_runway", "portal_landing", "shore_intake", "etching_hall", "etching_bath", "etching_electrode", "etching_stock", "etching_crystal", "etching_grains", "etching_rinse", "countercage_dock", "carbon_filter", "ion_column", "rinse_head", "dew_chiller", "dew_coil", "portal_headstock", "portal_spar", 'air_manifold', 'air_receiver', 'piston_compressor', 'air_expander', 'air_bottle_dock', "mine_gallery", "ore_drawbell", "well_head", "well_screen", "well_recharge", "line_pulley", "belt_take_up", "gearbox_selector", "pit_capstan", "gearbox_inlet", "gearbox_takeoff", "pinion_wheel", "bull_wheel", "line_shaft_post", "pit_winder", "shaft_collar", "skip_guide", "head_sheave", "ore_tippler", "wash_headworks", "wash_flume", "gravity_screen", "magnetic_drum", "foundry_tuyere", *FOUNDRY_DESIGN, *EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "lunarium", "lunar_heat_receiver", "lunar_grid_tap", "lunar_temper", "lunar_bank", "lunar_aperture", "lunar_feed", "lunar_discharge", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "forming_die", "recovery_sluice", "magnetic_separator", "timber_mill", "precision_works", "workholding_bed", "machining_port", "machining_drive", "boring_slide", "profile_spindle", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "coastal_still", "desal_port", "flash_vessel", "distiller_bundle", "glass_kiln", "reservoir_gate", "dam_crest", "dam_wall", "dam_intake", "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator", "pipe_vise", "rotary_fixture", "traverse_index", "spindle_turnout", "traverse_way", "brine_works", "brine_vat", "growth_rack", "brine_header",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "isolation_frame", "plant_frame", "plant_service_frame", "steam_condenser", "condenser_receiver", "condenser_fins", "condenser_drain", "steam_reservoir", "steam_vessel", "steam_receiver", "steam_header", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "rotor_takeoff", "wind_mast", "wind_foot", "sail_bearing", "canvas_vane", "copper_vane", "rotor_weight", "switchboard", "incoming_feeder", "outgoing_feeder", "bus_winding", "storage_bay", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner", "inertia_spindle", "flywheel_axle", "flywheel_spoke", "flywheel_rim", "flywheel_clutch",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
@@ -807,7 +807,7 @@ def check_blockstates():
     compare("hall_press_bed",lambda formed,facing,portal_saddle,**_:
             [rotation("hall_press_integrated")] if formed and portal_saddle.startswith("art_") else
             [rotation("hall_press_bed" if formed else "hall_press_bed_raw",y=90*DIRECTIONS.index(facing))],
-            formed=boolean,facing=DIRECTIONS,portal_saddle=("raw","flat_x","flat_z","crown_x","crown_z","art_n","art_e","art_s","art_w"),**press_faces)
+            formed=boolean,facing=DIRECTIONS,portal_saddle=("raw","flat_x","flat_z","crown_x","crown_z")+tuple(prefix+suffix for prefix in ("art_","art_crown_") for suffix in "nesw"),**press_faces)
     compare("press_crown_link",lambda formed,fitted,facing,**_: [rotation("hall_press_integrated")] if formed and fitted else [rotation("press_crown_link_raw",y=90*DIRECTIONS.index(facing))],
             formed=boolean,fitted=boolean,facing=DIRECTIONS,**press_faces)
     compare("hall_press_eccentric",lambda formed,facing,**_: [rotation("hall_press_eccentric" if formed else "hall_press_eccentric_raw",y=90*DIRECTIONS.index(facing))],formed=boolean,facing=DIRECTIONS,**press_faces)
@@ -1236,6 +1236,20 @@ def check_blockstates():
             return plant_shell(formed, **neighbors)
         return [rotation("mill_portal_splice")] + [rotation("mill_portal_" + face) for face in plant_faces if neighbors[face]] + ([rotation("lathe_way_span",y=90 if lathe_bed=="1" else 0)] if lathe_bed!="0" else [])
     compare("plant_frame", machine_frame, formed=boolean, girder=boolean, optic=boolean, lock_pier=boolean, etch_truss=boolean, lathe_bed=("0","1","2"), **dict.fromkeys(plant_faces, boolean))
+    def etch_gantry_rail(formed,**links):
+        if not formed:
+            return [rotation("etch_gantry_rail")]
+        suffix="_shaft" if links["up"] or links["down"] else ""
+        models=[rotation("etch_gantry_rail_reel"+suffix)]
+        for n,d in enumerate(("north","east","south","west")):
+            if links[d]:models.append(rotation("etch_gantry_rail_straight"+suffix,y=n*90))
+        for d in ("up","down"):
+            if links[d]:models.append(rotation("etch_gantry_rail_"+d))
+        return models
+    compare("etch_gantry_rail",etch_gantry_rail,formed=boolean,**dict.fromkeys(plant_faces,boolean))
+    shaft_model=load(ASSETS / "models/block/etch_gantry_rail_reel_shaft.json")
+    require(all(piece["to"][1]<15 for piece in shaft_model["elements"]),
+            "A centered roof pin would obstruct the real low-hung clamp at the landing above")
     def warehouse_shell(name, formed, band=0, lit=False, facing="north", outlet=False, **neighbors):
         if not formed:
             if name == "warehouse_port":
@@ -1337,6 +1351,16 @@ def check_blockstates():
             if n=="screwdown_chock":m.append(rotation("screwdown_bite_"+str(bite),*bus_ports[facing]))
             return m
         compare(n,seat,formed=boolean,facing=DIRECTIONS,**dict.fromkeys(bus_ports,boolean),**({"bite":range(4)} if n=="screwdown_chock" else {}))
+    for n in ("train_field_end","train_alternator","train_thrust_bearing","train_impulse_wheel","train_expansion_wheel","train_diffuser","train_steam_chest","train_inlet","train_exhaust","train_cooler","train_return_tap"):
+        axial=n in ("train_field_end","train_thrust_bearing","train_impulse_wheel","train_expansion_wheel","train_diffuser")
+        facing=n in ("train_alternator","train_inlet","train_exhaust","train_return_tap")
+        def train(integrated,axis=None,facing=None,**links):
+            if integrated and n!="train_return_tap":return [rotation("steam_train_merged")]
+            if axis:return [rotation(n,*(dict(x=(0,90),y=(90,0),z=(0,0))[axis]))]
+            if facing:return [rotation(n,*bus_ports[facing])]
+            return [rotation(n)]
+        compare(n,train,formed=boolean,integrated=boolean,**dict.fromkeys(bus_ports,boolean),**(
+            {"axis":("x","y","z")} if axial else {"facing":tuple(bus_ports)} if facing else {}))
     for n in ("engine_main_bearing","engine_crank_throw","crosshead_guide","engine_steam_chest",
               "engine_exhaust_hood","engine_output_bearing","power_cylinder"):
         axial = n in ("engine_main_bearing","engine_crank_throw","crosshead_guide")
@@ -1912,7 +1936,7 @@ def check_blockstates():
     def etched_transfer(formed,loaded,input,facing,**adj):
         role="etching_transfer"
         view=[rotation(role)]
-        if loaded:view.append(rotation(role+"_crystal"))
+        if loaded and not formed:view.append(rotation(role+"_crystal"))
         choices=(("outlet",facing),) if input==facing else (("inlet",input),("outlet",facing))
         for end,d in choices:
             view.append(rotation(role+"_"+end,*bus_ports[d]))
@@ -1926,7 +1950,7 @@ def check_blockstates():
         main,branch=fork.split("_",1)
         inner=etch_fork_opposites[main]
         view=[rotation("etching_transfer"),rotation("etching_diverter")]
-        if loaded:view.append(rotation("etching_transfer_crystal"))
+        if loaded and not formed:view.append(rotation("etching_transfer_crystal"))
         for key,d in (("etching_transfer_outlet",main),("etching_diverter_branch",branch),("etching_transfer_inlet",inner)):
             view.append(rotation(key,*bus_ports[d]))
             if formed and adj[d]:view.append(rotation("etching_transfer_joint",*bus_ports[d]))
@@ -2631,6 +2655,16 @@ def check_blockstates():
             if water_level:
                 parts.append(rotation(f"settler_water_{water_level}"))
         return parts
+    manifold_dirs = ("down", "up", "north", "south", "west", "east")
+    def manifold(formed, channels, **neighbors):
+        result = [rotation("etching_manifold")]
+        for i, d in enumerate(manifold_dirs):
+            if channels & (1 << i):
+                result.append(rotation("etching_manifold_arm", *bus_ports[d]))
+                result.append(rotation("etching_manifold_coupled" if formed and neighbors[d]
+                                       else "etching_manifold_dry", *bus_ports[d]))
+        return result
+    compare("etching_manifold", manifold, formed=boolean, channels=range(64), **dict.fromkeys(manifold_dirs, boolean))
     compare("etching_settler", settling_body, formed=boolean, facing=settler_faces,
             water_level=range(5), **{side: boolean for side in settler_faces})
 
@@ -3550,6 +3584,7 @@ def check_recipes(client_files):
            for metal in ("iron", "copper")},
     }
     expected_output["pressure_shell"] = ("veilmatics:pressure_shell", 12)
+    expected_output["train_diffuser"] = ("veilmatics:train_diffuser", 2)
     expected_output["nursery_glazing"] = ("veilmatics:nursery_glazing", 2)
     expected_output["condensate_gutter"] = ("veilmatics:condensate_gutter", 2)
     bills["nursery_glazing"] = Counter({"minecraft:glass":3,"veilmatics:copper_strip":1})
@@ -3639,6 +3674,8 @@ def check_recipes(client_files):
     expected_output["mine_gallery"] = ("veilmatics:mine_gallery", 2)
     expected_output["plant_service_frame"] = ("veilmatics:plant_service_frame", 2)
     expected_output["warehouse_track"] = ("veilmatics:warehouse_track", 4)
+    expected_output["etch_gantry_rail"] = ("veilmatics:etch_gantry_rail", 2)
+    bills["etch_gantry_rail"] = Counter({"veilmatics:steel_plate":2,"veilmatics:precision_bearing":1,"veilmatics:copper_strip":2})
     expected_output["analysis_bus"] = ("veilmatics:analysis_bus", 4)
     bills["warehouse_track"] = Counter({"veilmatics:steel_plate":4,"veilmatics:iron_plate":2,"veilmatics:shaft":1})
     signatures = set()

@@ -83,13 +83,16 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         split=edge-dock-7;
         frame = new ScreenRectangle(x+6,y+27,split-x-11,foot-y-59);
         key(x+5,y+5,29,16,() -> word("back"),this::onClose,() -> false);
-        key(x+6,foot-24,34,17,() -> word(playing ? "pause" : "play"),this::toggle,() -> !playing);
-        key(x+43,foot-24,34,17,() -> word("again"),this::again,() -> false);
+        if(playback()){
+            key(x+6,foot-24,34,17,() -> word(playing ? "pause" : "play"),this::toggle,() -> !playing);
+            key(x+43,foot-24,34,17,() -> word("again"),this::again,() -> false);
+        }
         key(edge-46,foot-24,40,17,() -> word("home"),() -> home(homeYaw,homePitch),() -> false);
         headerLeft=edge-5;
         controls();
     }
 
+    boolean playback(){return true;}
     abstract void controls();
     abstract double seconds();
     abstract float fit();
@@ -169,7 +172,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         g.submitPictureInPictureRenderState(view);
         g.nextStratum();
         details(g,lens);
-        rail(g);
+        if(playback())rail(g);
         super.extractRenderState(g);
     }
 
@@ -243,7 +246,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         // MouseButtonEvent knows the platform's actual button mapping. One
         // capture at a time: a second button must not end a middle-button orbit.
         if (drag != Gesture.IDLE) return true;
-        if (e.isLeftMouse() && Math.abs(e.y()-railY())<=8 && e.x()>=railLeft()-3 && e.x()<=railRight()+3) {
+        if (playback() && e.isLeftMouse() && Math.abs(e.y()-railY())<=8 && e.x()>=railLeft()-3 && e.x()<=railRight()+3) {
             drag=Gesture.SCRUB;
             seek((e.x()-railLeft())/(railRight()-railLeft()));
             return true;
@@ -293,6 +296,8 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
 
     @Override public boolean keyPressed(KeyEvent key) {
         int k=key.key();
+        if (!playback() && k!=InputConstants.KEY_HOME && k!=InputConstants.KEY_UP && k!=InputConstants.KEY_DOWN)
+            return super.keyPressed(key);
         if (k>=InputConstants.KEY_1 && k<InputConstants.KEY_1+steps()) { step(k-InputConstants.KEY_1); return true; }
         switch (k) {
             case InputConstants.KEY_R -> again();

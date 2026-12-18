@@ -59,6 +59,7 @@ enum ProcessLayout {
     QUENCH_BATH(QuenchPlate::paint,QuenchPlate::slots,QuenchPlate::new),
     DROP_FORGE(DropForgePlate::paint,DropForgePlate::slots,DropForgePlate::new),
     SHEET_BENDER(SheetRollPlate::paint,SheetRollPlate::slots,SheetRollPlate::new),
+    COMPOUND_TURBINE(SteamTrainPlate::paint,SteamTrainPlate::slots,SteamTrainPlate::new),
     ENGINE_HALL(EngineHallPlate::paint,EngineHallPlate::slots,EngineHallPlate::new),
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
     MIST("mist_bench", MistPlate::slots, MistPlate::new),
@@ -351,6 +352,7 @@ enum ProcessLayout {
             case "steam_power/exhaust" -> EXHAUST;
             case "steam_power/bank" -> TURBINE_BANK;
             case "pumping/double_wheel","pumping/bucket_wheel" -> MILLWHEEL;
+            case "steam_power/compound_starter","steam_power/compound_floor","steam_power/compound_tower","steam_power/compound_offset" -> COMPOUND_TURBINE;
             case "steam_power/engine_house","steam_power/engine_hall" -> ENGINE_HALL;
             case "pumping/terrain_dam" -> TERRAIN_DAM;
             case "pumping/coast_single","pumping/coast_cascade" -> COAST;

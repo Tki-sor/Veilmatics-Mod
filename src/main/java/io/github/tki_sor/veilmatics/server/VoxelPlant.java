@@ -100,6 +100,12 @@ public final class VoxelPlant {
         return result;
     }
 
+    /// Original construction state as used by the paid drawing, not the
+    /// current liquid, animation, or installed exterior.
+    public static BlockState constructionPart(BlockState current) {
+        return current.getBlock() instanceof VoxelPlantBlock part?part.planState(current):current;
+    }
+
     @FunctionalInterface
     private interface SurveyWorld {
         @Nullable BlockState sample(BlockPos pos,Set<ChunkPos> checked);
@@ -126,10 +132,11 @@ public final class VoxelPlant {
         var block=(VoxelPlantBlock)current.getBlock();
         var skin=VoxelPlantBlock.shell(current,shape.formed(),~part.exposedMask());
         skin=MillGantryFrame.machineBed(MillGantryFrame.dressed(skin,shape.family()),part.pos(),shape);
-        return block.formSurface(skin,part.pos(),p->{
+        skin=block.formSurface(skin,part.pos(),p->{
             var mate=shape.parts().get(p);
             return mate==null?null:mate.state();
         });
+        return block.projectAssembly(skin,shape,part.pos());
     }
 
     private static Snapshot inspect(BlockPos start, SurveyWorld world) {

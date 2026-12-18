@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "STS",
+    " P "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:steel_plate",
+    "T": "veilmatics:train_steam_chest",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:train_return_tap",
+    "count": 1
+  }
+}

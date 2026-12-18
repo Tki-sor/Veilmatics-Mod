@@ -37,7 +37,12 @@ final class ExhaustBank {
 
     /// Bare rotor ends share a transverse shaft. A cast return elbow can
     /// collect a bleed port at any angle, including above or below the head.
+    static boolean trainPort(BlockState state){
+        return state.getBlock() instanceof SteamTrainBlock.Port p && p.role().equals(SteamTrainBlock.EXHAUST)
+            &&state.getValue(VoxelPlantBlock.FORMED);
+    }
     static boolean direct(BlockState head, BlockState hub, Direction side) {
+        if(trainPort(head))return head.getValue(SteamTrainBlock.Port.FACE)==side.getOpposite();
         var front = head.getValue(ImpulseTurbineBlock.FACING);
         return side.getAxis().isHorizontal() && front.getAxis() != side.getAxis()
                 && hub.getValue(ExhaustTurbineBlock.FACING) == front;
@@ -109,7 +114,7 @@ final class ExhaustBank {
             var pos = queue.get(i);
             var part = site.read(pos);
             if (part == null || !site.active(pos)) return Stage.COLD;
-            boolean wheel = part.getBlock() instanceof ImpulseTurbineBlock;
+            boolean wheel = part.getBlock() instanceof ImpulseTurbineBlock || trainPort(part);
             boolean core = part.getBlock() instanceof ExhaustTurbineBlock;
             if (core) {
                 if (hub != null) return Stage.SHARED;
@@ -119,20 +124,21 @@ final class ExhaustBank {
                 heads.add(pos);
             } else if (++casings > PART_LIMIT) return Stage.LONG;
             for (var face : FACES) {
-                if (!ReturnCasingBlock.open(part,face)) continue;
+                if (!ReturnCasingBlock.open(part,face)||trainPort(part)&&part.getValue(SteamTrainBlock.Port.FACE)!=face) continue;
                 var p = pos.relative(face);
                 if (seen.contains(p.asLong())) continue;
                 var other = site.read(p);
                 if (other == null) return Stage.COLD;
                 if (!ReturnCasingBlock.open(other,face.getOpposite())) continue;
-                if (other.getBlock() instanceof ImpulseTurbineBlock) {
+                if (other.getBlock() instanceof ImpulseTurbineBlock || trainPort(other)) {
+                    if(trainPort(other)&&other.getValue(SteamTrainBlock.Port.FACE)!=face.getOpposite())continue;
                     if (wheel) continue;
                     if (core && !direct(other, part, face)) {
                         skew = true;
                         continue;
                     }
                 } else if (other.getBlock() instanceof ExhaustTurbineBlock) {
-                    if (core || wheel && !direct(part, other, face)) continue;
+                    if (core || wheel && !direct(part, other, face.getOpposite())) continue;
                 } else if (!(other.getBlock() instanceof ReturnCasingBlock)) {
                     if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(site, p, face))
                         return Stage.LONG;

@@ -1,0 +1,140 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_metal",
+    "spine": "veilmatics:block/plant_shell_metal",
+    "bearing": "veilmatics:block/plant_shell_base",
+    "liner": "veilmatics:block/bridge_ceramic",
+    "rack": "veilmatics:block/workshop_copper"
+  },
+  "elements": [
+    {
+      "from": [
+        2.7,
+        0,
+        2.7
+      ],
+      "to": [
+        5.1,
+        11,
+        5.1
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing"
+        },
+        "down": {
+          "texture": "#bearing"
+        },
+        "north": {
+          "texture": "#spine"
+        },
+        "south": {
+          "texture": "#spine"
+        },
+        "west": {
+          "texture": "#spine"
+        },
+        "east": {
+          "texture": "#spine"
+        }
+      }
+    },
+    {
+      "from": [
+        2.7,
+        0,
+        10.9
+      ],
+      "to": [
+        5.1,
+        11,
+        13.3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing"
+        },
+        "down": {
+          "texture": "#bearing"
+        },
+        "north": {
+          "texture": "#spine"
+        },
+        "south": {
+          "texture": "#spine"
+        },
+        "west": {
+          "texture": "#spine"
+        },
+        "east": {
+          "texture": "#spine"
+        }
+      }
+    },
+    {
+      "from": [
+        10.9,
+        0,
+        2.7
+      ],
+      "to": [
+        13.3,
+        11,
+        5.1
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing"
+        },
+        "down": {
+          "texture": "#bearing"
+        },
+        "north": {
+          "texture": "#spine"
+        },
+        "south": {
+          "texture": "#spine"
+        },
+        "west": {
+          "texture": "#spine"
+        },
+        "east": {
+          "texture": "#spine"
+        }
+      }
+    },
+    {
+      "from": [
+        10.9,
+        0,
+        10.9
+      ],
+      "to": [
+        13.3,
+        11,
+        13.3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#bearing"
+        },
+        "down": {
+          "texture": "#bearing"
+        },
+        "north": {
+          "texture": "#spine"
+        },
+        "south": {
+          "texture": "#spine"
+        },
+        "west": {
+          "texture": "#spine"
+        },
+        "east": {
+          "texture": "#spine"
+        }
+      }
+    }
+  ]
+}

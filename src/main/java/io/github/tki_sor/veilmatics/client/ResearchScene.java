@@ -102,6 +102,7 @@ final class ResearchScene {
     private final PavilionExhibit pavilion;
     private final GearWorkshopPreview gears;
     private final AirStationPreview airStation;
+    private final SteamTrainPreview steamTrain;
     private final EngineHallPreview engineHall; private final MillwheelPreview millwheel;
     private final SheetRollPreview sheetRoll;
     private final PressureRoomPreview vesselRoom;
@@ -194,6 +195,13 @@ final class ResearchScene {
             case "forge_rope_drum","forge_running_block" -> new DropForgePreview(true,true);case "forge_crossbeam","hammer_tup","ring_fuller","forged_ring" -> new DropForgePreview(true);default -> null;};
         sheetRoll=switch(name){case "roll_bender","roll_chock","sheet_feed_table","rolled_steel_sleeve" -> new SheetRollPreview(false);
             case "bending_roll","screwdown_chock","sheet_takeoff_table","curved_steel_panel" -> new SheetRollPreview(true);default -> null;};
+        steamTrain=switch(name){
+            case "train_field_end","train_alternator","train_thrust_bearing","train_impulse_wheel" -> new SteamTrainPreview(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.FLOOR);
+            case "train_expansion_wheel","train_exhaust" -> new SteamTrainPreview(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.TOWER);
+            case "train_diffuser" -> new SteamTrainPreview(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.OFFSET,true);
+            case "train_inlet","train_steam_chest" -> new SteamTrainPreview(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.OFFSET);
+            default -> null;
+        };
         engineHall=switch (name) {
             case "engine_main_bearing","engine_steam_chest","crosshead_guide" -> new EngineHallPreview(false);
             case "engine_crank_throw","power_cylinder","engine_exhaust_hood","engine_output_bearing" -> new EngineHallPreview(true);
@@ -322,7 +330,7 @@ final class ResearchScene {
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = hallPress!=null?new Layout(145,29,hallPress.width,hallPress.height,hallPress.depth):cuttingBay!=null?cuttingBay.layout():canalLift!=null?canalLift.layout():armature!=null?armature.layout():reheat!=null?reheat.layout():bath!=null?bath.layout():forge!=null?forge.layout():vesselRoom!=null?vesselRoom.layout():sheetRoll!=null?sheetRoll.layout():tanker != null ? tanker.layout() : pavilion!=null?pavilion.layout():millwheel != null ? millwheel.layout() : engineHall != null ? engineHall.layout() : etching != null ? etching.layout() : kelp != null ? new Layout(146,31,7,4.5f,6,.045f) : field != null ? field.layout() : spring != null ? spring.layout() : rinse != null ? rinse.layout() : valley != null ? new Layout(136,36,5,4,7,.04f) : airStation != null ? airStation.layout() : gears != null ? gears.layout() : coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+        layout = hallPress!=null?new Layout(145,29,hallPress.width,hallPress.height,hallPress.depth):cuttingBay!=null?cuttingBay.layout():canalLift!=null?canalLift.layout():armature!=null?armature.layout():reheat!=null?reheat.layout():bath!=null?bath.layout():forge!=null?forge.layout():vesselRoom!=null?vesselRoom.layout():sheetRoll!=null?sheetRoll.layout():tanker != null ? tanker.layout() : pavilion!=null?pavilion.layout():millwheel != null ? millwheel.layout() : steamTrain!=null?steamTrain.layout():engineHall != null ? engineHall.layout() : etching != null ? etching.layout() : kelp != null ? new Layout(146,31,7,4.5f,6,.045f) : field != null ? field.layout() : spring != null ? spring.layout() : rinse != null ? rinse.layout() : valley != null ? new Layout(136,36,5,4,7,.04f) : airStation != null ? airStation.layout() : gears != null ? gears.layout() : coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
             case "rail_fluid_header" -> new Layout(-26,31,6.2f,4.5f,7.6f,.12f);
             case "rail_fluid_riser","rail_fluid_coupler" -> new Layout(-28,30,8.8f,6.2f,12f,.15f);
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
@@ -445,7 +453,7 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = canalLift!=null?canalLift.stand():railJunction!=null?railJunction.stand():armature!=null?armature.stand():paperFloor!=null?paperFloor.stand():clayFloor!=null?clayFloor.stand():reheat!=null?reheat.stand():bath!=null?bath.stand():forge!=null?forge.stand():vesselRoom!=null?vesselRoom.stand():sheetRoll!=null?sheetRoll.stand():tanker != null ? tanker.stand() : pavilion!=null?pavilion.stand():millwheel != null ? millwheel.stand() : engineHall != null ? engineHall.stand() : etching != null ? etching.stand() : kelp != null ? kelp.stand() : field != null ? field.stand() : spring != null ? spring.stand() : rinse != null ? rinse.stand() : valley != null ? new BenchStand(5,7,-1.43) : airStation != null ? airStation.stand() : gears != null ? gears.stand() : coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = canalLift!=null?canalLift.stand():railJunction!=null?railJunction.stand():armature!=null?armature.stand():paperFloor!=null?paperFloor.stand():clayFloor!=null?clayFloor.stand():reheat!=null?reheat.stand():bath!=null?bath.stand():forge!=null?forge.stand():vesselRoom!=null?vesselRoom.stand():sheetRoll!=null?sheetRoll.stand():tanker != null ? tanker.stand() : pavilion!=null?pavilion.stand():millwheel != null ? millwheel.stand() : steamTrain!=null?steamTrain.stand():engineHall != null ? engineHall.stand() : etching != null ? etching.stand() : kelp != null ? kelp.stand() : field != null ? field.stand() : spring != null ? spring.stand() : rinse != null ? rinse.stand() : valley != null ? new BenchStand(5,7,-1.43) : airStation != null ? airStation.stand() : gears != null ? gears.stand() : coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new BenchStand(3,3,-1.5);
             case "flywheel_rim","flywheel_spoke" -> new BenchStand(5,5,-2.5);
             case "switchboard","incoming_feeder","outgoing_feeder" -> new BenchStand(5,5,-2.5);
@@ -599,6 +607,7 @@ final class ResearchScene {
         if(bath!=null){bath.draw(canvas,tick);return;}
         if(forge!=null){forge.draw(canvas,tick);return;}
         if(sheetRoll!=null){sheetRoll.draw(canvas,tick);return;}
+        if(steamTrain!=null){steamTrain.draw(canvas,AssemblyGeometry.Mode.FORMED,tick/32f);return;}
         if (engineHall != null) {engineHall.draw(canvas,tick);return;}
         if (airStation != null) {airStation.draw(canvas,tick);return;}
         if (gears != null) {gears.draw(canvas,tick); return;}

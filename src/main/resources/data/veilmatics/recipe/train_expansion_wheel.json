@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SBS",
+    "BXB",
+    "SBS"
+  ],
+  "key": {
+    "B": "minecraft:copper_ingot",
+    "X": "veilmatics:shaft",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:train_expansion_wheel",
+    "count": 1
+  }
+}

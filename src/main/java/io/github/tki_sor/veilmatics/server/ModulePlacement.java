@@ -62,6 +62,7 @@ final class ModulePlacement implements ModuleRule.Draft {
     private record HeldPress(BlockPos cabinet,PortalPressPlan projected) {}
     private record PressTravel(List<PressCheck> motion,List<HeldPress> held,List<Refused> fitFaults) {}
     private final PressTravel pressTravel;
+    private final List<PlantEnvelope.Plan> wetTravel;
 
     ModulePlacement(ServerPlayer worker, ModuleDrawing drawing, BlockPos pin, Rotation turn) {
         this(worker, drawing, pin, turn, false);
@@ -107,6 +108,7 @@ final class ModulePlacement implements ModuleRule.Draft {
             }
             checkFormation(existingCore,true);
         }
+        wetTravel=wetClearances();
         purchase=retained.isEmpty()?drawing.bill:missingBill();
 
         servicePlan = members.values().stream().anyMatch(m -> m.part.rule() instanceof ConduitModules)
@@ -129,6 +131,8 @@ final class ModulePlacement implements ModuleRule.Draft {
         if(travelFault!=null){issue=travelFault.issue;problem=travelFault.where;}
         var pressFault = pressTravelFault();
         if (pressFault != null) { issue = pressFault.issue; problem = pressFault.where; }
+        var wetFault=wetFault();
+        if(wetFault!=null&&wetFault.issue.ordinal()>=issue.ordinal()){issue=wetFault.issue;problem=wetFault.where;}
         marks = List.copyOf(checked);
     }
 
@@ -355,6 +359,51 @@ final class ModulePlacement implements ModuleRule.Draft {
         if (fault != null) throw fault;
     }
 
+    private List<PlantEnvelope.Plan> wetClearances(){
+        var trials=new ArrayList<PlantEnvelope.Plan>();
+        for(var member:members.values()){
+            var site=member.site;
+            if(!(site.state().getBlock() instanceof EtchingPart.Head))continue;
+            var center=site.pos();
+            var body=VoxelPlant.preview(center,p->{
+                if(level.isOutsideBuildHeight(p))return Blocks.AIR.defaultBlockState();
+                var live=PowerCableBlock.loaded(level,p);
+                if(live==null)return null;
+                var proposed=planned(p);
+                return proposed==null||retained.containsKey(p)?live:proposed;
+            });
+            if(!body.formed()||!center.equals(body.core()))continue;
+            try {
+                var plan=EtchGantryClearance.plan(body);
+                if(!plan.spans().isEmpty())trials.add(plan);
+            }catch(IllegalArgumentException oversized){
+                throw new Refused(SIZE,center);
+            }
+        }
+        return List.copyOf(trials);
+    }
+
+    private @Nullable Refused wetFault(){
+        if(wetTravel.isEmpty())return null;
+        var attachments=new java.util.HashMap<BlockPos,net.minecraft.world.phys.shapes.VoxelShape>();
+        for(var m:members.values())if(m.part.rule() instanceof ConduitModules)
+            attachments.put(m.site.pos(),ConduitModules.sweptServices(m.site));
+        for(var path:wetTravel){
+            var reports=path.preview(level,this::planned,attachments);
+            if(reports.isEmpty())continue;
+            var first=reports.getFirst();
+            return new Refused(switch(first.reason()){
+                case OFFLINE,OUTSIDE->UNLOADED;
+                case MISSING_BODY,OBSTRUCTED,OCCUPIED->OBSTRUCTED;
+            },first.pos());
+        }
+        return null;
+    }
+
+    private void verifyWetTravel(){
+        var bad=wetFault();if(bad!=null)throw bad;
+    }
+
     private void verifyFreightTravel(){
         var bad=LockTravelEnvelope.first(level,freightTravel,this::planned);if(bad!=null)throw bad;
     }
@@ -441,6 +490,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         closed = true;
         verifyFreightTravel();
         verifyPressTravel();
+        verifyWetTravel();
         var before = new ArrayList<BlockSnapshot>(members.size());
         boolean paid = false;
         var datum = new ModuleDatum(worker);
@@ -489,6 +539,7 @@ final class ModulePlacement implements ModuleRule.Draft {
                     throw new Refused(CHANGED, m.site.pos());
             }
             verifyPressTravel();
+            verifyWetTravel();
             if (!authorised() || !stock.pay(worker)) throw new Refused(CHANGED, pin);
             paid = true;
         } finally {

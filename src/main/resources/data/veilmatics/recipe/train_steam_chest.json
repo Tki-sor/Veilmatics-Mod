@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "SDS",
+    " S "
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:steam_duct"
+  },
+  "result": {
+    "id": "veilmatics:train_steam_chest",
+    "count": 1
+  }
+}

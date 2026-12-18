@@ -21,7 +21,7 @@ public final class ProcessSceneScreen extends BenchScreen {
 
     public static boolean supports(Identifier recipe) {
         if (recipe == null || !Veilmatics.MOD_ID.equals(recipe.getNamespace())) return false;
-        if(PaperFloorScreen.supports(recipe.getPath())||ClayFloorScreen.supports(recipe.getPath()))return true;
+        if(PaperFloorScreen.supports(recipe.getPath())||ClayFloorScreen.supports(recipe.getPath())||EtchingAssemblyBench.supports(recipe.getPath()))return true;
         return switch (recipe.getPath()) {
             case CELL, STEAM, KelpSceneScreen.OCEAN, KelpSceneScreen.INLAND, RailJunctionScreen.ID -> true;
             default -> false;
@@ -49,6 +49,10 @@ public final class ProcessSceneScreen extends BenchScreen {
         if(PaperFloorScreen.supports(recipe.getPath())){Minecraft.getInstance().gui.setScreen(new PaperFloorScreen(parent,recipe.getPath()));return;}
         if(ClayFloorScreen.supports(recipe.getPath())){
             Minecraft.getInstance().gui.setScreen(new ClayFloorScreen(parent,recipe.getPath()));
+            return;
+        }
+        if(EtchingAssemblyBench.supports(recipe.getPath())){
+            Minecraft.getInstance().gui.setScreen(new EtchingAssemblyBench(parent,recipe.getPath()));
             return;
         }
         Minecraft.getInstance().gui.setScreen(new ProcessSceneScreen(parent,STEAM.equals(recipe.getPath()),upgraded,loadPercent,focusStep));

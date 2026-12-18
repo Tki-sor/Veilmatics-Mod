@@ -1,0 +1,258 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_up"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_down"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_reel"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_reel_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "up": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true",
+        "up": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true",
+        "up": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true",
+        "up": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_reel_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "up": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true",
+        "up": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true",
+        "up": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true",
+        "up": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_reel_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true",
+        "up": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_gantry_rail_straight_shaft",
+        "y": 270
+      }
+    }
+  ]
+}

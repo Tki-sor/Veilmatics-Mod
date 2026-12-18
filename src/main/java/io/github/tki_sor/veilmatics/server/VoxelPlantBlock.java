@@ -55,9 +55,14 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
     /// If either occupied face is sealed, neighbouring bodies never share that edge.
     protected boolean admitsJoint(BlockState state, Direction face) { return true; }
 
+    /// A pair can share an occupied face without sharing a shaft or enclosure.
+    /// Most assemblies have no mate-specific restriction.
+    protected boolean acceptsMate(BlockState state,Direction face,BlockState mate){return true;}
+
     public static boolean structuralJoint(BlockState a, Direction face, @Nullable BlockState b) {
         return a.getBlock() instanceof VoxelPlantBlock near && near.admitsJoint(a,face)
-                && b != null && b.getBlock() instanceof VoxelPlantBlock far && far.admitsJoint(b,face.getOpposite());
+                && b != null && b.getBlock() instanceof VoxelPlantBlock far && far.admitsJoint(b,face.getOpposite())
+                && near.acceptsMate(a,face,b)&&far.acceptsMate(b,face.getOpposite(),a);
     }
 
     public final @Nullable String family() { return family; }
@@ -97,6 +102,10 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
     /// surface. The default needs no neighbour lookups; callers can supply a
     /// survey, a blueprint, or a real specimen without touching live chunks.
     public BlockState formSurface(BlockState state, BlockPos pos, java.util.function.Function<BlockPos,@Nullable BlockState> neighbors) { return state; }
+
+    /// A family may replace only the parts actually included in its assembled mesh.
+    /// Both gameplay and previews supply the same immutable structural snapshot.
+    protected BlockState projectAssembly(BlockState state,VoxelPlant.Snapshot shape,BlockPos pos) { return state; }
 
     static BlockState shell(BlockState state, boolean formed, int joined) {
         state = state.setValue(FORMED,formed);

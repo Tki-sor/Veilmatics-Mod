@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.processscene.LiveEtchingBench;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -12,7 +13,7 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH, PEG;
+        MODE, DOWN, UP, EXIT, ASSEMBLY, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH, PEG;
 
         Tool context(boolean belt) {
             return switch (this) {
@@ -87,6 +88,8 @@ public final class WorkshopDock {
                 case CANCEL -> started || WorkshopPlan.confirmed() || placing || BeltDrawing.manual();
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
+                case ASSEMBLY -> CameraController.planning()&&!ModulePlanner.active()&&!WorkshopPlan.confirmed()
+                        &&LiveEtchingBench.available(mc,WorkshopTarget.blockPosition(mc));
                 case STANCE -> !ModulePlanner.active();
                 case PEG -> editable && draft == Draft.ROUTE && WorkshopPlan.loom()
                         && LoomDraft.held(mc.player.getMainHandItem());
@@ -102,6 +105,7 @@ public final class WorkshopDock {
                 case MODE -> CameraController.togglePlan(mc.player.position(), mc.level);
                 case DOWN, UP -> CameraController.scrollLayer(this == UP ? 1 : -1, mc.level);
                 case EXIT -> CameraController.toggle();
+                case ASSEMBLY -> LiveEtchingBench.open(mc,WorkshopTarget.blockPosition(mc));
                 case PIN -> placing = !placing;
                 case BEND -> WorkshopPlan.toggleAxis();
                 case FLIP -> WorkshopPlan.reverseBelt();
@@ -147,7 +151,7 @@ public final class WorkshopDock {
         return Component.translatable("dock.veilmatics." + id, args);
     }
 
-    static final Tool[] VIEW = {Tool.MODE, Tool.DOWN, Tool.UP, Tool.EXIT};
+    static final Tool[] VIEW = {Tool.MODE, Tool.DOWN, Tool.UP, Tool.EXIT, Tool.ASSEMBLY};
     static final Tool[] BUILDERS = {Tool.PIN, Tool.BEND, Tool.LESS, Tool.MORE, Tool.BUILD, Tool.BACK, Tool.CANCEL};
 
     record Button(Tool tool, int x, int y, int w, int h, int slot, ModuleHud.Tool module) {
@@ -225,6 +229,7 @@ public final class WorkshopDock {
                 case MODE -> new Button(tool, 4, 4, 24, 24, -1);
                 case DOWN, UP -> plan ? end(tool, 0, tool == Tool.UP) : null;
                 case EXIT -> new Button(tool, width-28, 4, 24, 24, -1);
+                case ASSEMBLY -> plan && tool.enabled() ? new Button(tool, 29, 4, 24, 24, -1) : null;
                 default -> throw new IllegalArgumentException(tool.name());
             };
         }

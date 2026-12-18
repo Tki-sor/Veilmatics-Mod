@@ -344,6 +344,13 @@ final class FluidLine {
             sinks.add(new Sink(pos.immutable(),side,tube,false,true,room,draw,e.sump,e.sump+room,pos.immutable()));
             return;
         }
+        if(state.getBlock() instanceof SteamTrainBlock.ReturnTap){
+            waterRoot=true;var port=intake?SteamTrainCondenser.port(level,pos,side):null;
+            if(port==null)return;
+            for(var sink:sinks)if(sink.pos.equals(port.core()))return;
+            shared=true;sinks.add(new Sink(port.core(),side,tube,false,true,0,port.stock(),port.stock(),port.capacity(),pos));
+            return;
+        }
         if (state.getBlock() instanceof SteamCondenserBlock.Drain) {
             waterRoot = true;
             var drain = intake ? CondenserBody.drain(level,pos,side) : null;
@@ -715,6 +722,10 @@ final class FluidLine {
             if(shell!=null && shell.getBlock() instanceof WellGalleryBlock well){
                 if(well.recharge()==intake || !sink.valve.equals(sink.pos))return null;
                 return level.getBlockEntity(sink.pos) instanceof WellGalleryEntity e?e.handle(level,sink.face):null;
+            }
+            if(shell!=null&&shell.getBlock() instanceof SteamTrainBlock.ReturnTap){
+                var tapped=intake?SteamTrainCondenser.port(level,sink.valve,sink.face):null;
+                return tapped!=null&&sink.pos.equals(tapped.core())?tapped:null;
             }
             if (shell!=null && shell.getBlock() instanceof SteamCondenserBlock.Drain) {
                 var drain = intake ? CondenserBody.drain(level,sink.valve,sink.face) : null;

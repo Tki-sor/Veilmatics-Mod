@@ -71,6 +71,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
+        CompoundTurbineModel.@Nullable Scene train;
+        double trainCut,trainTurns;float trainValve;
         boolean hotCarriage; int carriageStock; float carriageX,carriageZ;
         double plateFlow; int plateGauge,plateSheets; long heatClock; boolean rotary,tailClaws; Direction dynamoOut=Direction.WEST; int dynamoLength; boolean reheating,quenching,forging,bending,directHead,gearing,pneumatic,reciprocating,overshot; Direction.Axis engineAxis=Direction.Axis.X; int[] gearWheels=new int[0],rigging=new int[0],ropePath=new int[0]; double gearTurns;
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
@@ -103,6 +105,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public AABB getRenderBoundingBox(EnergyBuffer entity) {
         var cell = new AABB(entity.getBlockPos());
+        if(entity instanceof io.github.tki_sor.veilmatics.server.SteamTrainRotor e)return e.extent();
         if(entity instanceof io.github.tki_sor.veilmatics.server.MillwheelDrive wheel)return wheel.extent();
         if(entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine e)return e.bounds();
         if(entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth h)return h.extent();
@@ -126,6 +129,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
+        if(entity instanceof io.github.tki_sor.veilmatics.server.SteamTrainRotor e)return e.extent().minY<=WorkshopCutaway.ceiling()+1L&&e.extent().distanceToSqr(camera)<96*96;
         if(entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine e)return e.bounds().minY<=WorkshopCutaway.ceiling()+1L&&e.bounds().distanceToSqr(camera)<96*96;
         if(entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth h)return h.extent().minY<=WorkshopCutaway.ceiling()+1L&&h.extent().distanceToSqr(camera)<96*96;
         if(entity instanceof io.github.tki_sor.veilmatics.server.QuenchBath b)return b.extent().minY<=WorkshopCutaway.ceiling()+1L&&b.extent().distanceToSqr(camera)<96*96;
@@ -154,6 +158,15 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         var block = entity.getBlockState();
         state.wheel = block.is(ContentRegistry.WATER_WHEEL.get());
         long now = world.getGameTime();
+        state.train=null;
+        if(entity instanceof io.github.tki_sor.veilmatics.server.SteamTrainRotor turbine){
+            state.train=CompoundTurbineModel.read(turbine.geometry());
+            state.show=state.train!=null;
+            state.trainCut=WorkshopCutaway.upperEdge()-pos.getY();
+            state.trainValve=turbine.lift(now,partial);
+            state.trainTurns=WorkshopMotion.reduced()?0:turbine.turns(now,partial);
+            return;
+        }
         state.alternator = entity instanceof AlternatorBlock.CoilBuffer;
         state.wind = entity instanceof RidgeDrive;
         state.pneumatic=entity instanceof io.github.tki_sor.veilmatics.server.AirWorks && block.getBlock() instanceof io.github.tki_sor.veilmatics.server.PneumaticBlock.Port;
@@ -465,6 +478,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     static void draw(State state, PoseStack poses, SubmitNodeCollector out) {
         if (!state.show) return;
+        if(state.train!=null){
+            var mode=CameraController.planning()?AssemblyGeometry.Mode.SECTION:AssemblyGeometry.Mode.FORMED;
+            CompoundTurbineModel.submit(state.train,mode,!state.far,state.trainCut,state.lightCoords,state.trainTurns,state.trainValve,poses,out);
+            return;
+        }
         poses.pushPose();
         poses.translate(.5f, .5f, .5f);
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);

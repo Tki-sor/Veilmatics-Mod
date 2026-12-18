@@ -125,19 +125,29 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
     /// One hot admission, not one electrical consumer. A partially drawn
     /// high-pressure stroke can feed many motors but releases exhaust once.
     static void recover(ServerLevel level, BlockPos head, Direction front, boolean wet) {
-        var bank = ExhaustBank.fromHead(level, head, front);
-        if (bank == null || bank.hub == null || bank.gainJ() == 0) return;
+        accept(level,ExhaustBank.fromHead(level, head, front),wet,Integer.MAX_VALUE);
+    }
+
+    static int acceptTrain(ServerLevel level,SteamTrainLayout.Terminal terminal,int residual){
+        if(residual<=0)return 0;
+        var tap=terminal.pos().relative(terminal.outside());var neighbor=PowerCableBlock.loaded(level,tap);
+        if(neighbor==null||!ExhaustBank.body(neighbor)||!ReturnCasingBlock.open(neighbor,terminal.outside().getOpposite()))return 0;
+        // Liquid return was already allocated at the train; the recovery wheel can only take residual work.
+        return accept(level,ExhaustBank.inspect(level,tap),false,residual);
+    }
+    private static int accept(ServerLevel level,ExhaustBank bank,boolean wet,int remaining){
+        if (bank == null || bank.hub == null || bank.gainJ() == 0) return 0;
         var hub = bank.hub;
         var state = PowerCableBlock.loaded(level, hub);
         var wheel = ProcessBuffer.get(level, hub, false);
-        if (wheel == null || wheel.getBlockState() != state) return;
+        if (wheel == null || wheel.getBlockState() != state) return 0;
         int before = wheel.joules();
         // Unbolting a section never forfeits paid pressure. The remaining
         // reserve must be drawn down before fresh exhaust can be admitted.
         int capacity = bank.capacityJ();
-        if (before >= capacity) return;
-        int gain = Math.min(capacity - before, bank.gainJ());
-        if (gain <= 0) return;
+        if (before >= capacity) return 0;
+        int gain = Math.min(remaining,Math.min(capacity - before, bank.gainJ()));
+        if (gain <= 0) return 0;
         wheel.store(before + gain);
         wheel.deliverSteam(level.getGameTime(), gain);
         ProcessBuffer.signal(level, hub, ProcessBuffer.RUNNING, (wheel.recipe() + gain) % Electrical.STEAM_W, bank.stage == Stage.READY);
@@ -150,6 +160,7 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
             if (available>captured) RefluxStillBlock.collect(level,hub,available-captured);
         }
         if (gauge(before) != gauge(before + gain)) ComparatorOutput.update(level, hub, state.getBlock());
+        return gain;
     }
 
     @Override

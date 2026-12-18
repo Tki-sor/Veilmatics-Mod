@@ -163,7 +163,11 @@ final class UtilityMachineRecipes {
                         ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
                         text("recover.guide"), text("recover.script")),
                 DynamoPlate.recipe(false), DynamoPlate.recipe(true), DynamoPlate.contactor(), AlternatorPlate.card(), ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card(), TurbinePlate.card(),
-                EngineHallPlate.recipe(false),EngineHallPlate.recipe(true));
+                EngineHallPlate.recipe(false),EngineHallPlate.recipe(true),
+                SteamTrainPlate.cardFor(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.STARTER),
+                SteamTrainPlate.cardFor(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.FLOOR),
+                SteamTrainPlate.cardFor(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.TOWER),
+                SteamTrainPlate.cardFor(io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement.OFFSET));
     }
 
     static List<MachineRecipe> condensing() {

@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client.processscene;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.client.AssemblyGeometry;
+import io.github.tki_sor.veilmatics.client.MachineAssemblyView;
 import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;

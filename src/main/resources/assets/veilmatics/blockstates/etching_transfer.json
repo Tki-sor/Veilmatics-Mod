@@ -7,7 +7,8 @@
     },
     {
       "when": {
-        "loaded": "true"
+        "loaded": "true",
+        "formed": "false"
       },
       "apply": {
         "model": "veilmatics:block/etching_transfer_crystal"

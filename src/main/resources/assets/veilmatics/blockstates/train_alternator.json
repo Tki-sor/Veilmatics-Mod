@@ -1,0 +1,71 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator"
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "integrated": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/train_alternator",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "integrated": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_train_merged"
+      }
+    }
+  ]
+}

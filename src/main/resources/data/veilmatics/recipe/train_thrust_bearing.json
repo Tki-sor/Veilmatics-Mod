@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "SBS",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:train_thrust_bearing",
+    "count": 1
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_metal",
+    "spine": "veilmatics:block/plant_shell_metal",
+    "bearing": "veilmatics:block/plant_shell_base",
+    "liner": "veilmatics:block/bridge_ceramic",
+    "rack": "veilmatics:block/workshop_copper"
+  },
+  "elements": [
+    {
+      "from": [
+        2.7,
+        10,
+        2.7
+      ],
+      "to": [
+        13.3,
+        12.2,
+        13.3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#spine"
+        },
+        "up": {
+          "texture": "#spine"
+        },
+        "north": {
+          "texture": "#spine"
+        },
+        "south": {
+          "texture": "#spine"
+        },
+        "west": {
+          "texture": "#spine"
+        },
+        "east": {
+          "texture": "#spine"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        12.2,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bearing"
+        },
+        "up": {
+          "texture": "#bearing"
+        },
+        "north": {
+          "texture": "#bearing"
+        },
+        "south": {
+          "texture": "#bearing"
+        },
+        "west": {
+          "texture": "#bearing"
+        },
+        "east": {
+          "texture": "#bearing"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        8.4,
+        5
+      ],
+      "to": [
+        11,
+        10,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#liner"
+        },
+        "up": {
+          "texture": "#liner"
+        },
+        "north": {
+          "texture": "#liner"
+        },
+        "south": {
+          "texture": "#liner"
+        },
+        "west": {
+          "texture": "#liner"
+        },
+        "east": {
+          "texture": "#liner"
+        }
+      }
+    }
+  ]
+}

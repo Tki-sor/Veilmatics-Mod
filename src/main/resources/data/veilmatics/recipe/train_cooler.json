@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CFC",
+    "SSS",
+    "CFC"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:steel_plate",
+    "F": "veilmatics:train_steam_chest"
+  },
+  "result": {
+    "id": "veilmatics:train_cooler",
+    "count": 1
+  }
+}

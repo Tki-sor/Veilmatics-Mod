@@ -57,7 +57,7 @@ public final class ReturnCasingBlock extends Block implements PowerProbeItem.Loc
     }
 
     static boolean compatible(BlockState other, Direction side) {
-        return ExhaustBank.body(other) || other.getBlock() instanceof ImpulseTurbineBlock
+        return ExhaustBank.body(other) || other.getBlock() instanceof ImpulseTurbineBlock || ExhaustBank.trainPort(other)&&other.getValue(SteamTrainBlock.Port.FACE)==side.getOpposite()
                 || FinBankBlock.seated(other,side.getOpposite())
                 || side == Direction.UP && other.getBlock() instanceof DraftStackBlock
                 || other.getBlock() instanceof DraughtDuctBlock

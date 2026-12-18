@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PCP",
+    " I "
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_manifold",
+    "count": 1
+  }
+}

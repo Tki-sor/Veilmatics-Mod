@@ -33,8 +33,13 @@ public final class PortalPressArtProfile {
             var pieces=new ArrayList<Solid>();
             for(var s:solids(variant)){
                 if(s.group==Group.BASE){
-                    var b=s.box;pieces.add(new Solid(s.group,new AABB(left?-.5:b.minX,b.minY,b.minZ,
-                        right?.5:b.maxX,b.maxY,b.maxZ),s.material,s.ownerY,s.ownerZ));
+                    var b=s.box;
+                    // Recess only the upright web of a long footing; the toe, bolting flange
+                    // and table remain at their approved single-machine datums.
+                    boolean web=(left||right)&&s.material==Finish.CAST&&b.minY<-.8&&b.maxY<-.20;
+                    double front=b.minZ+(web&&s.ownerZ==0?.068:0),back=b.maxZ-(web&&s.ownerZ==1?.062:0);
+                    pieces.add(new Solid(s.group,new AABB(left?-.5:b.minX,b.minY,front,
+                        right?.5:b.maxX,b.maxY,back),s.material,s.ownerY,s.ownerZ));
                 }else if(active)pieces.add(s);
             }
             if(active){
@@ -55,6 +60,20 @@ public final class PortalPressArtProfile {
                 add(pieces,Group.BACK,Finish.CAST,0,1,-.412,0,.619,.412,.178,1.401);
                 add(pieces,Group.BACK,Finish.CAST,2,1,-.377,2.83,.685,.377,3,1.383);
                 add(pieces,Group.BACK,Finish.CAST,3,1,-.377,3,.685,.377,3.24,1.383);
+            }
+            if(left||right){
+                // Longitudinal machined lip and a recessed shadow line in the rear crown.
+                // Both stop with their real crown owner, even when a neighbouring post is absent.
+                add(pieces,Group.BACK,Finish.SHADOW,3,1,-.5,3.507,1.234,.5,3.552,1.241);
+                add(pieces,Group.BACK,Finish.MACHINED,3,1,-.5,3.552,1.234,.5,3.570,1.257);
+                if(!active){
+                    // Each standing empty-bay column visibly carries the shaft sill, not a phantom die.
+                    for(int side:new int[]{-1,1}){
+                        double x0=side<0?-.404:.300,x1=side<0?-.300:.404;
+                        add(pieces,Group.BACK,Finish.CAST,2,1,x0,2.735,.890,x1,2.925,1.170);
+                        add(pieces,Group.BACK,Finish.SHADOW,0,1,x0,.177,.900,x1,.276,1.170);
+                    }
+                }
             }
             columns.add(List.copyOf(pieces));
         }

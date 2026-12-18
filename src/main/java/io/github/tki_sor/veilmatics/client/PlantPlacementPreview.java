@@ -40,7 +40,7 @@ final class PlantPlacementPreview {
         private static final PortalPreview NONE=new PortalPreview(null,null);
     }
     private record Quote(ClientLevel level,BlockPos pos,BlockState raw,long time,VoxelPlant.Snapshot shape,
-                         PortalPreview portal){}
+                         PortalPreview portal,@Nullable EtchPlacementGhost wet,List<PlantEnvelope.Conflict> blocked){}
 
     private PlantPlacementPreview(){}
 
@@ -56,7 +56,9 @@ final class PlantPlacementPreview {
             if(!level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(at.getX()),SectionPos.blockToSectionCoord(at.getZ())))return null;
             return level.getBlockState(at);
         });
-        return seen=new Quote(level,cell.pos().immutable(),cell.state(),tick,estimate,portalPreview(level,estimate,cell));
+        var wet=last!=null&&last.level()==level&&last.shape().equals(estimate)?last.wet():EtchPlacementGhost.make(estimate);
+        var blocked=wet==null?List.<PlantEnvelope.Conflict>of():wet.inspect(level,at->at.equals(cell.pos())?cell.state():null);
+        return seen=new Quote(level,cell.pos().immutable(),cell.state(),tick,estimate,portalPreview(level,estimate,cell),wet,blocked);
     }
 
     /// Only for proposals that actually contain the new crosshead. The world
@@ -143,6 +145,7 @@ final class PlantPlacementPreview {
         if(quote==null)return null;
         if(quote.portal().fault()!=null)return quote.portal().fault().caption();
         var shape=quote.shape();
+        if(!quote.blocked().isEmpty())return EtchPlacementGhost.issue(quote.blocked().getFirst());
         String name="hud.veilmatics.assembly.";
         return shape.formed()?Component.translatable(name+"formed",shape.parts().size(),shape.bounds().x(),shape.bounds().y(),shape.bounds().z())
             :Component.translatable(name+shape.phase().name().toLowerCase(java.util.Locale.ROOT));
@@ -163,7 +166,9 @@ final class PlantPlacementPreview {
         };
         var projected=quote.portal().outline();
         if(projected==null)projected=VoxelPlant.projected(shape,part,cell.state());
-        WorkshopOverlay.ghost(cell.pos(),projected,ink&0xffffff,true,false);
+        var wet=quote.wet();
+        if(wet!=null)wet.draw(quote.blocked(),mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum);
+        if(wet==null||!wet.replaces(cell.pos()))WorkshopOverlay.ghost(cell.pos(),projected,ink&0xffffff,true,false);
         Vec3 center=Vec3.atCenterOf(cell.pos());
         for(var face:Direction.values()){
             if(part.exposed(face))continue;

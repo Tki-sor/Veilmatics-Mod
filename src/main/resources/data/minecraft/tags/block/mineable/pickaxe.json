@@ -516,6 +516,19 @@
     "veilmatics:press_crown_link",
     "veilmatics:hall_press_lift_rail",
     "veilmatics:hall_press_lift_head",
-    "veilmatics:hall_press_lift_dock"
+    "veilmatics:hall_press_lift_dock",
+    "veilmatics:etch_gantry_rail",
+    "veilmatics:etching_manifold",
+    "veilmatics:train_alternator",
+    "veilmatics:train_thrust_bearing",
+    "veilmatics:train_impulse_wheel",
+    "veilmatics:train_expansion_wheel",
+    "veilmatics:train_steam_chest",
+    "veilmatics:train_inlet",
+    "veilmatics:train_exhaust",
+    "veilmatics:train_diffuser",
+    "veilmatics:train_cooler",
+    "veilmatics:train_return_tap",
+    "veilmatics:train_field_end"
   ]
 }

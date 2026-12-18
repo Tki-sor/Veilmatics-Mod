@@ -32,7 +32,11 @@ public final class TurbineSurvey extends SimpleContainerData {
     /// displacement fits in a byte; a change of load sends only the last word.
     void sample(ServerLevel level, int index, BlockPos pos) {
         var state = level.getBlockState(pos);
-        var inlet = ImpulseTurbineBlock.inspect(level, pos, state);
+        var inlet = ImpulseTurbineBlock.Phase.DETACHED;
+        if(ExhaustBank.trainPort(state)){
+            var train=SteamTrainLayout.read(VoxelPlant.read(level,pos));
+            if(train!=null)inlet=SteamMain.select(level,train.inlet().pos(),train.inlet().outside()).phase();
+        } else if(state.getBlock() instanceof ImpulseTurbineBlock)inlet=ImpulseTurbineBlock.inspect(level,pos,state);
         int i = index * WORDS;
         set(i, (pos.getX() - origin.getX() & 255) | (pos.getZ() - origin.getZ() & 255) << 8);
         set(i + 1, (pos.getY() - origin.getY() & 255) | inlet.ordinal() << 8);

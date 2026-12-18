@@ -2,6 +2,10 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -16,11 +20,27 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 public final class EtchLinkStore extends BlockEntity implements ResourceHandler<ItemResource> {
     private boolean occupied;
+    private long receivedAt = -1;
+    private Direction enteredFrom = Direction.NORTH;
+    private boolean fromCenter;
+    public long receivedAt(){return receivedAt;}
+    public Direction enteredFrom(){return enteredFrom;}
+    public boolean fromCenter(){return fromCenter;}
+    /// A provisional quote must not let the next station consume a real
+    /// wafer before it has crossed the face and reached this turning table.
+    boolean settled(long now){return occupied&&(receivedAt<0||now-receivedAt>=io.github.tki_sor.veilmatics.simulation.PowerWindow.TICKS);}
+
     private final SnapshotJournal<Boolean> ledger=new SnapshotJournal<>(){
         @Override protected Boolean createSnapshot(){return occupied;}
         @Override protected void revertToSnapshot(Boolean old){occupied=old;}
         @Override protected void onRootCommit(Boolean old){
             if(old==occupied)return;
+            if (occupied && level instanceof ServerLevel server) {
+                receivedAt = server.getGameTime();
+                enteredFrom = EtchLinkBlock.input(getBlockState());
+                var from = PowerCableBlock.loaded(server, worldPosition.relative(enteredFrom));
+                fromCenter = from != null && (from.getBlock() instanceof EtchLinkBlock || from.getBlock() instanceof EtchDiverter);
+            }
             setChanged();display();
         }
     };
@@ -49,8 +69,22 @@ public final class EtchLinkStore extends BlockEntity implements ResourceHandler<
         }
     }
     @Override public void onLoad(){super.onLoad();display();}
-    @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);if(occupied)o.putBoolean("crystal",true);}
-    @Override protected void loadAdditional(ValueInput i){super.loadAdditional(i);occupied=i.getBooleanOr("crystal",false);}
+    @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);if(occupied){
+            o.putBoolean("crystal",true);o.putLong("arrival",receivedAt);
+            o.putString("entry",enteredFrom.getSerializedName());o.putBoolean("center",fromCenter);
+        }}
+    @Override protected void loadAdditional(ValueInput i){super.loadAdditional(i);occupied=i.getBooleanOr("crystal",false);
+        receivedAt=i.getLongOr("arrival",-1);
+        var d=Direction.byName(i.getStringOr("entry","north"));
+        enteredFrom=d==null?Direction.NORTH:d;
+        fromCenter=i.getBooleanOr("center",false);}
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries){
+        var tag=new CompoundTag();
+        if(occupied){tag.putBoolean("crystal",true);tag.putLong("arrival",receivedAt);
+            tag.putString("entry",enteredFrom.getSerializedName());tag.putBoolean("center",fromCenter);}
+        return tag;
+    }
     @Override public void preRemoveSideEffects(BlockPos pos,BlockState state){
         if(occupied&&level instanceof ServerLevel l){
             occupied=false;Block.popResource(l,pos,new ItemStack(ContentRegistry.ETCHED_CRYSTAL.get()));

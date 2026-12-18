@@ -92,6 +92,7 @@ public final class WorkshopTarget {
     private static boolean inspectable(Minecraft mc, BlockState state) {
         if (PortStencil.of(state) != null) return true;
         var block = state.getBlock();
+        if(block instanceof io.github.tki_sor.veilmatics.server.EtchingPart.Head)return true;
         return (block instanceof TransportBlock || block instanceof PowerInlet || PowerCableBlock.isConductor(state)
                 || block instanceof FluidPipeBlock || block == ContentRegistry.SADDLE_PIPE.get()
                 || block == ContentRegistry.PENSTOCK.get()

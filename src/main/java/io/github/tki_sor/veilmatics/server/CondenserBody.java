@@ -54,6 +54,12 @@ public final class CondenserBody extends BlockEntity {
     }
 
     static int collect(ServerLevel level, BlockPos turbine, int source, @Nullable Direction only) {
+        return collect(level,turbine,only,source,true);
+    }
+
+    /// Quote or accept at one real exhaust socket. A quote changes no vapor,
+    /// no block state, and cannot accidentally wake an isolated condenser.
+    static int collect(ServerLevel level, BlockPos turbine, @Nullable Direction only, int source, boolean commit) {
         if (source <= 0 || Transaction.getLifecycle()!=Transaction.Lifecycle.NONE) return 0;
         for (var neighbor : FACES) {
             if(only!=null&&neighbor!=only)continue;
@@ -67,9 +73,11 @@ public final class CondenserBody extends BlockEntity {
             if (body == null || level.hasNeighborSignal(body.worldPosition)) continue;
             int amount = Math.min(source,capacity(shape)-body.stored());
             if (amount <= 0) continue;
-            body.vapor += amount;
-            body.setChanged();
-            Core.wake(level,body.worldPosition);
+            if (commit) {
+                body.vapor += amount;
+                body.setChanged();
+                Core.wake(level,body.worldPosition);
+            }
             return amount;
         }
         return 0;
@@ -86,6 +94,10 @@ public final class CondenserBody extends BlockEntity {
 
     static int cooling(ServerLevel level, VoxelPlant.Snapshot shape) {
         return finsRate(level,shape.bounds(),shape.parts().values(),null);
+    }
+
+    static int cooling(ServerLevel level,VoxelPlant.Snapshot shape,Iterable<VoxelPlant.Part> selected){
+        return finsRate(level,shape.bounds(),selected,null);
     }
 
     private record AirPlate(BlockPos pos, int flow) {}

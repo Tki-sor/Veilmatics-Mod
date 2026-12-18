@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCS",
+    "PDP",
+    "SCS"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:precision_bearing",
+    "D": "veilmatics:train_steam_chest"
+  },
+  "result": {
+    "id": "veilmatics:train_diffuser",
+    "count": 2
+  }
+}

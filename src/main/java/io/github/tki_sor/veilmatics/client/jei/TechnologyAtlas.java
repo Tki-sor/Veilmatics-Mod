@@ -214,6 +214,8 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "rolling/form_warehouse_tracks","rolling/roll_wash_flumes","gearwork/turn_grooved_die","gearwork/turn_beaded_die" -> "roll_tooling";
             case "press/hall_plate","press/hall_crown" -> "gear_hobbing";
             case "rolling/closed_sleeve","rolling/curved_sheet" -> "plate_forming";
+            case "steam_power/compound_starter","steam_power/compound_floor","steam_power/compound_tower" -> "steam_bank";
+            case "steam_power/compound_offset" -> "recovery";
             case "steam_power/engine_house", "steam_power/engine_hall" -> "reciprocating_plant";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
             case "warehousing/die_table", "warehousing/paired_die", "warehousing/order_rack" -> "assembly";

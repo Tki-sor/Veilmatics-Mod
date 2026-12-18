@@ -46,6 +46,7 @@ public final class ModulePlanner {
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
     final ConduitGhost services = new ConduitGhost();
+    final EtchPlacementGhost.Survey etchFigure = new EtchPlacementGhost.Survey();
     byte[] deckContacts = new byte[0];
     private ModuleForecast.@Nullable Bottleneck highlight;
     @Nullable ModuleIssue notice;

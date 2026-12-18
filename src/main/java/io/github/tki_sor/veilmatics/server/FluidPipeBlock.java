@@ -122,7 +122,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     public static boolean hasTerminal(BlockState state) {
         if(state.getBlock() instanceof AqueductBlock)return true;
         var block = state.getBlock();
-        return MillwheelBlock.Face.wet(state) || block instanceof EtchingPart.Settler || block instanceof EnginePumpBlock || block instanceof EtchingPart.Port etch && etch.role().equals(EtchingPart.WATER) || block instanceof WellGalleryBlock || block instanceof DamPlant.Intake || block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
+        return MillwheelBlock.Face.wet(state) || block instanceof EtchingPart.Settler || block instanceof EnginePumpBlock || block instanceof EtchingPart.Port etch && etch.role().equals(EtchingPart.WATER) || block instanceof WellGalleryBlock || block instanceof DamPlant.Intake || block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof SteamTrainBlock.ReturnTap || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
                 || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
@@ -148,6 +148,8 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;
         if(block instanceof DamPlant.Intake)return state.getValue(DamPlant.Intake.FACING)==face;
         if (block instanceof WaterworksBlock.Port) return state.getValue(WaterworksBlock.Port.FACING)==face;
+        if(block instanceof SteamTrainBlock.ReturnTap)return state.getValue(VoxelPlantBlock.FORMED)
+                && state.getValue(SteamTrainBlock.IN_MODEL)&&state.getValue(SteamTrainBlock.Port.FACE)==face;
         if (block instanceof SteamCondenserBlock.Drain) return state.getValue(SteamCondenserBlock.Neck.FACING)==face;
         if (block instanceof BucketDockBlock) return ports.side(Role.WATER) == face;
         if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock)
