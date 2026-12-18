@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:machine_casing",
+    "veilmatics:shaft",
+    "veilmatics:steel_plate"
+  ],
+  "result": {
+    "id": "veilmatics:assembly_ram",
+    "count": 1
+  }
+}

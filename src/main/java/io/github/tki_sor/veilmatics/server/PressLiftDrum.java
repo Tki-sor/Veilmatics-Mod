@@ -104,8 +104,7 @@ public final class PressLiftDrum {
 
     public Phase advance(ServerLevel level,BlockPos drive,Direction towardSource,boolean clear,boolean enabled){
         return advance(level.getGameTime(),clear,enabled,joules->
-            joules==STEP_J&&MechanicalPressBlock.gearFeed(level,drive,towardSource,1,MechanicalPressBlock.DriveIntent.RUN)
-                        ==MechanicalPressBlock.Drive.CRANK_READY?STEP_J:0);
+            joules==STEP_J&&MechanicalPressBlock.gearFeed(level,drive,towardSource,1,MechanicalPressBlock.DriveIntent.RUN).running()?STEP_J:0);
     }
 
     /// This overload is also used by a cupboard that actually budgets a

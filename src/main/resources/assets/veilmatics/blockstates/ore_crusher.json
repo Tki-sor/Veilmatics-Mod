@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,racked=false": {
       "model": "veilmatics:block/ore_crusher"
     },
-    "facing=east": {
+    "facing=north,racked=true": {
+      "model": "veilmatics:block/ore_crusher_racked"
+    },
+    "facing=east,racked=false": {
       "model": "veilmatics:block/ore_crusher",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,racked=true": {
+      "model": "veilmatics:block/ore_crusher_racked",
+      "y": 90
+    },
+    "facing=south,racked=false": {
       "model": "veilmatics:block/ore_crusher",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,racked=true": {
+      "model": "veilmatics:block/ore_crusher_racked",
+      "y": 180
+    },
+    "facing=west,racked=false": {
       "model": "veilmatics:block/ore_crusher",
+      "y": 270
+    },
+    "facing=west,racked=true": {
+      "model": "veilmatics:block/ore_crusher_racked",
       "y": 270
     }
   }

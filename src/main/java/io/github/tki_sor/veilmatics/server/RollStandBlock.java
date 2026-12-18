@@ -40,7 +40,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FINISH = BooleanProperty.create("finish");
     private static final String KEY = "status.veilmatics.roll_stand.";
-    private static final int INDEX = 1, BITE = 2;
+    private static final int INDEX = 1, BITE = 2, CLEAR = 3;
     private static final VoxelShape NS = Block.box(0, 0, 2, 16, 15, 14);
     private static final VoxelShape EW = Block.box(2, 0, 0, 14, 15, 16);
 
@@ -139,19 +139,38 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             if (received <= 0 || spindle.isRemoved()) return null;
             paid += received;
             spindle.store(paid);
-            // Block events carry one byte; the ledger keeps exact joules.
-            int stroke = Math.ceilDiv(received * 127, RollPass.INDEX_J);
-            // Close on stock during the first paid index. At the second index
-            // the belt can already have handed off the finished sheet.
+            // Publish an absolute paid fraction, never a local animation timer.
+            int fraction = paid == RollPass.WORK_J ? 127 : Math.min(126, Math.round(paid * 127F / RollPass.WORK_J));
             boolean bite = paid >= RollPass.INDEX_J && paid - received < RollPass.INDEX_J;
-            level.blockEvent(pos, head.getBlock(), bite ? BITE : INDEX, stroke | (fast ? 128 : 0));
+            level.blockEvent(pos, head.getBlock(), bite ? BITE : INDEX, fraction | (fast ? 128 : 0));
+            if (paid == RollPass.WORK_J) {
+                int tail = tailTicks(fast);
+                spindle.releaseAt = level.getGameTime() + tail;
+                spindle.setChanged();
+                level.scheduleTick(pos, head.getBlock(), tail);
+            }
         }
-        return paid == RollPass.WORK_J && spindle.getBlockState() == head ? spindle : null;
+        return paid == RollPass.WORK_J && level.getGameTime() >= spindle.releaseAt
+                && spindle.getBlockState() == head ? spindle : null;
+    }
+
+    private static int tailTicks(boolean fast) { return Math.max(2, RollPass.ticks(fast) / 4); }
+
+    /// Only the last paid fraction has to leave the bite. Do not advance
+    /// an unrelated parcel or take a second item if an adjacent belt beat us.
+    @Override protected void tick(BlockState head, ServerLevel level, BlockPos pos, RandomSource random) {
+        var bed = pos.below();
+        if (level.getBlockEntity(pos) instanceof Spindle spindle && spindle.joules() == RollPass.WORK_J
+                && level.getGameTime() >= spindle.releaseAt && level.getBlockEntity(bed) instanceof TransportBlockEntity line
+                && fits(head, line.getBlockState()) && line.rollingStock(head) != null
+                && line.waitingForOutput(level.getGameTime()))
+            line.advance(level, TransportBlock.output(line.getBlockState()));
     }
 
     public static final class Spindle extends EnergyBuffer {
         private long started = Long.MIN_VALUE;
-        private float from, to;
+        private float from, to, entered, delivered;
+        private long releaseAt;
         private int duration = 1;
         private boolean biting;
         private long sampled = Long.MIN_VALUE;
@@ -165,21 +184,62 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         }
 
         void worked(ServerLevel level, Item result) {
+            releaseAt = 0;
             store(0);
+            level.blockEvent(getBlockPos(), getBlockState().getBlock(), CLEAR, 0);
             WorkshopMeter.observe(this, level.getGameTime(), result, 1, true);
         }
 
         private void index(long now, int data, boolean bite) {
             biting = bite;
             sampled = Long.MIN_VALUE;
+            float next = (data & 127) / 127F;
+            float before = next < delivered ? 0 : delivered;
+            entered = before;
+            delivered = next;
             from = turns(now, 0) % 1F;
-            to = from + .25F * (data & 127) / 127F;
-            duration = RollPass.ticks((data & 128) != 0) / 2;
+            to = from + .5F * (next - before);
+            boolean fast = (data & 128) != 0;
+            duration = next >= 1 ? tailTicks(fast) : RollPass.ticks(fast) / 2;
             started = now;
         }
 
+        /// The workpiece stays on its real belt throughout. With no new
+        /// paid stroke, the displaced stock and rollers stop where they are.
+        public float passProgress(long now, float partial) {
+            if (getLevel() != null && !getLevel().isClientSide())
+                return Math.clamp(joules(), 0, RollPass.WORK_J) / (float) RollPass.WORK_J;
+            if (started == Long.MIN_VALUE) return delivered;
+            float t = Math.clamp((now - started + partial) / duration, 0F, 1F);
+            return entered + (delivered - entered) * t;
+        }
+
+        private void exit(long now) {
+            entered = delivered = 0;
+            from = to = turns(now, 0) % 1F;
+            started = Long.MIN_VALUE;
+            biting = false;
+            sampled = Long.MIN_VALUE;
+        }
+
+        @Override protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+            super.loadAdditional(input);
+            releaseAt = input.getLongOr("roll_tail_at", 0L);
+            entered = delivered = Math.clamp(joules(), 0, RollPass.WORK_J) / (float) RollPass.WORK_J;
+            started = sampled = Long.MIN_VALUE;
+        }
+
+        @Override protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput out) {
+            super.saveAdditional(out);
+            if (releaseAt > 0) out.putLong("roll_tail_at", releaseAt);
+        }
+
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+            return saveCustomOnly(registries);
+        }
+
         public float turns(long now, float partial) {
-            if (started == Long.MIN_VALUE) return 0;
+            if (started == Long.MIN_VALUE) return from;
             float t = Math.clamp((now - started + partial) / duration, 0F, 1F);
             return from + (to - from) * t;
         }
@@ -227,6 +287,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int type, int data) {
+        if (type == CLEAR) {
+            if (level.isClientSide() && level.getBlockEntity(pos) instanceof Spindle spindle) spindle.exit(level.getGameTime());
+            return true;
+        }
         if (type != INDEX && type != BITE) return super.triggerEvent(state, level, pos, type, data);
         if (level.isClientSide() && level.getBlockEntity(pos) instanceof Spindle spindle)
             spindle.index(level.getGameTime(), data, type == BITE);
@@ -244,6 +308,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             if (!(TransportBlockEntity.present(server, pos) instanceof Spindle spindle)
                     || spindle.getBlockState() != state || !fits(state, PowerCableBlock.loaded(server, pos.below())))
                 return InteractionResult.FAIL;
+            if (spindle.joules() > 0) {
+                player.sendOverlayMessage(Component.translatable(KEY + "engaged"));
+                return InteractionResult.CONSUME;
+            }
             var next = state.cycle(FINISH);
             if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
             spindle.output = null;

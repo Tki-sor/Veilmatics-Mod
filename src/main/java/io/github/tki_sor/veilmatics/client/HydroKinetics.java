@@ -72,7 +72,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     public static final class State extends BlockEntityRenderState {
         CompoundTurbineModel.@Nullable Scene train;
-        double trainCut,trainTurns;float trainValve;
+        double trainCut,trainTurns;float trainValve;boolean inspectTrain;
         boolean hotCarriage; int carriageStock; float carriageX,carriageZ;
         double plateFlow; int plateGauge,plateSheets; long heatClock; boolean rotary,tailClaws; Direction dynamoOut=Direction.WEST; int dynamoLength; boolean reheating,quenching,forging,bending,directHead,gearing,pneumatic,reciprocating,overshot; Direction.Axis engineAxis=Direction.Axis.X; int[] gearWheels=new int[0],rigging=new int[0],ropePath=new int[0]; double gearTurns;
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
@@ -84,7 +84,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
         float extension, filingAge;
-        float rollBite, rollSurface;
+        float rollPass; int rollStock, rollGap;
         RunLight.Lens rollBearing = RunLight.OFF.still();
         RunLight.@Nullable Lens rollStop;
         float contactA, contactB;
@@ -124,7 +124,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             return cell.expandTowards(back.getStepX()*AlternatorBlock.MAX_DRUMS,0,back.getStepZ()*AlternatorBlock.MAX_DRUMS).inflate(1);
         }
         if(entity instanceof RidgeDrive b&&entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.SailBearingBlock)return cell.inflate(b.radius()+1);
-        if (entity instanceof RollStandBlock.Spindle) return cell.expandTowards(0, -.625, 0);
+        if (entity instanceof RollStandBlock.Spindle) {
+            var heading=entity.getBlockState().getValue(RollStandBlock.FACING);
+            return cell.expandTowards(heading.getStepX()*6,-1,heading.getStepZ()*6);
+        }
         return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
     }
 
@@ -163,6 +166,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.train=CompoundTurbineModel.read(turbine.geometry());
             state.show=state.train!=null;
             state.trainCut=WorkshopCutaway.upperEdge()-pos.getY();
+            var mc=net.minecraft.client.Minecraft.getInstance();
+            state.inspectTrain=mc.player!=null&&mc.player.isShiftKeyDown()&&LoomDraft.probe(mc)
+                    &&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                    &&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
             state.trainValve=turbine.lift(now,partial);
             state.trainTurns=WorkshopMotion.reduced()?0:turbine.turns(now,partial);
             return;
@@ -269,9 +276,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.filingAge = distance < 12 * 12 && WorkDust.enabled() ? drives.contactAge(now, partial) : -1;
             state.live = drives.moving(now);
             var throat = drives.throat(now);
-            state.rollBite = drives.bite(now, partial);
-            if (state.rollBite > 0 || state.filingAge >= 0)
-                state.rollSurface = RollWorks.surface(stock.icon(drives.stock(now), world));
+            var incoming=drives.stock(now);
+            state.rollStock=incoming==null?0:incoming==net.minecraft.world.item.Items.COPPER_INGOT?2:1;
+            state.rollPass=drives.passProgress(now,partial);
+            state.rollGap=RollLineFrame.ahead(drives,now);
             state.rollBearing = state.live ? RunLight.WORK.still() : switch (throat) {
                 case STOCK, UNAVAILABLE -> RunLight.OFF.still();
                 default -> RunLight.IDLE.still();
@@ -479,7 +487,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     static void draw(State state, PoseStack poses, SubmitNodeCollector out) {
         if (!state.show) return;
         if(state.train!=null){
-            var mode=CameraController.planning()?AssemblyGeometry.Mode.SECTION:AssemblyGeometry.Mode.FORMED;
+            var mode=state.train.view(state.trainCut,state.inspectTrain);
             CompoundTurbineModel.submit(state.train,mode,!state.far,state.trainCut,state.lightCoords,state.trainTurns,state.trainValve,poses,out);
             return;
         }
@@ -518,7 +526,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
                     });
         } else if (state.rolls) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (p, sink) -> RollWorks.draw(p, sink, state));
+                    (p, sink) -> {RollWorks.draw(p,sink,state);if(state.rollGap>0)RollLineFrame.draw(p,sink,state,state.rollGap);});
         } else if (state.resonator) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> ResonanceWorks.draw(p, sink, state));

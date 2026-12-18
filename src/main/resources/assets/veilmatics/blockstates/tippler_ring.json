@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/tippler_ring"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/tippler_ring",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/tippler_ring",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/tippler_ring",
+      "y": 270
+    }
+  }
+}

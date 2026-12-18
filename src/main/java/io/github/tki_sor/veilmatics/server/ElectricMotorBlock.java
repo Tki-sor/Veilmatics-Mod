@@ -209,10 +209,14 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
             boolean lift = part.is(ContentRegistry.MECHANICAL_LIFT.get())
                     && (part.getValue(TransportBlock.Lift.GEARED) || !level.isInWorldBounds(target.below())
                     || !level.getBlockState(target.below()).is(ContentRegistry.MECHANICAL_LIFT.get()));
-            if ((fork != 0 || distance > turn + 1) && (press || lift)) {
+            // A formed hall puts the eccentric, not the die or controller, against this axle.
+            boolean hall = part.getBlock() instanceof PressHallEccentricBlock
+                    && part.getValue(PressHallEccentricBlock.FACING) == front.getOpposite()
+                    && VoxelPlant.read(level, target).formed();
+            if ((fork != 0 || distance > turn + 1) && (press || lift || hall)) {
                 if (!level.isAreaLoaded(target, 2)) return "unloaded";
                 if (level.hasNeighborSignal(target)) return "paused";
-                int cost = lift ? 1 : strokeCost(part.getValue(MechanicalPressBlock.UPGRADED));
+                int cost = lift || hall ? 1 : strokeCost(part.getValue(MechanicalPressBlock.UPGRADED));
                 if (state.getValue(WORK) >= cost) return "stored";
                 if (!inspectPower) return "standby";
                 return switch (pulse(level, pos, lift ? target : null, null, false)) {

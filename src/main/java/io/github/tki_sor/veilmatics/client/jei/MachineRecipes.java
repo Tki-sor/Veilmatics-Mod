@@ -28,7 +28,8 @@ final class MachineRecipes {
         return switch (machine) {
             case ELECTROLYSIS -> java.util.stream.Stream.concat(workshop(machine,ContentRegistry.ELECTROLYSIS_CELL.get()).stream(),
                     java.util.stream.Stream.of(hallEtching(machine,true),hallEtching(machine,false),hallLamination(machine))).toList();
-            case ASSEMBLY -> workshop(machine, ContentRegistry.ARCANE_ASSEMBLER.get());
+            case ASSEMBLY -> java.util.stream.Stream.concat(workshop(machine, ContentRegistry.ARCANE_ASSEMBLER.get()).stream(),
+                    java.util.stream.Stream.of(IndexingProcessPlate.card(true),IndexingProcessPlate.card(false))).toList();
             case PRESS -> java.util.stream.Stream.concat(MetallurgyRecipes.press().stream(),PressHallPlate.cards().stream()).toList();
             case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();

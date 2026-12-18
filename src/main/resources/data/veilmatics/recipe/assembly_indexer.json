@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:machine_casing",
+    "veilmatics:precision_bearing",
+    "veilmatics:control_circuit"
+  ],
+  "result": {
+    "id": "veilmatics:assembly_indexer",
+    "count": 1
+  }
+}

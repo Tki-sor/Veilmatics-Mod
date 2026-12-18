@@ -90,6 +90,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
     @SubscribeEvent public static void portalMeshes(net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone e){PortalCar.register(e);}
     public static final class State extends BlockEntityRenderState {
+        static final int MOON_CHARGING_DOCK=281;
         static final int PORTAL_BRIDGE=121;
         int sleeveCount;float verticalTravel;int stockLength;int portalWidth;boolean exchangeTool;int loan;boolean turretTool;float indexPose;float jumpRow,jumpColumn,jumpDepth,nearLane,farLane;
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
@@ -121,6 +122,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         RunLight.Lens cellLens = RunLight.OFF.still();
         boolean effervescent;
         float arrival;
+        static final int HEAVY_CRUSHER=216;
         int band, payoff;
         public boolean active, cooling, boosted, ejecting, quartet;
         int[] tableSkew;boolean tableBlank;Direction hobFace;float hobAngle,hobIn;boolean betweenCenters;int centerRests,centerJob,centerProfile;int workPaid,tableX,tableZ;float tableAngle;
@@ -287,6 +289,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             FoundryHeat.sample(entity,state,camera,world);
             return;
         }
+        if(block.getBlock() instanceof io.github.tki_sor.veilmatics.server.LunariumPart.Socket
+                && block.getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED)){
+            if(state.blockPos.distToCenterSqr(camera)>48*48)return;
+            state.kind=State.MOON_CHARGING_DOCK;state.facing=block.getValue(io.github.tki_sor.veilmatics.server.LunariumPart.Socket.FACING);
+            state.vent=block.is(ContentRegistry.LUNAR_FEED.get());state.recipe=entity.recipe();
+            state.time=(float)Math.clamp(world.getGameTime()-entity.sampleTick()+partial,0,48);
+            state.spare=null;
+            if(state.vent && (state.recipe==1||state.recipe==2) || !state.vent && state.recipe==3 && state.time<8)
+                state.spare=icons.icon(state.vent&&state.time<4&&state.recipe==1?ContentRegistry.MOON_CELL.get():ContentRegistry.CHARGED_MOON_CELL.get(),world);
+            return;
+        }
         if (block.is(ContentRegistry.WIRE_MILL.get())) {
             double range = state.blockPos.distToCenterSqr(camera);
             if (range > 48 * 48) return;
@@ -388,6 +401,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             SalvageWorks.extract(entity, state, icons, world, distance < 28 * 28);
             return;
+        }
+        if ((block.is(ContentRegistry.CRUSHER_ROLL.get())||block.is(ContentRegistry.ORE_CRUSHER.get())) && block.getValue(OreCrusherBlock.TRAINED)) {
+            if(state.blockPos.distToCenterSqr(camera)>56*56)return;
+            state.kind=State.HEAVY_CRUSHER;
+            state.facing=block.getValue(OreCrusherBlock.FACING);
+            materialStroke(entity,state,world,partial,PowerWindow.TICKS);
+            state.recipe=entity.recipe();state.ejecting=state.active && (state.recipe&OreCrusherBlock.PAID)!=0;
+            if(!state.active && (state.recipe&OreCrusherBlock.PAID)!=0)state.recipe=0;
+            state.phase=Math.clamp(entity.assemblyTicks()*.01f,0,1);
+            state.band=HeavyCrusherWorks.joints(world,state.blockPos,state.facing);
+            HeavyCrusherWorks.load(state,icons,world,state.blockPos.distToCenterSqr(camera)<25*25);return;
         }
         if (block.is(ContentRegistry.CRUSHER_ROLL.get())) {
             if (state.blockPos.distToCenterSqr(camera) > 24 * 24) return;
@@ -731,6 +755,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             FoundryHeat.submit(state,poses,out,camera);
             return;
         }
+        if(state.kind==State.MOON_CHARGING_DOCK){LunarChargingDisplay.socket(state,poses,out);return;}
         if (state.kind == State.WIRE) {
             WireWorks.submit(state, poses, out, camera);
             return;
@@ -756,6 +781,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             SalvageWorks.submit(state, poses, out, camera);
             return;
         }
+        if(state.kind==State.HEAVY_CRUSHER){HeavyCrusherWorks.submit(state,poses,out,camera);return;}
         if (state.kind == State.CRUSHER_ROLL) {
             CrusherRollWorks.submit(state, poses, out, camera);
             return;

@@ -77,7 +77,8 @@ public class LunariumPart extends VoxelPlantBlock {
         }
     }
 
-    public static final class Aperture extends LunariumPart {
+    public static final class Aperture extends LunariumPart implements EntityBlock {
+        @Override public MoonCrownBearing newBlockEntity(BlockPos p,BlockState s){return new MoonCrownBearing(p,s);}
         public static final BooleanProperty EXPOSED=BooleanProperty.create("active");
         public Aperture(Properties p) {
             super(p,LIGHT,false);
@@ -180,7 +181,11 @@ public class LunariumPart extends VoxelPlantBlock {
             return InteractionResult.SUCCESS;
         }
         @Override protected void tick(BlockState state,ServerLevel l,BlockPos p,RandomSource r) {
-            if(inlet)return;
+            if(inlet){
+                var shape=VoxelPlant.read(l,p);
+                if(shape.formed() && l.getBlockEntity(shape.core()) instanceof LunariumStore store)store.finishDocks(l,shape);
+                return;
+            }
             var saved=pocket(l,p,false,false);
             if(saved==null || saved.isEmpty())return;
             var side=state.getValue(FACING);

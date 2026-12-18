@@ -37,6 +37,19 @@ public final class EtchSideCell{
         }
         return Collections.unmodifiableMap(map);
     }
+    public static final BlockPos CIRCUIT_SELECTOR=dock(Stage.SIDE_PRESS);
+    public static final BlockPos CIRCUIT_GATE=CIRCUIT_SELECTOR.south();
+    public static final BlockPos CIRCUIT_RECEIVER=CIRCUIT_GATE.south();
+
+    /// A held wafer from the second *same* bath goes to its side platen or
+    /// straight out to another plant. Its overhead rail stays above the
+    /// branch, so a genuine jaw still lowers the item into the selector.
+    public static Map<BlockPos,BlockState> circuitLine(){
+        var cells=new LinkedHashMap<>(parts(Stage.SIDE_PRESS));
+        cells.put(CIRCUIT_SELECTOR,ETCHING_DIVERTER.get().defaultBlockState().setValue(EtchDiverter.FORK,EtchDiverter.Fork.WEST_SOUTH));
+        cells.put(CIRCUIT_GATE,port(ETCHING_CRYSTAL.get(),SOUTH));
+        return Collections.unmodifiableMap(cells);
+    }
     private static BlockState port(Block b,Direction face){return b.defaultBlockState().setValue(EtchingPart.Port.FACING,face);}
     private static void rail(Map<BlockPos,BlockState> m,BlockPos... sites){for(var b:sites)m.put(b.above(),ETCHING_GANTRY_RAIL.get().defaultBlockState());}
     private EtchSideCell(){}

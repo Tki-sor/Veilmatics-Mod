@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "veilmatics:block/bucket_chain_section"
+    }
+  }
+}

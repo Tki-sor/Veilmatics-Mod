@@ -73,7 +73,9 @@ final class ResearchShelf {
     int layout(Technology technology, int left, int py, int w, int clipStart, int clipEnd) {
         if (topic != technology) {
             topic = technology;
-            items = technology.unlocks().stream().map(item -> item.getDefaultInstance()).toList();
+            items=java.util.stream.Stream.concat(technology.unlocks().stream(),
+                    io.github.tki_sor.veilmatics.research.TechTree.examples(technology.id()).stream())
+                    .distinct().map(item->item.getDefaultInstance()).toList();
         }
         x = left;
         y = py;
@@ -178,6 +180,7 @@ final class ResearchShelf {
         }
         var tip = new ArrayList<Component>();
         tip.add(stack.getHoverName());
+        if(!tech.unlocks().contains(stack.getItem()))tip.add(Component.translatable("research_map.veilmatics.related_equipment").withColor(SOFT & 0xffffff));
         tip.addAll(WorkshopNotes.lines(font,purpose,SOFT & 0xffffff,192));
         if (!showing) tip.add(tr("part_show").copy().withColor(COPPER & 0xffffff));
         if (TechnologyGuide.available())

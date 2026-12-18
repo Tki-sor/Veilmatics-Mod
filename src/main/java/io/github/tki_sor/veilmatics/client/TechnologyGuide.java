@@ -85,7 +85,7 @@ public final class TechnologyGuide {
         Minecraft mc = Minecraft.getInstance();
         if (handbook == null || mc.level == null || mc.gui.screen() != screen) return false;
         Item item = handbook.pointingAt(screen);
-        Technology topic = item == null ? null : TechTree.forItem(item);
+        Technology topic = item == null ? null : TechTree.guideFor(item);
         if (topic == null) return false;
         TechnologyScreen.open(screen, topic.id());
         return true;
@@ -99,7 +99,7 @@ public final class TechnologyGuide {
         var binding = Fieldbook.technologyBinding();
         if (binding.isUnbound()) return;
         Item item = event.getItemStack().getItem();
-        Technology topic = TechTree.forItem(item);
+        Technology topic = TechTree.guideFor(item);
         if (topic == null || handbook.pointingAt(mc.gui.screen()) != item) return;
         var view = ResearchClient.view();
         int color = view.known(topic.id()) ? 0x82D8CF : topic.id().equals(view.project()) ? 0xFFC47C : 0xA6C5D1;

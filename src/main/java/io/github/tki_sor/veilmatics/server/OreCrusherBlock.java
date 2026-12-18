@@ -21,6 +21,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 public non-sealed class OreCrusherBlock extends MineralMillBlock {
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty TRAINED=net.minecraft.world.level.block.state.properties.BooleanProperty.create("racked");
     public static final int WORK_J = 2000, CYCLE = 20;
     private static final VoxelShape BED = Block.box(0, 0, 0, 16, 14, 16);
 
@@ -72,13 +73,23 @@ public non-sealed class OreCrusherBlock extends MineralMillBlock {
 
     public OreCrusherBlock(BlockBehaviour.Properties properties) {
         super(properties, WORK_J, CYCLE, 0);
+        registerDefaultState(defaultBlockState().setValue(TRAINED,false));
     }
 
+    /// Formation changes the static housing as well as the drive connection.
+    /// The shared train graph is read from its existing change-driven cache.
+    @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,net.minecraft.util.RandomSource random){
+        super.tick(state,level,pos,random);
+        var current=level.getBlockState(pos);
+        if(!current.is(this))return;
+        boolean formed=CrusherRollBlock.TRAIN.read(level,pos).active();
+        if(formed!=current.getValue(TRAINED))level.setBlock(pos,current.setValue(TRAINED,formed),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
+    }
     @Override public int tankCapacity() { return 0; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING,TRAINED);
     }
 
     @Override

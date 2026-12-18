@@ -17,6 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class WagonCradleMixin implements WagonCradle.Carrier {
     @Unique private @Nullable WagonCradle veilmatics$deck;
 
+    @Inject(method="submit(Lnet/minecraft/client/renderer/entity/state/MinecartRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            at=@At(value="INVOKE",target="Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V",ordinal=0,shift=At.Shift.AFTER))
+    private void veilmatics$rotateTipplerCart(MinecartRenderState state, PoseStack pose, SubmitNodeCollector out,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera, CallbackInfo info) {
+        io.github.tki_sor.veilmatics.client.TipplerDisplay.rotateCart(state,pose);
+    }
+
     @Override
     public WagonCradle veilmatics$cradle() {
         if (veilmatics$deck == null) veilmatics$deck = new WagonCradle();

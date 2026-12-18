@@ -1,236 +1,26 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "cage": "veilmatics:block/plant_shell_enamel",
-    "wood": "veilmatics:block/moon_brass",
-    "glass": "veilmatics:block/moon_optic",
-    "light": "veilmatics:block/moon_lit",
-    "particle": "#glass"
-  },
-  "elements": [
-    {
-      "from": [
-        1,
-        1,
-        1
-      ],
-      "to": [
-        15,
-        5,
-        15
-      ],
-      "faces": {
-        "down": {
-          "texture": "#cage"
-        },
-        "up": {
-          "texture": "#cage"
-        },
-        "north": {
-          "texture": "#cage"
-        },
-        "south": {
-          "texture": "#cage"
-        },
-        "west": {
-          "texture": "#cage"
-        },
-        "east": {
-          "texture": "#cage"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        13,
-        1
-      ],
-      "to": [
-        15,
-        15,
-        15
-      ],
-      "faces": {
-        "down": {
-          "texture": "#cage"
-        },
-        "up": {
-          "texture": "#cage"
-        },
-        "north": {
-          "texture": "#cage"
-        },
-        "south": {
-          "texture": "#cage"
-        },
-        "west": {
-          "texture": "#cage"
-        },
-        "east": {
-          "texture": "#cage"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        4,
-        1
-      ],
-      "to": [
-        4,
-        13,
-        4
-      ],
-      "faces": {
-        "down": {
-          "texture": "#wood"
-        },
-        "up": {
-          "texture": "#wood"
-        },
-        "north": {
-          "texture": "#wood"
-        },
-        "south": {
-          "texture": "#wood"
-        },
-        "west": {
-          "texture": "#wood"
-        },
-        "east": {
-          "texture": "#wood"
-        }
-      }
-    },
-    {
-      "from": [
-        12,
-        4,
-        12
-      ],
-      "to": [
-        15,
-        13,
-        15
-      ],
-      "faces": {
-        "down": {
-          "texture": "#wood"
-        },
-        "up": {
-          "texture": "#wood"
-        },
-        "north": {
-          "texture": "#wood"
-        },
-        "south": {
-          "texture": "#wood"
-        },
-        "west": {
-          "texture": "#wood"
-        },
-        "east": {
-          "texture": "#wood"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        4,
-        12
-      ],
-      "to": [
-        4,
-        13,
-        15
-      ],
-      "faces": {
-        "down": {
-          "texture": "#wood"
-        },
-        "up": {
-          "texture": "#wood"
-        },
-        "north": {
-          "texture": "#wood"
-        },
-        "south": {
-          "texture": "#wood"
-        },
-        "west": {
-          "texture": "#wood"
-        },
-        "east": {
-          "texture": "#wood"
-        }
-      }
-    },
-    {
-      "from": [
-        12,
-        4,
-        1
-      ],
-      "to": [
-        15,
-        13,
-        4
-      ],
-      "faces": {
-        "down": {
-          "texture": "#wood"
-        },
-        "up": {
-          "texture": "#wood"
-        },
-        "north": {
-          "texture": "#wood"
-        },
-        "south": {
-          "texture": "#wood"
-        },
-        "west": {
-          "texture": "#wood"
-        },
-        "east": {
-          "texture": "#wood"
-        }
-      }
-    },
-    {
-      "from": [
-        4,
-        5,
-        4
-      ],
-      "to": [
-        12,
-        12,
-        12
-      ],
-      "faces": {
-        "down": {
-          "texture": "#glass"
-        },
-        "up": {
-          "texture": "#glass"
-        },
-        "north": {
-          "texture": "#glass"
-        },
-        "south": {
-          "texture": "#glass"
-        },
-        "west": {
-          "texture": "#glass"
-        },
-        "east": {
-          "texture": "#glass"
-        }
-      }
+    "particle": "veilmatics:block/lunar_condenser_slate",
+    "metal": "veilmatics:block/lunar_condenser_slate",
+    "glaze": {
+      "sprite": "veilmatics:block/lunar_condenser_slate",
+      "force_translucent": true
     }
+  },
+  "elements":[
+    {"name":"Isolated shoe","from":[1.4,0.4,1.4],"to":[14.6,1.83,14.6],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"south":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"west":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"up":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"down":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]}}},
+    {"name":"Service pan","from":[2.05,1.83,2.06],"to":[13.94,2.65,13.94],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"south":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"west":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]}}},
+    {"name":"Guard post","from":[1.48,1.83,1.48],"to":[3.08,14.82,3.08],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"south":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"west":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]}}},
+    {"name":"Guard post","from":[1.48,1.83,12.92],"to":[3.08,14.82,14.52],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"south":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"west":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]}}},
+    {"name":"Guard post","from":[12.92,1.83,1.48],"to":[14.52,14.82,3.08],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"south":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"west":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]}}},
+    {"name":"Guard post","from":[12.92,1.83,12.92],"to":[14.52,14.82,14.52],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"south":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"west":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]}}},
+    {"name":"Lifting flange","from":[1.48,13.9,3.08],"to":[3.08,15.15,12.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"south":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"west":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]}}},
+    {"name":"Lifting flange","from":[12.92,13.9,3.08],"to":[14.52,15.15,12.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"south":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"west":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]}}},
+    {"name":"End flange","from":[1.48,13.9,1.48],"to":[14.52,15.15,3.08],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"south":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"west":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]}}},
+    {"name":"End flange","from":[1.48,13.9,12.92],"to":[14.52,15.15,14.52],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"south":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"west":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]}}},
+    {"name":"Closed cell top","from":[3.42,13.12,3.42],"to":[12.58,13.7,12.58],"faces":{"north":{"texture":"#metal","uv":[12.15,4.15,15.85,7.85]},"south":{"texture":"#metal","uv":[12.15,4.15,15.85,7.85]},"east":{"texture":"#metal","uv":[12.15,4.15,15.85,7.85]},"west":{"texture":"#metal","uv":[12.15,4.15,15.85,7.85]},"up":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"down":{"texture":"#metal","uv":[12.15,4.15,15.85,7.85]}}},
+    {"name":"Empty chamber","from":[3.56,2.65,3.56],"to":[12.44,13.12,12.44],"faces":{"north":{"texture":"#glaze","uv":[0.15,8.15,3.85,11.85]},"east":{"texture":"#glaze","uv":[0.15,8.15,3.85,11.85]},"west":{"texture":"#glaze","uv":[0.15,8.15,3.85,11.85]},"south":{"texture":"#glaze","uv":[0.15,8.15,3.85,11.85]}}},
+    {"name":"Inspection key","from":[5.72,13.7,5.72],"to":[10.28,14.06,10.28],"faces":{"north":{"texture":"#metal","uv":[8.15,12.15,11.85,15.85]},"south":{"texture":"#metal","uv":[8.15,12.15,11.85,15.85]},"east":{"texture":"#metal","uv":[8.15,12.15,11.85,15.85]},"west":{"texture":"#metal","uv":[8.15,12.15,11.85,15.85]},"up":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"down":{"texture":"#metal","uv":[8.15,12.15,11.85,15.85]}}}
   ]
 }

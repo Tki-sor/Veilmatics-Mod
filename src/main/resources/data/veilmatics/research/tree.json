@@ -61,6 +61,9 @@
       "unlocks": [
         "splitter",
         "mechanical_lift",
+        "bucket_boot",
+        "bucket_chain_section",
+        "bucket_elevator_head",
         "metered_feeder",
         "spur_arm",
         "weigh_pan"
@@ -476,6 +479,9 @@
       "cycles": 6,
       "unlocks": [
         "assembly_gantry",
+        "assembly_indexer",
+        "assembly_nest",
+        "assembly_ram",
         "kitting_rail",
         "stock_grip",
         "preassembly_head",
@@ -982,6 +988,7 @@
     },
     {
       "id": "plant_restock",
+      "examples": ["tippler_ring", "tippler_cradle", "tippler_drive"],
       "field": "logistics",
       "column": 7,
       "needs": [

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:rail",
+    "minecraft:rail",
+    "veilmatics:steel_plate",
+    "veilmatics:steel_plate"
+  ],
+  "result": {
+    "id": "veilmatics:tippler_cradle",
+    "count": 1
+  }
+}

@@ -39,6 +39,15 @@ public final class ShuttleDockEntity extends BlockEntity {
     public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE, FILTERS, PARTIAL,
         WAREHOUSE_ORDER, WAREHOUSE_PORT, WAREHOUSE_ROUTE, WAREHOUSE_FILTER, TANK_ORDER, TANK_PIPE }
     private static final String KEY = "status.veilmatics.shuttle_dock.";
+    public final RotaryTippler tippler = new RotaryTippler();
+    boolean tipplerReleasing(MinecartChest c) {return c.getUUID().equals(received) && c.isEmpty();}
+    boolean tipplerAligned(MinecartChest c,BlockPos rail,Direction f){return aligned(c,rail,f);}
+    boolean bulkUnloadOrder(){return limit()==0 && ticket()==null;}
+    boolean tipplerSet(ServerLevel l){return bulkUnloadOrder() && !SignalLanes.held(l,worldPosition);}
+    void clearTipplerReceipt(){if(received!=null){received=null;setChanged();}}
+    void tipplerReceived(MinecartChest c){received=c.getUUID();}
+    void tipplerPublish(ServerLevel l){publish(l,false);}
+    boolean recoverTippler(ServerLevel l){if(!tippler.recover())return false;tipplerPublish(l);return true;}
     private ItemStack sample = ItemStack.EMPTY;
     private int dial = RailBill.DEFAULT;
     private int wallet;
@@ -111,6 +120,7 @@ public final class ShuttleDockEntity extends BlockEntity {
     }
 
     public Component readout() {
+        if(tippler.active()||tippler.footprint()&&bulkUnloadOrder())return tippler.status();
         var action = Component.translatable(KEY + state.name().toLowerCase(Locale.ROOT));
         if(tankView){
             int goal=tankGoal();
@@ -705,13 +715,21 @@ public final class ShuttleDockEntity extends BlockEntity {
         var facing = face();
         var rail = worldPosition.relative(facing);
         boolean attached = live(server) && berth(server, rail, facing);
-        schedule(server, attached ? RailBill.PERIOD : 20);
+        boolean rotary=tippler.active() || attached&&RotaryTippler.installed(server,rail);
+        if(!rotary)tippler.unmount(this,server);
         if (!attached) {
+            schedule(server,tippler.active()?1:20);
             show(server, State.RAIL, 0, 0, false);
             return;
         }
         var in = new AABB(rail).deflate(.02);
         var wagons = server.getEntitiesOfClass(AbstractMinecart.class, in);
+        boolean handled=rotary && tippler.advance(server,this,rail,facing,
+                wagons.size()==1 && wagons.getFirst() instanceof MinecartChest c?c:null,
+                wagons.size()>1 || wagons.size()==1 && !(wagons.getFirst() instanceof MinecartChest));
+        // A newly captured wagon needs its second motor stroke next tick, not on the next berth poll.
+        schedule(server,tippler.active()?1:RailBill.PERIOD);
+        if(handled)return;
         boolean hadTank=tankView;
         tankView=wagons.size()==1&&wagons.getFirst() instanceof RailTankCart;
         if(tankView){tanks(server,(RailTankCart)wagons.getFirst(),facing,rail,!hadTank);return;}
@@ -854,6 +872,7 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        tippler.write(out);
         if (visit != null) visit.write(out);
         out.putInt("step", dial);
         out.store("sample", ItemStack.OPTIONAL_CODEC, sample);
@@ -876,6 +895,7 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        tippler.read(in);
         visit = RailVisit.read(in);
         dial = RailBill.clamp(in.getIntOr("step", RailBill.DEFAULT));
         sample = in.read("sample", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
@@ -905,6 +925,8 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
+        tag.remove("rotary_wagon");
+        tag.remove("rotary_released");
         tag.remove("wagon1");
         tag.remove("wagon2");
         RailVisit.redact(tag);

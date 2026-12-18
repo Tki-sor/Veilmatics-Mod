@@ -142,7 +142,7 @@ final class WirePlate extends ProcessPlate {
         int mask = coil ? (1 << n) - 1 : 0;
         float t = frame.phase();
         boolean draw = payoff && t < .5f;
-        WireCutaway.draw(g, 52, 34, payoff ? (t * 2) % 1 : t, draw ? 0 : mask, mask, true, draw || strip, MINT);
+        WireCutaway.draw(g, 52, 34, payoff ? (t * 2) % 1 : t, draw ? 0 : mask, mask, true, draw || strip, MINT,Math.round(24*(payoff?(t*2)%1:t)),mask);
         if (coil) for (int i = 0; i < (upgraded() ? 2 : 3); i++) {
             int x = 69 + i * 22;
             g.fill(x, 21, x + 21, 33, i == n - 1 ? 0xff854f34 : INK);

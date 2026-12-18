@@ -138,7 +138,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
     int opticalSeats; // Live load for the service gauge; derived again on the next drive window.
-    int latheWidth; // Work already invoiced on this many spindles. Contents still belong to the intake.
+    int latheWidth, hobRack; // Physical blanks on the indexed mandrels, not stock in the inlet.
+    boolean hobCut; // These blanks have actually become two finished gears each.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
     // One small receiver update replaces individual network updates for all mirrors.
@@ -180,6 +181,12 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (latheWidth > 0 && state.getBlock() instanceof GearLatheBlock && level instanceof ServerLevel shop) {
+            var stack = new ItemStack(hobCut ? ContentRegistry.STEEL_GEAR.get() : ContentRegistry.STEEL_PLATE.get(),
+                    latheWidth * (hobCut ? GearLatheBlock.PAIR : 1));
+            latheWidth=0; hobRack=0; hobCut=false;
+            Block.popResource(shop,pos,stack);
+        }
         if(toolType>0&&level instanceof ServerLevel mill)ToolExchange.drop(this,mill,pos);
         if((beamCount>0||latheTail!=null||turn!=null&&turn.hasRing)&&level instanceof ServerLevel shop)unchuck(shop);
         if(firingLoad!=null && level instanceof ServerLevel server){var old=firingLoad;firingLoad=null;old.drop(server,pos);}
@@ -1026,7 +1033,9 @@ public final class ProcessBuffer extends EnergyBuffer {
         brine = getBlockState().getBlock() instanceof CrystalPanBlock
                 ? CrystalPanBlock.restore(input.getIntOr("pan_brine", 0)) : 0;
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
-                ? Math.clamp(input.getIntOr("lathe_width", 0), 0, IndexingHeadBlock.MAX) : 0;
+                ? Math.clamp(input.getIntOr("hob_blanks", 0), 0, IndexingHeadBlock.MAX) : 0;
+        hobRack = latheWidth == 0 ? 0 : input.getIntOr("hob_fixture",0) & 4095;
+        hobCut = latheWidth > 0 && input.getBooleanOr("hob_cut", false);
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
@@ -1102,8 +1111,11 @@ public final class ProcessBuffer extends EnergyBuffer {
                 && !hatch.tray(MachinePorts.Role.PRODUCT).isEmpty())output.putInt("cast_outlet",(int)casting);
         if (brine != 0 && getBlockState().getBlock() instanceof CrystalPanBlock)
             output.putInt("pan_brine", brine);
-        if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)
-            output.putInt("lathe_width", latheWidth);
+        if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock) {
+            output.putInt("hob_blanks",latheWidth);
+            output.putInt("hob_fixture",hobRack);
+            output.putBoolean("hob_cut",hobCut);
+        }
         if (blastCredit > 0 && (getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator))
             output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {

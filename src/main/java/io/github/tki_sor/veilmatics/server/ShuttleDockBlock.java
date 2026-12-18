@@ -91,6 +91,14 @@ public final class ShuttleDockBlock extends BaseEntityBlock implements PowerInle
         if (level instanceof ServerLevel server) {
             if (!(TransportBlockEntity.present(server, pos) instanceof ShuttleDockEntity dock)
                     || dock.getBlockState() != state) return InteractionResult.FAIL;
+            if(stack.isEmpty() && sampling && dock.recoverTippler(server)){
+                player.sendOverlayMessage(Component.translatable("status.veilmatics.tippler.reset"));
+                return InteractionResult.SUCCESS;
+            }
+            if(dock.tippler.active()){
+                player.sendOverlayMessage(dock.tippler.status());
+                return InteractionResult.SUCCESS;
+            }
             player.sendOverlayMessage(toggle ? dock.toggleReturn(server)
                     : dock.set(server, sampling, player.getOffhandItem()));
         }

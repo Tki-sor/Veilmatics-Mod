@@ -625,6 +625,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         boolean runner(){ return motorState!=null && motorState.getBlock() instanceof HeadRunnerBlock; }
 
         boolean steam() { return motorState != null && motorState.getBlock() instanceof SteamEngineBlock; }
+        boolean electric(){return motorState!=null&&motorState.is(ContentRegistry.ELECTRIC_MOTOR.get());}
+        boolean workshopSource(){return steam()||flywheel()||runner()||geared()||pneumatic()||formedShaft()||electric();}
 
         boolean charged(ServerLevel level, int cost) {
             if(dynamo())return RotaryMachine.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
@@ -706,7 +708,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         it.unimi.dsi.fastutil.longs.LongOpenHashSet visited=null;
         for(int reductions=0;reductions<=32;reductions++){
             var shaft=towardSource.getAxis().isVertical()?vertical(level,load,towardSource):trace(level,load,towardSource,false);
-            if((!shaft.steam()&&!shaft.flywheel()&&!shaft.runner()&&!shaft.geared()&&!shaft.pneumatic()&&!shaft.formedShaft())||!shaft.fits(level))return false;
+            if(!shaft.workshopSource()||!shaft.fits(level))return false;
             if(!shaft.geared())return !shaft.steam()||PowerDispatch.terminalOpen(level,shaft.motor);
             var gear=GearCaseBlock.find(level,shaft.motor);
             if(gear==null||!gear.layout.driven().containsKey(shaft.motor)||!gear.clear(level))return false;
@@ -722,10 +724,18 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     static int shopTeeth(ServerLevel level,BlockPos load,Direction towardSource,int max){
         if(max<=0)return 0;
         var shaft=towardSource.getAxis().isVertical()?vertical(level,load,towardSource):trace(level,load,towardSource,false);
-        if((!shaft.steam()&&!shaft.flywheel()&&!shaft.runner()&&!shaft.geared()&&!shaft.pneumatic()&&!shaft.formedShaft())||!shaft.fits(level))return 0;
-        for(int teeth=Math.min(max,5);teeth>0;teeth--)
-            if(shaft.steamTurn(level,teeth,DriveIntent.PREVIEW)==Drive.CRANK_READY)
-                return shaft.steamTurn(level,teeth,DriveIntent.RUN)==Drive.CRANK_READY?teeth:0;
+        if(!shaft.workshopSource()||!shaft.fits(level))return 0;
+        // The ordinary motor advances at most its two existing detents per drive stroke.
+        // A preview cannot spend a pulse; RUN draws through the actual rear cable and
+        // updates the real motor's WORK state, never the consuming press's electrical socket.
+        for(int teeth=Math.min(max,shaft.electric()?2:5);teeth>0;teeth--)
+            if(gearedShaft(level,shaft,teeth,DriveIntent.PREVIEW).running())
+                return gearedShaft(level,shaft,teeth,DriveIntent.RUN).running()?teeth:0;
+        // A fitted weak-grid starter must be allowed to charge under a real work request.
+        // RELAY can distinguish it from a broken/disconnected line; turning its wheel is
+        // not purchased press travel until RUN actually releases a paid motor detent.
+        if(shaft.electric()&&gearedShaft(level,shaft,1,DriveIntent.RELAY)==Drive.MOTOR_WINDING)
+            return gearedShaft(level,shaft,1,DriveIntent.RUN).running()?1:0;
         return 0;
     }
 

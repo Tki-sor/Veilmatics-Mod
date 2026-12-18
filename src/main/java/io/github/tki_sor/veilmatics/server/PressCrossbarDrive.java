@@ -152,8 +152,7 @@ public final class PressCrossbarDrive {
             return state!=null&&state.getBlock() instanceof PressHallEccentricBlock
                 &&state.getValue(PressHallEccentricBlock.FACING)==s.outward();
         },s->MechanicalPressBlock.shopCoupled(l,s.fitting(),s.outward()),
-          s->MechanicalPressBlock.gearFeed(l,s.fitting(),s.outward(),1,MechanicalPressBlock.DriveIntent.PREVIEW)
-               ==MechanicalPressBlock.Drive.CRANK_READY);
+          s->MechanicalPressBlock.gearFeed(l,s.fitting(),s.outward(),1,MechanicalPressBlock.DriveIntent.PREVIEW).running());
     }
     /// A drawing may contain a new eccentric while its power hardware is
     /// already installed outside the plant. Survey that real network without
@@ -167,8 +166,7 @@ public final class PressCrossbarDrive {
         // running without one. Still reserve a real proposed fitting's
         // next idle wheel so a drawing cannot store it through a pipe.
         return choose(ports,previous,false,p->true,p->coupled(level,p,null),
-            p->MechanicalPressBlock.gearFeed(level,p.fitting(),p.outward(),1,MechanicalPressBlock.DriveIntent.PREVIEW)
-                ==MechanicalPressBlock.Drive.CRANK_READY);
+            p->MechanicalPressBlock.gearFeed(level,p.fitting(),p.outward(),1,MechanicalPressBlock.DriveIntent.PREVIEW).running());
     }
     static @Nullable Shaft choose(List<Shaft> bridges,@Nullable Shaft previous,boolean retain,
                                   Predicate<Shaft> placed,Predicate<Shaft> coupled,Predicate<Shaft> ready){

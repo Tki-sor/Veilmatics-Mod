@@ -46,7 +46,7 @@ public final class EtchSideCellTest {
         var bed=p.offset(EtchSideCell.platen(full));var in=barrel(l,p.west(2));var chip=barrel(l,p.east(2));
         var grain=barrel(l,p.below(2));var boards=barrel(l,bed.west(2));build(l,p,single);power(l,first.east(),EAST);
         var hall=(EtchingGallery)l.getBlockEntity(p);
-        
+
         h.startSequence().thenWaitUntil(()->h.assertTrue(EtchingGallery.formationGuide(VoxelPlant.read(l,p)).routes().containsKey(first),"single bath has its reachable physical clamp"))
         .thenExecute(()->{
             var source=l.getCapability(Capabilities.Fluid.BLOCK,p.north(),NORTH);

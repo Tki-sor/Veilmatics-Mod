@@ -26,6 +26,7 @@ import net.minecraft.world.level.material.Fluid;
 /// at all three phases: JEI indexing, drawing the bed, and installing its controls.
 enum ProcessLayout {
     BATH("electrolysis", ElectrolysisPlate::slots, ElectrolysisPlate::new),
+    CAROUSEL_PRESS(IndexingProcessPlate::paint,IndexingProcessPlate::slots,IndexingProcessPlate::new),
     ASSEMBLER(AssemblyPlate::background, AssemblyPlate::slots, AssemblyPlate::new),
     STAMP(PressPlate::background, PressPlate::slots, PressPlate::new),
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
@@ -74,6 +75,7 @@ enum ProcessLayout {
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
     BUCKET(BucketPlate::background, BucketPlate::slots, BucketPlate::new),
+    BUCKET_CHAIN(BucketCircuitPlate::background,BucketCircuitPlate::slots,BucketCircuitPlate::new),
     CANAL_FREIGHT(CanalFreightPlate::paint,CanalFreightPlate::slots,CanalFreightPlate::new),
     LAPPING(PolishingPlate::background, PolishingPlate::slots, PolishingPlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
@@ -260,6 +262,7 @@ enum ProcessLayout {
         if(PaperFormingPlate.supports(recipe))return PAPER_FLOOR;
         String path = recipe.id().getPath();
         return switch (path) {
+            case "conveying/bucket_flight_4","conveying/bucket_flight_7" -> BUCKET_CHAIN;
             case "forestry/terrace" -> REED_FIELD;
             case "forestry/kelp_ocean","forestry/kelp_channel" -> KELP_LINES;
             case "forestry/nursery_day","forestry/nursery_night" -> NURSERY;
@@ -323,6 +326,7 @@ enum ProcessLayout {
             case "warehousing/sample_route" -> SAMPLE_ROUTE;
             case "blast/volume_iron","blast/volume_copper","blast/volume_crushed_iron","blast/volume_crushed_copper","blast/volume_steel",
                     "blast/volume_warm_iron","blast/volume_warm_copper","blast/volume_warm_crushed_iron","blast/volume_warm_crushed_copper" -> VOLUME_MELT;
+            case "assembly/index_cells","assembly/index_cable" -> CAROUSEL_PRESS;
             case "mining/survey" -> SURVEY;
             case "mining/fines_calcite","mining/fines_quartz","mining/fines_redstone" -> SHAFT_SCREEN;
             case "mining/gauge" -> LODE_RELAY;

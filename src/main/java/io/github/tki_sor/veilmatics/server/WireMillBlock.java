@@ -100,7 +100,7 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
             }
         }
         if (PowerCableBlock.loaded(level, pos) != null && level.getBlockState(pos).is(this))
-            level.scheduleTick(pos, this, PowerWindow.TICKS);
+            level.scheduleTick(pos, this, tank != null && tank.mode() == RUNNING && WireRun.heads(tank.recipe()) != 0 && !WireRun.payingOff(tank.recipe()) ? CYCLE / 2 : CYCLE);
     }
 
     static int allowance(Level level, BlockPos pos, Item item) {
@@ -109,29 +109,48 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         return item == Items.COPPER_INGOT || item == ContentRegistry.COPPER_STRIP.get() ? 1 : 0;
     }
 
-    private record Load(Batch plan, Item product, int pieces, int lanes, boolean strip, int payoff) {}
+    private record Load(Batch plan, Item product, int pieces, int lanes, boolean strip, int payoff, int start, int end) {
+        int price(){return (start|end)==0?WORK_J:WORK_J/2;}
+    }
+
+    private static int first(int bits,int n){int selected=0;for(;bits!=0&&n-->0;bits&=bits-1)selected|=Integer.lowestOneBit(bits);return selected;}
 
     private static @Nullable Load load(ServerLevel level, BlockPos pos, MachinePorts ports, int heads, int lanes) {
         var inlet = pos.relative(ports.side(FEED));
-        if (!ComparatorOutput.canNotify(level, inlet)) return null;
-        var box = WorkshopHatch.input(level, pos, FEED, inlet);
-        if (box == null) return payoff(level, pos, heads, lanes);
         var outlet = pos.relative(ports.side(PRODUCT));
         var wire = ContentRegistry.COPPER_WIRE.get();
         var product = heads == 0 ? wire : ContentRegistry.MOTOR_COIL.get();
+        if(heads!=0){
+            int finishing=WindingCharge.workMask(level,pos,heads,true);
+            if(finishing!=0){
+                for(int n=Math.min(lanes,Integer.bitCount(finishing));n>=1;--n){
+                    var batch=new Batch(level);
+                    if(ComparatorOutput.canNotify(level,outlet)&&batch.publish(pos,PRODUCT,outlet,product,n))
+                        return new Load(batch,product,n,n,false,0,0,first(finishing,n));
+                }
+                return new Load(null,product,0,0,false,0,0,0);
+            }
+            heads=WindingCharge.workMask(level,pos,heads,false);
+            lanes=Math.min(lanes,Integer.bitCount(heads));
+            if(lanes==0)return null;
+        }
+        if (!ComparatorOutput.canNotify(level, inlet)) return null;
+        var box = WorkshopHatch.input(level, pos, FEED, inlet);
+        if (box == null) return payoff(level, pos, heads, lanes);
         boolean jam = false;
-        // Prefer annealed strip. A single ingot can still fit the last
-        // space in a box. Never split the two-wire yield of one strip.
         for (int n = heads == 0 ? 2 : lanes; n >= 1; --n) {
             boolean strip = heads == 0 && n == 2;
             var metal = heads != 0 ? wire : strip ? ContentRegistry.COPPER_STRIP.get() : Items.COPPER_INGOT;
             var batch = new Batch(level);
             if (!batch.reserve(box, metal, heads == 0 ? -1 : -2 * n)) continue;
-            if (ComparatorOutput.canNotify(level, outlet) && batch.publish(pos, PRODUCT, outlet, product, n))
-                return new Load(batch, product, n, heads == 0 ? 1 : n, strip, 0);
+            // At admission only test discharge capacity. The second half
+            // decides where the actual product goes; a later jam parks the coil.
+            var discharge=heads==0 ? batch : new Batch(level);
+            if (ComparatorOutput.canNotify(level, outlet) && discharge.publish(pos, PRODUCT, outlet, product, n))
+                return new Load(batch, product, n, heads == 0 ? 1 : n, strip, 0,first(heads,n),0);
             jam = true;
         }
-        return jam ? new Load(null, product, 0, 0, false, 0) : payoff(level, pos, heads, lanes);
+        return jam ? new Load(null, product, 0, 0, false, 0,0,0) : payoff(level, pos, heads, lanes);
     }
 
     /// The outside stand draws a real strip into the mill before its head
@@ -161,8 +180,8 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         if (mask == 0) return null;
         int count = Integer.bitCount(mask);
         if (!plan.reserve(unit.workshop().wireFeed(), wire, 2 * count))
-            return new Load(null, wire, 0, 0, true, mask);
-        return new Load(plan, wire, 2 * count, count, true, mask);
+            return new Load(null, wire, 0, 0, true, mask,0,0);
+        return new Load(plan, wire, 2 * count, count, true, mask,0,0);
     }
 
     private static void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit, MachinePorts ports) {
@@ -180,32 +199,37 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         // for the others and can also run this machine on its own.
         Direction shaft = ports.side(SHAFT);
         boolean water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
+        int price=demand.price();
         int electric = demand.lanes - (water ? 1 : 0);
         int tooth=io.github.tki_sor.veilmatics.simulation.CrankTravel.TOOTH_J;
         int prior=unit.joules();
-        int turns=water?0:MechanicalPressBlock.shopTeeth(level,pos,shaft,Math.ceilDiv(Math.max(0,WORK_J*electric-prior),tooth));
+        int turns=water?0:MechanicalPressBlock.shopTeeth(level,pos,shaft,Math.ceilDiv(Math.max(0,price*electric-prior),tooth));
         if(turns>0&&!unit.isRemoved()&&ports.holds(level,pos,state))unit.store(unit.joules()+turns*tooth);
         int afterShaft=unit.joules();
-        if (electric > 0&&afterShaft<WORK_J*electric) GridWork.advance(level, pos, state, WORK_J * electric, CYCLE);
+        if (electric > 0&&afterShaft<price*electric) GridWork.advance(level, pos, state, price * electric, CYCLE);
         boolean drewGrid=unit.joules()>afterShaft;
         if (unit.isRemoved() || !ports.holds(level, pos, state) || SignalLanes.held(level, pos)
                 || WindingHeadBlock.sockets(level, pos) != heads) return;
         if (water && electric > 0)
             water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
-        int paid = Math.min(demand.lanes, unit.joules() / WORK_J + (water ? 1 : 0));
+        int paid = Math.min(demand.lanes, unit.joules() / price + (water ? 1 : 0));
         if (paid == 0) {
             rest(level, pos, ports, heads, UNPOWERED, POWER);
             return;
         }
         var live = electric == 0 ? demand : load(level, pos, ports, heads, paid);
         if (live == null || live.lanes == 0 || unit.isRemoved() || !ports.holds(level, pos, state)) return;
-        int cost = (live.lanes - (water ? 1 : 0)) * WORK_J;
-        if (unit.joules() < cost) return;
+        int cost = (live.lanes - (water ? 1 : 0)) * price;
+        if (unit.joules() < cost || live.price()!=price) return;
+        int held=live.start|live.end;
+        if(held!=0 && WindingCharge.workMask(level,pos,held,live.end!=0)!=held)return;
         if (cost > 0) GridWork.spend(level, pos, state, cost);
+        for(int bits=held;bits!=0;bits&=bits-1)
+            WindingCharge.at(level,pos,StripPayoffBlock.side(Integer.lowestOneBit(bits))).change(live.start!=0,level.getGameTime());
         live.plan.release();
         if (unit.isRemoved() || !ports.holds(level, pos, state)) return;
-        WorkshopMeter.observe(unit, level.getGameTime(), live.product, live.pieces, drewGrid);
-        int program = live.payoff == 0 ? WireRun.program(heads, live.lanes, live.strip) : WireRun.payoff(heads, live.payoff);
+        if(live.start==0) WorkshopMeter.observe(unit, level.getGameTime(), live.product, live.pieces, drewGrid);
+        int program = held!=0 ? (heads | held<<6) : live.payoff == 0 ? WireRun.program(heads, live.lanes, live.strip) : WireRun.payoff(heads, live.payoff);
         ProcessBuffer.signal(level, pos, RUNNING, program | (Math.min(3,Math.ceilDiv(turns*tooth,WORK_J))<<14), water, CellEnvelope.outlets(ports, false), 1, null);
     }
 

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ISI"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:bucket_chain_section",
+    "count": 1
+  }
+}

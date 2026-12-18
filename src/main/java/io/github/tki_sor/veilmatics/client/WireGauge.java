@@ -54,7 +54,7 @@ final class WireGauge {
         if (n == 0 && !running) g.item(STRIP, 24, 46);
         socket(g, m, PRODUCT, n > 0 ? COIL : WIRE, 175, 40);
         WireCutaway.draw(g, 51, 24, phase, drawingStrip ? 0 : heads, turning, running, strip,
-                jam ? RED : running ? MINT : FRAME);
+                jam ? RED : running ? MINT : FRAME,m.windingMandrel()>>>6,m.windingMandrel()&63);
         gate(g, 162, 47, jam, running, time);
         var ratio = drawingStrip ? line("wire.payoff", active, 2 * active) : n == 0 ? line("wire.yield") : line("wire.heads", active, n);
         text(g, ratio, 101, 74, 155, jam ? RED : GOLD);

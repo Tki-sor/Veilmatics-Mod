@@ -58,11 +58,32 @@ public final class CrusherTrainTests {
             .thenWaitUntil(()->{var tank=ProcessBuffer.get(l,b,false);credit[0]=tank.joules();t.assertTrue(credit[0]>0&&credit[0]<2000,"partially paid downstream roll");})
             .thenExecute(()->l.removeBlock(a,false))
             .thenExecuteAfter(40,()->{var tank=ProcessBuffer.get(l,b,false);
+             t.assertTrue(!l.getBlockState(p).getValue(OreCrusherBlock.TRAINED) && !l.getBlockState(b).getValue(OreCrusherBlock.TRAINED),"remove physical roll to unform head and orphan");
              t.assertValueEqual(tank.joules(),credit[0],"unpowered shaft keeps its paid work");t.assertTrue(!l.getBlockState(b).getValue(CrusherRollBlock.ACTIVE),"disconnected rollers stop");
              t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_IRON),1,"unpaid ore stays in feed");roll(l,a,WEST);})
             .thenWaitUntil(()->t.assertTrue(box(l,b.east()).countItem(CRUSHED_IRON.get())==2,"reconnecting the elbow resumes without duplicate material"))
             .thenExecute(()->{t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),8000,"no charge for the downtime");
-             System.out.println("CRUSHER_TRAIN_PASS head=1 rolls=2 elbow=true products=sand:1,crushed_copper:1,crushed_iron:2 tailings=3 work=8000J held="+credit[0]+"J");})
+             t.assertTrue(l.getBlockState(p).getValue(OreCrusherBlock.TRAINED) && l.getBlockState(b).getValue(OreCrusherBlock.TRAINED),"working L-shaped line uses formed crusher models");
+             fit(l,b,EAST,WEST,false);
+             l.setBlockAndUpdate(b.west(),BELT.get().defaultBlockState().setValue(TransportBlock.FACING,SOUTH));
+             barrel(l,b.west().south());put(l,b.above(),Items.RAW_IRON,1);
+             t.assertValueEqual(CrusherRollBlock.TRAIN.read(l,p).parts().size(),2,"adding a fines conveyor is not another roll");})
+            .thenWaitUntil(()->t.assertTrue(box(l,b.west().south()).countItem(Items.SAND)==1 && box(l,b.east()).countItem(CRUSHED_IRON.get())==3,"sand re-routed through the west belt and iron through the east hatch"))
+            .thenExecute(()->{t.assertValueEqual(box(l,b.south()).countItem(Items.SAND),2,"the old outlet receives nothing after switching");
+             l.setBlockAndUpdate(b.west(),Blocks.BARREL.defaultBlockState());var jam=box(l,b.west());
+             for(int j=0;j<jam.getContainerSize();j++)jam.setItem(j,new ItemStack(Items.DIRT,64));jam.setChanged();
+             put(l,b.above(),Items.COBBLESTONE,1);})
+            .thenWaitUntil(()->t.assertTrue(box(l,b.east()).countItem(Items.GRAVEL)==1,"stone does not require a tailings outlet"))
+            .thenExecute(()->{t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),12000,"six genuine batches charge exactly 12 kJ");
+             put(l,b.above(),Items.RAW_COPPER,1);})
+            .thenExecuteAfter(30,()->{t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_COPPER),1,"full sand outlet leaves the next copper ore in its feed");
+             t.assertValueEqual(box(l,b.east()).countItem(CRUSHED_COPPER.get()),0,"blocked copper creates no dust");
+             t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),12000,"a blocked new batch draws no power");
+             var outlet=box(l,b.west());outlet.setItem(0,ItemStack.EMPTY);outlet.setChanged();})
+            .thenWaitUntil(()->t.assertTrue(box(l,b.west()).countItem(Items.SAND)==1 && box(l,b.east()).countItem(CRUSHED_COPPER.get())==1,"opening one sand slot releases exactly one complete copper batch"))
+            .thenExecute(()->{t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_COPPER),0,"recovery takes the ore exactly once");
+             t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),14000,"seven genuine batches including jam recovery draw exactly 14 kJ");
+             System.out.println("CRUSHER_TRAIN_PASS head=1 rolls=2 elbow=true rerouted_belt=1 ore_dust=4 stone_gravel=1 blocked_ore=1 recovered=1 work=14000J held="+credit[0]+"J");})
             .thenSucceed();
     }
 }

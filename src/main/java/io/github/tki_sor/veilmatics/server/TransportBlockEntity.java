@@ -813,6 +813,16 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
 
     /// The high tipper feeds a same-height horizontal belt through its
     /// actual formed mouth. This is the commit point for one raw ore unit.
+    /// A bucket tips a single real parcel into the opening of its adjacent chute.
+    boolean bucketMouth(ServerLevel level,BlockPos head,Direction outward,ItemStack piece,boolean commit){
+        if(!head.relative(outward).equals(worldPosition)||!available(level,worldPosition)
+          ||present(level,worldPosition)!=this||isRemoved()||getLevel()!=level||!getBlockState().is(ContentRegistry.CHUTE.get())
+          ||piece.getCount()!=1||!piece.is(BucketFlight.BULK)||!cargo.isEmpty()||chuteHold(level)!=null
+          ||!matchesChuteFilter(filterItem(),piece)||!ComparatorOutput.canNotify(level,worldPosition))return false;
+        if(commit){cargo=piece;entrySide=outward.getOpposite();publish(level);}
+        return true;
+    }
+
     boolean receivePitOre(ServerLevel level,BlockPos mouth,Direction out,ItemStack piece,boolean commit){
         if(!flatBelt()||!mouth.relative(out).equals(worldPosition)
                 ||!(piece.is(Items.RAW_COPPER)||piece.is(Items.RAW_IRON))
@@ -1684,6 +1694,12 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                     && !(state.getValue(LandingHeadBlock.KEYED) && filter == null)
                     && matchesChuteFilter(filterItem(), sender.cargo);
         if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
+            return false;
+        // A rolled blank must leave the nip straight. Turn it on an actual
+        // intermediate belt, not inside an occupied pair of work rolls.
+        if (state.is(ContentRegistry.BELT.get()) && output.getAxis().isHorizontal()
+                && output != TransportBlock.output(state)
+                && server.getBlockState(worldPosition.above()).getBlock() instanceof RollStandBlock)
             return false;
         if (state.getBlock() instanceof LotGateBlock) return matchesChuteFilter(filterItem(), sender.cargo);
         if (state.getBlock() instanceof PairingDrumBlock) return drumAccepts(server, sender, output);

@@ -98,8 +98,15 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.TIPPLER_RING_ITEM.get()),
+                        new ItemStack(ContentRegistry.TIPPLER_CRADLE_ITEM.get()),new ItemStack(ContentRegistry.TIPPLER_DRIVE_ITEM.get()),
+                        new ItemStack(Items.CHEST_MINECART),new ItemStack(Items.RAW_IRON),new ItemStack(Items.RAW_COPPER)),
+                text("rotary_tippler.assembly"),text("rotary_tippler.operation"));
         for (var machine : MachineRecipe.Machine.values())
             registration.addRecipes(machine.type, MachineRecipes.forMachine(machine));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.ASSEMBLY_INDEXER_ITEM.get()),
+                new ItemStack(ContentRegistry.ASSEMBLY_RAM_ITEM.get()),new ItemStack(ContentRegistry.ASSEMBLY_NEST_ITEM.get())),
+                text("carousel.frame"),text("carousel.use"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.AIR_BOTTLE_DOCK_ITEM.get()),
                 new ItemStack(ContentRegistry.EMPTY_CANISTER.get()),new ItemStack(ContentRegistry.COMPRESSED_AIR_FLASK.get())),
                 Component.translatable("jei.veilmatics.air_works.fill"),Component.translatable("jei.veilmatics.air_works.use"));
@@ -138,6 +145,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.SHIFT_CLOCK_ITEM.get()),
                 new ItemStack(ContentRegistry.SHIFT_CARD.get()), new ItemStack(ContentRegistry.FLAP_BOARD_ITEM.get())),
                 text("watch.clock"), text("watch.tags"), text("watch.real"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.BUCKET_BOOT_ITEM.get()), new ItemStack(ContentRegistry.BUCKET_CHAIN_SECTION_ITEM.get()), new ItemStack(ContentRegistry.BUCKET_ELEVATOR_HEAD_ITEM.get())), text("bucket_elevator.build"), text("bucket_elevator.feed"));
         fitting(registration, ContentRegistry.ROCK_CONDENSER_ITEM.get(), "thermopile");
         fitting(registration, ContentRegistry.METERED_FEEDER_ITEM.get(), "ladle");
         fitting(registration, Items.BARREL, "store");
@@ -184,6 +192,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 ContentRegistry.PORTAL_PRESS_LINK_ITEM,ContentRegistry.HALL_PRESS_INTAKE_ITEM,ContentRegistry.HALL_PRESS_PUSHER_ITEM,
                 ContentRegistry.HALL_PRESS_ROLLOUT_ITEM))
             registration.addCraftingStation(MachineRecipe.Machine.PRESS.type,part.get());
+        for(var part:List.of(ContentRegistry.BUCKET_BOOT_ITEM,ContentRegistry.BUCKET_CHAIN_SECTION_ITEM,ContentRegistry.BUCKET_ELEVATOR_HEAD_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.CONVEYING.type,part.get());
         for(var part:List.of(ContentRegistry.CANAL_LIFT_ITEM,ContentRegistry.LOCK_GUIDE_ITEM,
                 ContentRegistry.LOCK_LANDING_ITEM,ContentRegistry.LOCK_SLUICE_ITEM))
             registration.addCraftingStation(MachineRecipe.Machine.WATER_EXCHANGE.type,part.get());

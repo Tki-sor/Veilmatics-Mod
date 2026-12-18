@@ -28,7 +28,7 @@ final class EtchingAssemblyBench extends BenchScreen {
     EtchingAssemblyBench(Screen parent,String path) {
         super(parent,label("wet_etch"),-39,29,GREEN);
         laminate=path.endsWith("/hall_laminated_boards");
-        exemplars=laminate ? new EtchingHallExhibit[]{new EtchingHallExhibit("etching_platen"),new EtchingHallExhibit("wet_side_press"),new EtchingHallExhibit("wet_staggered_press"),new EtchingHallExhibit("etching_diverter")}
+        exemplars=laminate ? new EtchingHallExhibit[]{new EtchingHallExhibit("etching_platen"),new EtchingHallExhibit("wet_side_press"),new EtchingHallExhibit("wet_staggered_press"),new EtchingHallExhibit("etching_diverter"),new EtchingHallExhibit("wet_circuit_selector")}
                 :new EtchingHallExhibit[]{new EtchingHallExhibit(Style.LINE),new EtchingHallExhibit(Style.STACK),new EtchingHallExhibit(Style.BRIDGE)};
         layer=hall().highestLayer();
     }
@@ -48,13 +48,13 @@ final class EtchingAssemblyBench extends BenchScreen {
         key(left,y,half-1,step-2,()->label("down"),()->section(-1),()->false);
         key(left+half,y,w-half,step-2,()->label("up"),()->section(1),()->false);
         y+=step;
-        String[] designs=laminate?new String[]{"press","side","staggered","fork"}:new String[]{"line","stack","bridge"};
+        String[] designs=laminate?new String[]{"press","side","staggered","fork","selector"}:new String[]{"line","stack","bridge"};
         for(int i=0;i<exemplars.length;i++){
             int n=i;var desc=label(designs[i]);
-            boolean alongside=laminate&&(n==1||n==2);
-            int offset=alongside&&n==2?half:0;
-            key(left+offset,y,alongside?(n==1?half-1:w-half):w,step-2,()->desc,()->select(n),()->specimen==n);
-            if(!alongside||n==2)y+=step;
+            boolean alongside=laminate&&n>0;
+            int offset=alongside&&n%2==0?half:0;
+            key(left+offset,y,alongside?(n%2==1?half-1:w-half):w,step-2,()->desc,()->select(n),()->specimen==n);
+            if(!alongside||n%2==0)y+=step;
         }
         key(left,y,w,step-2,()->label(water?"hide_water":"show_water"),()->water=!water,()->water);
     }
@@ -66,7 +66,7 @@ final class EtchingAssemblyBench extends BenchScreen {
         var view=mode;
         int cut=layer;
         boolean demonstrate=water;
-        float tick=(float)phase*110;
+        float tick=(float)((completedBatches%6+phase)*110);
         return c->{selected.stand().submit(c);selected.draw(c,tick,view,cut,demonstrate);};
     }
     @Override void details(GuiGraphicsExtractor g,BenchProjection lens){

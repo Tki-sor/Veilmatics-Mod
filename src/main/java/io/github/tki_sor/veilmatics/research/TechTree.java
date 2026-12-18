@@ -24,11 +24,11 @@ public final class TechTree {
 
     private record Row(String id, String field, @Nullable String lane, int rank, int column,
                        List<String> needs, Map<String, BigInteger> cost,
-                       BigInteger cycles, List<String> unlocks, String preview, String milestone) {}
+                       BigInteger cycles, List<String> unlocks, @Nullable List<String> examples, String preview, String milestone) {}
     private record Tree(List<String> fields, @Nullable List<String> lanes,
                         Map<String,List<String>> sources, List<Row> nodes) {}
     private record Index(List<String> fields, List<Technology> order, Map<String, Technology> ids,
-                         Map<Item, Technology> products, Map<Item,List<Technology>> sources) {}
+                         Map<Item, Technology> products, Map<Item,List<Technology>> sources, Map<String,List<Item>> examples,Map<Item,Technology> exampleTopics) {}
 
     private static final class Data {
         static final Index TREE = load();
@@ -38,6 +38,13 @@ public final class TechTree {
     public static List<String> fields() { return Data.TREE.fields(); }
     public static @Nullable Technology find(String id) { return Data.TREE.ids().get(id); }
     public static @Nullable Technology forItem(Item item) { return Data.TREE.products().get(item); }
+
+    /// Related equipment can have a study model without creating a new crafting lock.
+    public static List<Item> examples(String project){return Data.TREE.examples().getOrDefault(project,List.of());}
+    public static @Nullable Technology guideFor(Item item){
+        var required=forItem(item);
+        return required!=null?required:Data.TREE.exampleTopics().get(item);
+    }
 
     /// Workbench products have a direct gate. For process-only samples
     /// (such as etched crystals), an alternative working line is sufficient.
@@ -77,7 +84,8 @@ public final class TechTree {
             }
             for (var field : data.fields()) if (!lanes.contains(field)) lanes.add(field);
             Map<String, Technology> ids = new LinkedHashMap<>();
-            Map<Item, Technology> products = new HashMap<>();
+            Map<Item, Technology> products = new HashMap<>(), examplesOf=new HashMap<>();
+            Map<String,List<Item>> displays=new HashMap<>();
             for (Row row : data.nodes()) {
                 if (!row.id().matches("[a-z][a-z0-9_]{0,47}") || !data.fields().contains(row.field())
                         || ids.containsKey(row.id()) || !ids.keySet().containsAll(row.needs())
@@ -98,6 +106,11 @@ public final class TechTree {
                         row.preview() != null ? row.preview() : row.unlocks().getFirst(),
                         row.milestone() != null ? row.milestone() : "");
                 ids.put(row.id(), tech);
+                if(row.examples()!=null){
+                    var examples=row.examples().stream().map(TechTree::item).distinct().toList();
+                    displays.put(row.id(),examples);
+                    for(var display:examples)examplesOf.putIfAbsent(display,tech);
+                }
                 for (var item : tech.unlocks()) {
                     if (products.put(item, tech) != null) {
                         throw new IllegalStateException("Duplicate unlock: " + BuiltInRegistries.ITEM.getKey(item));
@@ -116,7 +129,7 @@ public final class TechTree {
                 sources.put(item(key),routes);
             });
             return new Index(List.copyOf(data.fields()), List.copyOf(ids.values()), Map.copyOf(ids),
-                    Map.copyOf(products), Map.copyOf(sources));
+                    Map.copyOf(products), Map.copyOf(sources),Map.copyOf(displays),Map.copyOf(examplesOf));
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read " + path, exception);
         }

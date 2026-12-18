@@ -64,9 +64,20 @@ public final class GearLatheBlock extends MineralMillBlock {
         return Math.clamp(joules * 100 / (Math.max(1, count) * WORK_J), 0, 100);
     }
 
+    public static boolean loaded(int program,int slot) { return ((program >>> 23) & (1 << slot)) != 0; }
+
+    private static int occupied(int original, int count, int current) {
+        int mask=0;
+        for (int a=0;a<Math.min(count,IndexingHeadBlock.size(original));a++)
+            for (int b=0;b<IndexingHeadBlock.size(current);b++)
+                if (IndexingHeadBlock.x(original,a)==IndexingHeadBlock.x(current,b)
+                        && IndexingHeadBlock.z(original,a)==IndexingHeadBlock.z(current,b)) mask|=1<<b;
+        return mask;
+    }
+
     private static void show(ServerLevel level, BlockPos pos, MachinePorts ports, int mode, int rack,
-                             int count, int before, int after, boolean paid, @Nullable Role fault) {
-        int program = count | (paid ? 8 : 0) | (rack << 4) | (percent(before, count) << 16);
+                             int count, int mask, int before, int after, boolean paid, @Nullable Role fault) {
+        int program = (mask << 23) | count | (paid ? 8 : 0) | (rack << 4) | (percent(before, count) << 16);
         ProcessBuffer.signal(level, pos, mode, program, false, CellEnvelope.outlets(ports, false),
                 percent(after, count), fault);
     }
@@ -84,62 +95,67 @@ public final class GearLatheBlock extends MineralMillBlock {
         int rack = IndexingHeadBlock.rack(level, pos);
         int width = IndexingHeadBlock.size(rack);
         int before = drive.joules();
-        int booked = Math.min(width, drive.latheWidth);
-        if (SignalLanes.held(level, pos)) {
-            show(level, pos, ports, PAUSED, rack, booked, before, before, false, null);
+        int count=drive.latheWidth;
+        int mask=occupied(drive.hobRack,count,rack);
+        var inlet=pos.relative(ports.side(FEED));
+        var outlet=pos.relative(ports.side(PRODUCT));
+        if (SignalLanes.held(level,pos)) {
+            int progress=drive.hobCut ? count*WORK_J : before;
+            show(level,pos,ports,PAUSED,rack,count,mask,progress,progress,false,null);
             return;
         }
-        var inlet = pos.relative(ports.side(FEED));
-        var outlet = pos.relative(ports.side(PRODUCT));
-        var source = WorkshopHatch.input(level, pos, FEED, inlet);
-        if (!ComparatorOutput.canNotify(level, inlet) || !ComparatorOutput.canNotify(level, outlet)) return;
-
-        // The first paid window fixes this cut. Plates arriving through a
-        // belt during the pass queue for the next one instead of rewinding it.
-        // If a saddle or the stock disappears we may narrow, never overdraw.
-        int count = booked == 0 ? width : booked;
-        boolean stocked = false;
-        for (; count > 0; --count) {
-            var plan = new Batch(level);
-            if (source == null) break;
-            if (!reserve(plan, source, count)) continue;
-            stocked = true;
-            drive.refused = null;
-            if (gears(plan, pos, outlet, count)) break;
+        if (count==0) {
+            if (!ComparatorOutput.canNotify(level,inlet)) return;
+            var source=WorkshopHatch.input(level,pos,FEED,inlet);
+            Batch take=null;
+            for (int n=width;source!=null&&n>0;n--) {
+                var plan=new Batch(level);
+                if (reserve(plan,source,n)) {take=plan;count=n;break;}
+            }
+            if (take==null) {
+                show(level,pos,ports,NO_STOCK,rack,0,0,0,0,false,FEED);return;
+            }
+            if (!GridWork.available(level,pos,state,count*WORK_J,CYCLE)) {
+                show(level,pos,ports,UNPOWERED,rack,0,0,0,0,false,POWER);return;
+            }
+            // The jaws take custody before notifying the incoming inventory.
+            drive.latheWidth=count;drive.hobRack=rack;drive.hobCut=false;drive.setChanged();
+            mask=(1<<count)-1;
+            take.release();
+            if (drive.isRemoved()||!ports.holds(level,pos,state)) return;
         }
-        if (source == null || count == 0) {
-            show(level, pos, ports, stocked ? JAMMED : NO_STOCK, rack, stocked ? Math.max(1, booked) : 0,
-                    before, before, false, stocked ? PRODUCT : FEED);
-            return;
+        int cost=count*WORK_J;
+        if (!drive.hobCut) {
+            // A rearrangement may change traversal order. Never move a
+            // loaded blank to a different coordinate, even after save/load.
+            if (Integer.bitCount(mask)<count) {
+                show(level,pos,ports,PAUSED,rack,count,mask,before,before,false,null);return;
+            }
+            var work=GridWork.advance(level,pos,state,cost,CYCLE);
+            if (drive.isRemoved()||!ports.holds(level,pos,state)) return;
+            int now=drive.joules();
+            if (work!=GridWork.READY) {
+                if(now>before)WorkshopMeter.observe(drive,level.getGameTime(),ContentRegistry.STEEL_GEAR.get(),0,true);
+                show(level,pos,ports,now>before?RUNNING:UNPOWERED,rack,count,mask,before,now,false,now>before?null:POWER);
+                return;
+            }
+            if (SignalLanes.held(level,pos)||IndexingHeadBlock.rack(level,pos)!=rack) return;
+            drive.hobCut=true;drive.setChanged();
+            GridWork.spend(level,pos,state,cost);
+            if (drive.isRemoved())return;
         }
-
-        int cost = WORK_J * count;
-        var work = GridWork.advance(level, pos, state, cost, CYCLE);
-        if (!ports.holds(level, pos, state) || drive.isRemoved()) return;
-        int now = drive.joules();
-        if (now > 0 && drive.latheWidth != count) {
-            drive.latheWidth = count;
-            drive.setChanged();
+        // Already paid stock is real even while the receiving box is full;
+        // retry only its delivery, never debit the grid or the plates twice.
+        if (!ComparatorOutput.canNotify(level,outlet))return;
+        var release=new Batch(level);drive.refused=null;
+        if (!gears(release,pos,outlet,count)) {
+            show(level,pos,ports,JAMMED,rack,count,mask,cost,cost,false,PRODUCT);return;
         }
-        if (work == GridWork.READY) {
-            // A grid callback can alter ports, containers or the bed itself.
-            if (SignalLanes.held(level, pos) || IndexingHeadBlock.rack(level, pos) != rack) return;
-            var live = new Batch(level);
-            var current = WorkshopHatch.input(level, pos, FEED, inlet);
-            if (current == null || !reserve(live, current, count) || !gears(live, pos, outlet, count)
-                    || drive.isRemoved() || !ports.holds(level, pos, state) || drive.joules() < cost) return;
-            drive.latheWidth = 0;
-            GridWork.spend(level, pos, state, cost);
-            live.release();
-            if (drive.isRemoved() || !ports.holds(level, pos, state)) return;
-            WorkshopMeter.observe(drive, level.getGameTime(), ContentRegistry.STEEL_GEAR.get(), count * PAIR, true);
-            show(level, pos, ports, RUNNING, rack, count, before, cost, true, null);
-        } else if (now > before) {
-            WorkshopMeter.observe(drive, level.getGameTime(), ContentRegistry.STEEL_GEAR.get(), 0, true);
-            show(level, pos, ports, RUNNING, rack, count, before, now, false, null);
-        } else {
-            show(level, pos, ports, UNPOWERED, rack, count, before, now, false, POWER);
-        }
+        drive.latheWidth=0;drive.hobRack=0;drive.hobCut=false;drive.setChanged();
+        release.release();
+        if (drive.isRemoved()||!ports.holds(level,pos,state))return;
+        WorkshopMeter.observe(drive,level.getGameTime(),ContentRegistry.STEEL_GEAR.get(),count*PAIR,true);
+        show(level,pos,ports,RUNNING,rack,count,mask,Math.max(before,7*cost/8),cost,true,null);
     }
 
     @Override

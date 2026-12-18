@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:electric_motor",
+    "veilmatics:steel_gear",
+    "veilmatics:machine_casing"
+  ],
+  "result": {
+    "id": "veilmatics:tippler_drive",
+    "count": 1
+  }
+}

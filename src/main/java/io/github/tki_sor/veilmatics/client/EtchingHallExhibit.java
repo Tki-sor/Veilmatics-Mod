@@ -43,6 +43,7 @@ public final class EtchingHallExhibit {
     private final double centerX, centerY, centerZ;
     private final boolean wide, forked, export;
     private EtchSideCell.Stage sidePress;
+    private final boolean circuitSelector;
 
     public record RouteQuote(int stations,int minJ,int maxJ){
         public String energy(){
@@ -52,22 +53,23 @@ public final class EtchingHallExhibit {
     }
 
     public EtchingHallExhibit(String focus){
-        this(example(focus),focus.equals("etching_diverter"),focus.equals("etching_crystal"),BlockPos.ZERO);
-        sidePress=switch(focus){case "wet_side_press" -> EtchSideCell.Stage.SIDE_PRESS;case "wet_staggered_press" -> EtchSideCell.Stage.STAGGERED;default -> null;};
+        this(example(focus),focus.equals("etching_diverter"),focus.equals("etching_crystal"),BlockPos.ZERO,focus.equals("wet_circuit_selector"));
+        sidePress=switch(focus){case "wet_side_press","wet_circuit_selector" -> EtchSideCell.Stage.SIDE_PRESS;case "wet_staggered_press" -> EtchSideCell.Stage.STAGGERED;default -> null;};
     }
 
     public EtchingHallExhibit(EtchBuildExamples.Style shape){
         this(EtchBuildExamples.example(shape).withGuide(ContentRegistry.ETCHING_GANTRY_RAIL.get().defaultBlockState()),
-                false,false,BlockPos.ZERO);
+                false,false,BlockPos.ZERO,false);
     }
 
     public EtchingHallExhibit(Map<BlockPos,BlockState> cells,BlockPos preferred){
-        this(cells,false,false,preferred);
+        this(cells,false,false,preferred,false);
     }
 
     private static Map<BlockPos,BlockState> example(String focus){
         return switch(focus){
             case "wet_staggered_press" -> EtchSideCell.parts(EtchSideCell.Stage.STAGGERED);
+            case "wet_circuit_selector" -> EtchSideCell.circuitLine();
             case "wet_side_press" -> EtchSideCell.parts(EtchSideCell.Stage.SIDE_PRESS);
             case "etching_crystal" -> EtchingLayouts.exportOrPress();
             case "etching_diverter" -> EtchingLayouts.network();
@@ -82,8 +84,9 @@ public final class EtchingHallExhibit {
         };
     }
 
-    private EtchingHallExhibit(Map<BlockPos,BlockState> cells,boolean forked,boolean export,BlockPos preferred){
+    private EtchingHallExhibit(Map<BlockPos,BlockState> cells,boolean forked,boolean export,BlockPos preferred,boolean circuitSelector){
         this.forked=forked;this.export=export;
+        this.circuitSelector=circuitSelector;
         var blueprint=new LinkedHashMap<BlockPos,BlockState>();
         cells.forEach((p,s)->blueprint.put(p.immutable(),VoxelPlant.constructionPart(s)));
         raw=java.util.Collections.unmodifiableMap(blueprint);
@@ -105,7 +108,7 @@ public final class EtchingHallExhibit {
             var fitted=EtchGantryClearance.routes(shape).routes().values();
             // Show the bath with an actual internal outlet when the example has one.
             var demonstration=fitted.stream().sorted(java.util.Comparator.<io.github.tki_sor.veilmatics.server.EtchGantryPlan.Route>comparingInt(v->
-                    raw.get(v.output()).getBlock() instanceof EtchLinkBlock?0:1).thenComparingLong(v->v.bath().asLong())).findFirst();
+                    raw.get(v.output()).getBlock() instanceof EtchLinkBlock||raw.get(v.output()).getBlock() instanceof EtchDiverter?0:1).thenComparingLong(v->v.bath().asLong())).findFirst();
             illustrated=demonstration.map(EtchLiftSample::new).orElse(null);
             var joules=fitted.stream().mapToInt(r->Electrical.ELECTROLYSIS_J+r.motionJ()).summaryStatistics();
             route=fitted.isEmpty()?new RouteQuote(0,0,0):new RouteQuote(fitted.size(),joules.getMin(),joules.getMax());
@@ -115,6 +118,7 @@ public final class EtchingHallExhibit {
             minX=Math.min(minX,p.getX());minY=Math.min(minY,p.getY());minZ=Math.min(minZ,p.getZ());
             maxX=Math.max(maxX,p.getX());maxY=Math.max(maxY,p.getY());maxZ=Math.max(maxZ,p.getZ());
         }
+        if(circuitSelector)maxZ=Math.max(maxZ,EtchSideCell.CIRCUIT_RECEIVER.getZ()+1);
         if(export)minX=Math.min(minX,EtchingLayouts.ROUTED_CRYSTAL_GATE.getX()-2);
         extent=new VoxelPlant.Bounds(new BlockPos(minX,minY,minZ),new BlockPos(maxX,maxY,maxZ));
         centerX=minX+(maxX-minX)*.5;centerY=minY+(maxY-minY)*.5;centerZ=minZ+(maxZ-minZ)*.5;
@@ -175,6 +179,7 @@ public final class EtchingHallExhibit {
         float p=WorkshopMotion.reduced()?.47f:(ticks%110)/110;
         int charge=Math.clamp((int)(p*4.7),0,4);
         int trail=forked&&!WorkshopMotion.reduced()?(int)(ticks%330)/110:0;
+        boolean circuitOut=circuitSelector&&!WorkshopMotion.reduced()&&((int)(ticks/110)&1)==1;
         boolean takeBranch=export||trail!=0;
         int step=Math.min(5,(int)(p*6));
         for(var tile:(original?raw:visible).entrySet()){
@@ -187,10 +192,15 @@ public final class EtchingHallExhibit {
             if(!original&&s.getBlock() instanceof EtchingPart.GantryRail&&gantry.nodes().contains(at.subtract(anchor)))continue;
             if(!original&&!exploded&&demonstrate){
                 if(s.getBlock() instanceof EtchingPart.Settler)s=s.setValue(EtchingPart.Settler.WATER_LEVEL,Math.max(1,charge));
-                if(s.getBlock() instanceof EtchingPart.Electrode)s=s.setValue(EtchingPart.Electrode.STROKE,charge);
+                if(s.getBlock() instanceof EtchingPart.Electrode){
+                    int level=illustrated==null?charge:at.relative(s.getValue(EtchingPart.Port.FACING).getOpposite()).equals(illustrated.bath)?illustrated.stroke(p):0;
+                    s=s.setValue(EtchingPart.Electrode.STROKE,level);
+                }
                 if(s.getBlock() instanceof EtchDiverter){
                     boolean first=at.equals(EtchingLayouts.FORK);
-                    s=s.setValue(EtchDiverter.DIVERTED,first?takeBranch:trail==1)
+                    if(circuitSelector&&illustrated!=null&&at.equals(EtchSideCell.CIRCUIT_SELECTOR)){
+                        s=s.setValue(EtchDiverter.DIVERTED,circuitOut).setValue(EtchLinkBlock.LOADED,illustrated.sideChute(p)==0);
+                    }else s=s.setValue(EtchDiverter.DIVERTED,first?takeBranch:trail==1)
                         .setValue(EtchLinkBlock.LOADED,first?step==2:takeBranch&&step==3);
                 }
                 else if(s.getBlock() instanceof EtchLinkBlock){
@@ -202,20 +212,35 @@ public final class EtchingHallExhibit {
                             ||trail==2&&at.equals(EtchingLayouts.TOP_CHUTE))index=4;
                     }
                     boolean carrying=sidePress!=null&&illustrated!=null
-                            ?illustrated.sideChute(p)==(at.equals(EtchSideCell.dock(sidePress))?0:1)
+                            ?!circuitOut&&illustrated.sideChute(p)==(at.equals(EtchSideCell.dock(sidePress))?0:1)
                             :index==step;
                     s=s.setValue(EtchLinkBlock.LOADED,carrying);
                 }
             }
             float raised=exploded&&s.getBlock() instanceof EtchingPart.Electrode?.38f:0;
             c.block(s,screenX(at),screenY(at)+raised,screenZ(at),1);
-            if(demonstrate&&!original&&!exploded&&s.getBlock() instanceof EtchLinkBlock
+            if(demonstrate&&!original&&!exploded&&(s.getBlock() instanceof EtchLinkBlock||s.getBlock() instanceof EtchDiverter)
                     &&s.getValue(EtchLinkBlock.LOADED)){
                 var icon=deck.icon(ContentRegistry.ETCHED_CRYSTAL.get(),net.minecraft.client.Minecraft.getInstance().level);
                 if(icon!=null){
                     var pose=c.pose();pose.pushPose();
                     pose.translate(screenX(at),screenY(at)-.5+.410,screenZ(at));pose.rotateDegrees(Axis.YP,180);
                     CarriedPart.rest(icon,pose,c.out(),LightCoordsUtil.FULL_BRIGHT,.2875f,.0475f);pose.popPose();
+                }
+            }
+        }
+        if(circuitSelector&&(!section||EtchSideCell.CIRCUIT_GATE.getY()<=layer)){
+            var belt=ContentRegistry.BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.SOUTH);
+            var entry=EtchSideCell.CIRCUIT_RECEIVER;
+            for(int n=0;n<2;n++){
+                var tile=entry.south(n);c.belt(belt,Direction.SOUTH,Direction.NORTH,screenX(tile),screenY(tile),screenZ(tile));
+            }
+            if(demonstrate&&!original&&!exploded&&circuitOut&&illustrated!=null){
+                float travel=illustrated.exportBelt(p);
+                if(travel>=0){
+                    var icon=deck.icon(ContentRegistry.ETCHED_CRYSTAL.get(),net.minecraft.client.Minecraft.getInstance().level);
+                    if(icon!=null){var pose=c.pose();pose.pushPose();pose.translate(screenX(entry),screenY(entry)-.25f,screenZ(entry)-travel);
+                        pose.rotateDegrees(Axis.YP,180);CarriedPart.rest(icon,pose,c.out(),LightCoordsUtil.FULL_BRIGHT,.2875f,.04f);pose.popPose();}
                 }
             }
         }

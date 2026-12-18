@@ -25,16 +25,16 @@ public final class FlywheelPressLineFixture {
    public final Map<Integer,Integer> bank=new TreeMap<>();
    private final Set<BlockPos> pads=new HashSet<>();
    public int reach=0;
-   Rig(ServerLevel world,BlockPos root){l=world;p=root.immutable();crown=p.above(3);cabinet=p.west().south();drive=crown.west();
+   Rig(ServerLevel world,BlockPos root,boolean supply){l=world;p=root.immutable();crown=p.above(3);cabinet=p.west().south();drive=crown.west();
       for(int x=-9;x<=12;x++)for(int z=-7;z<=5;z++)pad(p.offset(x,-2,z));
-      for(int i=3;i<=5;i++){var base=drive.west(i).below(5);if(l.getBlockState(base).is(MILL_FLOOR.get()))air(base);
+      if(supply)for(int i=3;i<=5;i++){var base=drive.west(i).below(5);if(l.getBlockState(base).is(MILL_FLOOR.get()))air(base);
          var under=base.below();if(l.getBlockState(under).is(Blocks.BARRIER))l.setBlockAndUpdate(under,MILL_FLOOR.get().defaultBlockState());else pad(under);}
       put(crown,PORTAL_PRESS_LINK.get().defaultBlockState().setValue(PortalPressLink.FACING,NORTH));
       put(p.below(),HALL_PRESS_BEAM.get());put(crown.south(),HALL_PRESS_BEAM.get());rear(0);
       put(drive,HALL_PRESS_ECCENTRIC.get().defaultBlockState().setValue(PressHallEccentricBlock.FACING,WEST));
       put(cabinet,HALL_PRESS_CONTROL.get().defaultBlockState().setValue(PressHallController.SOCKET,SOUTH));
       var cs=l.getBlockState(cabinet);MachinePorts.resolve(l,cabinet,cs).with(MachinePorts.Role.POWER,SOUTH).write(l,cabinet,cs);
-      add(0); source=PortalGroundSupply.install(l,drive,WEST,5,12);refresh();
+      add(0); source=supply?PortalGroundSupply.install(l,drive,WEST,5,12):null;refresh();
    }
    void rear(int x){var q=die(x).south();put(q.below(),HALL_PRESS_BEAM.get());for(int y=0;y<3;y++)put(q.above(y),HALL_PRESS_COLUMN.get());}
    void put(BlockPos q,Block b){put(q,b.defaultBlockState());}
@@ -82,5 +82,7 @@ public final class FlywheelPressLineFixture {
      for(var a:List.of(q.north(),q.north(2),q.east(),q.east().north()))if(l.getBlockEntity(a) instanceof PressBedSeat s)for(int i=0;i<3;i++)n+=s.shown(i).getCount();
      for(var a:List.of(q.north(3),q.east().north(2)))if(l.getBlockEntity(a) instanceof TransportBlockEntity b)n+=b.cargo().getCount();return n;}
  }
- public static Rig prepare(ServerLevel world,BlockPos p){return new Rig(world,p);}
+ /// No private furnace, accumulator or preloaded motor; the campus builder supplies the actual shaft.
+ public static Rig prepareExternalDrive(ServerLevel world,BlockPos p){return new Rig(world,p,false);}
+ public static Rig prepare(ServerLevel world,BlockPos p){return new Rig(world,p,true);}
 }

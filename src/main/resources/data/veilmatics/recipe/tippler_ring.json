@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:steel_plate",
+    "veilmatics:precision_bearing",
+    "veilmatics:steel_plate"
+  ],
+  "result": {
+    "id": "veilmatics:tippler_ring",
+    "count": 1
+  }
+}

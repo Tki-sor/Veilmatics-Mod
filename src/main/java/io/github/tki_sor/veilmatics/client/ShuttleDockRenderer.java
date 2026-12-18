@@ -44,6 +44,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
+        int rotary,spillMaterial,spillSize;float rotaryTick,spillAge;boolean detailed;
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
         boolean active, loading, stroke, wayside, paired, flexible, tank;
@@ -55,21 +56,29 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     @Override public AABB getRenderBoundingBox(ShuttleDockEntity station) {
         var d = station.face();
-        return new AABB(station.getBlockPos()).expandTowards(d.getStepX(), 2, d.getStepZ());
+        return new AABB(station.getBlockPos()).expandTowards(d.getStepX()*2, 2, d.getStepZ()*2).inflate(1,1,1);
     }
 
     @Override public void extractRenderState(ShuttleDockEntity station, State s, float sub,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
+        s.rotary=0;
         s.active = s.stroke = false;
         s.span = 0;
         s.lift = 0;
         s.item.clear();
         s.size = s.distance = s.height = s.latch = 0;
         var level = station.getLevel();
-        if (level == null || camera.distanceToSqr(Vec3.atCenterOf(station.getBlockPos())) > 40 * 40) return;
+        if(level==null)return;
+        double d=camera.distanceToSqr(Vec3.atCenterOf(station.getBlockPos()));
+        if(d>(station.tippler.attached()?64*64:40*40))return;
+        s.detailed=d<=24*24;
         s.active = true;
         s.yaw = -station.face().toYRot();
+        s.rotary=station.tippler.attached()?station.tippler.sign():0;
+        s.rotaryTick=station.tippler.visualStep(level.getGameTime(),sub);
+        s.spillAge=station.tippler.spillAge(level.getGameTime(),sub);
+        s.spillMaterial=station.tippler.spillMaterial();s.spillSize=station.tippler.spillSize();
         s.signal = station.signal();
         s.flexible = station.flexible();
         s.tank = station.tankView();
@@ -177,6 +186,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, s.yaw);
         poses.scale(1/16F, 1/16F, 1/16F);
+        if(s.rotary!=0){TipplerDisplay.draw(poses,out,s.lightCoords,s.rotary,s.rotaryTick,s.detailed,s.spillAge,s.spillMaterial,s.spillSize);poses.popPose();return;}
         // Local +X points to the other side for the opposing dock. Keep
         // the two sliding claws on separate lanes underneath the crossbeam.
         if (s.span > 0) mast(poses, out, s);

@@ -1,0 +1,10 @@
+{
+  "values": [
+    "minecraft:raw_iron",
+    "minecraft:raw_copper",
+    "veilmatics:crushed_iron",
+    "veilmatics:crushed_copper",
+    "minecraft:gravel",
+    "minecraft:sand"
+  ]
+}

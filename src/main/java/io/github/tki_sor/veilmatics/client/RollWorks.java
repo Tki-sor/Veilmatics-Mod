@@ -3,128 +3,113 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import org.jspecify.annotations.Nullable;
 
-/// The top drive winds on payment. The work roll follows the stock down
-/// between the guides and returns before the belt hands off the product.
+/// Four-high stand plotted around the real conveyor deck. Angular velocities
+/// are obtained from one strip velocity; adjacent contacting rolls never scrub.
 final class RollWorks {
-    private static final float PARK = -4.1F, RADIUS = 3.4F;
-    // Bare belt in the block below; a crown occupies the tread's shoe.
-    private static final float BED = 16 * (ConveyorMotion.DECK + .004F) - 24;
-
-    private RollWorks() {}
-
-    /// The three inputs are plain items, normally sprites. A resource pack
-    /// may instead bake a thicker, already horizontal blank.
-    static float surface(@Nullable ItemStackRenderState icon) {
-        if (icon == null) return BED + .4F;
-        var box = icon.getModelBoundingBox();
-        float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
-        boolean flat = ConveyorMotion.laidFlat(w, h, d);
-        float scale = TransportRenderer.cargoScale(Math.max(w, flat ? d : h));
-        float height = 16 * scale * (flat ? h : d);
-        return BED + (Float.isFinite(height) && height > 0 ? height : .4F);
+    static final float BED=16*ConveyorMotion.DECK-24+.045F, WORK=1.18F, BACK=2.12F;
+    private RollWorks(){}
+    static void draw(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s){
+        boolean copper=s.rollStock==2, finish=s.gear!=0;
+        float pass=Math.clamp(s.rollPass,0,1);
+        float thin=copper?.62F:finish?.78F:1.37F;
+        float stockH=finish?1.37F:2.45F;
+        float gap=s.rollStock==0?thin+.60F:thin+(stockH-thin)*Math.max(0,1-pass*6.5F);
+        float upper=BED+gap+WORK,bottom=BED-WORK,spin=(float)(s.turns*Math.TAU), drive=spin*(WORK/BACK);
+        int status=finish?0xff79a8a5:0xffb78258;
+        barrel(p,o,s,upper,WORK,spin,false,status);
+        barrel(p,o,s,bottom,WORK,-spin,false,status);
+        barrel(p,o,s,upper+WORK+BACK,BACK,-drive,true,status);
+        barrel(p,o,s,bottom-WORK-BACK,BACK,drive,true,status);
+        if(s.rollStock!=0)stock(p,o,s,pass,copper,stockH,thin);
+        if(s.filingAge>=0&&s.rollStock!=0)
+            WorkDust.HOT.drawPixels(p,o,s.lightCoords,1.6F,BED+thin+.22F,-1.35F,Direction.NORTH,s.filingAge);
+        var stop=s.rollStop;
+        if(stop!=null)LiquidMesh.solid(s.eye,p,o,stop.light(s.lightCoords),3.8F,-5.3F,-5.20F,4.53F,-4.94F,-4.30F,stop.top(),stop.side(),stop.shade());
     }
-
-    static void draw(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s) {
-        float spin = (float) (s.turns * Math.TAU);
-        float cos = (float) Math.cos(spin), sin = (float) Math.sin(spin);
-        int line = s.gear == 0 ? (s.live ? 0xffe4ac6a : 0xffb17f51) : (s.live ? 0xff78c7be : 0xff4a8584);
-        if (s.eye.y() > 7.9f) {
-            var lens = s.rollBearing;
-            LiquidMesh.cap(pose, sink, lens.light(s.lightCoords), 5.32f, 7.89f, -1.68f, 7.37f, 1.68f, lens.top());
-        }
-        var stop = s.rollStop;
-        if (stop != null)
-            LiquidMesh.solid(s.eye, pose, sink, stop.light(s.lightCoords),
-                    -1.92F, 2.3F, -6.66F, 1.92F, 2.94F, -5.5F, stop.top(), stop.side(), stop.shade());
-
-        float y = axleY(s.rollBite, spin, s.far, s.rollSurface);
-        float z = (s.rollBite - .5F) * (PARK - y) * .58F;
-        drum(pose, sink, s, y, z, RADIUS, cos, sin, line, false);
-        drum(pose, sink, s, 2.72F, 0, 3.32F, cos, -sin, line, true);
-        if (!s.far && y < PARK - .02F) {
-            for (int side = -1; side <= 1; side += 2) {
-                float x = side * 5.94F;
-                LiquidMesh.solid(s.eye, pose, sink, s.lightCoords,
-                        x - .49F, y, -.56F, x + .49F, PARK, .56F, 0xff889da1, 0xff506775, 0xff293e4b);
-                LiquidMesh.solid(s.eye, pose, sink, s.lightCoords,
-                        x - .98F, y - 1.07F, z - 1.24F, x + .98F, y + 1.07F, z + 1.24F,
-                        0xffca925f, 0xff9f633f, 0xff513a34);
-            }
-        }
-        if (s.filingAge >= 0)
-            WorkDust.HOT.drawPixels(pose, sink, s.lightCoords, 1.42F, s.rollSurface + .34F, -3.10F,
-                    Direction.NORTH, s.filingAge);
-        if (!s.close) return;
-        y = 2.72F + 2.46F * cos;
-        z = -2.46F * sin;
-        // Projecting rivet follows the upper axle. The split casing
-        // covers both end plates, so no internal disk faces are needed.
-        for (int side = -1; side <= 1; side += 2) {
-            if (s.eye.x() * side < 7.75) continue;
-            float x = side * 7.75F;
-            LiquidMesh.solid(s.eye, pose, sink, s.lightCoords,
-                    x - .22F, y - .53F, z - .53F, x + .22F, y + .53F, z + .53F,
-                    0xffffecc8, line, 0xff875538);
-        }
-    }
-
-    /// Account for the flat that actually touches the stock: the corner
-    /// and the middle of a face lie at different distances from the axle.
-    static float axleY(float bite, float spin, boolean far, float surface) {
-        if (bite <= 0 || bite >= 1) return PARK;
-        float t = Math.min(1, Math.min(bite, 1 - bite) / .34F);
-        float step = (float) Math.TAU / (far ? 8 : 12);
-        float offset = spin - step * Math.round(spin / step);
-        float contact = Math.min(PARK, surface + RADIUS * (float) Math.cos(offset));
-        return PARK + (contact - PARK) * t * t * (3 - 2 * t);
-    }
-
-    private static void drum(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
-                             float cy, float cz, float radius, float cos, float sin, int key, boolean top) {
-        int flats = s.far ? 8 : 12;
-        // Half-facet rotations for an octagon (22.5°) and dodecagon (15°).
-        float d = s.far ? .92387953F : .96592583F;
-        float h = s.far ? .38268343F : .25881905F;
-        for (int i = 0; i < flats; i++) {
-            float ny = cos * d - sin * h, nz = sin * d + cos * h;
-            float nextY = ny * d - nz * h, nextZ = nz * d + ny * h;
-            if (ny * (s.eye.y() - cy) + nz * (s.eye.z() - cz) > d * radius) {
-                int offset = i % (flats / 2);
-                int wall = offset == 0 ? key : offset == 1 ? 0xff3e5261
-                        : top ? (i % 3 == 0 ? 0xff985c39 : 0xffba7848)
-                        : (i % 3 == 0 ? 0xff748b91 : 0xff9aafb3);
-                float y0 = cy + radius * cos, z0 = cz + radius * sin;
-                float y1 = cy + radius * nextY, z1 = cz + radius * nextZ;
-                float length = 5.35F;
-                float face = s.close && top ? 4.18F : length;
-                stripe(pose, sink, s, -face, face, y0, z0, y1, z1, ny, nz, wall);
-                if (face != length) {
-                    int knurl = offset == 0 ? 0xffeac28b : i % 2 == 0 ? 0xff4c6370 : 0xff394c5a;
-                    stripe(pose, sink, s, -length, -face, y0, z0, y1, z1, ny, nz, knurl);
-                    stripe(pose, sink, s, face, length, y0, z0, y1, z1, ny, nz, knurl);
+    /// Working rolls are bright ground steel; the larger backing drums retain
+    /// their dark forged finish. Shallow witness marks stay on the outside collars.
+    private static void barrel(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float cy,float r,float angle,boolean backup,int mark){
+        int n=s.far?8:12;
+        float x=backup?5.34F:5.12F;
+        float ca=(float)Math.cos(angle),sa=(float)Math.sin(angle);
+        final float stepC=s.far?.70710678F:.86602540F,stepS=s.far?.70710678F:.5F;
+        for(int i=0;i<n;i++){
+            float cb=ca*stepC-sa*stepS,sb=sa*stepC+ca*stepS;
+            float ny=(ca+cb)*.51F,nz=(sa+sb)*.51F;
+            float y0=cy+r*ca,z0=r*sa,y1=cy+r*cb,z1=r*sb;
+            if(ny*(s.eye.y()-cy)+nz*s.eye.z()>r*.90F){
+                // Lighting is tied to normals, not the rotating segment index.
+                float h=Math.clamp((ny*.79F-nz*.30F)*.5F+.5F,0,1);
+                int wall=backup?tint(44,59,66,46,h):tint(84,104,109,75,h);
+                strip(p,o,s,-x,x,y0,z0,y1,z1,ny,nz,wall);
+                if(s.close){
+                    int collar=i==0?mark:backup?0xff586970:0xff879798;
+                    strip(p,o,s,-x-.39F,-x,y0,z0,y1,z1,ny,nz,collar);
+                    strip(p,o,s,x,x+.39F,y0,z0,y1,z1,ny,nz,collar);
                 }
             }
-            cos = nextY;
-            sin = nextZ;
+            if(!s.far){
+                int side=s.eye.x()<0?-1:1;
+                float face=side*(x+(s.close?.39F:0));
+                float tube=backup?.68F:.50F,neck=side*6.5F;
+                int end=tint(56,72,78,22,i==0?.9F:.2F);
+                // A true annulus on the roll end; the round neck emerges through its bearing.
+                ring(p,o,s,side,face,cy,r,tube,ca,sa,cb,sb,end);
+                if(s.close&&ny*(s.eye.y()-cy)+nz*s.eye.z()>tube*.9F)
+                    strip(p,o,s,Math.min(neck,face),Math.max(neck,face),cy+tube*ca,tube*sa,cy+tube*cb,tube*sb,ny,nz,0xff536973);
+                if(s.close)ring(p,o,s,side,neck,cy,tube,0,ca,sa,cb,sb,i<=1?mark:0xff708185);
+            }
+            ca=cb;sa=sb;
         }
     }
-
-    private static void stripe(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State state,
-                               float left, float right, float y0, float z0, float y1, float z1, float ny, float nz, int color) {
-        point(pose, sink, state, left, y0, z0, ny, nz, color);
-        point(pose, sink, state, left, y1, z1, ny, nz, color);
-        point(pose, sink, state, right, y1, z1, ny, nz, color);
-        point(pose, sink, state, right, y0, z0, ny, nz, color);
+    private static int tint(int r,int g,int b,int d,float f){int k=Math.round(d*f);return 0xff000000|((r+k)<<16)|((g+k)<<8)|(b+k);}
+    private static void ring(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,int side,float x,float y,float r,float h,
+                             float c,float a,float nc,float na,int ink){
+        if(side<0){float t=c;c=nc;nc=t;t=a;a=na;na=t;}
+        v(p,o,s,x,y+r*c,r*a,side,0,0,ink);v(p,o,s,x,y+r*nc,r*na,side,0,0,ink);
+        v(p,o,s,x,y+h*nc,h*na,side,0,0,ink);v(p,o,s,x,y+h*c,h*a,side,0,0,ink);
     }
-
-    private static void point(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State state,
-                              float x, float y, float z, float ny, float nz, int color) {
-        sink.addVertex(pose, x, y, z).setColor(color).setUv(LiquidMesh.WHITE, LiquidMesh.WHITE)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(state.lightCoords).setNormal(pose, 0, ny, nz);
+    static void strip(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float x0,float x1,float y0,float z0,float y1,float z1,float ny,float nz,int ink){
+        v(p,o,s,x0,y0,z0,0,ny,nz,ink);v(p,o,s,x0,y1,z1,0,ny,nz,ink);
+        v(p,o,s,x1,y1,z1,0,ny,nz,ink);v(p,o,s,x1,y0,z0,0,ny,nz,ink);
+    }
+    /// Retain the same billet throughout its paid pass. What is still on
+    /// the entry table remains thick; only metal past the gap becomes strip.
+    private static void stock(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float t,boolean copper,float h0,float h1){
+        float w0=s.gear!=0?5.5F:4.45F,w1=copper?5.20F:s.gear!=0?5.7F:5.5F;
+        float len0=s.gear!=0?5.85F:4.45F,len1=len0*h0*w0/(h1*w1);
+        float tail=(1-t)*len0,head=-t*len1,y=BED+.045F;
+        int top=copper?0xffc98a59:0xffa1b0b1,side=copper?0xff9e563a:0xff687780;
+        float z=head;
+        // Insert two stations where the material tapers; at either end of
+        // the stroke omit the absent section instead of hiding the full item.
+        for(int i=0;i<3;i++){
+            float next=i==0?Math.min(tail,-.46F):i==1?Math.min(tail,.46F):tail;if(next<=z)continue;
+            float a=Math.clamp((z+.46F)/.92F,0,1),b=Math.clamp((next+.46F)/.92F,0,1);
+            float wa=(w1+(w0-w1)*a)*.5F, wb=(w1+(w0-w1)*b)*.5F;
+            float ya=y+h1+(h0-h1)*a, yb=y+h1+(h0-h1)*b;
+            v(p,o,s,-wa,ya,z,0,1,0,top);v(p,o,s,-wb,yb,next,0,1,0,top);
+            v(p,o,s,wb,yb,next,0,1,0,top);v(p,o,s,wa,ya,z,0,1,0,top);
+            for(int l=-1;l<=1;l+=2){
+                if(l*s.eye.x()<0)continue;
+                float xa=l*wa,xb=l*wb;
+                if(l<0){v(p,o,s,xa,y,z,l,0,0,side);v(p,o,s,xb,y,next,l,0,0,side);
+                    v(p,o,s,xb,yb,next,l,0,0,side);v(p,o,s,xa,ya,z,l,0,0,side);}
+                else{v(p,o,s,xa,ya,z,l,0,0,side);v(p,o,s,xb,yb,next,l,0,0,side);
+                    v(p,o,s,xb,y,next,l,0,0,side);v(p,o,s,xa,y,z,l,0,0,side);}
+            }
+            if(z==head){v(p,o,s,wa,y,z,0,0,-1,side);v(p,o,s,-wa,y,z,0,0,-1,side);
+                v(p,o,s,-wa,ya,z,0,0,-1,side);v(p,o,s,wa,ya,z,0,0,-1,side);}
+            if(next==tail){v(p,o,s,-wb,y,next,0,0,1,side);v(p,o,s,wb,y,next,0,0,1,side);
+                v(p,o,s,wb,yb,next,0,0,1,side);v(p,o,s,-wb,yb,next,0,0,1,side);}
+            z=next;
+        }
+    }
+    private static void v(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float x,float y,float z,float nx,float ny,float nz,int ink){
+        o.addVertex(p,x,y,z).setColor(ink).setUv(LiquidMesh.WHITE,LiquidMesh.WHITE)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(s.lightCoords).setNormal(p,nx,ny,nz);
     }
 }

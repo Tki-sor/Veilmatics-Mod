@@ -63,7 +63,7 @@ public final class MachineBrakeTest {
         }).thenExecuteAfter(24,()->{
             t.assertValueEqual(energy(l,lathe),held[0],"stopping preserved paid gear cutting");
             t.assertValueEqual(energy(l,lathe.west(2)),held[1],"stopping froze extra draw");
-            t.assertTrue(!box(l,lathe.south()).isEmpty()&&box(l,lathe.north()).isEmpty(),"stored plates are not consumed early");
+            t.assertTrue(box(l,lathe.south()).isEmpty() && ProcessBuffer.get(l,lathe,false).latheWidth==1 && !ProcessBuffer.get(l,lathe,false).hobCut && box(l,lathe.north()).isEmpty(),"one real plate stays in the stopped chuck");
             l.setBlockAndUpdate(lathe.west().north(),Blocks.AIR.defaultBlockState());
         }).thenWaitUntil(()->t.assertValueEqual(box(l,lathe.north()).countItem(STEEL_GEAR.get()),2,"two cut gears reach the bin"))
           .thenExecute(()->{

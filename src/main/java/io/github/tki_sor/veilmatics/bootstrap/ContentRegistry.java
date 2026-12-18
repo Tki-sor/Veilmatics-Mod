@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.bootstrap;
 import io.github.tki_sor.veilmatics.server.ClayWorks;
+import io.github.tki_sor.veilmatics.server.BucketPlant;
+import io.github.tki_sor.veilmatics.server.BucketFlight;
 import io.github.tki_sor.veilmatics.server.PaperMill;
 
 import io.github.tki_sor.veilmatics.server.LunarTemperBlock;
@@ -261,6 +263,7 @@ import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.PointStandBlock;
 import io.github.tki_sor.veilmatics.server.PointStandEntity;
+import io.github.tki_sor.veilmatics.server.TipplerPart;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.ConduitBlock;
@@ -310,6 +313,8 @@ import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.KitTrussBlock;
 import io.github.tki_sor.veilmatics.server.PreassemblyHeadBlock;
+import io.github.tki_sor.veilmatics.server.AssemblyIndexerBlock;
+import io.github.tki_sor.veilmatics.server.IndexCarrier;
 import io.github.tki_sor.veilmatics.server.AssemblyOutfeedBlock;
 import io.github.tki_sor.veilmatics.server.PreassemblyHeadEntity;
 import io.github.tki_sor.veilmatics.server.AssemblyOutfeedEntity;
@@ -879,6 +884,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> STRIP_PAYOFF_ITEM = ITEMS.registerSimpleBlockItem(STRIP_PAYOFF);
     public static final DeferredBlock<WindingHeadBlock> WINDING_HEAD = BLOCKS.registerBlock(
             "winding_head", WindingHeadBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<io.github.tki_sor.veilmatics.server.WindingCharge>> WINDING_CHARGE =
+            ENTITIES.register("winding_charge",()->new BlockEntityType<>(io.github.tki_sor.veilmatics.server.WindingCharge::new,WINDING_HEAD.get()));
     public static final DeferredItem<BlockItem> WINDING_HEAD_ITEM = ITEMS.registerSimpleBlockItem(WINDING_HEAD);
 
     public static final DeferredBlock<FormingDieBlock> FORMING_DIE = BLOCKS.registerBlock(
@@ -1493,6 +1500,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> RAIL_FLUID_HEADER_ITEM=ITEMS.registerSimpleBlockItem(RAIL_FLUID_HEADER);
     public static final DeferredItem<BlockItem> RAIL_FLUID_RISER_ITEM=ITEMS.registerSimpleBlockItem(RAIL_FLUID_RISER);
     public static final DeferredItem<BlockItem> RAIL_FLUID_COUPLER_ITEM=ITEMS.registerSimpleBlockItem(RAIL_FLUID_COUPLER);
+    public static final DeferredBlock<TipplerPart> TIPPLER_RING = BLOCKS.registerBlock("tippler_ring", TipplerPart::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TIPPLER_RING_ITEM = ITEMS.registerSimpleBlockItem(TIPPLER_RING);
+    public static final DeferredBlock<TipplerPart> TIPPLER_CRADLE = BLOCKS.registerBlock("tippler_cradle", TipplerPart::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TIPPLER_CRADLE_ITEM = ITEMS.registerSimpleBlockItem(TIPPLER_CRADLE);
+    public static final DeferredBlock<TipplerPart.Motor> TIPPLER_DRIVE = BLOCKS.registerBlock("tippler_drive", TipplerPart.Motor::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TIPPLER_DRIVE_ITEM = ITEMS.registerSimpleBlockItem(TIPPLER_DRIVE);
     public static final DeferredBlock<ShuttleDockBlock> SHUTTLE_DOCK = BLOCKS.registerBlock(
             "shuttle_dock", ShuttleDockBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
@@ -1794,6 +1807,14 @@ public final class ContentRegistry {
     public static final DeferredBlock<KitTrussBlock> STOCK_GRIP = BLOCKS.registerBlock(
             "stock_grip", p -> new KitTrussBlock(p, true), properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> STOCK_GRIP_ITEM = ITEMS.registerSimpleBlockItem(STOCK_GRIP);
+    public static final DeferredBlock<AssemblyIndexerBlock> ASSEMBLY_INDEXER=BLOCKS.registerBlock("assembly_indexer",AssemblyIndexerBlock::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ASSEMBLY_INDEXER_ITEM=ITEMS.registerSimpleBlockItem(ASSEMBLY_INDEXER);
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<IndexCarrier>> ASSEMBLY_INDEX_CARRIER=ENTITIES.register("assembly_index_carrier",()->new BlockEntityType<>(IndexCarrier::new,ASSEMBLY_INDEXER.get()));
+    public static final DeferredBlock<Block> ASSEMBLY_NEST=BLOCKS.registerBlock("assembly_nest",p->new io.github.tki_sor.veilmatics.server.IndexerAttachment(p,false),p->machine(p).noOcclusion().dynamicShape());
+    public static final DeferredItem<BlockItem> ASSEMBLY_NEST_ITEM=ITEMS.registerSimpleBlockItem(ASSEMBLY_NEST);
+    public static final DeferredBlock<Block> ASSEMBLY_RAM=BLOCKS.registerBlock("assembly_ram",p->new io.github.tki_sor.veilmatics.server.IndexerAttachment(p,true),p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ASSEMBLY_RAM_ITEM=ITEMS.registerSimpleBlockItem(ASSEMBLY_RAM);
+
     public static final DeferredBlock<PreassemblyHeadBlock> PREASSEMBLY_HEAD = BLOCKS.registerBlock(
             "preassembly_head", PreassemblyHeadBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PREASSEMBLY_HEAD_ITEM = ITEMS.registerSimpleBlockItem(PREASSEMBLY_HEAD);
@@ -1835,6 +1856,13 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemandFeederEntity>> DEMAND_SHUTTLE =
             ENTITIES.register("demand_shuttle", () -> new BlockEntityType<>(DemandFeederEntity::new, DEMAND_FEEDER.get()));
 
+    public static final DeferredBlock<BucketPlant.Boot> BUCKET_BOOT=BLOCKS.registerBlock("bucket_boot",BucketPlant.Boot::new,p->machine(p).noOcclusion());
+    public static final DeferredBlock<BucketPlant.Guide> BUCKET_CHAIN_SECTION=BLOCKS.registerBlock("bucket_chain_section",BucketPlant.Guide::new,p->machine(p).noOcclusion());
+    public static final DeferredBlock<BucketPlant.Head> BUCKET_ELEVATOR_HEAD=BLOCKS.registerBlock("bucket_elevator_head",BucketPlant.Head::new,p->machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BUCKET_BOOT_ITEM=ITEMS.registerSimpleBlockItem(BUCKET_BOOT);
+    public static final DeferredItem<BlockItem> BUCKET_CHAIN_SECTION_ITEM=ITEMS.registerSimpleBlockItem(BUCKET_CHAIN_SECTION);
+    public static final DeferredItem<BlockItem> BUCKET_ELEVATOR_HEAD_ITEM=ITEMS.registerSimpleBlockItem(BUCKET_ELEVATOR_HEAD);
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<BucketFlight>> BUCKET_FLIGHT=ENTITIES.register("bucket_flight",()->new BlockEntityType<>(BucketFlight::new,BUCKET_BOOT.get()));
     public static final DeferredBlock<TransferTrayBlock> TRANSFER_TRAY = BLOCKS.registerBlock(
             "transfer_tray", TransferTrayBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> TRANSFER_TRAY_ITEM = ITEMS.registerSimpleBlockItem(TRANSFER_TRAY);
@@ -2159,6 +2187,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> LUNAR_BANK_ITEM = ITEMS.registerSimpleBlockItem(LUNAR_BANK);
     public static final DeferredBlock<LunariumPart.Aperture> LUNAR_APERTURE = BLOCKS.registerBlock(
             "lunar_aperture", LunariumPart.Aperture::new, p -> machine(p).noOcclusion());
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<io.github.tki_sor.veilmatics.server.MoonCrownBearing>> MOON_CROWN_BEARING =
+            ENTITIES.register("moon_crown_bearing",()->new BlockEntityType<>(io.github.tki_sor.veilmatics.server.MoonCrownBearing::new,LUNAR_APERTURE.get()));
     public static final DeferredItem<BlockItem> LUNAR_APERTURE_ITEM = ITEMS.registerSimpleBlockItem(LUNAR_APERTURE);
     public static final DeferredBlock<LunariumPart.Socket> LUNAR_FEED = BLOCKS.registerBlock(
             "lunar_feed", p -> new LunariumPart.Socket(p,true), p -> machine(p).noOcclusion());

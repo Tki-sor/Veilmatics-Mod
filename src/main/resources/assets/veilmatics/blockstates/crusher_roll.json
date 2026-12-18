@@ -1,33 +1,63 @@
 {
   "variants": {
-    "active=false,facing=north": {
+    "active=false,facing=north,racked=false": {
       "model": "veilmatics:block/crusher_roll"
     },
-    "active=true,facing=north": {
+    "active=false,facing=north,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked"
+    },
+    "active=true,facing=north,racked=false": {
       "model": "veilmatics:block/crusher_roll_active"
     },
-    "active=false,facing=east": {
+    "active=true,facing=north,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked"
+    },
+    "active=false,facing=east,racked=false": {
       "model": "veilmatics:block/crusher_roll",
       "y": 90
     },
-    "active=true,facing=east": {
+    "active=false,facing=east,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
+      "y": 90
+    },
+    "active=true,facing=east,racked=false": {
       "model": "veilmatics:block/crusher_roll_active",
       "y": 90
     },
-    "active=false,facing=south": {
+    "active=true,facing=east,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
+      "y": 90
+    },
+    "active=false,facing=south,racked=false": {
       "model": "veilmatics:block/crusher_roll",
       "y": 180
     },
-    "active=true,facing=south": {
+    "active=false,facing=south,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
+      "y": 180
+    },
+    "active=true,facing=south,racked=false": {
       "model": "veilmatics:block/crusher_roll_active",
       "y": 180
     },
-    "active=false,facing=west": {
+    "active=true,facing=south,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
+      "y": 180
+    },
+    "active=false,facing=west,racked=false": {
       "model": "veilmatics:block/crusher_roll",
       "y": 270
     },
-    "active=true,facing=west": {
+    "active=false,facing=west,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
+      "y": 270
+    },
+    "active=true,facing=west,racked=false": {
       "model": "veilmatics:block/crusher_roll_active",
+      "y": 270
+    },
+    "active=true,facing=west,racked=true": {
+      "model": "veilmatics:block/crusher_roll_racked",
       "y": 270
     }
   }

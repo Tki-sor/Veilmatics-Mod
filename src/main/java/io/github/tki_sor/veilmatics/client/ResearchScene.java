@@ -130,6 +130,7 @@ final class ResearchScene {
     private final PickingLandingExhibit pickingLanding;
     private final LatheCutaway cuttingBay;
     private final PressHallExhibit hallPress;
+    private final BucketExhibit bucket;
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
 
@@ -138,6 +139,11 @@ final class ResearchScene {
         item = explicit ? icon : specimen(techId, icon);
         var key = BuiltInRegistries.ITEM.getKey(item.getItem());
         name = key.getNamespace().equals(Veilmatics.MOD_ID) ? key.getPath() : key.toString();
+        bucket=switch(name){
+            case "bucket_boot","bucket_elevator_head" -> new BucketExhibit(4);
+            case "bucket_chain_section" -> new BucketExhibit(7);
+            default -> null;
+        };
         hallPress=switch(name){
             case "press_crown_link","hall_press_intake"->new PressHallExhibit(3);
             case "hall_press_pusher","hall_press_rollout"->new PressHallExhibit(4);
@@ -169,6 +175,7 @@ final class ResearchScene {
             case "annealing_roll", "cooling_hood", "exhaust_duct" -> "glass_kiln";
             case "lens_blank" -> "optical_polisher";
             case "empty_canister", "water_canister" -> "water_train";
+            case "tippler_ring","tippler_cradle","tippler_drive" -> "rotary_tippler";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
             case "crystal_bed" -> "crystal_retort";
             case "wash_gallery", "makeup_valve" -> "reflux_still";
@@ -176,6 +183,7 @@ final class ResearchScene {
             case "mine_gallery","ore_drawbell" -> "mine_drift";
             case "hoist_frame", "return_tray", "hoist_balance" -> "hydro_hoist";
             case "blast_section", "blast_stove", "induction_coil" -> "blast_foundry";
+            case "assembly_nest", "assembly_ram" -> "assembly_indexer";
             case "kitting_rail", "stock_grip", "preassembly_head", "locator_table", "jig_table" -> "assembly_gantry";
             case "rope_loader" -> "ropeway_station";
             case "freight_gallery", "freight_gate" -> "freight_hub";
@@ -351,8 +359,10 @@ final class ResearchScene {
             case "loading_yoke" -> new Layout(-38, 29, 5, 3, 5, -.1f);
             case "wayside_loader" -> new Layout(-20, 33, 5, 1.75f, 3, -.12f);
             case "freight_dispatcher" -> new Layout(-12, 23, 7, 2, 2, .04f);
+            case "tippler_ring","tippler_cradle","tippler_drive","rotary_tippler" -> new Layout(141,29,3.4f,2.5f,4.1f,.04f);
             case "ropeway_station" -> new Layout(13, 24, 5, 2, 1, .05f);
             case "freight_hub" -> new Layout(-25, 42, 3, .62f, 3, -.18f);
+            case "assembly_indexer" -> new Layout(-38,29,5.1F,1.3F,5.1F);
             case "arcane_assembler" -> new Layout(-34, 30, 1, 1, 1, .09f);
             case "electrolysis_cell" -> new Layout(-28, 42, 1, .94f, 1, .125f);
             case "impulse_turbine" -> new Layout(-53, 26, 1, 1, 2, .08f);
@@ -433,6 +443,8 @@ final class ResearchScene {
             case "gangue_screen" -> new Layout(-31,24,4.9f,3.8f,3.3f,.03f);
             case "seismic_recorder","drop_hammer","geophone" -> new Layout(-29,27,7.3f,4.6f,4.0f,.06f);
             case "mine_gallery","ore_drawbell" -> new Layout(-27,19,5.4f,5.3f,4.15f,.02f);
+            case "bucket_boot","bucket_elevator_head" -> new Layout(27,21,3.65f,5.35f,2.65f);
+            case "bucket_chain_section" -> new Layout(-32,19,3.65f,8.35f,2.65f);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
             case "draft_stack" -> new Layout(18, 28, 2, 3, 1, .14f);
@@ -480,6 +492,7 @@ final class ResearchScene {
             case "industrial_analyzer" -> new BenchStand(6, 1, -.73);
             case "bridge_crane" -> new BenchStand(4, 1, -1.5);
             case "water_train" -> new BenchStand(7, 2, -.5);
+            case "tippler_ring","tippler_cradle","tippler_drive","rotary_tippler" -> new BenchStand(4, 5, -1.95);
             case "bucket_dock" -> new BenchStand(5, 3, -.5);
             case "restock_gauge" -> new BenchStand(5, 1, -1);
             case "casing_press" -> new BenchStand(3, 1, -1);
@@ -494,6 +507,8 @@ final class ResearchScene {
             case "gangue_screen" -> new BenchStand(5,3,-2);
             case "pit_winder" -> new BenchStand(4,3,-2);
             case "mine_drift" -> new BenchStand(5,4,-2.5f);
+            case "bucket_boot","bucket_elevator_head" -> new BenchStand(3,2,-2.5);
+            case "bucket_chain_section" -> new BenchStand(3,2,-4);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
             case "exhaust_turbine" -> new BenchStand(3, 1, -1);
             case "draft_stack" -> new BenchStand(2, 1, -1.5f);
@@ -530,6 +545,7 @@ final class ResearchScene {
     /// Open on an identifiable operation, including when motion is disabled:
     /// an ore bucket between decks, for example, rather than behind its station.
     float keyframe() {
+        if(bucket!=null)return 31;
         if(hallPress!=null)return 21;
         if(cuttingBay!=null)return cuttingBay.keyframe();
         return switch (exhibit) {
@@ -540,6 +556,7 @@ final class ResearchScene {
             case "restock_gauge" -> 20;
             case "casing_press" -> 2;
             case "water_train" -> FreightPreview.railFrame();
+            case "rotary_tippler" -> 57;
             case "bucket_dock" -> FreightPreview.waterFrame();
             case "optical_polisher" -> OpticalPolisherBlock.CYCLE * .47f;
             case "plating_bath" -> PlatingBathBlock.CYCLE * .85f;
@@ -573,6 +590,7 @@ final class ResearchScene {
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if(bucket!=null){bucket.draw(canvas,tick);return;}
         if(paperFloor!=null){paperFloor.draw(canvas,tick);return;}
         if(clayFloor!=null){clayFloor.draw(canvas,tick);return;}
         if(yardTerraces!=null){yardTerraces.show(canvas,tick);return;}
@@ -663,14 +681,16 @@ final class ResearchScene {
             }
             case "crusher_roll" -> {
                 // As in a real train: the first axle faces the head, the return leg faces the first.
-                var head = ContentRegistry.ORE_CRUSHER.get().defaultBlockState();
+                var head = ContentRegistry.ORE_CRUSHER.get().defaultBlockState().setValue(io.github.tki_sor.veilmatics.server.OreCrusherBlock.TRAINED,true);
                 var roll = ContentRegistry.CRUSHER_ROLL.get().defaultBlockState()
+                        .setValue(io.github.tki_sor.veilmatics.server.OreCrusherBlock.TRAINED,true)
                         .setValue(io.github.tki_sor.veilmatics.server.CrusherRollBlock.ACTIVE, !WorkshopMotion.reduced());
                 machine(canvas, head, -.5f, 0, -.5f, tick);
                 machine(canvas, roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST), .5f, 0, -.5f, tick);
                 machine(canvas, roll.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH), .5f, 0, .5f, tick + 5);
                 return;
             }
+            case "rotary_tippler" -> {TipplerDisplay.exhibit(canvas,tick);return;}
             case "water_train" -> {
                 new FreightPreview(canvas, icons).waterTrain(tick);
                 return;
@@ -701,6 +721,7 @@ final class ResearchScene {
                 DockPreview.draw(canvas, icons, tick);
                 return;
             }
+            case "assembly_indexer" -> {IndexCarouselRenderer.exhibit(canvas,tick);return;}
             case "geologic_sampler" -> {
                 survey(canvas, tick);
                 return;
@@ -805,13 +826,13 @@ final class ResearchScene {
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
                 var spindle = ContentRegistry.WINDING_HEAD.get().defaultBlockState();
                 if (name.equals("strip_payoff")) {
-                    canvas.block(spindle.setValue(BlockStateProperties.FACING, Direction.WEST), 0, 0, 0, 1);
+                    machine(canvas,spindle.setValue(BlockStateProperties.FACING,Direction.WEST),0,0,0,tick%20<10 ? -1 : tick%20-10);
                     canvas.block(ContentRegistry.STRIP_PAYOFF.get().defaultBlockState()
                             .setValue(BlockStateProperties.FACING, Direction.WEST), 1, 0, 0, 1);
                     machine(canvas, bench, -1, 0, 0, tick, true);
                     break;
                 }
-                canvas.block(spindle, -.5, .58, 0, 1);
+                machine(canvas,spindle,.5f,.58f,0,tick%10);
                 machine(canvas, bench, -.5f, -.42f, 0, tick);
                 machine(canvas, bench, .5f, -.42f, 0, tick, true);
             }
@@ -1260,6 +1281,20 @@ final class ResearchScene {
         s.shaftAngle = tick * .21f;
         var out = canvas.out();
         String machine = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        if((machine.equals("ore_crusher")||machine.equals("crusher_roll")) && state.getValue(io.github.tki_sor.veilmatics.server.OreCrusherBlock.TRAINED)){
+            boolean head=machine.equals("ore_crusher"), middle=!head && s.facing==Direction.WEST;
+            // The same L-shaped legal train as the elbow drawing above.
+            s.band=head?2:middle?9:1;
+            s.recipe=head?8:middle?2:1;
+            s.outlets=head?CellMotion.Port.FRONT.pack(CellMotion.Port.REAR,false):
+                    CellMotion.Port.RIGHT.pack(CellMotion.Port.REAR,false);
+            float pos=(tick%20)/20;
+            s.phase=WorkshopMotion.reduced()?.48f:pos;
+            s.ejecting=!WorkshopMotion.reduced() && pos>.74f;
+            s.time=io.github.tki_sor.veilmatics.simulation.PowerWindow.TICKS-(s.ejecting?(1-pos)*20:0);
+            HeavyCrusherWorks.load(s,icons,Minecraft.getInstance().level,true);
+            HeavyCrusherWorks.submit(s,poses,out,camera);return;
+        }
         switch (machine) {
             case "optical_spindle" -> {
                 s.facing = state.getValue(OpticalSpindleBlock.IN);
@@ -1275,6 +1310,16 @@ final class ResearchScene {
                 s.phase = (tick % 60) / 60;
                 s.level = name.equals("pulp_screen") ? .8f : 0;
                 TimberWorks.submit(s, poses, out, camera);
+            }
+            case "winding_head" -> {
+                var toward=state.getValue(BlockStateProperties.FACING);
+                var v=new WindingSpoolRenderer.View();v.lightCoords=s.lightCoords;v.blockPos=BlockPos.ZERO;
+                v.phase=tick<0?-1:Math.min(1,tick/8.4f);v.eject=tick<0?0:Math.clamp((tick-8.4f)/1.6f,0,1);
+                poses.pushPose();poses.translate(.5,.5,.5);
+                switch(toward){case WEST->poses.rotateDegrees(Axis.YP,90);case EAST->poses.rotateDegrees(Axis.YP,-90);
+                    case SOUTH->poses.rotateDegrees(Axis.YP,180);case UP->poses.rotateDegrees(Axis.XP,90);
+                    case DOWN->poses.rotateDegrees(Axis.XP,-90);default->{}}
+                WindingSpoolRenderer.show(poses,out,v,true);poses.popPose();
             }
             case "wire_mill" -> {
                 s.band = winding ? 1 << Direction.UP.ordinal() : 0;

@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A spindle attaches to the face it was fitted on. Even a head
 /// sandwiched between two benches can work for just one of them.
-public final class WindingHeadBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class WindingHeadBlock extends Block implements net.minecraft.world.level.block.EntityBlock, PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     private static final Direction[] FACES = Direction.values();
     private static final VoxelShape SHELL = box(1, 1, 1, 15, 15, 15);
@@ -34,6 +34,8 @@ public final class WindingHeadBlock extends Block implements PowerProbeItem.Loca
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.DOWN));
     }
+
+    @Override public WindingCharge newBlockEntity(BlockPos pos, BlockState state) { return new WindingCharge(pos,state); }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
@@ -95,6 +97,19 @@ public final class WindingHeadBlock extends Block implements PowerProbeItem.Loca
             return Component.translatable(WireMillBlock.KEY + "detached");
         }
         var unit = ProcessBuffer.get(level, base, false);
+        if(level.getBlockEntity(pos) instanceof WindingCharge spindle){
+            if(spindle.loaded()){
+                String status=unit==null?"held":switch(unit.mode()){
+                    case ProcessBuffer.UNPOWERED -> "no_drive";
+                    case ProcessBuffer.JAMMED -> "blocked";
+                    case ProcessBuffer.PAUSED -> "stopped";
+                    default -> "held";
+                };
+                return Component.translatable(WireMillBlock.KEY+"spool."+status);
+            }
+            if(spindle.course(level.getGameTime(),0)>=.5f)
+                return Component.translatable(WireMillBlock.KEY+"spool.release");
+        }
         int bit = 1 << state.getValue(FACING).getOpposite().ordinal();
         boolean active = unit != null && unit.mode() == ProcessBuffer.RUNNING && (WireRun.active(unit.recipe()) & bit) != 0;
         return Component.translatable(WireMillBlock.KEY + (active ? "turning" : "mounted"));

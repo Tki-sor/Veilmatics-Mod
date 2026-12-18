@@ -62,7 +62,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int COURSES = POCKET_NOTE + WorkshopHatch.SLOT_COUNT, COLUMN = COURSES + 1;
     private static final int CURTAINS = COLUMN + 1, EVAPORATED = CURTAINS + 1, REJECTED = EVAPORATED + 1;
     private static final int SALVAGE = REJECTED + 1;
-    private final SimpleContainerData data = new SimpleContainerData(SALVAGE + 1);
+    private final SimpleContainerData data = new SimpleContainerData(SALVAGE + 2);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -254,6 +254,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             station = pair;
             data.set(PROGRAM, pair.state().ordinal());
         }
+        if (current.type() == PortStencil.WIRE) data.set(SALVAGE+1,WindingCharge.instrument(level,site));
         if (current.type() == PortStencil.SALVAGE) {
             int cut = SalvageBenchBlock.selection(level, site);
             rewired |= cut != salvageOrder();
@@ -739,6 +740,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int relayWorkPerMb(){return machine()==PortStencil.RELAY?Math.max(0,data.get(AIR)):0;}
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }
+    public int windingMandrel() {return data.get(SALVAGE+1);}
     public int salvageOrder() { return data.get(SALVAGE); }
 
     public int requestSalvage(int order) {

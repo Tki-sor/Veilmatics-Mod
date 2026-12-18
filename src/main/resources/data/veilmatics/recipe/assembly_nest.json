@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:iron_plate",
+    "veilmatics:copper_strip"
+  ],
+  "result": {
+    "id": "veilmatics:assembly_nest",
+    "count": 1
+  }
+}

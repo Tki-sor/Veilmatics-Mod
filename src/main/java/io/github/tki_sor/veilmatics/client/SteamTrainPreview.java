@@ -49,13 +49,14 @@ public final class SteamTrainPreview {
         pose.pushPose();
         pose.rotateDegrees(Axis.YP,180);
         pose.translate(-.5f-xCentre,-.5f-yCentre,-.5f-zCentre);
-        c.assembly(scene.skin(),mode);c.assembly(scene.valve(),mode);
-        pose.translate(.5,.5,.5);
-        var shaft=scene.axis();
-        pose.last().rotateDegrees(switch(shaft.getAxis()){case X->Axis.XP;case Y->Axis.YP;case Z->Axis.ZP;},
-                WorkshopMotion.reduced()?0:360*turns*shaft.getAxisDirection().getStep());
-        pose.translate(-.5,-.5,-.5);
-        c.assembly(scene.rotor(),mode);
+        // The handbook and research screen show the fitted machine, including
+        // the same repeating metal swatches as its world model. Do not substitute
+        // a flat-color diagram for the pressure vessel, outlet hood or drive.
+        boolean reduced=WorkshopMotion.reduced();
+        float phase=turns-(float)Math.floor(turns); // illustrative steam admission
+        float lift=reduced?0:(float)(.5-.5*Math.cos(phase*2*Math.PI));
+        CompoundTurbineModel.submit(scene,mode,true,Double.POSITIVE_INFINITY,
+                net.minecraft.util.LightCoordsUtil.FULL_BRIGHT,reduced?0:turns,lift,pose,c.out());
         pose.popPose();
     }
 }

@@ -58,10 +58,12 @@ public final class SteamFedEtchingWorksTest {
             var input=store[0];input.setItem(0,new ItemStack(Items.COPPER_NUGGET,9));
             input.setItem(1,new ItemStack(Items.AMETHYST_SHARD));input.setItem(2,new ItemStack(SILICA_PLATE.get()));
             input.setItem(3,new ItemStack(COPPER_STRIP.get(),2));input.setChanged();
+        }).thenWaitUntil(()->h.assertTrue(l.getBlockState(p.offset(EtchingLayouts.INTERNAL_WAY.getFirst())).getValue(EtchLinkBlock.LOADED),
+            "live steam power paid for the real crystal at the elevated chute")).thenExecute(()->{
+            saved[0]=turbine[0].wheel().deliveredJ();
             var bend=p.offset(EtchingLayouts.INTERNAL_WAY.get(2));var s=l.getBlockState(bend);
             set(l,bend,s.setValue(EtchLinkBlock.INPUT,UP));VoxelPlant.refresh(l,p);
-        }).thenWaitUntil(()->h.assertTrue(l.getBlockState(p.offset(EtchingLayouts.INTERNAL_WAY.getFirst())).getValue(EtchLinkBlock.LOADED),
-            "live steam power paid for the real crystal at the elevated chute")).thenExecute(()->saved[0]=turbine[0].wheel().deliveredJ())
+          })
           .thenExecuteAfter(30,()->{
             h.assertTrue(saved[0]==4000&&turbine[0].wheel().deliveredJ()==4000&&store[2].isEmpty(),"stalled crystal does not pay for a dry stroke");
             var bend=p.offset(EtchingLayouts.INTERNAL_WAY.get(2));var s=l.getBlockState(bend);

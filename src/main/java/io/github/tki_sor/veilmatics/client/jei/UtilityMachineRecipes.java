@@ -216,7 +216,7 @@ final class UtilityMachineRecipes {
                 List.of(stack(BOTTOM, ContentRegistry.BELT_ITEM.get(), BeltTrial.LENGTH),
                         stack(TOP, ContentRegistry.MOON_DRIVE.get(), BeltTrial.LENGTH)),
                 List.of(), new ProcessStats(Power.NONE, 0, BeltTrial.ticks(false), BeltTrial.ticks(true)),
-                text("belt.scenario")));
+                text("belt.scenario")),BucketCircuitPlate.recipe(4),BucketCircuitPlate.recipe(7));
     }
 
     static List<MachineRecipe> lavaBucketing() {

@@ -35,7 +35,7 @@ final class WireWorks {
         s.vent = close;
         s.active &= unit.assemblyTicks() == 1;
         s.phase = s.active ? s.time / WireMillBlock.CYCLE : 0;
-        if (!s.active || !close) return;
+        if (!s.active) return;
         for (int mask = WireRun.active(s.recipe); mask != 0; mask &= mask - 1) {
             var side = FACES[Integer.numberOfTrailingZeros(mask)];
             if (s.blockPos.getY() + side.getStepY() > WorkshopCutaway.ceiling()) continue;
@@ -61,6 +61,10 @@ final class WireWorks {
             case WEST -> 90f;
             default -> 0f;
         });
+        if(s.active){
+            poses.pushPose();poses.translate(-.5,0,-.5);
+            WireDiePath.show(s,poses,out);poses.popPose();
+        }
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) ->
@@ -80,14 +84,7 @@ final class WireWorks {
             solid(eye, p, v, light, x-a, y, z-b, x+a, y+.45f, z+b, s.pilot);
         }
         if (!s.active) return;
-        float width = WireRun.strip(s.recipe) ? .72f : .34f;
-        solid(eye, p, v, light, 8-width, 7.5f, 8.2f, 8+width, 7.91f, 15.28f, COPPER);
-        solid(eye, p, v, light, 7.75f, 7.49f, .7f, 8.25f, 7.92f, 8.2f, LIP);
         if (!s.vent) return;
-        float travel = 14.56f - s.phase * 12.92f;
-        solid(eye, p, v, light, 7.57f, 7.94f, travel, 8.43f, 8.27f, travel + .65f, LIP);
-        if (WireRun.strip(s.recipe))
-            solid(eye, p, v, light, 8.56f, 7.52f, .7f, 8.89f, 7.88f, 6.87f, COPPER);
         float angle = (float) Math.PI * s.phase;
         float sn = (float) Math.sin(angle), c = (float) Math.cos(angle);
         var scratch = p.copy();
@@ -97,7 +94,7 @@ final class WireWorks {
         }
         for (int mask = s.band; mask != 0; mask &= mask - 1) {
             var side = CellEnvelope.port(s.facing, FACES[Integer.numberOfTrailingZeros(mask)]);
-            spindle(side, eye, p, scratch, v, light, s.pilot, angle, sn, c);
+            // Spool and traverse are rendered from the head's own paid receipt.
             if ((s.payoff & Integer.lowestOneBit(mask)) != 0)
                 payoff(side, eye, p, scratch, v, light, angle, sn, c);
         }
@@ -136,24 +133,4 @@ private static void payoff(Port f, SolidView eye, PoseStack.Pose base, PoseStack
         solid(local, scratch, v, light, .8f, .015f, -.46f, 2.63f, .44f, .46f, SHOE);
     }
 
-    private static void spindle(Port f, SolidView eye, PoseStack.Pose base, PoseStack.Pose scratch,
-                                VertexConsumer v, int light, RunLight.Lens pilot, float angle, float sn, float c) {
-        int x = 8 + 16*f.x, y = 8 + 16*f.y, z = 8 + 16*f.z;
-        double a = eye.x() - x, b = eye.y() - y, d = eye.z() - z;
-        double depth = f.x*a + f.y*b + f.z*d;
-        scratch.set(base);
-        scratch.translate(x, y, z);
-        if (f.y != 0) scratch.rotateDegrees(Axis.XP, -90 * f.y);
-        else if (f.x != 0) scratch.rotateDegrees(Axis.YP, 90 * f.x);
-        else if (f.z < 0) scratch.rotateDegrees(Axis.YP, 180);
-        double u = f.y != 0 ? a : a*f.z - d*f.x, vertical = f.y != 0 ? -d*f.y : b;
-        var local = new SolidView(u, vertical, depth);
-        solid(local, scratch, v, light, -1.47f, 6.27f, 3.05f, 1.47f, 6.57f, 3.95f, pilot);
-        if (depth < 4.83) return;
-        scratch.rotate(Axis.ZP, angle);
-        var turning = new SolidView(u*c + vertical*sn, -u*sn + vertical*c, depth);
-        solid(turning, scratch, v, light, -3.79f, -.5f, 4.87f, -1.43f, .5f, 5.4f, LIP);
-        solid(turning, scratch, v, light, 1.43f, -.5f, 4.87f, 3.79f, .5f, 5.4f, LIP);
-        solid(turning, scratch, v, light, -.73f, -.73f, 6.25f, .73f, .73f, 6.39f, pilot);
-    }
 }

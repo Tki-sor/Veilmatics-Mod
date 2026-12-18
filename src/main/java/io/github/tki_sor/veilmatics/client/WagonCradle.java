@@ -34,9 +34,10 @@ public final class WagonCradle {
         // NeoForge clears render data AFTER extractRenderState and immediately
         // before running these modifiers. Only prepare a load on this side of it.
         event.registerEntityModifier(MinecartRenderer.class, (cart, state) -> {
-            if (cart instanceof MinecartChest chest && !state.isInvisible && state.distanceToCameraSq <= 26 * 26
+            if (cart instanceof MinecartChest chest && !state.isInvisible && state.distanceToCameraSq <= 64 * 64
                     && Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(cart) instanceof Carrier renderer) {
-                renderer.veilmatics$cradle().extract(chest, state);
+                TipplerDisplay.extractCart(chest,state);
+                if(state.distanceToCameraSq<=26*26)renderer.veilmatics$cradle().extract(chest, state);
             }
         });
     }

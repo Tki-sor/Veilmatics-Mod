@@ -161,6 +161,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             state.lot = LotGateFace.capture(entity, camera, loaded, level.getGameTime(), partialTicks);
         if (entity.getBlockState().is(ContentRegistry.CHUTE.get()))
             state.chute = chutes.capture(entity, camera, loaded, level.getGameTime(), partialTicks, icons);
+        // Only the four-high crown draws a captured workpiece. Items still
+        // travelling on the bed, bypass cargo and completed stock remain here.
+        if (plain != null && entity.getBlockState().is(ContentRegistry.BELT.get())
+                && entity.waitingForOutput(level.getGameTime())
+                && entity.getBlockPos().getY() < WorkshopCutaway.ceiling()
+                && level.getBlockEntity(entity.getBlockPos().above()) instanceof io.github.tki_sor.veilmatics.server.RollStandBlock.Spindle stand
+                && stand.stock(level.getGameTime()) != null) return;
         state.item = plain != null ? icons.icon(plain, level) : icons.parcel(custom, level);
         if (state.item == null) return;
         var kind = plain != null ? plain : custom.getItem();

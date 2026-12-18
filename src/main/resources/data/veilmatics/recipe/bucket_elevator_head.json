@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " SC"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "veilmatics:bucket_elevator_head",
+    "count": 1
+  }
+}

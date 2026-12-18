@@ -17,7 +17,7 @@ final class EtchLiftSample {
     final BlockPos bath;
     private Vec3 last;
     private int length;
-    private final int unloaded;
+    private final int unloaded,etchStart,etchEnd;
     EtchLiftSample(EtchGantryPlan.Route route){
         bath=route.bath();
         var atFeed=EtchGantryPlan.railCenter(route.intake().above());
@@ -28,7 +28,7 @@ final class EtchLiftSample {
         var release=EtchGantryClearance.release(route.output());
         last=atFeed;
         add(pickup,0,5);add(pickup,1,4);add(atFeed,1,5);
-        along(route.inward(),1);add(dip,1,6);add(dip,1,14);
+        along(route.inward(),1);add(dip,1,6);etchStart=length;add(dip,1,14);etchEnd=length;
         add(dip,2,3);add(atBath,2,6);add(atBath,2,6);
         along(route.outward(),2);add(release,2,5);unloaded=length;add(release,0,3);
         add(atGate,0,5);along(route.outward().reversed(),0);along(route.inward().reversed(),0);add(atFeed,0,5);
@@ -40,6 +40,14 @@ final class EtchLiftSample {
     int sideChute(float phase){
         float t=Math.clamp(phase,0,.999999f)*length-unloaded;
         return t<0||t>=14?-1:t<7?0:1;
+    }
+    int stroke(float phase){
+        float time=Math.clamp(phase,0,.999999f)*length;
+        return time<etchStart||time>etchEnd?0:Math.clamp(1+(int)((time-etchStart)*4/(etchEnd-etchStart)),1,4);
+    }
+    float exportBelt(float phase){
+        float t=Math.clamp(phase,0,.999999f)*length-unloaded-7;
+        return t<0||t>=18?-1:t/12;
     }
     State at(float phase){
         float time=Math.clamp(phase,0,.999999f)*length;int before=0;

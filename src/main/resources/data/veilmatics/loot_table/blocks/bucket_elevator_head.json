@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:bucket_elevator_head"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:steel_gear",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:bucket_elevator_head",
+            "state": {
+              "relay": "true"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

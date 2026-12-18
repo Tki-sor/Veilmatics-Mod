@@ -223,7 +223,7 @@ final class DrivePreview {
                 var world = Minecraft.getInstance().level;
                 var stock = icons.icon(Items.COPPER_INGOT, world);
                 var icon = t < 1.52f ? stock : icons.icon(COPPER_STRIP.get(), world);
-                if (icon != null) {
+                if (icon != null && (t<1 || t>=2)) {
                     c.pose().pushPose();
                     c.pose().rotateDegrees(Axis.YP, 180);
                     c.pose().translate(0, ConveyorMotion.DECK - .836f, 1.5f - t);
@@ -231,8 +231,8 @@ final class DrivePreview {
                     c.pose().popPose();
                 }
                 s.rolls = true;
-                s.rollBite = t > 1 && t < 2 ? t - 1 : 0;
-                s.rollSurface = RollWorks.surface(stock);
+                s.rollStock=t>=1 && t<2?2:0;
+                s.rollPass=Math.clamp(t-1,0,1);
                 moving(c, s, 0, .66f, 0);
             }
         }

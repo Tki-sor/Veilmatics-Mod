@@ -21,6 +21,9 @@
     "veilmatics:sluice",
     "veilmatics:alloy_furnace",
     "veilmatics:mechanical_lift",
+    "veilmatics:bucket_boot",
+    "veilmatics:bucket_chain_section",
+    "veilmatics:bucket_elevator_head",
     "veilmatics:crane_rail",
     "veilmatics:moon_post",
     "veilmatics:prism_mirror",
@@ -28,6 +31,9 @@
     "veilmatics:bridge_crane",
     "veilmatics:point_stand",
     "veilmatics:shuttle_dock",
+    "veilmatics:tippler_ring",
+    "veilmatics:tippler_cradle",
+    "veilmatics:tippler_drive",
     "veilmatics:wayside_loader",
     "veilmatics:loading_yoke",
     "veilmatics:dispatch_mast",
@@ -529,6 +535,9 @@
     "veilmatics:train_diffuser",
     "veilmatics:train_cooler",
     "veilmatics:train_return_tap",
-    "veilmatics:train_field_end"
+    "veilmatics:train_field_end",
+    "veilmatics:assembly_indexer",
+    "veilmatics:assembly_nest",
+    "veilmatics:assembly_ram"
   ]
 }
