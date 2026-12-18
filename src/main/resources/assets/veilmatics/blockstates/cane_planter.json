@@ -1,0 +1,244 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_planter"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "planting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_rest"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "planting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_press"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "north": "false",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_planter",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "planting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_rest",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "planting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_press",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "east": "false",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_planter",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "planting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_rest",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "planting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_press",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "south": "false",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_planter",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "planting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_rest",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "planting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_press",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "west": "false",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_neck",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_planter"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "planting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_rest"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "planting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_cam_press"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_hopper"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "up": "false",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/seed_hopper"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BHS",
+    " GP"
+  ],
+  "key": {
+    "B": "veilmatics:belt",
+    "H": "minecraft:hopper",
+    "S": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:toe_reclaimer",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/plate_roll",
+    "mill": "veilmatics:block/plate_roll"
+  },
+  "elements":[
+    {"from":[6.89,13.695,6.95],"to":[9.11,13.985,9.05],"faces":{"down":{"texture":"#mill","uv":[8,0,12,4]},"up":{"texture":"#mill","uv":[12,4,16,8]},"north":{"texture":"#mill","uv":[8,0,12,4]},"south":{"texture":"#mill","uv":[8,0,12,4]},"west":{"texture":"#mill","uv":[8,0,12,4]},"east":{"texture":"#mill","uv":[8,0,12,4]}}},
+    {"from":[8.885,12.37,2.91],"to":[9.19,13.24,3.08],"faces":{"down":{"texture":"#mill","uv":[4,12,8,16]},"up":{"texture":"#mill","uv":[8,0,12,4]},"north":{"texture":"#mill","uv":[4,12,8,16]},"south":{"texture":"#mill","uv":[4,12,8,16]},"west":{"texture":"#mill","uv":[4,12,8,16]},"east":{"texture":"#mill","uv":[4,12,8,16]}}}
+  ]
+}

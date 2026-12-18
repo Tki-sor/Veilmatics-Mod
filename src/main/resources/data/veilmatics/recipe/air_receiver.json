@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "GFG",
+    " T "
+  ],
+  "key": {
+    "F": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:air_receiver",
+    "count": 1
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_control"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_control_raw"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_terminal",
+        "x": 90
+      }
+    }
+  ]
+}

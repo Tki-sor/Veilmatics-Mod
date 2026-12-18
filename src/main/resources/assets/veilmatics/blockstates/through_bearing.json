@@ -1,0 +1,116 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/through_bearing_jaws",
+        "x": 90
+      }
+    }
+  ]
+}

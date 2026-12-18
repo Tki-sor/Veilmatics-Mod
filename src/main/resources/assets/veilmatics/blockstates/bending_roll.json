@@ -1,0 +1,31 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/bending_roll"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/bending_roll",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bending_roll_spinning"
+      }
+    }
+  ]
+}

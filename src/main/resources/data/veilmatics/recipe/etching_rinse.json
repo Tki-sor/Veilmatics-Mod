@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CPC",
+    " I "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_rinse",
+    "count": 1
+  }
+}

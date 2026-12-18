@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " TI",
+    " F "
+  ],
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "G": "veilmatics:rolled_steel_sleeve",
+    "I": "minecraft:iron_ingot",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:ring_fuller",
+    "count": 1
+  }
+}

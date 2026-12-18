@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CBC",
+    "MPM",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:moon_steel",
+    "P": "veilmatics:silica_plate",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:resonant_engraver",
+    "count": 1
+  }
+}

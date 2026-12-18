@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C  ",
+    "TT ",
+    " FF"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:quench_apron",
+    "count": 1
+  }
+}

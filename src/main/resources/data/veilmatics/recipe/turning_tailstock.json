@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "PBP",
+    " I "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:turning_tailstock",
+    "count": 1
+  }
+}

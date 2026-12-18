@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/kelp_culture",
+    "kelp": "veilmatics:block/kelp_culture"
+  },
+  "elements": [
+    {"from":[7.1,14.58,7.1],"to":[8.9,15.58,8.9],"faces":{"down":{"texture":"#kelp","uv":[4,4,8,8]},"up":{"texture":"#kelp","uv":[8,4,12,8]},"north":{"texture":"#kelp","uv":[4,4,8,8]},"south":{"texture":"#kelp","uv":[4,4,8,8]},"west":{"texture":"#kelp","uv":[4,4,8,8]},"east":{"texture":"#kelp","uv":[4,4,8,8]}}},
+    {"from":[7.45,15.58,7.45],"to":[8.55,16,8.55],"faces":{"down":{"texture":"#kelp","uv":[0,4,4,8]},"up":{"texture":"#kelp","uv":[8,4,12,8]},"north":{"texture":"#kelp","uv":[0,4,4,8]},"south":{"texture":"#kelp","uv":[0,4,4,8]},"west":{"texture":"#kelp","uv":[0,4,4,8]},"east":{"texture":"#kelp","uv":[0,4,4,8]}}}
+  ]
+}

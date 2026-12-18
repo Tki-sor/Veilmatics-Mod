@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TST",
+    " P "
+  ],
+  "key": {
+    "T": "veilmatics:copper_strip",
+    "S": "veilmatics:steel_plate",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:rail_fluid_coupler",
+    "count": 1
+  }
+}

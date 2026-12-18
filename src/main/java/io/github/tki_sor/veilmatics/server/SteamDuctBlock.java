@@ -45,7 +45,9 @@ public final class SteamDuctBlock extends PipeBlock implements PowerProbeItem.Lo
     static boolean socket(Level world, BlockPos pos, BlockState state, Direction face) {
         if (Conduits.is(state)) return LoomLinks.entry(Conduits.at(world, pos), LoomPart.Kind.STEAM, face) > 0;
         if (state.getBlock() instanceof SteamDuctBlock) return true;
+        if (state.getBlock() instanceof GeothermalWell.Valve) return state.getValue(VoxelPlantBlock.FORMED) && state.getValue(GeothermalWell.OUT)==face && !VoxelPlantBlock.joined(state,face);
         if (state.getBlock() instanceof CoastalStillBlock.Core) return state.getValue(VoxelPlantBlock.FORMED) && !VoxelPlantBlock.joined(state,face);
+        if (state.getBlock() instanceof EngineHouseBlock.Fitting f && f.job==EngineHouseBlock.Fitting.Job.ADMISSION) return state.getValue(EngineHouseBlock.Fitting.FACE)==face;
         if (state.getBlock() instanceof SteamReservoirBlock.Port)
             return state.getValue(SteamReservoirBlock.Port.FACING)==face;
         if (state.getBlock() instanceof SteamGeneratorBlock)
@@ -63,7 +65,7 @@ public final class SteamDuctBlock extends PipeBlock implements PowerProbeItem.Lo
 
     static void renew(ServerLevel world, BlockPos pos, BlockState machine) {
         if (!(machine.getBlock() instanceof SteamGeneratorBlock || machine.getBlock() instanceof ImpulseTurbineBlock
-                || machine.getBlock() instanceof SteamDrumBlock || machine.getBlock() instanceof SteamEngineBlock || machine.getBlock() instanceof CoastalStillBlock.Core)) return;
+                || machine.getBlock() instanceof SteamDrumBlock || machine.getBlock() instanceof SteamEngineBlock || machine.getBlock() instanceof CoastalStillBlock.Core || machine.getBlock() instanceof GeothermalWell.Valve)) return;
         if (machine.getBlock() instanceof SteamEngineBlock)
             world.sendBlockUpdated(pos, machine, machine, UPDATE_CLIENTS);
         for (var face : SIDES) {

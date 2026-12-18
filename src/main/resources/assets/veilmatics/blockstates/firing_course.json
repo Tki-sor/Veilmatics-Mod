@@ -1,0 +1,1 @@
+{"multipart":[{"apply":{"model":"veilmatics:block/firing_course"}},{"when":{"formed":"true","lit":"true"},"apply":{"model":"veilmatics:block/firing_hot_throat"}}]}

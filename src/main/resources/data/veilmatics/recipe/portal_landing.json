@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "S S",
+    "IBI"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:belt"
+  },
+  "result": {
+    "id": "veilmatics:portal_landing",
+    "count": 1
+  }
+}

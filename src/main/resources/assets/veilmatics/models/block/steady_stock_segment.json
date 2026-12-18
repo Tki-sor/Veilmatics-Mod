@@ -1,0 +1,160 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "k": "veilmatics:block/portal_motion_kit",
+    "particle": "veilmatics:block/portal_motion_kit"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        12.8,
+        6
+      ],
+      "to": [
+        16,
+        13.42,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#k",
+          "uv": [
+            0,
+            4,
+            4,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#k",
+          "uv": [
+            4,
+            0,
+            8,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#k",
+          "uv": [
+            0,
+            4,
+            4,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#k",
+          "uv": [
+            0,
+            4,
+            4,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        13.42,
+        7.56
+      ],
+      "to": [
+        16,
+        15.5,
+        8.44
+      ],
+      "faces": {
+        "down": {
+          "texture": "#k",
+          "uv": [
+            8,
+            0,
+            12,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#k",
+          "uv": [
+            0,
+            4,
+            4,
+            8
+          ]
+        },
+        "north": {
+          "texture": "#k",
+          "uv": [
+            8,
+            0,
+            12,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#k",
+          "uv": [
+            8,
+            0,
+            12,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15.5,
+        6.04
+      ],
+      "to": [
+        16,
+        16.12,
+        9.96
+      ],
+      "faces": {
+        "down": {
+          "texture": "#k",
+          "uv": [
+            4,
+            4,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#k",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#k",
+          "uv": [
+            4,
+            4,
+            8,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#k",
+          "uv": [
+            4,
+            4,
+            8,
+            8
+          ]
+        }
+      }
+    }
+  ]
+}

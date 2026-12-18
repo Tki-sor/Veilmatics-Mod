@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "PBP",
+    " A "
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "A": "veilmatics:shaft",
+    "C": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:tool_exchange",
+    "count": 1
+  }
+}

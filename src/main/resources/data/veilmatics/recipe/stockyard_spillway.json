@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " P ",
+    " B "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "P": "minecraft:piston",
+    "B": "veilmatics:stockyard_revetment"
+  },
+  "result": {
+    "id": "veilmatics:stockyard_spillway",
+    "count": 1
+  }
+}

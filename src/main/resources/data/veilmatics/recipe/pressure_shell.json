@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "PPP",
+    " C "
+  ],
+  "key": {
+    "P": "veilmatics:curved_steel_panel",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:pressure_shell",
+    "count": 12
+  }
+}

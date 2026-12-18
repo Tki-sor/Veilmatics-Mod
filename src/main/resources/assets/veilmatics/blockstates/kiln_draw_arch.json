@@ -1,0 +1,256 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_draw_arch"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_draw_arch",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_draw_arch",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_draw_arch",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_refractory_joint",
+        "y": 270
+      }
+    }
+  ]
+}

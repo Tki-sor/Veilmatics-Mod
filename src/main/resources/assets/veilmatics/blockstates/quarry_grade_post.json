@@ -1,0 +1,78 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post_seat"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post_seat",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post_seat",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_grade_post_seat",
+        "y": 270
+      }
+    }
+  ]
+}

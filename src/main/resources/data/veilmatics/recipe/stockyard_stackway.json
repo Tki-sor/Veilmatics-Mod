@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "BBB",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:belt"
+  },
+  "result": {
+    "id": "veilmatics:stockyard_stackway",
+    "count": 3
+  }
+}

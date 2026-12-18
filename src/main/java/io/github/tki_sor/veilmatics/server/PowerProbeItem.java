@@ -185,7 +185,8 @@ public final class PowerProbeItem extends Item {
                     && MachinePorts.permitted(operator,server,pos)) {
                 operator.sendOverlayMessage(VoxelPlantProbe.inspect(server,pos,target,context.getClickedFace()));
             } else if (local != null && (!circuit || secondary
-                    || local instanceof PowerPlant || local instanceof WireBridgeBlock || local instanceof SpanMastBlock || local instanceof GravityWinchBlock)) {
+                    || local instanceof PowerPlant || local instanceof WireBridgeBlock || local instanceof SpanMastBlock
+                    || local instanceof GravityWinchBlock || local instanceof PressLiftFitting.Head)) {
                 player.sendOverlayMessage(local instanceof AmethystCollectorBlock collector
                         ? collector.readStatus(server, pos, target, player) : local.readStatus(server, pos, target));
             } else if (!secondary && cellDriven(server, pos, target, player)) {

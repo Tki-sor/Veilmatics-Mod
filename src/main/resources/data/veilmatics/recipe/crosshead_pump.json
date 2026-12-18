@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FC",
+    "BPF",
+    " SS"
+  ],
+  "key": {
+    "F": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "P": "minecraft:piston",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:crosshead_pump",
+    "count": 1
+  }
+}

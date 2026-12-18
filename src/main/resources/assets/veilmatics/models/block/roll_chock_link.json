@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/plate_roll",
+    "mill": "veilmatics:block/plate_roll"
+  },
+  "elements":[
+    {"from":[2.55,4.5,0],"to":[4.45,11.45,2.55],"faces":{"down":{"texture":"#mill","uv":[0,0,4,4]},"up":{"texture":"#mill","uv":[0,4,4,8]},"north":{"texture":"#mill","uv":[0,0,4,4]},"south":{"texture":"#mill","uv":[0,0,4,4]},"west":{"texture":"#mill","uv":[0,0,4,4]},"east":{"texture":"#mill","uv":[0,0,4,4]}}},
+    {"from":[11.55,4.5,0],"to":[13.45,11.45,2.55],"faces":{"down":{"texture":"#mill","uv":[0,0,4,4]},"up":{"texture":"#mill","uv":[0,4,4,8]},"north":{"texture":"#mill","uv":[0,0,4,4]},"south":{"texture":"#mill","uv":[0,0,4,4]},"west":{"texture":"#mill","uv":[0,0,4,4]},"east":{"texture":"#mill","uv":[0,0,4,4]}}},
+    {"from":[4.45,11.36,0],"to":[11.55,12.3,2.55],"faces":{"down":{"texture":"#mill","uv":[8,0,12,4]},"up":{"texture":"#mill","uv":[12,8,16,12]},"north":{"texture":"#mill","uv":[8,0,12,4]},"south":{"texture":"#mill","uv":[8,0,12,4]},"west":{"texture":"#mill","uv":[8,0,12,4]},"east":{"texture":"#mill","uv":[8,0,12,4]}}},
+    {"from":[4.45,3.6,0],"to":[11.55,4.64,2.55],"faces":{"down":{"texture":"#mill","uv":[0,4,4,8]},"up":{"texture":"#mill","uv":[12,8,16,12]},"north":{"texture":"#mill","uv":[0,4,4,8]},"south":{"texture":"#mill","uv":[0,4,4,8]},"west":{"texture":"#mill","uv":[0,4,4,8]},"east":{"texture":"#mill","uv":[0,4,4,8]}}}
+  ]
+}

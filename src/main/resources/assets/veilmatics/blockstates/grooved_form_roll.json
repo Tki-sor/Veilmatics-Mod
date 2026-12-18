@@ -1,0 +1,75 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bending_roll_spinning"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "0",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll_low"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "0",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "1",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "1",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "2",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll_high"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "register": "2",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/grooved_form_roll_high",
+        "y": 270
+      }
+    }
+  ]
+}

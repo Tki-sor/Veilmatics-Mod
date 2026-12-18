@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/hydraulic_cargo_lock",
+    "p": "veilmatics:block/hydraulic_cargo_lock"
+  },
+  "elements": [
+    {"from":[4.08,3.73,13.8],"to":[11.92,4.38,17.6],"faces":{"down":{"texture":"#p","uv":[0,0,4,4]},"up":{"texture":"#p","uv":[4,8,8,12]},"north":{"texture":"#p","uv":[0,0,4,4]},"south":{"texture":"#p","uv":[0,0,4,4]},"west":{"texture":"#p","uv":[0,0,4,4]},"east":{"texture":"#p","uv":[0,0,4,4]}}},
+    {"from":[4.3,4.38,13.88],"to":[5.66,4.84,17.43],"faces":{"down":{"texture":"#p","uv":[0,4,4,8]},"up":{"texture":"#p","uv":[4,4,8,8]},"north":{"texture":"#p","uv":[0,4,4,8]},"south":{"texture":"#p","uv":[0,4,4,8]},"west":{"texture":"#p","uv":[0,4,4,8]},"east":{"texture":"#p","uv":[0,4,4,8]}}},
+    {"from":[10.34,4.38,13.88],"to":[11.7,4.84,17.43],"faces":{"down":{"texture":"#p","uv":[0,4,4,8]},"up":{"texture":"#p","uv":[4,4,8,8]},"north":{"texture":"#p","uv":[0,4,4,8]},"south":{"texture":"#p","uv":[0,4,4,8]},"west":{"texture":"#p","uv":[0,4,4,8]},"east":{"texture":"#p","uv":[0,4,4,8]}}},
+    {"from":[5.66,4.38,15.22],"to":[10.34,4.68,16.97],"faces":{"down":{"texture":"#p","uv":[0,8,4,12]},"up":{"texture":"#p","uv":[12,0,16,4]},"north":{"texture":"#p","uv":[0,8,4,12]},"south":{"texture":"#p","uv":[0,8,4,12]},"west":{"texture":"#p","uv":[0,8,4,12]},"east":{"texture":"#p","uv":[0,8,4,12]}}},
+    {"from":[4.3,3.19,15.02],"to":[5.31,3.73,17.19],"faces":{"down":{"texture":"#p","uv":[8,0,12,4]},"up":{"texture":"#p","uv":[4,8,8,12]},"north":{"texture":"#p","uv":[8,0,12,4]},"south":{"texture":"#p","uv":[8,0,12,4]},"west":{"texture":"#p","uv":[8,0,12,4]},"east":{"texture":"#p","uv":[8,0,12,4]}}},
+    {"from":[10.69,3.19,15.02],"to":[11.7,3.73,17.19],"faces":{"down":{"texture":"#p","uv":[8,0,12,4]},"up":{"texture":"#p","uv":[4,8,8,12]},"north":{"texture":"#p","uv":[8,0,12,4]},"south":{"texture":"#p","uv":[8,0,12,4]},"west":{"texture":"#p","uv":[8,0,12,4]},"east":{"texture":"#p","uv":[8,0,12,4]}}}
+  ]
+}

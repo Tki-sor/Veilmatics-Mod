@@ -1,0 +1,30 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/wound_yoke",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "veilmatics:block/wound_yoke",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/wound_yoke"
+      }
+    }
+  ]
+}

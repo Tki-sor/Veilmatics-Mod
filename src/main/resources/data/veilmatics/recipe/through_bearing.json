@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BSB",
+    " T "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "T": "veilmatics:dynamo_tail_bearing"
+  },
+  "result": {
+    "id": "veilmatics:through_bearing",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WCW",
+    " P "
+  ],
+  "key": {
+    "W": "veilmatics:copper_strip",
+    "C": "minecraft:shears",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:clay_cutter",
+    "count": 1
+  }
+}

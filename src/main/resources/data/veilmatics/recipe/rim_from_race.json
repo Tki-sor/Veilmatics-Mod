@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "TC "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "R": "veilmatics:hardened_race",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:flywheel_rim",
+    "count": 2
+  }
+}

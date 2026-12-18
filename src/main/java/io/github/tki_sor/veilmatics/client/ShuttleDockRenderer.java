@@ -46,7 +46,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         final ItemStackRenderState item = new ItemStackRenderState();
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
-        boolean active, loading, stroke, wayside, paired, flexible;
+        boolean active, loading, stroke, wayside, paired, flexible, tank;
         int flag, signal, span, aspect;
         float lift;
     }
@@ -72,6 +72,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.yaw = -station.face().toYRot();
         s.signal = station.signal();
         s.flexible = station.flexible();
+        s.tank = station.tankView();
         s.loading = station.limit() != 0;
         var cap = level.getBlockState(station.getBlockPos().above());
         if (cap.getBlock() instanceof DispatchMastBlock && cap.getValue(DispatchMastBlock.FACING) == station.face()) {
@@ -99,7 +100,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         // Extension covers the open track. Above a cart, raise the grab to clear the lid.
         stroke(s, time);
         boolean carry = station.outward() == (time <= .62f);
-        if (!carry || camera.distanceToSqr(Vec3.atCenterOf(station.getBlockPos())) > 28 * 28) return;
+        if (s.tank || !carry || camera.distanceToSqr(Vec3.atCenterOf(station.getBlockPos())) > 28 * 28) return;
         var payload = station.badge();
         if (payload.isEmpty()) return;
         models.updateForTopItem(s.item, payload, ItemDisplayContext.FIXED, level, null, 0);
@@ -206,6 +207,13 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
             }
             if (s.signal > 0) box(p,mesh,light, -3.1F,10.05F,5.25F,-3.1F+.413F*s.signal,10.51F,6.5F,
                     s.signal == 15 ? 0xFF87E4CF : 0xFFF7C780,0xFF674533);
+            if(s.tank && s.stroke){
+                float run=Math.max(6.5f,s.distance);
+                box(p,mesh,light,-1.22F,14.2F,-1.8F,1.22F,17.32F,run,0xFFAD8B67,0xFF695342);
+                box(p,mesh,light,-1.75F,14.0F,run-1.4F,1.75F,17.5F,run+.4F,0xFF54818A,0xFF293E48);
+                box(p,mesh,light,-.86F,11.3F,run-1.15F,.86F,15.7F,run-.02F,0xFF849899,0xFF455A62);
+                return;
+            }
             for (int i = -1; i <= 1; i+=2) {
                 float x = i * 5;
                 if (s.latch > 0) {

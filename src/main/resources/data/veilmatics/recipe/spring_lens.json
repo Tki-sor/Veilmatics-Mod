@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FL",
+    "CMS",
+    " FL"
+  ],
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "L": "veilmatics:moon_steel",
+    "C": "veilmatics:precision_bearing",
+    "M": "veilmatics:moon_lens",
+    "S": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "veilmatics:spring_lens",
+    "count": 1
+  }
+}

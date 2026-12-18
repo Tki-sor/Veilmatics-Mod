@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " IC",
+    "FRF",
+    " P "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:control_circuit",
+    "F": "veilmatics:plant_frame",
+    "R": "veilmatics:analysis_bus",
+    "P": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:specimen_feed",
+    "count": 1
+  }
+}

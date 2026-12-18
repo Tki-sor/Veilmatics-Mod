@@ -49,6 +49,8 @@ public final class WashGalleryBlock extends PipeBlock implements PowerProbeItem.
     }
 
     public static boolean drains(BlockState state, Direction outlet) {
+        if(state.getBlock() instanceof QuenchParts.Face part&&part.role().equals("quench_drain"))
+            return state.getValue(QuenchParts.Face.FACING)==outlet;
         return drains(state) && (!(state.getBlock() instanceof VoxelPlantBlock part) || !GravityWash.FAMILY.equals(part.family())
                 || outlet!=Direction.UP&&!VoxelPlantBlock.joined(state,outlet)) && (!(state.getBlock() instanceof FoundryTuyere) || !VoxelPlantBlock.joined(state,outlet))
                 && (!(state.getBlock() instanceof RecoverySluiceBlock)

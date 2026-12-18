@@ -29,6 +29,12 @@ public final class LunariumStore extends BlockEntity {
     private static final int CELL=MoonCycle.CAPACITY, BANK_CAPACITY=CELL*4, MAX=VoxelPlant.PART_LIMIT*BANK_CAPACITY;
     private int reserve, offset, roofCapacity, bayCursor, lineCredit, hotCursor;
     private boolean busy;
+    private List<VoxelPlant.Part> springHeads=List.of();
+    private final java.util.Map<BlockPos,Long> springMarks=new java.util.HashMap<>();
+    private int nextSpring, engravingCursor;
+    private List<ResonantEtchBlock.Rig> engraving=List.of();
+    private final java.util.Set<BlockPos> engravingLights=new java.util.HashSet<>();
+    long springUntil(BlockPos p){return springMarks.getOrDefault(p,0L);}
     private VoxelPlant.@Nullable Snapshot last;
     private List<VoxelPlant.Part> aperture=List.of(), intake=List.of(), outlet=List.of(), banks=List.of(), bays=List.of(), heatports=List.of();
     private final SnapshotJournal<Integer> ledger=new SnapshotJournal<>() {
@@ -54,6 +60,13 @@ public final class LunariumStore extends BlockEntity {
         if(!bays.isEmpty())bayCursor%=bays.size();
         heatports=s.parts().values().stream().filter(p->p.role().equals(LunarHeatReceiverBlock.ROLE)).sorted(sort).toList();
         if(!heatports.isEmpty())hotCursor%=heatports.size();
+        if(last==null)for(var part:s.parts().values())
+            if(part.state().getBlock() instanceof ResonantEtchBlock&&part.state().getValue(ResonantEtchBlock.ACTIVE))
+                engravingLights.add(part.pos());
+        engraving=ResonantEtchBlock.bind(s);
+        if(!engraving.isEmpty())engravingCursor%=engraving.size();
+        springHeads=s.parts().values().stream().filter(LunarSpring::focus).sorted(sort).toList();
+        springMarks.keySet().retainAll(s.parts().keySet());
         last=s;
     }
     private int capacity(){return roofCapacity+banks.size()*BANK_CAPACITY;}
@@ -98,6 +111,12 @@ public final class LunariumStore extends BlockEntity {
             }
             hotCursor=(hotCursor+checked)%heatports.size();
         }
+        if(!paused&&!springHeads.isEmpty()&&reserve>=LunarSpring.DOSES){
+            int count=Math.min(4,springHeads.size());var used=new java.util.HashSet<BlockPos>();
+            for(int i=0;i<count&&reserve>=LunarSpring.DOSES;i++)
+                LunarSpring.pay(l,s,springHeads.get((nextSpring+i)%springHeads.size()),this,used,springMarks);
+            nextSpring=(nextSpring+count)%springHeads.size();
+        }
         int pending=0;
         if(!paused && !bays.isEmpty()){
             int count=Math.min(bays.size(),8);
@@ -110,6 +129,21 @@ public final class LunariumStore extends BlockEntity {
             }
             bayCursor=(bayCursor+count)%bays.size();
         }
+        var lights=new java.util.HashSet<BlockPos>();
+        if(!paused&&!engraving.isEmpty()){
+            int count=Math.min(8,engraving.size());
+            for(int i=0;i<count;i++){
+                var rig=engraving.get((engravingCursor+i)%engraving.size());
+                if(TransportBlockEntity.present(l,rig.bed()) instanceof ResonantEtchWork work){
+                    if(work.cycle(l,s,this,rig))lights.addAll(rig.positions());
+                    if(work.progress()>0)pending++;
+                }
+            }
+            engravingCursor=(engravingCursor+count)%engraving.size();
+        }
+        for(var p:engravingLights)if(!lights.contains(p))ResonantEtchBlock.light(l,p,false);
+        for(var p:lights)ResonantEtchBlock.light(l,p,true);
+        engravingLights.clear();engravingLights.addAll(lights);
         if(!paused && reserve>=CELL && !intake.isEmpty() && !outlet.isEmpty()){
             busy=true;
             try {
@@ -124,7 +158,7 @@ public final class LunariumStore extends BlockEntity {
             } finally {busy=false;}
         }
         paintBanks(l);
-        return paused || !night(l) && pending==0 && (bays.isEmpty()?reserve<CELL:reserve==0)?40:MoonCycle.STEP;
+        return paused || !night(l) && pending==0 && (springHeads.isEmpty() || reserve<LunarSpring.DOSES) && (bays.isEmpty()&&engraving.isEmpty()?reserve<CELL:reserve==0)?40:MoonCycle.STEP;
     }
     boolean spend(ServerLevel l,VoxelPlant.Snapshot expected,int amount,Transaction tx){
         if(amount<1 || reserve<amount || isRemoved() || VoxelPlant.read(l,worldPosition)!=expected)return false;

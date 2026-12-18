@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.client.ResearchClient;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.TechnologyGuide;
 import io.github.tki_sor.veilmatics.client.TechnologyScreen;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
@@ -63,6 +64,11 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     /// equipment and products in JEI once; never infer an example from a tab
     /// number, a translated title or an unrelated bill for the same study.
     private void registerExamples(MachineRecipe.Machine machine, MachineRecipe card, Technology owner) {
+        if(machine==MachineRecipe.Machine.PRESS&&card.id().equals(machine.recipeId("hall_plate")))
+            for(var part:List.of(ContentRegistry.PORTAL_PRESS_LINK_ITEM,ContentRegistry.HALL_PRESS_INTAKE_ITEM,
+                ContentRegistry.HALL_PRESS_PUSHER_ITEM,ContentRegistry.HALL_PRESS_ROLLOUT_ITEM,
+                ContentRegistry.HALL_PRESS_ECCENTRIC_ITEM))
+                offer(part.get(),card,135);
         var main = machine.blockItem().asItem();
         if (machine != MachineRecipe.Machine.WAREHOUSING && machine != MachineRecipe.Machine.KITTING
                 && owner == TechTree.forItem(main)) offer(main, card, 110);
@@ -108,7 +114,17 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             return MachineBook.open(operation.page(), page -> {
                 if (page instanceof CastingPlate casting) casting.inspect(2, 2);
             });
+        int portal=portalSample(item);
+        if(portal>=0)return MachineBook.open(operation.page(),page->{
+            if(page instanceof PressHallPlate press)press.inspectPortal(portal);
+        });
         return MachineBook.open(operation.page());
+    }
+
+    private static int portalSample(Item item){
+        if(item==ContentRegistry.PORTAL_PRESS_LINK_ITEM.get()||item==ContentRegistry.HALL_PRESS_INTAKE_ITEM.get())return 0;
+        if(item==ContentRegistry.HALL_PRESS_PUSHER_ITEM.get()||item==ContentRegistry.HALL_PRESS_ROLLOUT_ITEM.get())return 1;
+        return item==ContentRegistry.HALL_PRESS_ECCENTRIC_ITEM.get()?2:-1;
     }
 
     @Override public boolean crafting(ItemStack stack) {
@@ -155,27 +171,50 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
     private static @Nullable Technology subject(MachineRecipe.Machine machine, MachineRecipe card) {
         if (machine == MachineRecipe.Machine.SALVAGE) return TechTree.find("retooling");
         String path = card.id().getPath();
+        if(machine==MachineRecipe.Machine.STONE_WIRE)return TechTree.find("wire_quarrying");
+        if(PaperFormingPlate.supports(card))return TechTree.find("wet_forming");
+        if(machine==MachineRecipe.Machine.SHAFT_FIRING||machine==MachineRecipe.Machine.CLAY_WASH)return TechTree.find("regenerative_firing");
         if (path.startsWith("blast/electric_") || path.startsWith("blast/volume_")) return TechTree.find("induction");
         if (machine == MachineRecipe.Machine.ANALYSIS) return TechTree.find(path.substring(path.indexOf('/') + 1));
         String chapter = switch (path) {
+            case "warehousing/stockyard_spillway" -> "plant_restock";
+            case "forestry/terrace","forestry/nursery_day","forestry/nursery_night",
+                    "forestry/kelp_ocean","forestry/kelp_channel" -> "coppice";
+            case "moon_room/spring_single", "moon_room/spring_cascade" -> "lunar_concentration";
+            case "electrolysis/hall_laminated_boards" -> "circuit_lamination";
+            case "moon_room/paired_engraving" -> "resonant_engraving";
             case "conveying/belt_line", "warehousing/belt_spur", "warehousing/check_rail" -> "handling";
             case "warehousing/swing_picker" -> "motors";
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "power_grid/capacitor" -> "capacitor_storage";
+            case "power_grid/sectional_pressure","power_grid/compact_pressure"->"pressure_storage";
+            case "power_grid/air_fill", "power_grid/air_decant" -> "bottled_air";
             case "resonance/surplus_cell" -> "surplus_charging";
             case "warehousing/wayside_loader", "warehousing/loading_yoke", "warehousing/dispatch_mast", "warehousing/casing_press" -> "plant_restock";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
+            case "warehousing/rail_fluid_junction" -> "bulk_liquid_freight";
+            case "water_exchange/freight_lock_single","water_exchange/freight_lock_corner" -> "canal_freight";
             case "casting/steel", "casting/iron", "casting/copper" -> "casting";
-            case "gearwork/steel", "warehousing/lift_relay" -> "gear_hobbing";
+            case "gearwork/steel", "warehousing/lift_relay", "gearwork/turn_flywheel_axle",
+                    "gearwork/turn_wheel_axle", "gearwork/bore_steam_cylinder", "gearwork/bar_magazine_cell" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
             case "carbonization/heat", "carbonization/fuel", "carbonization/stoker", "carbonization/trunk" -> "thermal_recovery";
+            case "pumping/dew_desert", "pumping/dew_jungle" -> "plating";
+            case "pumping/rinse_single", "pumping/rinse_double" -> "process_water";
             case "pumping/groundwater_gallery", "pumping/recharge_gallery" -> "survey";
             case "mining/magnet" -> "magnetic_separation";
             case "mining/hoist_iron", "mining/hoist_copper", "mining/pan_iron", "mining/pan_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";
             case "steam_power/expansion" -> "steam_bank";
             case "steam_power/header" -> "steamworks";
-            case "steam_power/shaft_alternator" -> "shaft_generation";
+            case "steam_power/rotary_motor","steam_power/rotary_generator","steam_power/rotary_contactor","steam_power/shaft_alternator" -> "shaft_generation";
+            case "pumping/double_wheel","pumping/bucket_wheel" -> "overshot_milling";
+            case "press/reheat_shaft","press/reheat_ring","press/reheat_tower","press/hot_transfer","press/hardened_mandrel","press/hardened_race" -> "quench_treatment";
+            case "press/stepped_shaft","press/forged_ring","press/reeved_ring" -> "drop_forging";
+            case "rolling/form_warehouse_tracks","rolling/roll_wash_flumes","gearwork/turn_grooved_die","gearwork/turn_beaded_die" -> "roll_tooling";
+            case "press/hall_plate","press/hall_crown" -> "gear_hobbing";
+            case "rolling/closed_sleeve","rolling/curved_sheet" -> "plate_forming";
+            case "steam_power/engine_house", "steam_power/engine_hall" -> "reciprocating_plant";
             case "steam_power/bank", "steam_power/exhaust" -> "recovery";
             case "warehousing/die_table", "warehousing/paired_die", "warehousing/order_rack" -> "assembly";
             default -> "";

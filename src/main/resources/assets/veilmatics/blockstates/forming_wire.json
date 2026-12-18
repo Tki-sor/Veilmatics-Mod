@@ -1,0 +1,179 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true|false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_filter"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true",
+        "roller_axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_cylinder"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true",
+        "roller_axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_cylinder",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "stage": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_wet"
+      }
+    },
+    {
+      "when": {
+        "stage": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_fibre"
+      }
+    },
+    {
+      "when": {
+        "stage": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_sheet"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_gate"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_gate",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_gate",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_rim",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/forming_wire_gate",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/etching_enamel",
+    "structure": "veilmatics:block/plant_shell_metal",
+    "socket": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/workshop_copper",
+    "dark": "veilmatics:block/plant_shell_roof",
+    "gasket": "veilmatics:block/bridge_ceramic",
+    "enamel": "veilmatics:block/etching_enamel",
+    "wet": "veilmatics:block/etching_water",
+    "violet": "veilmatics:block/etching_marker",
+    "gold": "veilmatics:block/dynamo_copper",
+    "ceramic": "veilmatics:block/brine_works_enamel"
+  },
+  "elements": [
+    {
+      "from": [
+        3.5,
+        4,
+        0.22
+      ],
+      "to": [
+        5,
+        13,
+        1.35
+      ],
+      "faces": {
+        "north": {
+          "texture": "#structure"
+        },
+        "east": {
+          "texture": "#structure"
+        },
+        "south": {
+          "texture": "#structure"
+        },
+        "west": {
+          "texture": "#structure"
+        },
+        "up": {
+          "texture": "#structure"
+        },
+        "down": {
+          "texture": "#structure"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        4,
+        0.22
+      ],
+      "to": [
+        12.5,
+        13,
+        1.35
+      ],
+      "faces": {
+        "north": {
+          "texture": "#structure"
+        },
+        "east": {
+          "texture": "#structure"
+        },
+        "south": {
+          "texture": "#structure"
+        },
+        "west": {
+          "texture": "#structure"
+        },
+        "up": {
+          "texture": "#structure"
+        },
+        "down": {
+          "texture": "#structure"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        0.7
+      ],
+      "to": [
+        11,
+        5.65,
+        1.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        7,
+        0.7
+      ],
+      "to": [
+        11,
+        7.65,
+        1.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        9,
+        0.7
+      ],
+      "to": [
+        11,
+        9.65,
+        1.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        11,
+        0.7
+      ],
+      "to": [
+        11,
+        11.65,
+        1.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    }
+  ]
+}

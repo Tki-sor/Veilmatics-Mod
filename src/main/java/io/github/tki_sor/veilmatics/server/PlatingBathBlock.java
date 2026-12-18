@@ -60,6 +60,31 @@ public final class PlatingBathBlock extends MineralMillBlock {
         return new Cuts(FILM, ContentRegistry.ETCHED_CRYSTAL.get(), 1, null, 0);
     }
 
+    public static final int FINISHED_FILM=FILM|2;
+    private static final Reagent FINE_COPPER=new Reagent(Items.COPPER_NUGGET,2);
+    @Override int tooling(Level l,BlockPos pos){return RinseTrains.rinseCrate(l,pos)!=null?1:0;}
+    @Override int rinse(int tooling){return tooling==1?0:super.rinse(tooling);}
+    @Override Reagent reagent(ServerLevel l,BlockPos p){return tooling(l,p)==1?FINE_COPPER:COPPER;}
+    @Override Cuts finish(Cuts basic,int tooling){
+        return tooling==1?new Cuts(FINISHED_FILM,basic.product(),basic.count(),null,0):basic;
+    }
+    @Override boolean reserveSideCuts(ServerLevel l,BlockPos p,ElectricWorkshopBlock.Batch batch,Cuts cuts,int tooling){
+        if(tooling!=1)return true;
+        var tank=ProcessBuffer.get(l,p,false);if(tank==null)return false;
+        if(tank.cleanRinse>=RinseTrains.RINSE)return true;
+        var target=RinseTrains.rinseCrate(l,p);if(target==null||!ComparatorOutput.canNotify(l,target))return false;
+        var box=MechanicalPressBlock.inventory(l,target);
+        return box!=null&&batch.reserve(box,ContentRegistry.RINSE_CANISTER.get(),-1)&&batch.reserve(box,ContentRegistry.EMPTY_CANISTER.get(),1);
+    }
+    @Override boolean settle(ServerLevel l,BlockPos p,BlockState state,MachinePorts ports,int program,ElectricWorkshopBlock.Batch batch){
+        if(program==FINISHED_FILM){
+            var tank=ProcessBuffer.get(l,p,false);if(tank==null||RinseTrains.rinseCrate(l,p)==null)return false;
+            if(tank.cleanRinse<RinseTrains.RINSE)tank.cleanRinse+=RinseTrains.DRUM;
+            tank.cleanRinse-=RinseTrains.RINSE;tank.setChanged();
+        }
+        return super.settle(l,p,state,ports,program,batch);
+    }
+
     /// The settling gauge already carries a percentage. Send the start of
     /// this travel span: the end is known exactly from the work buffer.
     @Override int strokeMark(int beforeJ, int endPercent) {

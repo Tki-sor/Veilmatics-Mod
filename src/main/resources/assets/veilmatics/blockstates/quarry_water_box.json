@@ -1,0 +1,295 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box"
+      },
+      "when": {
+        "facing": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 180
+      },
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 90
+      },
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 270
+      },
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 180
+      },
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 270
+      },
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 90
+      },
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box",
+        "y": 180
+      },
+      "when": {
+        "facing": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet"
+      },
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 90
+      },
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 270
+      },
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet"
+      },
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 270
+      },
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 90
+      },
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box",
+        "y": 90
+      },
+      "when": {
+        "facing": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 270
+      },
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 90
+      },
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 270
+      },
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet"
+      },
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 180
+      },
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 270
+      },
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box",
+        "y": 270
+      },
+      "when": {
+        "facing": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 90
+      },
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 90
+      },
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "x": 270
+      },
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet"
+      },
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 180
+      },
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_water_box_inlet",
+        "y": 90
+      },
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "east": "false"
+      }
+    }
+  ]
+}

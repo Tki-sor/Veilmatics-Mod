@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TFT",
+    " S "
+  ],
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:shaft",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:forge_crossbeam",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ISI",
+    " B "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "B": "minecraft:stonecutter"
+  },
+  "result": {
+    "id": "veilmatics:dressing_saw",
+    "count": 1
+  }
+}

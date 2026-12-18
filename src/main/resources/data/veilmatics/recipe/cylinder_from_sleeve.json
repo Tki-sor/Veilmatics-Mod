@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " D ",
+    "CUE",
+    " C "
+  ],
+  "key": {
+    "D": "minecraft:piston",
+    "C": "veilmatics:copper_strip",
+    "U": "veilmatics:rolled_steel_sleeve",
+    "E": "veilmatics:steam_duct"
+  },
+  "result": {
+    "id": "veilmatics:power_cylinder",
+    "count": 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/quarry_wire",
+    "work": "veilmatics:block/quarry_wire",
+    "blade": "veilmatics:block/dressing_saw_blade"
+  },
+  "elements": [
+    {"from":[5.32,15.45,5.96],"to":[10.68,16,10.04],"faces":{"down":{"texture":"#work","uv":[0,0,4,4]},"up":{"texture":"#work","uv":[4,0,8,4]},"north":{"texture":"#work","uv":[0,0,4,4]},"south":{"texture":"#work","uv":[0,0,4,4]},"west":{"texture":"#work","uv":[0,0,4,4]},"east":{"texture":"#work","uv":[0,0,4,4]}}},
+    {"from":[7.31,15.44,7.07],"to":[8.69,16,8.93],"faces":{"down":{"texture":"#work","uv":[0,8,4,12]},"up":{"texture":"#work","uv":[8,0,12,4]},"north":{"texture":"#work","uv":[0,8,4,12]},"south":{"texture":"#work","uv":[0,8,4,12]},"west":{"texture":"#work","uv":[0,8,4,12]},"east":{"texture":"#work","uv":[0,8,4,12]}}}
+  ]
+}

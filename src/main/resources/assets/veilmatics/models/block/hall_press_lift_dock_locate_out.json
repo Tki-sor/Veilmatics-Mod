@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/hall_press_lift_dock",
+    "metal": "veilmatics:block/hall_press_lift_dock"
+  },
+  "elements": [
+    {"from": [2.49, 4.58, 0.6], "to": [3.31, 4.85, 2.3], "faces": {"north": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "south": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "east": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "west": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "up": {"texture": "#metal", "uv": [8.02, 12.02, 11.98, 15.98]}, "down": {"texture": "#metal", "uv": [0.02, 12.02, 3.98, 15.98]}}},
+    {"from": [12.69, 4.58, 0.6], "to": [13.51, 4.85, 2.3], "faces": {"north": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "south": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "east": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "west": {"texture": "#metal", "uv": [4.02, 4.02, 7.98, 7.98]}, "up": {"texture": "#metal", "uv": [8.02, 12.02, 11.98, 15.98]}, "down": {"texture": "#metal", "uv": [0.02, 12.02, 3.98, 15.98]}}}
+  ]
+}

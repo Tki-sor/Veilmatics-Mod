@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "BIB",
+    " S "
+  ],
+  "key": {
+    "S": "minecraft:smooth_stone_slab",
+    "B": "minecraft:stone_bricks",
+    "I": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "veilmatics:terrace_inlet",
+    "count": 1
+  }
+}

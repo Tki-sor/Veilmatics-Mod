@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/rotary_iron",
+    "iron": "veilmatics:block/rotary_iron"
+  },
+  "elements": [
+    {"from":[4.55,4.55,4.55],"to":[11.45,11.45,11.45],"faces":{"north":{"uv":[8,0,12,4],"texture":"#iron"},"east":{"uv":[8,0,12,4],"texture":"#iron"},"south":{"uv":[8,0,12,4],"texture":"#iron"},"west":{"uv":[8,0,12,4],"texture":"#iron"},"up":{"uv":[12,0,16,4],"texture":"#iron"},"down":{"uv":[8,0,12,4],"texture":"#iron"}}},
+    {"from":[4.45,6.25,4.45],"to":[11.55,7.0,11.55],"faces":{"north":{"uv":[12,0,16,4],"texture":"#iron"},"east":{"uv":[12,0,16,4],"texture":"#iron"},"south":{"uv":[12,0,16,4],"texture":"#iron"},"west":{"uv":[12,0,16,4],"texture":"#iron"},"up":{"uv":[8,0,12,4],"texture":"#iron"},"down":{"uv":[12,0,16,4],"texture":"#iron"}}}
+  ]
+}

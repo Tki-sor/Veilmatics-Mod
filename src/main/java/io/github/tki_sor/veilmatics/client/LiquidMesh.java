@@ -32,6 +32,11 @@ final class LiquidMesh {
         write(63,pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower,WHITE,WHITE);
     }
 
+    /// Emit only boundary walls for a liquid or platform made of adjoining cells.
+    static void joinedVolume(int mask,PoseStack.Pose pose,VertexConsumer out,int light,float x0,float y0,float z0,float x1,float y1,float z1,int top,int wall,int bottom){
+        write(mask,pose,out,light,x0,y0,z0,x1,y1,z1,top,wall,bottom,WHITE,WHITE);
+    }
+
     static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int light,
                       float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
         write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower,WHITE,WHITE);

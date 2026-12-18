@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CYC",
+    " C "
+  ],
+  "key": {
+    "C": "veilmatics:motor_coil",
+    "Y": "veilmatics:return_yoke"
+  },
+  "result": {
+    "id": "veilmatics:wound_yoke",
+    "count": 1
+  }
+}

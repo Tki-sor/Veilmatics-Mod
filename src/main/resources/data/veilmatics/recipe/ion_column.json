@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CG",
+    "TAT",
+    "GC "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "G": "minecraft:glass",
+    "T": "veilmatics:fluid_pipe",
+    "A": "veilmatics:arcane_chip"
+  },
+  "result": {
+    "id": "veilmatics:ion_column",
+    "count": 1
+  }
+}

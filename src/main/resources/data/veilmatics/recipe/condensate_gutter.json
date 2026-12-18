@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "CPC"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:condensate_gutter",
+    "count": 2
+  }
+}

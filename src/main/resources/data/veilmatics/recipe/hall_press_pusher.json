@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:steel_plate",
+    "veilmatics:shaft",
+    "veilmatics:precision_bearing"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_pusher",
+    "count": 1
+  }
+}

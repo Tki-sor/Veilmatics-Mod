@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "t": "veilmatics:block/deep_drift",
+    "particle": "veilmatics:block/deep_drift"
+  },
+  "elements": [
+    {"from":[2.45,1.28,1.11],"to":[13.55,2.27,3.4],"faces":{"down":{"texture":"#t","uv":[12,4,16,8]},"up":{"texture":"#t","uv":[4,4,8,8]},"north":{"texture":"#t","uv":[4,0,8,4]},"south":{"texture":"#t","uv":[4,0,8,4]},"west":{"texture":"#t","uv":[4,0,8,4]},"east":{"texture":"#t","uv":[4,0,8,4]}}},
+    {"from":[2.83,2.24,0.35],"to":[13.17,3.09,1.33],"faces":{"down":{"texture":"#t","uv":[12,4,16,8]},"up":{"texture":"#t","uv":[12,8,16,12]},"north":{"texture":"#t","uv":[0,0,4,4]},"south":{"texture":"#t","uv":[0,0,4,4]},"west":{"texture":"#t","uv":[0,0,4,4]},"east":{"texture":"#t","uv":[0,0,4,4]}}},
+    {"from":[3.25,2.77,0.12],"to":[4.13,3.61,1.16],"faces":{"down":{"texture":"#t","uv":[12,4,16,8]},"up":{"texture":"#t","uv":[4,8,8,12]},"north":{"texture":"#t","uv":[0,8,4,12]},"south":{"texture":"#t","uv":[0,8,4,12]},"west":{"texture":"#t","uv":[0,8,4,12]},"east":{"texture":"#t","uv":[0,8,4,12]}}},
+    {"from":[11.87,2.77,0.12],"to":[12.75,3.61,1.16],"faces":{"down":{"texture":"#t","uv":[12,4,16,8]},"up":{"texture":"#t","uv":[4,8,8,12]},"north":{"texture":"#t","uv":[0,8,4,12]},"south":{"texture":"#t","uv":[0,8,4,12]},"west":{"texture":"#t","uv":[0,8,4,12]},"east":{"texture":"#t","uv":[0,8,4,12]}}}
+  ]
+}

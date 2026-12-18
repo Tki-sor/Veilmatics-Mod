@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/cane_terrace",
+    "garden": "veilmatics:block/cane_terrace"
+  },
+  "elements":[
+    {"from":[0,1.12,0],"to":[16,2.46,0.87],"faces":{"down":{"texture":"#garden","uv":[0,0,4,4]},"up":{"texture":"#garden","uv":[8,0,12,4]},"north":{"texture":"#garden","uv":[0,0,4,4]},"south":{"texture":"#garden","uv":[0,0,4,4]},"west":{"texture":"#garden","uv":[0,0,4,4]},"east":{"texture":"#garden","uv":[0,0,4,4]}}},
+    {"from":[0.1,2.46,0],"to":[15.9,4.8,0.75],"faces":{"down":{"texture":"#garden","uv":[8,0,12,4]},"up":{"texture":"#garden","uv":[12,0,16,4]},"north":{"texture":"#garden","uv":[8,0,12,4]},"south":{"texture":"#garden","uv":[8,0,12,4]},"west":{"texture":"#garden","uv":[8,0,12,4]},"east":{"texture":"#garden","uv":[8,0,12,4]}}},
+    {"from":[0.3,4.8,0],"to":[15.7,5.35,1.4],"faces":{"down":{"texture":"#garden","uv":[12,0,16,4]},"up":{"texture":"#garden","uv":[8,0,12,4]},"north":{"texture":"#garden","uv":[12,0,16,4]},"south":{"texture":"#garden","uv":[12,0,16,4]},"west":{"texture":"#garden","uv":[12,0,16,4]},"east":{"texture":"#garden","uv":[12,0,16,4]}}}
+  ]
+}

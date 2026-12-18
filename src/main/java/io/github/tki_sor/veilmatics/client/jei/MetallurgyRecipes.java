@@ -24,6 +24,9 @@ final class MetallurgyRecipes {
         var ingot = stack(REAR, Items.IRON_INGOT, 1);
         var drive = pressCycle(PressRule.READY);
         return List.of(
+                ReheatPlate.recipe(false),ReheatPlate.recipe(true),ReheatPlate.recipe(true,true),
+                QuenchPlate.recipe(false), QuenchPlate.recipe(true), QuenchPlate.recipe(false,true),
+                DropForgePlate.recipe(false), DropForgePlate.recipe(true), DropForgePlate.reeved(),
                 card(Machine.PRESS, "iron_ingot", "press.ingot", List.of(ingot), List.of(), List.of(plate), drive),
                 card(Machine.PRESS, "hot_iron_ingot", "press.preheat", List.of(ingot), List.of(), List.of(plate),
                         pressCycle(PressRule.READY + 1 - PressRule.HOT_FIRST_STROKE), text("press.preheat_source")),

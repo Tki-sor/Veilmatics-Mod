@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PSP",
+    " C "
+  ],
+  "key": {
+    "P": "veilmatics:precision_bearing",
+    "S": "veilmatics:dressing_saw",
+    "C": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:travelling_saw",
+    "count": 1
+  }
+}

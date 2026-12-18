@@ -192,9 +192,9 @@ final class ModuleHud {
             if (m.repeating()) fault = text("next_site",fault);
         }
         if (receipt != null) {
-            int placed = receipt.cells().size(), linked = count(receipt,true);
-            var line = WorkshopDock.label("placed",placed,linked);
-            var compact = WorkshopDock.label("placed_short",placed,linked);
+            int kept=receipt.kept(), placed=receipt.cells().size()-kept, linked=count(receipt,true);
+            var line = kept==0?WorkshopDock.label("placed",placed,linked):text("extended",placed,kept);
+            var compact = kept==0?WorkshopDock.label("placed_short",placed,linked):text("extended_short",placed,kept);
             int reserved = count(receipt,false);
             Component extra = reserved > 0 ? WorkshopDock.label("open",reserved) : null;
             if (fault != null) extra = extra == null ? fault : extra.copy().append(" · ").append(fault);
@@ -225,8 +225,10 @@ final class ModuleHud {
                 String lane = bottleneck.shared() ? "feed.pool_overlay" : bottleneck.outlet() ? "feed.out_overlay" : "feed.overlay";
                 line = text(lane, EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
             } else {
-                line = m.copies > 1 ? text("row.ready", m.copies, direction(m), r.cells().size())
-                        : text("coupled",count(r,true),count(r,false));
+                int kept=r.kept();
+                line = kept>0?text("extend_quote",r.cells().size()-kept,kept)
+                        :m.copies>1?text("row.ready",m.copies,direction(m),r.cells().size())
+                        :text("coupled",count(r,true),count(r,false));
                 if (r.watts() > 0 && l.width() >= 480)
                     line = line.copy().append(" · ").append(EngineeringUnits.power(r.watts()));
             }

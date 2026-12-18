@@ -359,7 +359,7 @@ final class ModuleSession {
                 }
             }
             return report(ask, action, plan, site, action == Action.BUILD && site.issue == CLEAR
-                    ? new ModuleStock(actor, drawing.bill, ask.cases()) : site.stock);
+                    ? new ModuleStock(actor, site.purchase, ask.cases()) : site.stock);
         } catch (Refused stop) {
             return failure(ask, action, stop);
         }
@@ -390,7 +390,8 @@ final class ModuleSession {
                         part.rule() instanceof ConduitModules ? LoomDrawing.read(part.note()).parts() : List.of()));
             } else {
                 var mark = site.marks.get(i);
-                cells.add(new Ink(key, site.outline(mark), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
+                cells.add(new Ink(key,site.outline(mark),mark.issue(),mark.pending(),mark.joined(),mark.conflict(),
+                        0,List.of(),mark.kept()));
             }
         }
         var need = stock.rows.stream().map(ModuleStock.Row::material).toList();

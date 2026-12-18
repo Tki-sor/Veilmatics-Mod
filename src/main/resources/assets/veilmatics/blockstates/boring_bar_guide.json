@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/boring_bar_guide"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/boring_bar_guide",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/boring_bar_guide",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/boring_bar_guide",
+      "y": 270
+    }
+  }
+}

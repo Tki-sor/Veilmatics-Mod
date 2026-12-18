@@ -1,0 +1,220 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "case": "veilmatics:block/plant_shell_enamel",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "band": "veilmatics:block/moon_brass",
+    "glass": "veilmatics:block/moon_optic",
+    "light": "veilmatics:block/moon_lit",
+    "shade": "veilmatics:block/moon_enamel",
+    "water": "veilmatics:block/aqueduct_water",
+    "particle": "#case"
+  },
+  "elements": [
+    {
+      "from": [
+        6.25,
+        5.91,
+        5.35
+      ],
+      "to": [
+        9.75,
+        6.03,
+        10.65
+      ],
+      "faces": {
+        "up": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.35,
+        5.91,
+        6.25
+      ],
+      "to": [
+        6.25,
+        6.03,
+        9.75
+      ],
+      "faces": {
+        "up": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        9.75,
+        5.91,
+        6.25
+      ],
+      "to": [
+        10.65,
+        6.03,
+        9.75
+      ],
+      "faces": {
+        "up": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#light",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    }
+  ]
+}

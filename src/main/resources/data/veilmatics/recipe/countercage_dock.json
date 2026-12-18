@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "SBS",
+    "I I"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:countercage_dock",
+    "count": 2
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "PBP"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:pallet_changer",
+    "count": 1
+  }
+}

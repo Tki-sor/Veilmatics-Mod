@@ -1,0 +1,1925 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "gravel",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gravel"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "sand",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sand"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "dirt",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:dirt"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "cobble",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_iron",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_iron"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "1",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "2",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "3",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "4",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "5",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "6",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "7",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "8",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "9",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "10",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "11",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "12",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "13",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "14",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "15",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:aggregate_heap",
+        "state": {
+          "grain": "crushed_copper",
+          "layers": {
+            "min": "16",
+            "max": "16"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:crushed_copper"
+        }
+      ]
+    }
+  ]
+}

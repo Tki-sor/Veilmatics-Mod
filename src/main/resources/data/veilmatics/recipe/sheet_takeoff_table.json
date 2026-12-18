@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CI",
+    "IS ",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:sheet_takeoff_table",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "works": "veilmatics:block/resonance_workshop",
+    "particle": "veilmatics:block/resonance_workshop"
+  },
+  "elements": [
+    {"from":[7.71,7.71,1.36],"to":[8.29,8.29,5.12],"faces":{"down":{"texture":"#works","uv":[8,12,12,16]},"up":{"texture":"#works","uv":[0,8,4,12]},"north":{"texture":"#works","uv":[8,8,12,12]},"south":{"texture":"#works","uv":[8,12,12,16]},"west":{"texture":"#works","uv":[8,12,12,16]},"east":{"texture":"#works","uv":[8,12,12,16]}}},
+    {"from":[7.27,7.74,1.24],"to":[8.73,8.26,1.36],"faces":{"down":{"texture":"#works","uv":[8,4,12,8]},"up":{"texture":"#works","uv":[4,4,8,8]},"north":{"texture":"#works","uv":[8,4,12,8]},"south":{"texture":"#works","uv":[8,4,12,8]},"west":{"texture":"#works","uv":[8,4,12,8]},"east":{"texture":"#works","uv":[8,4,12,8]}}}
+  ]
+}

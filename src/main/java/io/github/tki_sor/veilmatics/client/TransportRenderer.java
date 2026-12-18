@@ -42,6 +42,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,6 +81,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float x, y, z, tiltX, tiltZ, span, height;
         float stopLift, advance;
         float bearing;
+        int pressStock;
         boolean fine;
         @org.jspecify.annotations.Nullable BeltSkin rollers;
         RunLight.@org.jspecify.annotations.Nullable Lens shoe;
@@ -114,6 +116,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.slip = entity.slip();
         state.stopLift = 0;
         state.bearing = 0;
+        state.pressStock = 0;
         state.waiting = null;
         state.shoe = null;
         state.rollers = null;
@@ -170,6 +173,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
         float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
         var block = entity.getBlockState();
+        if(block.is(ContentRegistry.BELT.get())&&!splitter
+                &&block.getValue(TransportBlock.SLOPE)==TransportBlock.Slope.FLAT
+                &&exit.getAxis().isHorizontal()&&entry==exit.getOpposite()){
+            if(plain==Items.IRON_INGOT){
+                var near=entity.getBlockPos().relative(exit);
+                if(ChunkView.loaded(level,near)&&PressBedStockPath.takesFrom(level.getBlockState(near),exit.getOpposite()))
+                    state.pressStock=1;
+            }else if(plain==ContentRegistry.IRON_PLATE.get()&&entity.pressRollerArrival())state.pressStock=2;
+        }
         boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
         boolean placed = false, fromCellDock = false;
@@ -231,7 +243,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         grip *= grip * (3 - 2 * grip);
         progress = placed ? ConveyorMotion.setDown(progress, splitter)
                 : fromPress || fromCellDock ? ConveyorMotion.discharge(progress, splitter)
-                : ConveyorMotion.position(progress, fromSorter || Float.isFinite(loaderY), splitter);
+                : ConveyorMotion.position(progress, fromSorter || state.pressStock==2 || Float.isFinite(loaderY), splitter);
         float seat = 0;
         if (fromWing) {
             // The receiving belt now owns the article, but its centre is
@@ -375,7 +387,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     // The jaws meet the load four pixels before the seam,
                     // even on a quarter circle (cos(2π/6) = 1/2).
                     if (jaw) pickup = Math.min(1, 2 * progress - 1);
-                    float stop = jaw ? (bend ? 2F / 3F : .75F) : ConveyorMotion.terminal(halfZ);
+                    float stop = state.pressStock==1?PressBedStockPath.BILLET_BELT_STOP:
+                            jaw?(bend?2F/3F:.75F):ConveyorMotion.terminal(halfZ);
                     progress = ConveyorMotion.coast(progress, stop);
                     moving &= progress < stop;
                 }
@@ -555,6 +568,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         poses.translate(state.x, state.y, state.z);
         if (state.tiltX != 0F) poses.rotateDegrees(Axis.XP, state.tiltX);
         if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
+        if(state.pressStock!=0){
+            if(state.pressStock==2)poses.scale(PressBedStockPath.PLATE_SCALE,PressBedStockPath.PLATE_SCALE,PressBedStockPath.PLATE_SCALE);
+            poses.translate(-.5,0,-.5);
+            PressHallMotion.drawStock(poses,collector,state.pressStock,1,state.lightCoords,false);
+            poses.popPose();
+            return;
+        }
         if (state.bearing != 0) poses.rotateDegrees(Axis.YP, state.bearing);
         if (state.shoe != null && state.waiting == null) BeltContact.tread(state, poses, collector);
         poses.translate(0, state.shoe == null ? .004F : .008F, 0);

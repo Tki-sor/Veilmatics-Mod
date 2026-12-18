@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/nursery_workshop",
+    "nursery": "veilmatics:block/nursery_workshop"
+  },
+  "elements": [
+    {"from":[4.85,5.305,0.22],"to":[11.15,5.37,2.6],"faces":{"down":{"texture":"#nursery","uv":[8,12,12,16]},"up":{"texture":"#nursery","uv":[8,12,12,16]},"north":{"texture":"#nursery","uv":[8,12,12,16]},"south":{"texture":"#nursery","uv":[8,12,12,16]},"west":{"texture":"#nursery","uv":[8,12,12,16]},"east":{"texture":"#nursery","uv":[8,12,12,16]}}}
+  ]
+}

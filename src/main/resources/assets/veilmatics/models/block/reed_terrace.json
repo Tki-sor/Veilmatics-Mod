@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/cane_terrace",
+    "garden": "veilmatics:block/cane_terrace"
+  },
+  "elements":[
+    {"from":[0,0,0],"to":[16,1.45,16],"faces":{"down":{"texture":"#garden","uv":[0,0,4,4]},"up":{"texture":"#garden","uv":[8,0,12,4]},"north":{"texture":"#garden","uv":[0,0,4,4]},"south":{"texture":"#garden","uv":[0,0,4,4]},"west":{"texture":"#garden","uv":[0,0,4,4]},"east":{"texture":"#garden","uv":[0,0,4,4]}}},
+    {"from":[0,1.45,0],"to":[16,3.28,16],"faces":{"down":{"texture":"#garden","uv":[8,0,12,4]},"up":{"texture":"#garden","uv":[12,0,16,4]},"north":{"texture":"#garden","uv":[8,0,12,4]},"south":{"texture":"#garden","uv":[8,0,12,4]},"west":{"texture":"#garden","uv":[8,0,12,4]},"east":{"texture":"#garden","uv":[8,0,12,4]}}},
+    {"from":[0,3.28,0],"to":[16,4.95,16],"faces":{"down":{"texture":"#garden","uv":[12,0,16,4]},"up":{"texture":"#garden","uv":[0,4,4,8]},"north":{"texture":"#garden","uv":[12,0,16,4]},"south":{"texture":"#garden","uv":[12,0,16,4]},"west":{"texture":"#garden","uv":[12,0,16,4]},"east":{"texture":"#garden","uv":[12,0,16,4]}}},
+    {"from":[1,4.95,2.35],"to":[15,5.2,13.65],"faces":{"down":{"texture":"#garden","uv":[0,4,4,8]},"up":{"texture":"#garden","uv":[4,4,8,8]},"north":{"texture":"#garden","uv":[0,4,4,8]},"south":{"texture":"#garden","uv":[0,4,4,8]},"west":{"texture":"#garden","uv":[0,4,4,8]},"east":{"texture":"#garden","uv":[0,4,4,8]}}},
+    {"from":[1,4.95,0],"to":[15,5.17,1.5],"faces":{"down":{"texture":"#garden","uv":[12,0,16,4]},"up":{"texture":"#garden","uv":[8,4,12,8]},"north":{"texture":"#garden","uv":[12,0,16,4]},"south":{"texture":"#garden","uv":[12,0,16,4]},"west":{"texture":"#garden","uv":[12,0,16,4]},"east":{"texture":"#garden","uv":[12,0,16,4]}}},
+    {"from":[1,4.95,14.5],"to":[15,5.17,16],"faces":{"down":{"texture":"#garden","uv":[12,0,16,4]},"up":{"texture":"#garden","uv":[8,4,12,8]},"north":{"texture":"#garden","uv":[12,0,16,4]},"south":{"texture":"#garden","uv":[12,0,16,4]},"west":{"texture":"#garden","uv":[12,0,16,4]},"east":{"texture":"#garden","uv":[12,0,16,4]}}}
+  ]
+}

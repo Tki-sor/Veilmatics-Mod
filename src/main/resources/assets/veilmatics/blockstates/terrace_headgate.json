@@ -1,0 +1,121 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_headgate"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_headgate",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_headgate",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_headgate",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_water_neck",
+        "y": 270
+      }
+    }
+  ]
+}

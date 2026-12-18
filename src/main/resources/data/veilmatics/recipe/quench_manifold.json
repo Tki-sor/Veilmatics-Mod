@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CP",
+    "PSC",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "P": "veilmatics:fluid_pipe",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quench_manifold",
+    "count": 1
+  }
+}

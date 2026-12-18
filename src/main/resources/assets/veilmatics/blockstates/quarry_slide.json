@@ -1,0 +1,35 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/quarry_slide"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_slide_coupler"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_slide_shoe"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_slide_shoe"
+      }
+    }
+  ]
+}

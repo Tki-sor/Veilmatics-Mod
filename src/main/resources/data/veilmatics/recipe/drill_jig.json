@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "PSP"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:drill_jig",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "PSP",
+    " I "
+  ],
+  "key": {
+    "P": "veilmatics:curved_steel_panel",
+    "G": "minecraft:glass",
+    "S": "veilmatics:rolled_steel_sleeve",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:pressure_manway",
+    "count": 1
+  }
+}

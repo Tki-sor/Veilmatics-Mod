@@ -1,0 +1,52 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "waterlogged": "true|false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper"
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper_fasten"
+      }
+    },
+    {
+      "when": {
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper_weight"
+      }
+    },
+    {
+      "when": {
+        "growth": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper_seed"
+      }
+    },
+    {
+      "when": {
+        "growth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper_young"
+      }
+    },
+    {
+      "when": {
+        "growth": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_dropper_mature"
+      }
+    }
+  ]
+}

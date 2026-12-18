@@ -1,0 +1,68 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/return_yoke"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/return_yoke_link",
+        "x": 90
+      }
+    }
+  ]
+}

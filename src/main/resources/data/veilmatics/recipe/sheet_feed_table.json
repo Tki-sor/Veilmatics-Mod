@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II ",
+    " SC",
+    " F "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:sheet_feed_table",
+    "count": 1
+  }
+}

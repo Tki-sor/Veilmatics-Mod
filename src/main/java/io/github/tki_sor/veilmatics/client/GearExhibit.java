@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.FlatBelt;
+import io.github.tki_sor.veilmatics.server.GearHead;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
@@ -137,11 +138,30 @@ final class GearExhibit {
         }
     }
     private static final Wheel SMALL=new Wheel(1,false),BIG=new Wheel(3,false),SMALL_FAR=new Wheel(1,true),BIG_FAR=new Wheel(3,true);
+    private static final Wheel PINION_RISER=pinionRiser();
+    private static Wheel pinionRiser(){
+        var polished=KineticSkin.cut(4,4,8,8);
+        var iron=KineticSkin.cut(0,4,4,8);
+        var clasp=KineticSkin.cut(12,4,16,8);
+        var w=new Wheel(polished,iron,clasp);
+        // Wheel hub top is 1.48 texels above its center and the neighboring
+        // shaft starts at the upper face (8 texels). All three pieces touch.
+        for(int i=0;i<12;i++){
+            double a=Math.TAU*i/12,b=Math.TAU*(i+1)/12;
+            w.face(Wheel.point(a,1.4,1.40f),Wheel.point(b,1.4,1.40f),
+                Wheel.point(b,1.4,8),Wheel.point(a,1.4,8),i%3==0?polished:iron);
+            w.face(Wheel.point(a,1.55,1.46f),Wheel.point(b,1.55,1.46f),
+                Wheel.point(b,1.55,2.24f),Wheel.point(a,1.55,2.24f),clasp);
+        }
+        return w;
+    }
     static void draw(PoseStack.Pose fixed,VertexConsumer out,HydroKinetics.State s){
         int[] a=s.gearWheels;belt(fixed,out,s);
         for(int i=0;i+4<a.length;i+=5){
             if(a[i+1]>s.gear)continue;
             int x=a[i]*16,y=a[i+1]*16,z=a[i+2]*16,pitch=a[i+3],motion=a[i+4];
+            boolean riser=pitch==GearHead.PINION_WITH_RISER;
+            if(riser)pitch=1;
             double ex=s.eye.x()-x,ey=s.eye.y()-y,ez=s.eye.z()-z,d=ex*ex+ey*ey+ez*ez;
             if(d>16*16*88*88)continue;
             boolean rev=(motion&1)!=0,far=d>16*16*32*32;
@@ -149,7 +169,9 @@ final class GearExhibit {
             double orientation=motion==io.github.tki_sor.veilmatics.server.GearHead.STILL_WHEEL?0:((rev?-s.gearTurns:s.gearTurns)*ratio+(rev&&pitch>0?.5/(8*pitch):0.))%1;
             double angle=orientation*Math.TAU,co=Math.cos(angle),si=Math.sin(angle);
             var pose=fixed.copy();pose.translate(x,y,z);pose.rotateDegrees(Axis.YP,(float)(orientation*360));
-            (pitch==-1?SHEAVE:pitch==-2?TENSIONER:pitch==3?(far?BIG_FAR:BIG):(far?SMALL_FAR:SMALL)).draw(pose,out,s.lightCoords,ex*co-ez*si,ey,ex*si+ez*co);
+            double localX=ex*co-ez*si,localZ=ex*si+ez*co;
+            (pitch==-1?SHEAVE:pitch==-2?TENSIONER:pitch==3?(far?BIG_FAR:BIG):(far?SMALL_FAR:SMALL)).draw(pose,out,s.lightCoords,localX,ey,localZ);
+            if(riser)PINION_RISER.draw(pose,out,s.lightCoords,localX,ey,localZ);
         }
     }
     private GearExhibit(){}

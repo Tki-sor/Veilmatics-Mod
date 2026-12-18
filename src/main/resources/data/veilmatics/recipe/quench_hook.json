@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " GB",
+    "MSC",
+    "  F"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:plant_frame",
+    "G": "veilmatics:steel_gear",
+    "M": "veilmatics:electric_motor",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quench_hook",
+    "count": 1
+  }
+}

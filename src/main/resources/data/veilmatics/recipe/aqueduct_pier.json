@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "S": "minecraft:stone_bricks",
+    "s": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "veilmatics:aqueduct_pier",
+    "count": 2
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "armor": "veilmatics:block/research_hall",
+    "particle": "#armor"
+  },
+  "elements": [
+    {
+      "from": [
+        5.1,
+        10.8,
+        6.5
+      ],
+      "to": [
+        10.9,
+        11.72,
+        9.5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#armor",
+          "uv": [
+            12,
+            0,
+            15,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#armor",
+          "uv": [
+            12,
+            0,
+            15,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#armor",
+          "uv": [
+            12,
+            0,
+            15,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#armor",
+          "uv": [
+            12,
+            0,
+            15,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#armor",
+          "uv": [
+            12,
+            0,
+            15,
+            4
+          ]
+        }
+      }
+    }
+  ]
+}

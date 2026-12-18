@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FP",
+    " AB",
+    " TC"
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "P": "minecraft:piston",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:air_expander",
+    "count": 1
+  }
+}

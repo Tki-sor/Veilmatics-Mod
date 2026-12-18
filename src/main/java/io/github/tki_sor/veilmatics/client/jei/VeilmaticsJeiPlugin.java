@@ -30,6 +30,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -99,6 +100,13 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override public void registerRecipes(IRecipeRegistration registration) {
         for (var machine : MachineRecipe.Machine.values())
             registration.addRecipes(machine.type, MachineRecipes.forMachine(machine));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.AIR_BOTTLE_DOCK_ITEM.get()),
+                new ItemStack(ContentRegistry.EMPTY_CANISTER.get()),new ItemStack(ContentRegistry.COMPRESSED_AIR_FLASK.get())),
+                Component.translatable("jei.veilmatics.air_works.fill"),Component.translatable("jei.veilmatics.air_works.use"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.QUARRY_BACKFILL_CHUTE_ITEM.get()),new ItemStack(ContentRegistry.QUARRY_GRADE_POST_ITEM.get())),
+                text("earthworks.stock"),text("earthworks.grade"),text("earthworks.balance"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.QUARRY_PAVING_RACK_ITEM.get())),text("earthworks.surface"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.QUARRY_SCRAPER_DOCK_ITEM.get())),text("earthworks.topsoil"));
         // A natural growth condition is not an inventory ingredient.
         var collector = new ItemStack(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
         registration.addItemStackInfo(List.of(collector, new ItemStack(Items.AMETHYST_SHARD)),
@@ -171,9 +179,34 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        for(var part:List.of(ContentRegistry.HALL_PRESS_CONTROL_ITEM,ContentRegistry.HALL_PRESS_ECCENTRIC_ITEM,ContentRegistry.HALL_PRESS_COLUMN_ITEM,
+                ContentRegistry.HALL_PRESS_BEAM_ITEM,ContentRegistry.HALL_PRESS_RAM_ITEM,ContentRegistry.HALL_PRESS_BED_ITEM,
+                ContentRegistry.PORTAL_PRESS_LINK_ITEM,ContentRegistry.HALL_PRESS_INTAKE_ITEM,ContentRegistry.HALL_PRESS_PUSHER_ITEM,
+                ContentRegistry.HALL_PRESS_ROLLOUT_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.PRESS.type,part.get());
+        for(var part:List.of(ContentRegistry.CANAL_LIFT_ITEM,ContentRegistry.LOCK_GUIDE_ITEM,
+                ContentRegistry.LOCK_LANDING_ITEM,ContentRegistry.LOCK_SLUICE_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.WATER_EXCHANGE.type,part.get());
+        for(var item:java.util.List.of(ContentRegistry.DRESSING_MOTOR_ITEM,ContentRegistry.DRESSING_BED_ITEM,ContentRegistry.DRESSING_SAW_ITEM,ContentRegistry.TRAVELLING_SAW_ITEM))
+            registration.addCraftingStation(mezz.jei.api.constants.RecipeTypes.STONECUTTING,item.get());
+        for(var item:java.util.List.of(ContentRegistry.QUARRY_SHEAVE_ITEM,ContentRegistry.QUARRY_SLIDE_ITEM,ContentRegistry.QUARRY_CROSS_SLIDE_ITEM,ContentRegistry.QUARRY_WATER_BOX_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.STONE_WIRE.type,item.get());
+        for(var part:List.of(ContentRegistry.KELP_CAPSTAN_ITEM,ContentRegistry.CULTURE_FLOAT_ITEM,
+                ContentRegistry.KELP_DROPPER_ITEM,ContentRegistry.MARICULTURE_INLET_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.FORESTRY.type,part.get());
+        for(var item:java.util.List.of(ContentRegistry.KILN_DRAW_ARCH_ITEM,ContentRegistry.KILN_CHARGE_BELL_ITEM,ContentRegistry.KILN_CROSSFLUE_ITEM,ContentRegistry.FIRING_COURSE_ITEM,ContentRegistry.KILN_RECUPERATOR_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.SHAFT_FIRING.type,item.get());
+        for(var item:List.of(ContentRegistry.SETTLING_BED_ITEM,ContentRegistry.FILTER_PLATEN_ITEM,ContentRegistry.CLAY_CUTTER_ITEM,ContentRegistry.FORMING_WIRE_ITEM,ContentRegistry.COUCH_ROLL_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.CLAY_WASH.type,item.get());
+        for(var item:java.util.List.of(ContentRegistry.PIT_WINDER_ITEM,ContentRegistry.GANGUE_SCREEN_ITEM))
+            registration.addCraftingStation(MachineRecipe.Machine.MINING.type,item.get());
+        registration.addCraftingStation(MachineRecipe.Machine.LUNAR.type, ContentRegistry.RESONANT_ENGRAVER_ITEM.get());
+        registration.addCraftingStation(MachineRecipe.Machine.ELECTROLYSIS.type, ContentRegistry.ETCHING_HALL_ITEM.get());
+        registration.addCraftingStation(MachineRecipe.Machine.ELECTROLYSIS.type, ContentRegistry.ETCHING_LAMINATOR_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.MINING.type, ContentRegistry.BRINE_WORKS_ITEM.get());
         for(var item:java.util.List.of(ContentRegistry.WASH_HEADWORKS_ITEM,ContentRegistry.GRAVITY_SCREEN_ITEM,ContentRegistry.MAGNETIC_DRUM_ITEM))
             registration.addCraftingStation(MachineRecipe.Machine.MINING.type,item.get());
+        registration.addCraftingStation(MachineRecipe.Machine.POWER_GRID.type, ContentRegistry.AIR_BOTTLE_DOCK_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.PUMPING.type, ContentRegistry.COASTAL_STILL_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.GLASSWORKS.type, ContentRegistry.GLASSWORKS_CORE_ITEM.get());
         registration.addCraftingStation(MachineRecipe.Machine.GLASSWORKS.type, ContentRegistry.GLASSWORKS_MOUTH_ITEM.get());

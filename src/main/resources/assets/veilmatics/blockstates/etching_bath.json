@@ -1,0 +1,134 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_floor"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_flank"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_neck"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_flank",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_neck",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_flank",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_neck",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_flank",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_neck",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "filled": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_water_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "filled": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_water_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "filled": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_water_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "filled": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_bath_water_4"
+      }
+    }
+  ]
+}

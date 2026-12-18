@@ -1,0 +1,181 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler"
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_work",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_emitter_coupler",
+        "y": 270
+      }
+    }
+  ]
+}

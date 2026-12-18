@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "PXP",
+    " S "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:steel_plate",
+    "X": "veilmatics:walking_hearth",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:hearth_lift",
+    "count": 1
+  }
+}

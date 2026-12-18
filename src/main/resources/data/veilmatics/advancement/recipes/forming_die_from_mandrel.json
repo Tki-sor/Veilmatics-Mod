@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_part": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "veilmatics:hardened_mandrel"
+          }
+        ]
+      }
+    },
+    "crafted": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "veilmatics:forming_die_from_mandrel"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_part",
+      "crafted"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "veilmatics:forming_die_from_mandrel"
+    ]
+  }
+}

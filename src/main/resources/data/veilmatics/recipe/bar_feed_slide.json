@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R",
+    "PP"
+  ],
+  "key": {
+    "R": "veilmatics:precision_bearing",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:bar_feed_slide",
+    "count": 1
+  }
+}

@@ -21,8 +21,9 @@ public final class ProcessSceneScreen extends BenchScreen {
 
     public static boolean supports(Identifier recipe) {
         if (recipe == null || !Veilmatics.MOD_ID.equals(recipe.getNamespace())) return false;
+        if(PaperFloorScreen.supports(recipe.getPath())||ClayFloorScreen.supports(recipe.getPath()))return true;
         return switch (recipe.getPath()) {
-            case CELL, STEAM -> true;
+            case CELL, STEAM, KelpSceneScreen.OCEAN, KelpSceneScreen.INLAND, RailJunctionScreen.ID -> true;
             default -> false;
         };
     }
@@ -37,6 +38,19 @@ public final class ProcessSceneScreen extends BenchScreen {
     }
     public static void open(Screen parent,Identifier recipe,boolean upgraded,int loadPercent,int supplies,int focusStep) {
         if (!supports(recipe)) return;
+        if(RailJunctionScreen.ID.equals(recipe.getPath())){
+            Minecraft.getInstance().gui.setScreen(new RailJunctionScreen(parent));
+            return;
+        }
+        if(recipe.getPath().startsWith("forestry/kelp_")){
+            Minecraft.getInstance().gui.setScreen(new KelpSceneScreen(parent,KelpSceneScreen.INLAND.equals(recipe.getPath())));
+            return;
+        }
+        if(PaperFloorScreen.supports(recipe.getPath())){Minecraft.getInstance().gui.setScreen(new PaperFloorScreen(parent,recipe.getPath()));return;}
+        if(ClayFloorScreen.supports(recipe.getPath())){
+            Minecraft.getInstance().gui.setScreen(new ClayFloorScreen(parent,recipe.getPath()));
+            return;
+        }
         Minecraft.getInstance().gui.setScreen(new ProcessSceneScreen(parent,STEAM.equals(recipe.getPath()),upgraded,loadPercent,focusStep));
     }
 

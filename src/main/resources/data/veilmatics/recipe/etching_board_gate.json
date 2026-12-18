@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CPC",
+    "III"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "veilmatics:copper_strip",
+    "P": "minecraft:hopper",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_board_gate",
+    "count": 1
+  }
+}

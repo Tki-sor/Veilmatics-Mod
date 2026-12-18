@@ -31,7 +31,7 @@ final class LoomContact {
         if (p.kind() == Kind.STEAM) {
             if (LoomLinks.entry(lanes,Kind.STEAM,side) != p.id()
                     || !SteamDuctBlock.socket(level,at,neighbor,back)) return 0;
-            return neighbor.getBlock() instanceof SteamGeneratorBlock ? 2 : 1;
+            return neighbor.getBlock() instanceof SteamGeneratorBlock || neighbor.getBlock() instanceof GeothermalWell.Valve ? 2 : 1;
         }
         boolean twin = PowerCableBlock.paired(level,at,neighbor,back);
         if (twin) {

@@ -1,0 +1,177 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/etching_enamel",
+    "frame": "veilmatics:block/plant_shell_metal",
+    "black": "veilmatics:block/plant_shell_roof",
+    "copper": "veilmatics:block/dynamo_copper",
+    "ceramic": "veilmatics:block/bridge_ceramic",
+    "enamel": "veilmatics:block/etching_enamel",
+    "rail": "veilmatics:block/workshop_copper",
+    "glass": "veilmatics:block/riser_glass_pane",
+    "violet": "veilmatics:block/etching_marker",
+    "wet": "veilmatics:block/etching_water"
+  },
+  "elements": [
+    {
+      "from": [
+        5.05,
+        3.200000000000001,
+        12.15
+      ],
+      "to": [
+        6.12,
+        10.35,
+        14.15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "from": [
+        9.88,
+        3.200000000000001,
+        12.15
+      ],
+      "to": [
+        10.95,
+        10.35,
+        14.15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        }
+      }
+    },
+    {
+      "from": [
+        5.07,
+        2.700000000000001,
+        12.15
+      ],
+      "to": [
+        6.1,
+        3.330000000000001,
+        14.15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#violet"
+        },
+        "up": {
+          "texture": "#violet"
+        },
+        "north": {
+          "texture": "#violet"
+        },
+        "south": {
+          "texture": "#violet"
+        },
+        "west": {
+          "texture": "#violet"
+        },
+        "east": {
+          "texture": "#violet"
+        }
+      }
+    },
+    {
+      "from": [
+        9.9,
+        2.700000000000001,
+        12.15
+      ],
+      "to": [
+        10.93,
+        3.330000000000001,
+        14.15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#violet"
+        },
+        "up": {
+          "texture": "#violet"
+        },
+        "north": {
+          "texture": "#violet"
+        },
+        "south": {
+          "texture": "#violet"
+        },
+        "west": {
+          "texture": "#violet"
+        },
+        "east": {
+          "texture": "#violet"
+        }
+      }
+    },
+    {
+      "from": [
+        4.65,
+        13.85,
+        5.25
+      ],
+      "to": [
+        11.35,
+        14.3,
+        5.85
+      ],
+      "faces": {
+        "down": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        }
+      }
+    }
+  ]
+}

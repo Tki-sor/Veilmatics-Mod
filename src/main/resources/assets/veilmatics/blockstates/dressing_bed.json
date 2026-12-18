@@ -1,0 +1,125 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dressing_bed_mount",
+        "y": 180
+      }
+    }
+  ]
+}

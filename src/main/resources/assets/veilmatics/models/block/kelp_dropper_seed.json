@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/kelp_culture",
+    "kelp": "veilmatics:block/kelp_culture"
+  },
+  "elements": [
+    {"from":[7.13,8.05,7.35],"to":[8.75,9.83,8.49],"faces":{"down":{"texture":"#kelp","uv":[8,8,12,12]},"up":{"texture":"#kelp","uv":[8,12,12,16]},"north":{"texture":"#kelp","uv":[8,8,12,12]},"south":{"texture":"#kelp","uv":[8,8,12,12]},"west":{"texture":"#kelp","uv":[8,8,12,12]},"east":{"texture":"#kelp","uv":[8,8,12,12]}},"rotation":{"axis":"y","angle":22.5,"origin":[8,9,8],"rescale":false}},
+    {"from":[7.49,7.13,7.76],"to":[9.23,8.68,8.37],"faces":{"down":{"texture":"#kelp","uv":[8,8,12,12]},"up":{"texture":"#kelp","uv":[4,12,8,16]},"north":{"texture":"#kelp","uv":[8,8,12,12]},"south":{"texture":"#kelp","uv":[8,8,12,12]},"west":{"texture":"#kelp","uv":[8,8,12,12]},"east":{"texture":"#kelp","uv":[8,8,12,12]}},"rotation":{"axis":"x","angle":-22.5,"origin":[8,8,8],"rescale":false}}
+  ]
+}

@@ -1,0 +1,331 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 90
+      }
+    }
+  ]
+}

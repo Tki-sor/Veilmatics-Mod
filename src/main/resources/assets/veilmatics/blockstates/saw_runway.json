@@ -1,0 +1,167 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_crown"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_splice"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_splice",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_crown",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_splice",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_splice",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/saw_runway_stop",
+        "y": 90
+      }
+    }
+  ]
+}

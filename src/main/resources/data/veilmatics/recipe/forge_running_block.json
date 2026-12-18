@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CGC",
+    " S "
+  ],
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "S": "veilmatics:shaft",
+    "C": "minecraft:iron_chain"
+  },
+  "result": {
+    "id": "veilmatics:forge_running_block",
+    "count": 1
+  }
+}

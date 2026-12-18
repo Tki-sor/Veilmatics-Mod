@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    " C ",
+    "GGG"
+  ],
+  "key": {
+    "G": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:analysis_bus",
+    "count": 4
+  }
+}

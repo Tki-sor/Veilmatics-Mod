@@ -1,0 +1,281 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_chock"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "bite": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "bite": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "bite": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "bite": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_chock",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "bite": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "bite": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "bite": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "bite": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_chock",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "bite": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "bite": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "bite": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "bite": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_chock",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/roll_chock_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "bite": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "bite": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "bite": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "bite": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/screwdown_bite_3",
+        "y": 270
+      }
+    }
+  ]
+}

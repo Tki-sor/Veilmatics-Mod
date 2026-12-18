@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PSP",
+    "IBI"
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:quill_stage",
+    "count": 1
+  }
+}

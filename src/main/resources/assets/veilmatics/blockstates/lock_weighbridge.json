@@ -1,0 +1,49 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/lock_weighbridge"
+      }
+    },
+    {
+      "when": {
+        "load": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_scale_0"
+      }
+    },
+    {
+      "when": {
+        "load": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_scale_1"
+      }
+    },
+    {
+      "when": {
+        "load": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_scale_2"
+      }
+    },
+    {
+      "when": {
+        "load": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_scale_3"
+      }
+    },
+    {
+      "when": {
+        "load": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_scale_4"
+      }
+    }
+  ]
+}

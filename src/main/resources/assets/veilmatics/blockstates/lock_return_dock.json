@@ -1,0 +1,125 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_dock"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_dock",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_dock",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_dock",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_nose"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_nose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_nose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_nose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_latch"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_latch",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_latch",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_return_latch",
+        "y": 270
+      }
+    }
+  ]
+}

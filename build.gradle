@@ -137,6 +137,7 @@ registerMainTest('expansionTest', 'simulation.ExpansionTest', files(sourceSets.m
 registerMainTest('thermopileTest', 'simulation.ThermopileTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopCircuitTest', 'server.WorkshopCircuitTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('solidViewTest', 'client.SolidViewTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('portalPressDriveGeometryTest', 'client.PortalPressDriveGeometryTest', sourceSets.test.runtimeClasspath)
 registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('electricalRuleTest', 'ElectricalRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('windStrokeTest', 'WindStrokeTest', files(sourceSets.main.output, sourceSets.test.output))

@@ -1,0 +1,95 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "portal_saddle": "raw|flat_x|flat_z|crown_x|crown_z"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "portal_saddle": "raw|flat_x|flat_z|crown_x|crown_z"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "portal_saddle": "raw|flat_x|flat_z|crown_x|crown_z"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "portal_saddle": "raw|flat_x|flat_z|crown_x|crown_z"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed_raw"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed_raw",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed_raw",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_bed_raw",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "portal_saddle": "art_n|art_e|art_s|art_w|art_crown_n|art_crown_e|art_crown_s|art_crown_w"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_integrated"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "ITI",
+    " F "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate",
+    "T": "veilmatics:steel_plate",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:roll_chock",
+    "count": 1
+  }
+}

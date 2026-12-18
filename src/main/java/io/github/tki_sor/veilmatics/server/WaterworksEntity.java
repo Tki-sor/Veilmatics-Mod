@@ -24,7 +24,16 @@ import org.jspecify.annotations.Nullable;
 /// or erase a bucket. Overfull plants refuse new water until drained or extended.
 public final class WaterworksEntity extends BlockEntity {
     private static final FluidResource WATER=FluidResource.of(Fluids.WATER);
-    private int water,paid,cursor;
+    private int water,paid,cursor,dewCredit;
+    private int shoreJ,shoreCursor,motorCursor;
+    private long shoreWindow;
+    private final java.util.Map<BlockPos,Integer> shoreMeasured=new java.util.HashMap<>();
+    private int pureMb,carbonUses,polishJ,polishCursor;
+    private java.util.List<RinseTrains.Train> polishLines=java.util.List.of();
+    private String polishReason="join";
+    private java.util.List<DewRecovery.Bank> dewBanks=java.util.List.of();
+    private final java.util.Map<BlockPos,Long> wetFins=new java.util.HashMap<>();
+    private final java.util.Map<DewRecovery.Bank,DewRecovery.Meter> meters=new java.util.HashMap<>();
     private boolean glassDirty=true;
     private long due;
     private VoxelPlant.@Nullable Snapshot last;
@@ -35,7 +44,7 @@ public final class WaterworksEntity extends BlockEntity {
     public int prepayment(){return paid;}
     void refresh(VoxelPlant.Snapshot shape){
         if(shape==last)return;
-        last=shape;rack=WaterworksRack.form(shape);glassDirty=true;due=0;
+        last=shape;rack=WaterworksRack.form(shape);dewBanks=DewRecovery.form(shape);polishLines=RinseTrains.find(shape);meters.clear();wetFins.clear();glassDirty=true;due=0;
     }
     static @Nullable WaterworksEntity at(ServerLevel l,VoxelPlant.Snapshot shape){
         var core=shape.core();
@@ -113,7 +122,7 @@ public final class WaterworksEntity extends BlockEntity {
 
     void step(ServerLevel l){
         long now=l.getGameTime();
-        if(now<due || (!glassDirty && water==0))return;
+        if(now<due || (!glassDirty && water==0 && dewBanks.isEmpty() && polishLines.isEmpty() && rack.shores().isEmpty()))return;
         due=now+PowerWindow.TICKS;
         if(Transaction.getLifecycle()!=Transaction.Lifecycle.NONE)return;
         var shape=VoxelPlant.read(l,worldPosition);
@@ -133,6 +142,9 @@ public final class WaterworksEntity extends BlockEntity {
                 }
             }
         }
+        var busy=rack.shores().isEmpty()||l.hasNeighborSignal(worldPosition)?java.util.Set.<BlockPos>of():drawShore(l,now);
+        if(!dewBanks.isEmpty()&&!l.hasNeighborSignal(worldPosition))condense(l,now);
+        if(!polishLines.isEmpty()&&!l.hasNeighborSignal(worldPosition))polish(l);
         if(water<=0 || rack.ports().isEmpty() || l.hasNeighborSignal(worldPosition))return;
         for(int i=0;i<rack.ports().size();i++){
             int index=Math.floorMod(cursor+i,rack.ports().size());
@@ -146,7 +158,7 @@ public final class WaterworksEntity extends BlockEntity {
             // Surge above installed capacity remains accessible from the lowest wall port.
             if(water>courses.capacity() && crest<=courses.surface16(water))
                 free=Math.max(free,Math.min(water-courses.capacity(),VesselCourses.PACKET_MB));
-            int need=Math.min(water,Math.min(line.room(),VesselCourses.PACKET_MB*Math.min(8,rack.motors().size())));
+            int need=Math.min(water,Math.min(line.room(),VesselCourses.PACKET_MB*Math.min(8,rack.motors().size()-busy.size())));
             int cost=courses.liftJPerMb(water,crest);
             // Above eight blocks the line needs a real intermediate lift station.
             if(crest-courses.surface16(water)>8*16)need=0;
@@ -155,6 +167,7 @@ public final class WaterworksEntity extends BlockEntity {
                 int max=Math.min(need*cost,32_000);
                 for(var motor:rack.motors()){
                     if(paid>=max)break;
+                    if(busy.contains(motor))continue;
                     var ms=PowerCableBlock.loaded(l,motor);
                     if(ms==null || !(ms.getBlock() instanceof WaterworksBlock.Impeller) || l.hasNeighborSignal(motor))continue;
                     int packet=Math.min(VesselCourses.PACKET_MB*cost,2000);
@@ -179,11 +192,158 @@ public final class WaterworksEntity extends BlockEntity {
             cursor=(index+1)%rack.ports().size(); setChanged();break;
         }
     }
+    int shoreFlow(ServerLevel l,BlockPos p){
+        return l.getGameTime()-shoreWindow<=PowerWindow.TICKS?shoreMeasured.getOrDefault(p,0):0;
+    }
+    private java.util.Set<BlockPos> drawShore(ServerLevel l,long now){
+        shoreMeasured.clear();shoreWindow=now;
+        var motors=rack.motors();var grates=rack.shores();int room=rack.courses().capacity()-water;
+        if(motors.isEmpty()||room<=0)return java.util.Set.of();
+        var busy=new java.util.HashSet<BlockPos>();int screenStart=Math.floorMod(shoreCursor,grates.size()),motorStart=Math.floorMod(motorCursor,motors.size());
+        int examined=0,mi=0;
+        for(;examined<Math.min(16,grates.size())&&mi<Math.min(8,motors.size())&&room>0;examined++){
+            var p=grates.get((screenStart+examined)%grates.size());var state=PowerCableBlock.loaded(l,p);
+            if(state==null)continue;var wet=ShoreIntake.surface(l,p,state);if(wet==null)continue;
+            int natural=RiverReach.available(l,wet);
+            int lift=Math.max(0,Math.ceilDiv(rack.courses().surface16(water)-(wet.getY()+1)*16,16));
+            if(natural<=0||lift>8)continue;
+            int cost=io.github.tki_sor.veilmatics.simulation.Electrical.PUMP_J_PER_MB+lift*VesselCourses.LIFT_J_PER_MB;
+            int request=Math.min(natural,Math.min(room,VesselCourses.PACKET_MB));
+            // At most one physical shaft stroke per motor per window, including
+            // an assisted delivery through a high outlet later in this same step.
+            for(;mi<Math.min(8,motors.size());){
+                var motor=motors.get((motorStart+mi++)%motors.size());var ms=PowerCableBlock.loaded(l,motor);
+                if(ms==null||!(ms.getBlock() instanceof WaterworksBlock.Impeller)||l.hasNeighborSignal(motor))continue;
+                int wanted=request*cost,gain=0;
+                if(shoreJ<wanted){int packet=Math.min(2000,VesselCourses.PACKET_MB*cost);
+                    gain=PowerCableBlock.transfer(l,motor,null,Math.min(packet,wanted-shoreJ),packet,true);
+                    if(gain>0){shoreJ+=gain;setChanged();busy.add(motor);}
+                }
+                if(isRemoved()||last!=VoxelPlant.read(l,worldPosition)||l.hasNeighborSignal(p))return busy;
+                int max=Math.min(shoreJ/cost,request);if(max<=0)continue;
+                int moved=RiverReach.draw(l,wet,max,false,n->{
+                    if(last!=VoxelPlant.read(l,worldPosition)||l.hasNeighborSignal(worldPosition)||l.hasNeighborSignal(p)||l.hasNeighborSignal(motor))return 0;
+                    try(var tx=Transaction.openRoot()){int accepted=liquid.move(n,true,tx);tx.commit();return accepted;}
+                });
+                if(moved>0){
+                    shoreJ-=moved*cost;room-=moved;busy.add(motor);shoreMeasured.put(p,moved);setChanged();
+                    if(l.getBlockState(motor)==ms)l.setBlock(motor,ms.cycle(WaterworksBlock.Impeller.STROKE),Block.UPDATE_CLIENTS);
+                }
+                break;
+            }
+        }
+        shoreCursor=(screenStart+Math.max(1,examined))%grates.size();
+        motorCursor=(motorStart+Math.max(1,mi))%motors.size();return busy;
+    }
+
+    int pureWater(){return pureMb;}
+    int charcoalLife(){return carbonUses;}
+    net.minecraft.network.chat.Component polishInfo(){
+        return net.minecraft.network.chat.Component.translatable("status.veilmatics.polish.read",pureMb,polishLines.size()*RinseTrains.DRUM,carbonUses,
+                net.minecraft.network.chat.Component.translatable("status.veilmatics.polish."+polishReason));
+    }
+    private void polish(ServerLevel l){
+        int start=Math.floorMod(polishCursor,polishLines.size());
+        var used=new java.util.HashSet<BlockPos>();
+        for(int n=0;n<polishLines.size();n++){
+            var line=polishLines.get((start+n)%polishLines.size());
+            if(l.hasNeighborSignal(line.head())||l.hasNeighborSignal(line.bed())){polishReason="off";continue;}
+            if(pureMb>=RinseTrains.DRUM && ComparatorOutput.canNotify(l,line.canisters())){
+                var box=MechanicalPressBlock.inventory(l,line.canisters());var bottles=new ElectricWorkshopBlock.Batch(l);
+                if(box!=null&&bottles.reserve(box,ContentRegistry.EMPTY_CANISTER.get(),-1)&&bottles.reserve(box,ContentRegistry.RINSE_CANISTER.get(),1)){
+                    pureMb-=RinseTrains.DRUM;setChanged();bottles.release();
+                    if(isRemoved()||last!=VoxelPlant.read(l,worldPosition))return;
+                }
+            }
+            if(pureMb+RinseTrains.PRODUCT>polishLines.size()*RinseTrains.DRUM){polishReason="bottles";continue;}
+            int raw=RinseTrains.drawMb(line.route().size()),cost=RinseTrains.workJ(line.route().size());
+            if(water<raw){polishReason="water";continue;}
+            if(line.route().stream().anyMatch(p->used.contains(p)||l.hasNeighborSignal(p))){polishReason="off";continue;}
+            boolean chargeCarbon=carbonUses==0;
+            var coal=new ElectricWorkshopBlock.Batch(l);
+            if(chargeCarbon&&(!ComparatorOutput.canNotify(l,line.charcoal())||!coal.reserve(line.charcoal(),net.minecraft.world.item.Items.CHARCOAL,-1))){polishReason="carbon";continue;}
+            if(polishJ<cost){
+                var port=line.route().getFirst();int charge=PowerCableBlock.transfer(l,port,null,cost-polishJ,cost,true);
+                if(charge>0){polishJ+=charge;setChanged();}
+            }
+            if(polishJ<cost){polishReason="power";continue;}
+            if(isRemoved()||last!=VoxelPlant.read(l,worldPosition)||water<raw) return;
+            // Rebuild the live material reservation after synchronous power callbacks.
+            var pay=new ElectricWorkshopBlock.Batch(l);
+            if(chargeCarbon&&!pay.reserve(line.charcoal(),net.minecraft.world.item.Items.CHARCOAL,-1)){polishReason="carbon";continue;}
+            try(var tx=Transaction.openRoot()){
+                if(liquid.move(raw,false,tx)!=raw)continue;
+                tx.commit();
+            }
+            polishJ-=cost;pureMb+=RinseTrains.PRODUCT;carbonUses=(chargeCarbon?RinseTrains.CARBON_USES:carbonUses)-1;
+            used.addAll(line.route());polishReason="working";setChanged();
+            if(chargeCarbon)pay.release();
+            if(isRemoved()||last!=VoxelPlant.read(l,worldPosition))return;
+        }
+        polishCursor=(start+1)%polishLines.size();
+    }
+    boolean dewWet(BlockPos p,long now){return now-wetFins.getOrDefault(p,Long.MIN_VALUE/2)<15;}
+    int dewCredit(){return dewCredit;}
+    net.minecraft.network.chat.Component dewReport(BlockPos p){
+        for(var bank:dewBanks){
+            if(!bank.heads().contains(p)&&bank.fins().stream().noneMatch(f->f.pos().equals(p)))continue;
+            var m=meters.get(bank);
+            if(m==null||level==null||level.getGameTime()-m.when()>15)return net.minecraft.network.chat.Component.translatable("status.veilmatics.dew.idle");
+            if(m.faces()==0)return net.minecraft.network.chat.Component.translatable("status.veilmatics.dew.intake");
+            return net.minecraft.network.chat.Component.translatable("status.veilmatics.dew.rate",m.faces(),m.water()*2,m.spent()*2);
+        }
+        return net.minecraft.network.chat.Component.translatable("status.veilmatics.dew.disconnect");
+    }
+    private void condense(ServerLevel l,long now){
+        for(var bank:dewBanks){
+            int room=rack.courses().capacity()-water;
+            if(room<=0){meters.remove(bank);continue;}
+            int grade=DewRecovery.moisture(l,bank.fins().getFirst().pos());
+            if(grade==0){meters.remove(bank);continue;}
+            // Freeze the exposure survey once for this cycle; a crowded row
+            // loses intake area even though it still belongs to the machine.
+            var exposed=new java.util.ArrayList<DewRecovery.Fin>();int faces=0;
+            for(var f:bank.fins()){int n=DewRecovery.air(l,f);if(n>0){faces+=n;exposed.add(f);}}
+            int unit=DewRecovery.cost(grade);
+            int max=Math.min(room,io.github.tki_sor.veilmatics.simulation.DewCycle.possible(grade,faces,bank.heads().size()));
+            int collected=0,in=0;
+            boolean enabled=false;
+            for(var head:bank.heads()){
+                if(l.hasNeighborSignal(head))continue;
+                enabled=true;
+                int add=DewRecovery.draw(l,head,Math.max(0,max*unit-dewCredit));
+                if(add>0){dewCredit+=add;in+=add;setChanged();}
+                if(dewCredit>=max*unit)break;
+            }
+            if(enabled&&max>0&&dewCredit>=unit){
+                try(var tx=Transaction.openRoot()){
+                    collected=liquid.move(Math.min(max,dewCredit/unit),true,tx);
+                    tx.commit();
+                }
+                dewCredit-=collected*unit;
+                if(collected>0){
+                    setChanged();
+                    for(int i=0;i<Math.min(collected,exposed.size());i++){
+                        var f=exposed.get(Math.floorMod(now/PowerWindow.TICKS+i,exposed.size()));
+                        wetFins.put(f.pos(),now);
+                        var st=PowerCableBlock.loaded(l,f.pos());
+                        if(st!=null && st.getBlock() instanceof DewParts.Coil && !st.getValue(DewParts.Coil.WET)){
+                            l.setBlock(f.pos(),st.setValue(DewParts.Coil.WET,true),Block.UPDATE_CLIENTS);
+                            l.scheduleTick(f.pos(),st.getBlock(),12);
+                        }
+                    }
+                }
+            }
+            meters.put(bank,new DewRecovery.Meter(faces,grade,collected,in,now));
+        }
+    }
     @Override protected void loadAdditional(ValueInput input){
         super.loadAdditional(input);water=Math.max(0,input.getIntOr("water_mb",0));paid=Math.clamp(input.getIntOr("pump_j",0),0,32_000);
-        cursor=Math.max(0,input.getIntOr("next_port",0));last=null;rack=WaterworksRack.EMPTY;glassDirty=true;due=0;
+        shoreJ=Math.clamp(input.getIntOr("shore_j",0),0,32000);shoreCursor=input.getIntOr("shore_cursor",0);motorCursor=input.getIntOr("shore_motor",0);
+        pureMb=Math.clamp(input.getIntOr("pure_mb",0),0,VoxelPlant.PART_LIMIT*RinseTrains.DRUM);carbonUses=Math.clamp(input.getIntOr("carbon_uses",0),0,RinseTrains.CARBON_USES);polishJ=Math.clamp(input.getIntOr("polish_j",0),0,2000);polishCursor=input.getIntOr("polish_cursor",0);
+        dewCredit=Math.clamp(input.getIntOr("dew_j",0),0,199);cursor=Math.max(0,input.getIntOr("next_port",0));last=null;rack=WaterworksRack.EMPTY;glassDirty=true;due=0;
     }
     @Override protected void saveAdditional(ValueOutput output){
-        super.saveAdditional(output);output.putInt("water_mb",water);output.putInt("pump_j",paid);output.putInt("next_port",cursor);
+        super.saveAdditional(output);output.putInt("shore_j",shoreJ);output.putInt("shore_cursor",shoreCursor);output.putInt("shore_motor",motorCursor);output.putInt("pure_mb",pureMb);output.putInt("carbon_uses",carbonUses);output.putInt("polish_j",polishJ);output.putInt("polish_cursor",polishCursor);output.putInt("water_mb",water);output.putInt("pump_j",paid);output.putInt("dew_j",dewCredit);output.putInt("next_port",cursor);
     }
 }

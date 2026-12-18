@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "rack": "veilmatics:block/kiln_drying",
+    "particle": "veilmatics:block/kiln_drying"
+  },
+  "elements": [
+    {"from":[5.36,2.4,0],"to":[6.03,5.49,2.73],"faces":{"down":{"texture":"#rack","uv":[0,0,4,4]},"up":{"texture":"#rack","uv":[8,12,12,16]},"north":{"texture":"#rack","uv":[0,0,4,4]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]}}},
+    {"from":[9.97,2.4,0],"to":[10.64,5.49,2.73],"faces":{"down":{"texture":"#rack","uv":[0,0,4,4]},"up":{"texture":"#rack","uv":[8,12,12,16]},"north":{"texture":"#rack","uv":[0,0,4,4]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]}}},
+    {"from":[6.03,2.39,0],"to":[9.97,3.03,2.73],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[0,4,4,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}},
+    {"from":[6.03,4.83,0],"to":[9.97,5.49,2.73],"faces":{"down":{"texture":"#rack","uv":[0,4,4,8]},"up":{"texture":"#rack","uv":[4,4,8,8]},"north":{"texture":"#rack","uv":[0,4,4,8]},"south":{"texture":"#rack","uv":[0,4,4,8]},"west":{"texture":"#rack","uv":[0,4,4,8]},"east":{"texture":"#rack","uv":[0,4,4,8]}}},
+    {"from":[5.89,3.03,2.73],"to":[10.11,4.83,3.78],"faces":{"down":{"texture":"#rack","uv":[8,0,12,4]},"up":{"texture":"#rack","uv":[4,12,8,16]},"north":{"texture":"#rack","uv":[8,0,12,4]},"south":{"texture":"#rack","uv":[8,0,12,4]},"west":{"texture":"#rack","uv":[8,0,12,4]},"east":{"texture":"#rack","uv":[8,0,12,4]}}},
+    {"from":[5.78,3.66,3.78],"to":[10.22,4.6,4.65],"faces":{"down":{"texture":"#rack","uv":[0,0,4,4]},"up":{"texture":"#rack","uv":[4,0,8,4]},"north":{"texture":"#rack","uv":[0,0,4,4]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]}}}
+  ]
+}

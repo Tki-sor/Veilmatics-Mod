@@ -116,6 +116,11 @@ public final class GeologicSamplerItem extends Item {
             var fault = PoweredMineBlock.rearSurveyFault(level, head, state, pos, player);
             if (fault != null) return fault;
         }
+        if(!mine && context.getHand()==InteractionHand.MAIN_HAND &&
+                (player.getOffhandItem().is(ContentRegistry.GEOTHERMAL_CASING_ITEM.get()) || player.getOffhandItem().is(ContentRegistry.BORE_EXCHANGER_ITEM.get()))){
+            var field=FormationHeat.at(level.getSeed(),pos);int lower=Math.floorDiv(field.top(),8)*8;
+            return GeothermalWell.word("survey",lower,lower+7,field.flux()*20);
+        }
         var observation = DeepLodeReserves.observe(level, pos);
         if (observation == null) return Component.translatable(MESSAGE + "site.unavailable");
         var lode = observation.lode();
@@ -137,6 +142,7 @@ public final class GeologicSamplerItem extends Item {
                 && offhand.is(ContentRegistry.SHAFT_ITEM.get()) && offhand.getComponentsPatch().isEmpty();
         var reading = SurveyNotes.remember(context.getItemInHand(), level, lode, spent, player.blockPosition(), pos, stake);
         reading = withReserve(reading, observation);
+        if(!mine && lode.present() && !spent)reading=reading.copy().append(" · ").append(GangueScreen.survey(level,lode));
         if (!site || stake) return reading;
         return reading.copy().append(" · ").append(PoweredMineBlock.surfaceHint(level, pos, context));
     }
@@ -178,10 +184,16 @@ public final class GeologicSamplerItem extends Item {
     private Component airHint(ServerLevel level, Player player, InteractionHand hand) {
         ItemStack sampler = player.getItemInHand(hand);
         var observer = player.blockPosition();
-        if (player.isSecondaryUseActive()) return SurveyNotes.next(sampler, level, observer);
+        if (player.isSecondaryUseActive()){
+            var section=hand==InteractionHand.MAIN_HAND?SeismicSection.read(player.getOffhandItem()):null;
+            if(section!=null&&!section.thermal().isEmpty())return ThermalSection.navigate(section,level,observer);
+            return SurveyNotes.next(sampler, level, observer);
+        }
         var help = Component.translatable("tooltip.veilmatics.geologic_sampler");
         if (hand != InteractionHand.MAIN_HAND || !sampler.is(this) || player.level() != level) return help;
         ItemStack ore = player.getOffhandItem();
+        var sector=SeismicSection.read(ore);
+        if(sector!=null)return sector.lead(level,observer);
         if (!ore.getComponentsPatch().isEmpty() || !(ore.is(Items.RAW_IRON) || ore.is(Items.RAW_COPPER))) return help;
 
         /// 方块不响应时也可能进入 use。俯视光标与玩家视线不一致，不能据此判定对空。

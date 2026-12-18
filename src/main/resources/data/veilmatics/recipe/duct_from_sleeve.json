@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "PUP",
+    " R "
+  ],
+  "key": {
+    "R": "minecraft:calcite",
+    "P": "veilmatics:fluid_pipe",
+    "U": "veilmatics:rolled_steel_sleeve"
+  },
+  "result": {
+    "id": "veilmatics:steam_duct",
+    "count": 6
+  }
+}

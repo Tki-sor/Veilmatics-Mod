@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "T T",
+    " S ",
+    "T T"
+  ],
+  "key": {
+    "T": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quench_rail",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CWC",
+    "PPP"
+  ],
+  "key": {
+    "G": "minecraft:copper_ingot",
+    "C": "veilmatics:copper_strip",
+    "W": "veilmatics:power_cable",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_electrode",
+    "count": 1
+  }
+}

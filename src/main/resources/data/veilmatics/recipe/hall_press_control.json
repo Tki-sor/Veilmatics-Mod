@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "veilmatics:precision_works",
+    "veilmatics:power_cable",
+    "veilmatics:precision_bearing"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_control",
+    "count": 1
+  }
+}

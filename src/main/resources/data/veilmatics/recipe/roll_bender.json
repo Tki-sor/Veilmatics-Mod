@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " TT",
+    "MBS",
+    " F "
+  ],
+  "key": {
+    "T": "veilmatics:steel_plate",
+    "M": "veilmatics:electric_motor",
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:roll_bender",
+    "count": 1
+  }
+}

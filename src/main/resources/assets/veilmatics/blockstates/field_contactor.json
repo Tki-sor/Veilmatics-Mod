@@ -1,0 +1,62 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor_open",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/field_contactor_open"
+      }
+    }
+  ]
+}

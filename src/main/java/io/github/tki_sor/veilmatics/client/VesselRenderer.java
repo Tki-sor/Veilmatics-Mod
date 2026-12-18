@@ -82,13 +82,25 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 () -> (BlockEntityRendererProvider<ProcessBuffer, State>) VesselRenderer::new);
     }
 
+    private static float portalLane(net.minecraft.world.level.Level level,BlockPos root,Direction run,int oldZ,int z,double part){
+        var current=root.relative(run,z);boolean b=level.isLoaded(current)&&level.getBlockState(current).is(ContentRegistry.TWIN_RUNWAY.get());
+        if(oldZ==z)return b?1:0;
+        var old=root.relative(run,oldZ);boolean a=level.isLoaded(old)&&level.getBlockState(old).is(ContentRegistry.TWIN_RUNWAY.get());
+        return (float)((a?1-part:0)+(b?part:0));
+    }
+    @SubscribeEvent public static void portalMeshes(net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone e){PortalCar.register(e);}
     public static final class State extends BlockEntityRenderState {
+        static final int PORTAL_BRIDGE=121;
+        int sleeveCount;float verticalTravel;int stockLength;int portalWidth;boolean exchangeTool;int loan;boolean turretTool;float indexPose;float jumpRow,jumpColumn,jumpDepth,nearLane,farLane;
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
         static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91, BORING_FIXTURE = 96, ZONE_DRIVE = 97, STOCK_PORT = 98, TRAVERSE_CAR = 103;
         static final int FOUNDRY_HEAT = 95;
         static final int MINE_SKIP = 117;
+        io.github.tki_sor.veilmatics.server.PitBackhaul.View down;
+        float freightY;
+        int freightLight;
         List<BlockPos> beds = List.of();
         int kind;
         @Nullable BlockPos formingEnd;
@@ -111,6 +123,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         float arrival;
         int band, payoff;
         public boolean active, cooling, boosted, ejecting, quartet;
+        int[] tableSkew;boolean tableBlank;Direction hobFace;float hobAngle,hobIn;boolean betweenCenters;int centerRests,centerJob,centerProfile;int workPaid,tableX,tableZ;float tableAngle;
         public Direction facing = Direction.NORTH;
     }
 
@@ -118,7 +131,19 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
-        var cable=entity.pitLift();if(cable!=null)return bounds.expandTowards(0,cable.rise()+1,0);
+        var center=entity.latheCentre();if(center!=null)return bounds.expandTowards(center.getX()-entity.getBlockPos().getX(),0,center.getZ()-entity.getBlockPos().getZ());
+        var turn=entity.table();if(turn!=null){int reach=turn.envelope();if(reach>0)return bounds.inflate(reach+.45,.5,reach+.45);}
+        var tail=entity.beamTail();if(tail!=null)return bounds.expandTowards(tail.getX()-entity.getBlockPos().getX(),.1,tail.getZ()-entity.getBlockPos().getZ());
+        var portal=entity.portal();if(portal!=null&&portal.width()>=2){
+            var side=entity.getBlockState().getValue(io.github.tki_sor.veilmatics.server.PortalMillBlock.FACING);var forward=side.getClockWise();
+            return bounds.expandTowards(side.getStepX()*portal.width(),0,side.getStepZ()*portal.width())
+                    .expandTowards(forward.getStepX()*portal.before(),0,forward.getStepZ()*portal.before())
+                    .expandTowards(forward.getStepX()*portal.after(),-1-Math.max(entity.quillReach(),entity.quillDrop()),forward.getStepZ()*portal.after());}
+        var down=entity.pitFreightView();
+        var cable=entity.pitLift();
+        if(down!=null)return bounds.expandTowards(down.x(),down.bottom(),down.z())
+                .expandTowards(0,Math.max(down.top(),cable==null?0:cable.rise())+1,0);
+        if(cable!=null)return bounds.expandTowards(0,cable.rise()+1,0);
         if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.InductionHearth.Winding){
             var dir=io.github.tki_sor.veilmatics.server.InductionHearth.coupledBath(entity.recipe());
             return dir==null ? bounds : bounds.expandTowards(dir.getStepX(),dir.getStepY(),dir.getStepZ());
@@ -185,16 +210,47 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.intake = null;
         state.directValve = false;
         state.cargo = null;
+        state.down=null;
         state.arrival = 0;
         state.band = -1;
         state.level = state.mark = state.phase = 0;
         state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
-        if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
+        if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()
+                &&(entity.pitFreightView()==null||entity.getBlockPos().getY()+entity.pitFreightView().bottom()>WorkshopCutaway.ceiling()))return;
+        if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.PortalMillBlock.Datum){
+            var g=entity.portal();var l=entity.getLevel();if(g==null||l==null||g.width()<2||!entity.getBlockState().getValue(io.github.tki_sor.veilmatics.server.VoxelPlantBlock.FORMED))return;
+            state.kind=State.PORTAL_BRIDGE;state.portalWidth=g.width();state.facing=entity.getBlockState().getValue(io.github.tki_sor.veilmatics.server.PortalMillBlock.FACING);
+            state.retired=icons.icon(entity.portalProduct(),l);
+            var crown=entity.getBlockPos().above();
+            state.exchangeTool=l.isLoaded(crown)&&l.getBlockState(crown).is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.TOOL_EXCHANGE.get());state.loan=entity.borrowedHead();
+            state.turretTool=l.isLoaded(crown)&&l.getBlockState(crown).is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SPINDLE_TURRET.get());
+            state.sleeveCount=entity.quillReach();state.verticalTravel=entity.quillPose(l.getGameTime()+partial,WorkshopMotion.reduced());
+            state.indexPose=state.turretTool?entity.turretPose(l.getGameTime()+partial,WorkshopMotion.reduced()):0;
+            var root=entity.getBlockPos().below();var run=state.facing.getClockWise();
+            double part=WorkshopMotion.reduced()?1:Math.clamp((l.getGameTime()+partial-g.moved())/8d,0,1);
+            state.nearLane=portalLane(l,root,run,g.prevZ(),g.z(),part);
+            state.farLane=portalLane(l,root.relative(state.facing,g.width()),run,g.prevZ(),g.z(),part);
+            state.jumpRow=(float)(WorkshopMotion.reduced()?g.z():g.interpolate(false,l.getGameTime()+partial));
+            state.jumpColumn=(float)(WorkshopMotion.reduced()?g.x():g.interpolate(true,l.getGameTime()+partial));state.jumpDepth=0;
+            var bed=entity.getBlockPos().relative(state.facing,g.x()).relative(state.facing.getClockWise(),g.z()).below(2+entity.quillDrop());
+            if(state.jumpRow==g.z()&&state.jumpColumn==g.x()&&l.isLoaded(bed)&&l.getBlockEntity(bed) instanceof ProcessBuffer holder
+                    && holder.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.PrecisionFixtureBlock){
+                // Follow the paid machining state on the real table directly underneath.
+                // Pausing power freezes the quill. Empty and completed tables retract it.
+                float cut=holder.assemblyTicks()/100f;
+                if(cut>0&&cut<1)state.jumpDepth=Math.max(0,Math.min(.7f,Math.min(cut,1-cut)*5));}
+            return;
+        }
         if(entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.PitWorks.Collar){
-            var cable=entity.pitLift();var world=entity.getLevel();if(cable==null||world==null)return;
+            var cable=entity.pitLift();var world=entity.getLevel();var down=entity.pitFreightView();if(world==null||(cable==null&&down==null))return;
             double dx=camera.x-state.blockPos.getX()-.5,dz=camera.z-state.blockPos.getZ()-.5;
             if(dx*dx+dz*dz>48*48)return;
-            state.kind=State.MINE_SKIP;state.towerLinks=cable.rise();state.pitLanding=cable.landing();state.phase=cable.phase(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
+            state.kind=State.MINE_SKIP;state.mark=(WorkshopCutaway.ceiling()-(float)state.blockPos.getY()+1)*16;
+            if(down!=null){state.down=down;state.freightY=down.y(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
+                state.freightLight=net.minecraft.util.LightCoordsUtil.getLightCoords(world,state.blockPos.offset(down.x(),net.minecraft.util.Mth.floor(state.freightY),down.z()));
+                state.spare=icons.icon(net.minecraft.world.item.Item.byId(down.model()),world);}
+            if(cable==null){state.towerLinks=0;return;}
+            state.towerLinks=cable.rise();state.pitLanding=cable.landing();state.phase=cable.phase(world.getGameTime()+(WorkshopMotion.reduced()?0:partial));
             state.vent=cable.copper();state.mark=(WorkshopCutaway.ceiling()-(float)state.blockPos.getY()+1)*16;
             state.crownLight=net.minecraft.util.LightCoordsUtil.getLightCoords(world,state.blockPos.above((int)(cable.landing()*state.phase)));
             return;
@@ -267,7 +323,20 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                     || state.blockPos.distToCenterSqr(camera)>42*42) return;
             state.kind=State.BORING_FIXTURE;
             materialStroke(entity,state,world,partial,PowerWindow.TICKS);
+            state.stockLength=0;
+            state.betweenCenters=block.getBlock() instanceof io.github.tki_sor.veilmatics.server.TurningHeadstock;state.centerRests=entity.latheSteadies();state.centerJob=entity.latheOrder();state.centerProfile=entity.latheProfile();
+            var tail=state.betweenCenters?entity.latheCentre():entity.beamTail();
+            if(tail!=null){
+                int x=tail.getX()-state.blockPos.getX(),z=tail.getZ()-state.blockPos.getZ();
+                state.stockLength=Math.abs(x)+Math.abs(z);
+                state.facing=x==0?(z>0?Direction.SOUTH:Direction.NORTH):(x>0?Direction.EAST:Direction.WEST);
+            }
             BoringCut.read(entity,state);
+            state.workPaid=entity.joules();var table=entity.table();
+            state.tableSkew=table==null?null:table.skewArms();state.tableBlank=table!=null&&table.clampedRing();state.hobFace=table==null?Direction.NORTH:table.hobFace();
+            state.hobAngle=table==null?0:table.spindle(world.getGameTime()+partial,WorkshopMotion.reduced());
+            state.hobIn=table==null?0:table.infeed(world.getGameTime()+partial,WorkshopMotion.reduced());state.tableX=table==null?0:table.reachX();state.tableZ=table==null?0:table.reachZ();
+            state.tableAngle=table==null?0:(float)table.angle(world.getGameTime()+partial,WorkshopMotion.reduced());
             return;
         }
         if (block.is(ContentRegistry.SWAGE_MILL.get())) {
@@ -643,13 +712,19 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if(state.kind==State.PORTAL_BRIDGE){PortalCar.draw(state,poses,out);return;}
         if(state.kind==State.STOCK_PORT){PortCargo.draw(state,poses,out,camera);return;}
         if(state.kind==State.TRAVERSE_CAR){TraverseCar.draw(state,poses,out);return;}
         if (state.kind==State.ZONE_DRIVE) {
             FeedMotorWheel.submit(state,poses,out,camera);return;
         }
         if (state.kind==State.BORING_FIXTURE) {
-            BoringCut.submit(state,poses,out,camera);
+            if(state.betweenCenters){if(state.stockLength>0)PortalCar.turnShaft(state,poses,out);return;}
+            PortalCar.indexing(state,poses,out);if(state.tableBlank)PortalCar.hob(state,poses,out);
+            if(state.tableBlank||state.recipe>=37&&state.recipe<=52)TurnCasting.draw(state,poses,out);
+            if(state.stockLength>0)PortalCar.longStock(state,poses,out);
+            else if(state.recipe>=29&&state.recipe<=36)TemplateCut.draw(state,poses,out);
+            else if(state.recipe<17)BoringCut.submit(state,poses,out,camera);
             return;
         }
         if (state.kind == State.FOUNDRY_HEAT) {
@@ -672,7 +747,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BlastWorks.submit(state, poses, out, camera);
             return;
         }
-        if(state.kind==State.MINE_SKIP){PitSkipView.submit(state,poses,out,camera);return;}
+        if(state.kind==State.MINE_SKIP){if(state.towerLinks>0)PitSkipView.submit(state,poses,out,camera);if(state.down!=null)PitFreightView.submit(state,poses,out,camera);return;}
         if (state.kind == State.HOIST) {
             HoistWorks.submit(state, poses, out, camera);
             return;

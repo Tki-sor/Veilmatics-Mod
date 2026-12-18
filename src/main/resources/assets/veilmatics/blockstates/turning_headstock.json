@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/turning_headstock"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/turning_headstock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/turning_headstock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/turning_headstock",
+      "y": 270
+    }
+  }
+}

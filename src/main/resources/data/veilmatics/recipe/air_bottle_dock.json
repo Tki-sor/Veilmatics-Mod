@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " EC",
+    " DF",
+    " TT"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "D": "veilmatics:belt",
+    "E": "veilmatics:empty_canister",
+    "F": "veilmatics:fluid_pipe",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:air_bottle_dock",
+    "count": 1
+  }
+}

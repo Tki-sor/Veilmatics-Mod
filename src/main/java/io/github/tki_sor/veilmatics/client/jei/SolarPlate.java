@@ -56,7 +56,7 @@ final class SolarPlate extends ProcessPlate {
                 List.of(), ProcessStats.unpowered(TURN_TICKS),
                 List.of(MachineRecipes.waterInput(ProcessWater.BUCKET_MB)),
                 text("grid.dial"), text("grid.ideal")), AfterglowPlate.card(), SpanPlate.card(), DemandPlate.card(),
-                CapacitorPlate.card());
+                CapacitorPlate.card(), PneumaticPlate.card(false), PneumaticPlate.card(true),VesselSectionPlate.recipe(false),VesselSectionPlate.recipe(true));
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "IPI",
+    " S "
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "I": "veilmatics:iron_plate",
+    "P": "minecraft:piston",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:gangue_screen",
+    "count": 1
+  }
+}

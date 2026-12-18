@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IPI"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:rail_fluid_riser",
+    "count": 2
+  }
+}

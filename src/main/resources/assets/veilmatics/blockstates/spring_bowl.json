@@ -1,0 +1,198 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_base"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_pan"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_lip"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "facing": "east|south|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_wall"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false",
+        "active": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_water"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_lip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "facing": "north|south|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_wall",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false",
+        "active": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_water",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_lip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "facing": "north|east|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_wall",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false",
+        "active": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_water",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_loose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_lip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "facing": "north|east|south"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_wall",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false",
+        "active": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/spring_bowl_water",
+        "y": 270
+      }
+    }
+  ]
+}

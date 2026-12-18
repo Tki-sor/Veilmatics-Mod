@@ -115,15 +115,15 @@ public final class IndustrialGenerator extends ChunkGenerator {
     @Override
     public int getFirstFreeHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState state) {
         int y = surface(state.seed(), x, z);
-        if (type != Heightmap.Types.OCEAN_FLOOR && type != Heightmap.Types.OCEAN_FLOOR_WG) y = Math.max(y, WATER);
+        if (type != Heightmap.Types.OCEAN_FLOOR && type != Heightmap.Types.OCEAN_FLOOR_WG) y = Math.max(y, IndustrialTerrain.waterline(state.seed(),x,z));
         return Math.clamp(y + 1, level.getMinY(), level.getMaxY() + 1);
     }
 
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState state) {
-        int top = surface(state.seed(), x, z);
+        int top = surface(state.seed(), x, z), water=IndustrialTerrain.waterline(state.seed(),x,z);
         NoiseColumn column = new NoiseColumn(level.getMinY(), level.getHeight());
-        for (int y = level.getMinY(); y <= Math.min(level.getMaxY(), Math.max(top, WATER)); y++) {
+        for (int y = level.getMinY(); y <= Math.min(level.getMaxY(), Math.max(top, water)); y++) {
             if (y <= top) column.setSolid(y);
             else column.setFluid(y, Blocks.WATER.defaultBlockState());
         }
@@ -133,22 +133,23 @@ public final class IndustrialGenerator extends ChunkGenerator {
     @Override
     public CompletableFuture<ChunkAccess> buildTerrain(ChunkAccess chunk, Blender blender, RandomState state,
             StructureManager manager, WorldGenRegion region, Set<Holder<Biome>> biomes) {
-        int[] heights = new int[256];
+        int[] heights = new int[256], waters=new int[256];
         int low = Integer.MAX_VALUE, high = WATER;
         int ox = chunk.getPos().getMinBlockX(), oz = chunk.getPos().getMinBlockZ();
         for (int i = 0; i < 256; i++) {
             int h = surface(state.seed(), ox + (i & 15), oz + (i >> 4));
-            heights[i] = h;
+            heights[i] = h;waters[i]=IndustrialTerrain.waterline(state.seed(),ox+(i&15),oz+(i>>4));
             low = Math.min(low, h);
-            high = Math.max(high, h);
+            high = Math.max(high, Math.max(h,waters[i]));
         }
-        fillStrata(chunk, heights, low, high);
+        fillStrata(chunk, heights, waters, low, high);
         IndustrialFeatures.decorate(chunk, state.seed(), heights);
         return CompletableFuture.completedFuture(chunk);
     }
 
     /// Shared stone and water layers; decoration remains local to each preset.
-    static void fillStrata(ChunkAccess chunk, int[] heights, int low, int high) {
+    static void fillStrata(ChunkAccess chunk,int[] heights,int low,int high){fillStrata(chunk,heights,null,low,high);}
+    private static void fillStrata(ChunkAccess chunk, int[] heights, int[] waters,int low, int high) {
         for (int base = chunk.getMinY(); base <= Math.min(high, chunk.getMaxY()); base += 16) {
             int index = chunk.getSectionIndex(base);
             LevelChunkSection section = chunk.getSection(index);
@@ -160,10 +161,10 @@ public final class IndustrialGenerator extends ChunkGenerator {
             }
             if (base + 15 >= low - 3) {
                 for (int i = 0; i < 256; i++) {
-                    int h = heights[i];
-                    for (int y = base; y < base + 16 && y <= Math.max(h, WATER); y++) {
+                    int h = heights[i], water=waters==null?WATER:waters[i];
+                    for (int y = base; y < base + 16 && y <= Math.max(h, water); y++) {
                         BlockState block = y > h ? Blocks.WATER.defaultBlockState() : y < h - 3 ? rock
-                                : h <= 63 ? Blocks.GRAVEL.defaultBlockState()
+                                : h <= water+1 ? Blocks.GRAVEL.defaultBlockState()
                                 : y == h ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
                         palette.setUnchecked(i & 15, y & 15, i >> 4, block);
                     }

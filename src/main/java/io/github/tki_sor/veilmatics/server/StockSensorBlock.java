@@ -41,7 +41,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jspecify.annotations.Nullable;
 
-/// 正面读木桶，装芯片后也能合读大箱。背面只输出上一次采样的开关。
+/// 正面读货，装芯片后也可以读整座仓库、露天堆场。背面输出上一次采样的开关。
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class StockSensorBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -59,7 +59,8 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         RAW_IRON, RAW_COPPER, ETCHED_CRYSTAL, IRON_INGOT, COPPER_INGOT, IRON_NUGGET, COPPER_NUGGET,
         CHARCOAL, AMETHYST_SHARD, IRON_PLATE, BUCKET, WATER_BUCKET, MOON_CELL, CHARGED_MOON_CELL,
         STEEL_PLATE, MOON_STEEL, POWER_CABLE, SHAFT, MOON_DRIVE, RAW_IRON_BLOCK, RAW_COPPER_BLOCK, BELT, COAL,
-        RESONANT_FLUX, COBBLESTONE, ARCANE_CHIP, LAVA_BUCKET, FLUID_PIPE, STEAM_DUCT, SIGNAL_WIRE;
+        RESONANT_FLUX, COBBLESTONE, ARCANE_CHIP, LAVA_BUCKET, FLUID_PIPE, STEAM_DUCT, SIGNAL_WIRE,
+        GRAVEL, SAND, DIRT, CRUSHED_IRON, CRUSHED_COPPER, CALCITE;
 
         Item item() {
             return switch (this) {
@@ -93,6 +94,12 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
                 case FLUID_PIPE -> ContentRegistry.FLUID_PIPE_ITEM.get();
                 case STEAM_DUCT -> ContentRegistry.STEAM_DUCT_ITEM.get();
                 case SIGNAL_WIRE -> ContentRegistry.SIGNAL_WIRE.get();
+                case GRAVEL -> Items.GRAVEL;
+                case SAND -> Items.SAND;
+                case DIRT -> Items.DIRT;
+                case CRUSHED_IRON -> ContentRegistry.CRUSHED_IRON.get();
+                case CRUSHED_COPPER -> ContentRegistry.CRUSHED_COPPER.get();
+                case CALCITE -> Items.CALCITE;
             };
         }
 
@@ -198,6 +205,11 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
             // An attached warehouse is a group, including for the 32-bucket setting.
             return stock.formed()?new Reading(stock.amount(),true):Reading.MISSING;
         }
+        if (smart && BulkStockReadings.pickup(state)) {
+            var stock = BulkStockReadings.measure(level, input, face, sample.getItem(), enough != Integer.MAX_VALUE);
+            if (!stock.available()) return Reading.WAITING;
+            return stock.formed() ? new Reading(stock.amount(), false) : Reading.MISSING;
+        }
         boolean paired = smart && TransportBlockEntity.paired(state);
         if (!paired && !WorksCrateBlock.dock(state)) return Reading.MISSING;
         Container box = MechanicalPressBlock.inventoryAtActivePort(level, input, state);
@@ -235,7 +247,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
             /// 不用尚未加载的半箱决定是否切换 32 桶档。
             if (amount == UNLOADED && old.getValue(MATERIAL) == config.getValue(MATERIAL)
                     && (threshold == Threshold.THIRTY_TWO || old.getValue(THRESHOLD) == Threshold.THIRTY_TWO)) {
-                if (player != null) player.sendOverlayMessage(report(old, sample, amount));
+                if (player != null) player.sendOverlayMessage(reportAt(level, pos.relative(front), old, sample, amount));
                 return;
             }
             if (threshold == Threshold.THIRTY_TWO && !reading.paired && (amount >= 0 || config != old)) {
@@ -249,7 +261,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
             if (!level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
             if (powered != old.getValue(POWERED)) notifyOutput(level, pos, front);
         }
-        if (player != null) player.sendOverlayMessage(report(next, sample, amount));
+        if (player != null) player.sendOverlayMessage(reportAt(level, pos.relative(front), next, sample, amount));
     }
 
     @Override
@@ -258,9 +270,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         var front=state.getValue(FACING);
         var at=pos.relative(front);
         var reading = count(level, at, front.getOpposite(), state.getValue(SMART), sample, Integer.MAX_VALUE);
-        var reply=report(state,sample,reading.amount);
-        return state.getValue(SMART)&&level.hasChunkAt(at)&&level.getBlockState(at).getBlock() instanceof WarehouseBlock
-                &&reading.amount>=0?Component.translatable(STATUS+"warehouse",reply):reply;
+        return reportAt(level, at, state, sample, reading.amount);
     }
 
     /// 仅在查看暂停的工位时标出一个直连信号。读取探头的设定，不查后面的库存。
@@ -281,6 +291,19 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
                     Component.translatable(STATUS + "side." + port), item, limit));
             return;
         }
+    }
+
+    private static Component reportAt(ServerLevel level, BlockPos input, BlockState state, ItemStack sample, int amount) {
+        var result = report(state, sample, amount);
+        if (!state.getValue(SMART)) return result;
+        var pickup = PowerCableBlock.loaded(level, input);
+        if (BulkStockReadings.pickup(pickup)) {
+            if (amount == UNLOADED) return Component.translatable(STATUS + "bulk_waiting");
+            if (amount == NO_BARREL) return Component.translatable(STATUS + "bulk_open");
+            return Component.translatable(STATUS + "bulk_yard", result);
+        }
+        return amount >= 0 && pickup != null && pickup.getBlock() instanceof WarehouseBlock
+                ? Component.translatable(STATUS + "warehouse", result) : result;
     }
 
     private static Component report(BlockState state, ItemStack sample, int amount) {

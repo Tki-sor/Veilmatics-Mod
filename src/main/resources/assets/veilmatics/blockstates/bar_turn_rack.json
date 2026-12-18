@@ -1,0 +1,798 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "stock": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "0",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "0",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "0",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "0",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "2",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "2",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "2",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "index": "2",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "stock": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "0",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "0",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "0",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "0",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "2",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "2",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "2",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "index": "2",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "stock": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "0",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "0",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "0",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "0",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "2",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "2",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "2",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "index": "2",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "stock": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "0",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "0",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "0",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "0",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "1|2|3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_1_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "1",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_1_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "2",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_1_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "1",
+        "stock": "3",
+        "turn_left": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_1_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "2",
+        "stock": "1|2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_carrier_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "2",
+        "stock": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_shaft_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "2",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_roll_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "index": "2",
+        "stock": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/bar_turn_rack_sleeve_2",
+        "y": 270
+      }
+    }
+  ]
+}

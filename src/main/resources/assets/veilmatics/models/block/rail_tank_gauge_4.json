@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/rail_tank_hull",
+    "tank": "veilmatics:block/rail_tank_hull"
+  },
+  "ambientocclusion": true,
+  "elements":[
+    {"from":[2.065,5.99,7.34],"to":[2.104,9.31,8.66],"faces":{"down":{"uv":[12,4,16,8],"texture":"#tank"},"up":{"uv":[4,12,8,16],"texture":"#tank"},"north":{"uv":[12,4,16,8],"texture":"#tank"},"south":{"uv":[12,4,16,8],"texture":"#tank"},"west":{"uv":[12,4,16,8],"texture":"#tank"},"east":{"uv":[12,4,16,8],"texture":"#tank"}}},
+    {"from":[13.874,5.99,7.34],"to":[13.917,9.31,8.66],"faces":{"down":{"uv":[12,4,16,8],"texture":"#tank"},"up":{"uv":[4,12,8,16],"texture":"#tank"},"north":{"uv":[12,4,16,8],"texture":"#tank"},"south":{"uv":[12,4,16,8],"texture":"#tank"},"west":{"uv":[12,4,16,8],"texture":"#tank"},"east":{"uv":[12,4,16,8],"texture":"#tank"}}}
+  ]
+}

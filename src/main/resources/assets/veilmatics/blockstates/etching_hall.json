@@ -1,0 +1,59 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_joined"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_grille"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_grille",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_grille",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_hall_grille",
+        "y": 270
+      }
+    }
+  ]
+}

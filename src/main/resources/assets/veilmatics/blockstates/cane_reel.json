@@ -1,0 +1,195 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "cutting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_rest"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "cutting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_work"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "stock": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "cutting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_rest",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "cutting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_work",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "stock": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "cutting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_rest",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "cutting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_work",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "stock": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "cutting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_rest",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "cutting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_reel_work",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "stock": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "stock": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/cane_bundle_2",
+        "y": 270
+      }
+    }
+  ]
+}

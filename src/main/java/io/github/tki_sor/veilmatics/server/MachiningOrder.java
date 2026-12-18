@@ -19,8 +19,8 @@ final class MachiningOrder {
     private long clip;
     private MachiningOrder(KitDocketItem.Bill bill){this.bill=bill;made=new int[bill.rows().size()];}
     static boolean supported(KitOrder line){
-        var item=line.item();return line.tool()==0&&(item==PRECISION_BEARING.get()||item==FORMING_DIE_ITEM.get()
-            ||item==VESSEL_IMPELLER_ITEM.get()||item==FOUNDRY_TUYERE_ITEM.get());
+        var item=line.item();return line.tool()==0&&(CenterLathe.job(item)>=0||item==PRECISION_BEARING.get()||item==FORMING_DIE_ITEM.get()
+            ||item==VESSEL_IMPELLER_ITEM.get()||item==FOUNDRY_TUYERE_ITEM.get()||item==PORTAL_SPAR_ITEM.get()||item==LOADED_BEARING_PALLET.get()||item==BORE_EXCHANGER_ITEM.get()||item==SHORE_INTAKE_ITEM.get()||item==BULL_WHEEL_ITEM.get()&&TurnWork.forgedRing()!=net.minecraft.world.item.Items.AIR||item==ENGINE_CRANK_THROW_ITEM.get()||item!=net.minecraft.world.item.Items.AIR&&item==TurnWork.emitter());
     }
     int left(Item item){
         for(int i=0;i<made.length;i++)if(bill.rows().get(i).item()==item)return bill.rows().get(i).target()-made[i];

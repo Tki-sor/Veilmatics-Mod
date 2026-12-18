@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CG",
+    "SPS",
+    "SC "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "G": "minecraft:piston",
+    "P": "veilmatics:steam_duct",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:power_cylinder",
+    "count": 1
+  }
+}

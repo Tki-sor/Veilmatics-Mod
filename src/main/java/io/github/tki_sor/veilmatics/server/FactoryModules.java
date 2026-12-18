@@ -26,7 +26,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 final class FactoryModules implements ModuleRule {
     @Override public boolean matches(BlockState live) {
         var b = live.getBlock();
-        return b instanceof VoxelPlantBlock || b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
+        return b instanceof AqueductBlock || b instanceof AqueductBlock.Divider || b instanceof AqueductBlock.Pier || b instanceof VoxelPlantBlock || b instanceof CellDockBlock || b instanceof CellRackBlock || b instanceof MoonCarouselBlock
                 || b instanceof IndustrialAnalyzerBlock || b instanceof SampleCarouselBlock || b instanceof PhaseLensBlock
                 || b instanceof SampleTrackBlock
                 || b instanceof CanopyOpticBlock
@@ -55,6 +55,8 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public BlockState shell(BlockState live) {
+        if(live.getBlock() instanceof AqueductBlock)return AqueductBlock.plan(live);
+        if(live.getBlock() instanceof AqueductBlock.Divider)return keep(live,HORIZONTAL_FACING);
         var b = live.getBlock();
         if (b instanceof VoxelPlantBlock part) return part.planState(live);
         if (b instanceof OpticalSpindleBlock) return keep(live,OpticalSpindleBlock.IN,OpticalSpindleBlock.OUT);
@@ -209,6 +211,9 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean removable(Source source) {
+        var part=source.level().getBlockState(source.pos()).getBlock();
+        if(part instanceof AqueductBlock)return source.level().getBlockEntity(source.pos()) instanceof AqueductCell c && c.stored()==0;
+        if(part instanceof AqueductBlock.Pier||part instanceof AqueductBlock.Divider)return true;
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
         if (state.getBlock() instanceof FormingDieBlock) return !state.getValue(FormingDieBlock.ACTIVE) && complete(source);
@@ -387,6 +392,10 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        // A plan buys a bare rope. The destination, never the blueprint,
+        // supplies the actual water the installed rope may contain.
+        if(state.getBlock() instanceof KelpFarm.Line)
+            state=state.setValue(KelpFarm.WET,KelpFarm.Line.sourceAt(site.level(),site.pos()));
         if (state.getBlock() instanceof OpticalSpindleBlock) {
             var out=state.getValue(OpticalSpindleBlock.OUT);
             var next=site.pos().relative(out);

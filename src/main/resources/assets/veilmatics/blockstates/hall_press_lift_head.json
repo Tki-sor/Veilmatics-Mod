@@ -1,0 +1,95 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_integrated"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_head_raw",
+        "y": 270
+      }
+    }
+  ]
+}

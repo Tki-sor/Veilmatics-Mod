@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB",
+    "S S"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:walking_hearth",
+    "count": 1
+  }
+}

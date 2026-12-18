@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "BSB"
+  ],
+  "key": {
+    "M": "veilmatics:electric_motor",
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:portal_headstock",
+    "count": 1
+  }
+}

@@ -423,7 +423,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         return level.isLoaded(pos) && level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pos));
     }
 
-    enum DriveIntent { LOCAL, PREVIEW, RUN, RUN_STORED, RELAY }
+    enum DriveIntent { LOCAL, PREVIEW, RUN, RUN_STORED, RELAY, WORKSHOP_OFFER }
 
     enum Drive {
         NO_SHAFT("shaft"), MISALIGNED("axis"), CLUTCH("clutch"), NO_WATER("water"), RUNNING("ready"),
@@ -599,7 +599,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             return link==null?NONE:new Shaft(Drive.NO_SHAFT,link.crank(),l.getBlockState(link.crank()),link.crankOut(),link);
         }
         private Drive steamTurn(ServerLevel level,int cost,DriveIntent intent){
-            var result=geared()?GearCaseBlock.Port.turn(level,motor,towardLoad,cost,intent):runner()?HeadRunnerBlock.turn(level,motor,towardLoad,cost,intent):flywheel()?InertiaBlock.Clutch.turn(level,motor,towardLoad,cost,intent):SteamEngineBlock.turn(level,motor,towardLoad,cost,intent);
+            var result=dynamo()?RotaryMachine.turn(level,motor,towardLoad,cost,intent):waterworks()?MillwheelDrive.turn(level,motor,towardLoad,cost,intent):reciprocating()?EngineShaft.turn(level,motor,towardLoad,cost,intent):pneumatic()?AirWorks.turn(level,motor,towardLoad,cost,intent):geared()?GearCaseBlock.Port.turn(level,motor,towardLoad,cost,intent):runner()?HeadRunnerBlock.turn(level,motor,towardLoad,cost,intent):flywheel()?InertiaBlock.Clutch.turn(level,motor,towardLoad,cost,intent):SteamEngineBlock.turn(level,motor,towardLoad,cost,intent);
             if(takeoff!=null && result==Drive.CRANK_READY && (intent==DriveIntent.RUN||intent==DriveIntent.RUN_STORED)
                     && TransportBlockEntity.present(level,takeoff.collector()) instanceof AlternatorBlock.CoilBuffer collector)
                 collector.mechanicalWork(level,takeoff.collector(),cost);
@@ -616,12 +616,21 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
         boolean flywheel(){return motorState!=null&&motorState.getBlock() instanceof InertiaBlock.Clutch;}
 
+        boolean reciprocating(){return motorState!=null&&EngineHouseBlock.Fitting.output(motorState);}
+        boolean waterworks(){return motorState!=null&&MillwheelBlock.Face.outlet(motorState);}
+        boolean dynamo(){return motorState!=null&&(motorState.getBlock() instanceof RotaryParts.Bearing||motorState.is(ContentRegistry.THROUGH_BEARING.get()));}
+        boolean formedShaft(){return reciprocating()||waterworks()||dynamo();}
+        boolean pneumatic(){return motorState!=null&&PneumaticBlock.Port.outlet(motorState);}
         boolean geared(){return motorState!=null&&motorState.getBlock() instanceof GearCaseBlock.Port p&&!p.isPlantCore();}
         boolean runner(){ return motorState!=null && motorState.getBlock() instanceof HeadRunnerBlock; }
 
         boolean steam() { return motorState != null && motorState.getBlock() instanceof SteamEngineBlock; }
 
         boolean charged(ServerLevel level, int cost) {
+            if(dynamo())return RotaryMachine.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
+            if(waterworks())return MillwheelDrive.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
+            if(reciprocating())return EngineShaft.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
+            if(pneumatic())return AirWorks.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
             if(geared())return GearCaseBlock.Port.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
             if(runner())return HeadRunnerBlock.turn(level,motor,towardLoad,cost,DriveIntent.LOCAL)==Drive.CRANK_READY;
             if(flywheel())return InertiaBlock.Clutch.charged(level,motor,cost);
@@ -631,6 +640,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
 
         private boolean fits(ServerLevel level) {
+            if(dynamo())return RotaryMachine.output(level,motor,towardLoad);
+            if(waterworks())return motorState.getValue(MillwheelBlock.Face.FACING)==towardLoad;
+            if(reciprocating())return motorState.getValue(EngineHouseBlock.Fitting.FACE)==towardLoad;
+            if(pneumatic())return motorState.getValue(PneumaticBlock.Port.FACING)==towardLoad;
             if(geared())return motorState.getValue(GearCaseBlock.Port.FACING)==towardLoad;
             if(runner())return HeadRunnerBlock.outlet(level,motor,motorState)==towardLoad && HeadRunnerBlock.shafted(level,motor,motorState);
             if(flywheel())return motorState.getValue(InertiaBlock.Clutch.FACING)==towardLoad;
@@ -639,21 +652,21 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
 
         boolean preferStored(ServerLevel level, Shaft other, boolean upgraded) {
-            if (!steam() && !other.steam() && !flywheel() && !other.flywheel() && !runner() && !other.runner() && !geared() && !other.geared()) return ElectricMotorBlock.preferStored(
+            if (!steam() && !other.steam() && !flywheel() && !other.flywheel() && !runner() && !other.runner() && !geared() && !other.geared() && !pneumatic() && !other.pneumatic() && !formedShaft() && !other.formedShaft()) return ElectricMotorBlock.preferStored(
                     motorState, towardLoad, other.motorState, other.towardLoad, upgraded);
             int cost = upgraded ? 1 : 2;
             return fits(level) && other.fits(level) && charged(level, cost) && !other.charged(level, cost);
         }
 
         Drive lift(ServerLevel level, BlockPos source, DriveIntent intent) {
-            if(flywheel()||runner()||geared())return steamTurn(level,1,intent);
+            if(flywheel()||runner()||geared()||pneumatic()||formedShaft())return steamTurn(level,1,intent);
             return steam() ? steamTurn(level,1,intent)
                     : ElectricMotorBlock.lift(level, motor, towardLoad, source, intent);
         }
 
         Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
                      @Nullable SlotChange plate, DriveIntent intent) {
-            if(flywheel()||runner()||geared())return steamTurn(level,upgraded?1:2,intent);
+            if(flywheel()||runner()||geared()||pneumatic()||formedShaft())return steamTurn(level,upgraded?1:2,intent);
             if (steam()) return steamTurn(level,upgraded?1:2,intent);
             return motor == null ? Drive.NO_SHAFT
                     : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
@@ -663,8 +676,21 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     static Drive gearFeed(ServerLevel level,BlockPos inlet,Direction towardSource,int teeth,DriveIntent intent){
         if(teeth<1||teeth>5)return Drive.CRANK_STANDBY;
         Shaft shaft=towardSource.getAxis().isVertical()?vertical(level,inlet,towardSource):trace(level,inlet,towardSource,false);
+        return gearedShaft(level,shaft,teeth,intent);
+    }
+
+    /// Drives that buy a stroke on demand have no stored stroke to advertise.
+    /// Check a properly seated dynamo at its actual electrical price, without
+    /// charging anything; retain the original weak-grid starter relay behavior.
+    static Drive workshopOffer(ServerLevel level,BlockPos inlet,Direction side){
+        return gearFeed(level,inlet,side,1,DriveIntent.WORKSHOP_OFFER);
+    }
+    private static Drive gearedShaft(ServerLevel level,Shaft shaft,int teeth,DriveIntent intent){
+        // A gearbox carries the inquiry to the prime mover. It cannot tell whether
+        // the next physical shaft is an on-demand dynamo or a starter with credit.
+        if(intent==DriveIntent.WORKSHOP_OFFER&&!shaft.geared())intent=shaft.dynamo()?DriveIntent.PREVIEW:DriveIntent.RELAY;
         if(!shaft.fits(level))return Drive.CRANK_AXIS;
-        if(shaft.steam()||shaft.flywheel()||shaft.runner()||shaft.geared())return shaft.steamTurn(level,teeth,intent);
+        if(shaft.steam()||shaft.flywheel()||shaft.runner()||shaft.geared()||shaft.pneumatic()||shaft.formedShaft())return shaft.steamTurn(level,teeth,intent);
         return shaft.motorState!=null&&shaft.motorState.is(ContentRegistry.ELECTRIC_MOTOR.get())
                 ?ElectricMotorBlock.gearbox(level,shaft.motor,shaft.towardLoad,teeth,intent):Drive.NO_SHAFT;
     }
@@ -672,10 +698,31 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     /// The direct-work coupling is deliberately separate from a live waterwheel.
     /// A winding port cannot also be an output. Preview first so a small remaining
     /// charge can still run one head of an otherwise larger fabrication line.
+    /// Mechanical continuity for already paid movement; never reserves power.
+    static boolean shopCoupled(ServerLevel level,BlockPos load,Direction towardSource){
+        // An axle can be physically seated while the upstream part of its
+        // gearbox has been opened. Follow the installed drives, not a quote
+        // that might fail only because a movement bought the last joules.
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet visited=null;
+        for(int reductions=0;reductions<=32;reductions++){
+            var shaft=towardSource.getAxis().isVertical()?vertical(level,load,towardSource):trace(level,load,towardSource,false);
+            if((!shaft.steam()&&!shaft.flywheel()&&!shaft.runner()&&!shaft.geared()&&!shaft.pneumatic()&&!shaft.formedShaft())||!shaft.fits(level))return false;
+            if(!shaft.geared())return !shaft.steam()||PowerDispatch.terminalOpen(level,shaft.motor);
+            var gear=GearCaseBlock.find(level,shaft.motor);
+            if(gear==null||!gear.layout.driven().containsKey(shaft.motor)||!gear.clear(level))return false;
+            if(!(shaft.motorState.getBlock() instanceof GearShiftBlock)&&SignalLanes.held(level,shaft.motor)
+                    ||SignalLanes.held(level,gear.getBlockPos()))return false;
+            if(visited==null)visited=new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            load=gear.getBlockPos();if(!visited.add(load.asLong()))return false;
+            towardSource=gear.getBlockState().getValue(GearCaseBlock.Port.FACING);
+        }
+        return false;
+    }
+
     static int shopTeeth(ServerLevel level,BlockPos load,Direction towardSource,int max){
         if(max<=0)return 0;
         var shaft=towardSource.getAxis().isVertical()?vertical(level,load,towardSource):trace(level,load,towardSource,false);
-        if((!shaft.steam()&&!shaft.flywheel()&&!shaft.runner()&&!shaft.geared())||!shaft.fits(level))return 0;
+        if((!shaft.steam()&&!shaft.flywheel()&&!shaft.runner()&&!shaft.geared()&&!shaft.pneumatic()&&!shaft.formedShaft())||!shaft.fits(level))return 0;
         for(int teeth=Math.min(max,5);teeth>0;teeth--)
             if(shaft.steamTurn(level,teeth,DriveIntent.PREVIEW)==Drive.CRANK_READY)
                 return shaft.steamTurn(level,teeth,DriveIntent.RUN)==Drive.CRANK_READY?teeth:0;
@@ -687,7 +734,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     /// charge this reserve through a zero-cost circular shaft.
     static boolean windingStroke(ServerLevel level,BlockPos clutch,Direction towardSource){
         Shaft shaft=towardSource.getAxis().isVertical()?vertical(level,clutch,towardSource):trace(level,clutch,towardSource,false);
-        return shaft.water==Drive.RUNNING||(shaft.steam()||shaft.runner())&&shaft.fits(level)&&shaft.steamTurn(level,1,DriveIntent.RUN)==Drive.CRANK_READY;
+        return shaft.water==Drive.RUNNING||(shaft.steam()||shaft.runner()||shaft.formedShaft()&&!shaft.dynamo())&&shaft.fits(level)&&shaft.steamTurn(level,1,DriveIntent.RUN)==Drive.CRANK_READY;
     }
 
     private static Shaft vertical(ServerLevel level, BlockPos pos, Direction side) {
@@ -697,7 +744,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             if (state == null || !PowerCableBlock.activePosition(level, cursor)) return Shaft.NONE;
             if (state.getBlock() instanceof RotorTakeoffBlock)
                 return Shaft.takeoff(level,cursor,state,side.getOpposite());
-            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof GearCaseBlock.Port port&&!port.isPlantCore())
+            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof GearCaseBlock.Port port&&!port.isPlantCore() || PneumaticBlock.Port.outlet(state) || EngineHouseBlock.Fitting.output(state) || MillwheelBlock.Face.outlet(state) || state.getBlock() instanceof RotaryParts.Bearing || state.is(ContentRegistry.THROUGH_BEARING.get()))
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (!state.is(ContentRegistry.SHAFT.get()) || state.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y)
                 return Shaft.NONE;
@@ -737,7 +784,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             }
             if (state.getBlock() instanceof RotorTakeoffBlock)
                 return Shaft.takeoff(level,cursor,state,side.getOpposite());
-            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof GearCaseBlock.Port port&&!port.isPlantCore())
+            if (state.getBlock() instanceof SteamEngineBlock || state.getBlock() instanceof InertiaBlock.Clutch || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof GearCaseBlock.Port port&&!port.isPlantCore() || PneumaticBlock.Port.outlet(state) || EngineHouseBlock.Fitting.output(state) || MillwheelBlock.Face.outlet(state) || state.getBlock() instanceof RotaryParts.Bearing || state.is(ContentRegistry.THROUGH_BEARING.get()))
                 return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))
                 return !fork && distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());

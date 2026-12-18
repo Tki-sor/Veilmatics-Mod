@@ -1,0 +1,67 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true|false"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float"
+      }
+    },
+    {
+      "when": {
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_blind"
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_eye"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_bridge"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_bridge",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_bridge",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/culture_float_bridge",
+        "y": 270
+      }
+    }
+  ]
+}

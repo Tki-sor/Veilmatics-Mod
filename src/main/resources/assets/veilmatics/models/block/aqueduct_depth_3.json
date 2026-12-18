@@ -1,0 +1,44 @@
+{
+  "textures": {
+    "stone": "veilmatics:block/dam_spillway",
+    "edge": "veilmatics:block/dam_crest",
+    "end": "veilmatics:block/dam_foundation",
+    "metal": "veilmatics:block/dam_hardware",
+    "water": "veilmatics:block/aqueduct_water",
+    "particle": "veilmatics:block/dam_foundation"
+  },
+  "elements": [
+    {
+      "from": [
+        0.9,
+        4.05,
+        0.9
+      ],
+      "to": [
+        15.1,
+        10.3,
+        15.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#water"
+        },
+        "east": {
+          "texture": "#water"
+        },
+        "south": {
+          "texture": "#water"
+        },
+        "west": {
+          "texture": "#water"
+        },
+        "up": {
+          "texture": "#water"
+        },
+        "down": {
+          "texture": "#water"
+        }
+      }
+    }
+  ]
+}

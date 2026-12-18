@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "IBI"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "minecraft:iron_nugget",
+    "B": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quarry_cross_slide",
+    "count": 2
+  }
+}

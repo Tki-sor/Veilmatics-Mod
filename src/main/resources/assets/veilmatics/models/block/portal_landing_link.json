@@ -1,0 +1,3 @@
+{"parent":"minecraft:block/block","textures":{"particle": "veilmatics:block/gantry_transfer", "atlas": "veilmatics:block/gantry_transfer"},"elements":[
+{"from":[6.3,0,0],"to":[9.7,1.45,1.8],"faces":{"north":{"uv":[8,0,12,8],"texture":"#atlas"},"east":{"uv":[8,0,12,8],"texture":"#atlas"},"south":{"uv":[8,0,12,8],"texture":"#atlas"},"west":{"uv":[8,0,12,8],"texture":"#atlas"},"up":{"uv":[12,0,16,8],"texture":"#atlas"},"down":{"uv":[8,0,12,8],"texture":"#atlas"}}}
+]}

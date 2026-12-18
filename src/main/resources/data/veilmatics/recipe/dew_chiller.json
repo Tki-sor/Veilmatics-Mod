@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "SMS",
+    " A "
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "M": "veilmatics:electric_motor",
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:dew_chiller",
+    "count": 1
+  }
+}

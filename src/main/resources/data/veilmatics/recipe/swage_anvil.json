@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TTT",
+    " A ",
+    " I "
+  ],
+  "key": {
+    "A": "veilmatics:machine_casing",
+    "I": "minecraft:iron_ingot",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:swage_anvil",
+    "count": 1
+  }
+}

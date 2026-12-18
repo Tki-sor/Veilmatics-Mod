@@ -23,7 +23,13 @@ final class WaterworksExhibit {
         this.selection=selection;
         example=VesselLayouts.choose(BlockPos.ZERO,selection.equals("vessel_chamber")||selection.equals("vessel_port")?3:5);
         var draw=new ArrayList<Cell>();
-        var cells=example.cells();
+        var cells=new java.util.LinkedHashMap<>(example.cells());
+        if(selection.startsWith("dew_")){
+            // Fit the condenser in the omitted front wing of the actual five-storey fixture.
+            cells.put(new BlockPos(3,1,0),io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.DEW_CHILLER.get().defaultBlockState());
+            for(int x=3;x<=4;x++)for(int z=0;z<=1;z++)if(x!=3||z!=0)
+                cells.put(new BlockPos(x,1,z),io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.DEW_COIL.get().defaultBlockState());
+        }
         for(var entry:cells.entrySet()){
             var p=entry.getKey();var state=entry.getValue().setValue(VoxelPlantBlock.FORMED,true);
             boolean skin=false;
@@ -52,6 +58,8 @@ final class WaterworksExhibit {
         double mid=(example.width()-1)/2.;
         for(var cell:visible){
             var p=cell.p();var s=cell.state();
+            if(s.getBlock() instanceof io.github.tki_sor.veilmatics.server.DewParts.Coil)
+                s=s.setValue(io.github.tki_sor.veilmatics.server.DewParts.Coil.WET,true);
             if(s.getBlock() instanceof WaterworksBlock.Glass)
                 s=s.setValue(WaterworksBlock.Glass.LEVEL,Math.ceilDiv(example.courses().wet16(p.getY(),water),4));
             canvas.block(s,mid-p.getX(),p.getY()-mid,mid-p.getZ(),1);

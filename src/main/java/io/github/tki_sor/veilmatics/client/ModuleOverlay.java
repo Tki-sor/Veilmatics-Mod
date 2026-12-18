@@ -142,6 +142,7 @@ final class ModuleOverlay {
 
     private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned,
                               int outlets, int intakes, int inlet, List<Badge> badges) {
+        if(settled&&cell.kept()&&cell.issue()==ModuleIssue.CLEAR)return;
         boolean conflict = settled && cell.issue() != ModuleIssue.CLEAR
                 && cell.issue() != ModuleIssue.RANGE && cell.issue() != ModuleIssue.STOCK;
         int hue = conflict ? FAULT : cell.issue() == ModuleIssue.RANGE ? OPEN

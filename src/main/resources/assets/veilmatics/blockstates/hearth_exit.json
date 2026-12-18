@@ -1,0 +1,199 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_exit_ramp",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "caliber": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_narrow"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "caliber": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_narrow",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "caliber": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_narrow",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "caliber": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_narrow",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "caliber": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_wide"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "caliber": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_wide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "caliber": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_wide",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "caliber": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/hearth_gauge_wide",
+        "y": 270
+      }
+    }
+  ]
+}

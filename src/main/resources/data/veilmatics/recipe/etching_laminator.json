@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MGM",
+    "ICI",
+    "PPP"
+  ],
+  "key": {
+    "M": "veilmatics:copper_strip",
+    "G": "veilmatics:steel_gear",
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:motor_coil",
+    "P": "veilmatics:precision_bearing"
+  },
+  "result": {
+    "id": "veilmatics:etching_laminator",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "SBS",
+    " H "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:cane_planter",
+    "count": 1
+  }
+}

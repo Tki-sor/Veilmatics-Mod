@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " MS",
+    "CTC",
+    " S "
+  ],
+  "key": {
+    "M": "veilmatics:control_circuit",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:copper_ingot",
+    "T": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:rinse_head",
+    "count": 1
+  }
+}

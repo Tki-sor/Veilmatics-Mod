@@ -1,0 +1,71 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_bucket_running"
+      }
+    }
+  ]
+}

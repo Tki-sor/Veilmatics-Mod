@@ -120,8 +120,9 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     }
 
     public static boolean hasTerminal(BlockState state) {
+        if(state.getBlock() instanceof AqueductBlock)return true;
         var block = state.getBlock();
-        return block instanceof WellGalleryBlock || block instanceof DamPlant.Intake || block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
+        return MillwheelBlock.Face.wet(state) || block instanceof EtchingPart.Settler || block instanceof EnginePumpBlock || block instanceof EtchingPart.Port etch && etch.role().equals(EtchingPart.WATER) || block instanceof WellGalleryBlock || block instanceof DamPlant.Intake || block instanceof CoastalStillBlock.Port || block instanceof FoundryTuyere || block instanceof WaterworksBlock.Port || block instanceof SteamCondenserBlock.Drain || block instanceof WeirBlock || block instanceof HeadRunnerBlock || block instanceof RelayPumpBlock
                 || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock || block instanceof RefluxStillBlock
                 || block instanceof BucketDockBlock || block instanceof CisternValveBlock || block instanceof BlastStoveBlock.Jacket
                 || !sealed(block) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
@@ -130,9 +131,18 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     /// Share the server's face predicate with previews that actually know
     /// the authoritative assignment. Do not assume default ports at a distance.
     public static boolean terminal(BlockState state, Direction face, MachinePorts ports) {
+        if(state.getBlock() instanceof LunarSpring.Bowl)return state.getValue(VoxelPlantBlock.FORMED)
+                && state.getValue(LunarSpring.FACING)==face && !VoxelPlantBlock.joined(state,face);
+        if(state.getBlock() instanceof AqueductBlock)return face!=Direction.DOWN;
         var block = state.getBlock();
         if (block instanceof CoastalStillBlock.Port) return state.getValue(CoastalStillBlock.Port.MODE)==1 && state.getValue(CoastalStillBlock.Port.FACING)==face;
         if (block instanceof WellGalleryBlock) return state.getValue(WellGalleryBlock.FACING)==face && state.getValue(VoxelPlantBlock.FORMED) && !VoxelPlantBlock.joined(state,face);
+        if(MillwheelBlock.Face.wet(state))return state.getValue(VoxelPlantBlock.FORMED)&&state.getValue(MillwheelBlock.Face.FACING)==face;
+        if (block instanceof EnginePumpBlock) return state.getValue(VoxelPlantBlock.FORMED) && EnginePumpBlock.valve(state,face);
+        if (block instanceof EtchingPart.Settler)
+            return state.getValue(VoxelPlantBlock.FORMED) && state.getValue(EtchingPart.Port.FACING)==face && !VoxelPlantBlock.joined(state,face);
+        if (block instanceof EtchingPart.Port etching)
+            return state.getValue(VoxelPlantBlock.FORMED) && etching.acceptsWater(state,face) && !VoxelPlantBlock.joined(state,face);
         if (block instanceof FoundryTuyere) return state.getValue(VoxelPlantBlock.FORMED) && !VoxelPlantBlock.joined(state,face);
         if (block instanceof BlastStoveBlock.Jacket) return state.getValue(BlastStoveBlock.FACING) == face;
         if (block instanceof CisternValveBlock) return state.getValue(CisternValveBlock.FACING) == face;

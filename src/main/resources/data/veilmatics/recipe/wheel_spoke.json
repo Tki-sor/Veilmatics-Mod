@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  I",
+    " O ",
+    "I  "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "O": "#minecraft:planks"
+  },
+  "result": {
+    "id": "veilmatics:wheel_spoke",
+    "count": 1
+  }
+}

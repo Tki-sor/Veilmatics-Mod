@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " R ",
+    " B "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "G": "veilmatics:steel_gear",
+    "R": "veilmatics:forged_ring"
+  },
+  "result": {
+    "id": "veilmatics:bull_wheel",
+    "count": 1
+  }
+}

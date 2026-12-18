@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CIC",
+    "S S"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "minecraft:iron_bars",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "veilmatics:forming_wire",
+    "count": 1
+  }
+}

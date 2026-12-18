@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FH",
+    "BMS",
+    " P "
+  ],
+  "key": {
+    "F": "veilmatics:belt",
+    "H": "minecraft:hopper",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:aggregate_stacker",
+    "count": 1
+  }
+}

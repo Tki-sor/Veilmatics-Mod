@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "veilmatics:mechanical_press",
+    "veilmatics:precision_bearing",
+    "veilmatics:steel_plate",
+    "veilmatics:shaft"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_ram",
+    "count": 1
+  }
+}

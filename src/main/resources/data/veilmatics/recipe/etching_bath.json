@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "GPG",
+    "PPP"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "G": "minecraft:glass",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_bath",
+    "count": 1
+  }
+}

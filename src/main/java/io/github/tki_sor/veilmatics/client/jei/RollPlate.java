@@ -42,7 +42,7 @@ final class RollPlate extends ProcessPlate {
     }
 
     static List<MachineRecipe> recipes() {
-        return List.of(pass("iron", Items.IRON_INGOT, IRON_BLANK.get()),
+        return List.of(CopyPassPlate.track(),CopyPassPlate.channel(),SheetRollPlate.recipe(false),SheetRollPlate.recipe(true),pass("iron", Items.IRON_INGOT, IRON_BLANK.get()),
                 pass("plate", IRON_BLANK.get(), IRON_PLATE.get()),
                 pass("coil", Items.COPPER_INGOT, COPPER_STRIP.get()));
     }

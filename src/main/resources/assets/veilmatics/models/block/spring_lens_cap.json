@@ -1,0 +1,152 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "case": "veilmatics:block/plant_shell_enamel",
+    "metal": "veilmatics:block/plant_shell_metal",
+    "band": "veilmatics:block/moon_brass",
+    "glass": "veilmatics:block/moon_optic",
+    "light": "veilmatics:block/moon_lit",
+    "shade": "veilmatics:block/moon_enamel",
+    "water": "veilmatics:block/aqueduct_water",
+    "particle": "#case"
+  },
+  "elements": [
+    {
+      "from": [
+        1.2,
+        14,
+        1.2
+      ],
+      "to": [
+        14.8,
+        15.8,
+        14.8
+      ],
+      "faces": {
+        "up": {
+          "texture": "#shade",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#case",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#case",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#case",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#case",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#case",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.9,
+        12.4,
+        2.3
+      ],
+      "to": [
+        10.1,
+        14,
+        13.7
+      ],
+      "faces": {
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    }
+  ]
+}

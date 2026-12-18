@@ -22,7 +22,8 @@ final class GearTrain {
         int maxTeeth(){return exponent>=2?0:exponent==1?1:exponent==0?3:5;}
     }
     record Wheel(BlockPos pos,int pitch,Rotation motion){}
-    record Layout(int fault,Map<BlockPos,Rotation> driven,List<Wheel> wheels,Set<BlockPos> sweep) {
+    record Layout(int fault,Map<BlockPos,Rotation> driven,List<Wheel> wheels,Set<BlockPos> sweep,
+                  Set<BlockPos> pinionsIntoRisers) {
         boolean runs(){return fault==OK;}
     }
     static int pitch(String role){return PIN.equals(role)?1:LARGE.equals(role)?3:0;}
@@ -30,8 +31,9 @@ final class GearTrain {
     static boolean arbor(String role){return pulley(role)||pitch(role)!=0||IN.equals(role)||OUT.equals(role)||SHIFT.equals(role)||COLUMN.equals(role);}
     static Layout inspect(VoxelPlant.Snapshot shell){
         var seen=new HashMap<BlockPos,Rotation>();var wheels=new ArrayList<Wheel>();var sweep=new HashSet<BlockPos>();
+        var rise=new HashSet<BlockPos>();
         var q=new ArrayDeque<BlockPos>();var pieces=shell.parts();var core=shell.core();
-        if(core==null)return new Layout(NO_WHEELS,Map.of(),List.of(),Set.of());
+        if(core==null)return new Layout(NO_WHEELS,Map.of(),List.of(),Set.of(),Set.of());
         var sheaves=new HashMap<Integer,Map<BlockPos,Boolean>>();
         for(var p:pieces.values())if(pulley(p.role()))sheaves.computeIfAbsent(p.pos().getY(),y->new HashMap<>()).put(p.pos(),TENSION.equals(p.role()));
         var courses=new HashMap<Integer,FlatBelt.Course>();sheaves.forEach((y,shafts)->courses.put(y,FlatBelt.fit(shafts)));
@@ -44,6 +46,9 @@ final class GearTrain {
                 var next=pos.relative(d);var p=pieces.get(next);if(p==null||!arbor(p.role()))continue;
                 if(!VoxelPlantBlock.structuralJoint(part.state(),d,p.state())||!GearShiftBlock.connected(part.state(),d)||!GearShiftBlock.connected(p.state(),d.getOpposite()))continue;
                 if(!visit(q,seen,next,motion))problem=LOCKED;
+                // This is the real traversed vertical axle, not merely a
+                // block over the wheel. Capture the joint with the layout.
+                else if(d==Direction.UP&&teeth==1&&COLUMN.equals(p.role()))rise.add(pos);
             }
             if(pulley(role)){
                 var d=courses.get(pos.getY());
@@ -90,7 +95,7 @@ final class GearTrain {
         if(problem==OK&&!hasDriveWheels)problem=NO_WHEELS;
         if(problem==OK&&outputs==0)problem=NO_OUTPUT;
         wheels.sort(java.util.Comparator.comparing(Wheel::pos));
-        return new Layout(problem,Map.copyOf(seen),List.copyOf(wheels),Set.copyOf(sweep));
+        return new Layout(problem,Map.copyOf(seen),List.copyOf(wheels),Set.copyOf(sweep),Set.copyOf(rise));
     }
     private static boolean visit(ArrayDeque<BlockPos> queue,HashMap<BlockPos,Rotation> seen,BlockPos next,Rotation requested){
         var prev=seen.putIfAbsent(next,requested);if(prev==null){queue.add(next);return true;}return requested.equals(prev);
@@ -99,7 +104,8 @@ final class GearTrain {
         int[] newScene=new int[layout.wheels().size()*5];int i=0;
         for(var gear:layout.wheels()){
             var d=gear.pos().subtract(origin);newScene[i++]=d.getX();newScene[i++]=d.getY();newScene[i++]=d.getZ();
-            newScene[i++]=gear.pitch();newScene[i++]=layout.driven().containsKey(gear.pos())?(gear.motion().exponent()*2)+(gear.motion().reverse()?1:0):GearHead.STILL_WHEEL;
+            newScene[i++]=gear.pitch()==1&&layout.pinionsIntoRisers().contains(gear.pos())?GearHead.PINION_WITH_RISER:gear.pitch();
+            newScene[i++]=layout.driven().containsKey(gear.pos())?(gear.motion().exponent()*2)+(gear.motion().reverse()?1:0):GearHead.STILL_WHEEL;
         }
         return newScene;
     }

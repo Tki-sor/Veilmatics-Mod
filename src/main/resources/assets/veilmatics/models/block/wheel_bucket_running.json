@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/wheel_hall",
+    "hall": "veilmatics:block/wheel_hall"
+  },
+  "elements": [
+
+  ]
+}

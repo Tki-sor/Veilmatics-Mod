@@ -165,15 +165,15 @@ public final class BankProjection {
                 if (intake == null && slot.part().state().is(ContentRegistry.RIVER_PUMP.get())) {
                     var source = at.below();
                     if (level.dimension() != Level.OVERWORLD) intake = new Hint(at,words("world"),WARN);
-                    else if (source.getY() != level.getSeaLevel()-1)
-                        intake = new Hint(at,words("level",level.getSeaLevel()-1),WARN);
                     else {
-                        var biome = level.getBiome(source);
-                        var fluid = level.getBlockState(source);
-                        if (!biome.is(Biomes.RIVER) && !biome.is(Biomes.FROZEN_RIVER))
-                            intake = new Hint(at, words("river"), WARN);
-                        else if (!fluid.is(Blocks.WATER) || !fluid.getFluidState().isSource())
-                            intake = new Hint(source, words("source"), BLUE);
+                        var fluid=level.getBlockState(source);
+                        if(!fluid.is(Blocks.WATER)||!fluid.getFluidState().isSource())intake=new Hint(source,words("source"),BLUE);
+                        else {
+                            var biome=level.getBiome(source);
+                            if(biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN))intake=new Hint(source,words("lake_or_river"),WARN);
+                            // Original-terrain provenance and the shared reserve belong
+                            // to the server. An inland lake can sit above sea level.
+                        }
                     }
                 }
             }

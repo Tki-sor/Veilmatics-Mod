@@ -50,8 +50,13 @@ public final class CondenserBody extends BlockEntity {
     /// receiver claims a part of this one admission. The returned quantity
     /// is removed from what the old reflux still is allowed to collect.
     static int collect(ServerLevel level, BlockPos turbine, int source) {
+        return collect(level,turbine,source,null);
+    }
+
+    static int collect(ServerLevel level, BlockPos turbine, int source, @Nullable Direction only) {
         if (source <= 0 || Transaction.getLifecycle()!=Transaction.Lifecycle.NONE) return 0;
         for (var neighbor : FACES) {
+            if(only!=null&&neighbor!=only)continue;
             var pivot = turbine.relative(neighbor);
             var state = PowerCableBlock.loaded(level,pivot);
             if (state == null || !(state.getBlock() instanceof Receiver)

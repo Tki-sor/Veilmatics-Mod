@@ -1,0 +1,129 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_splice"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_splice",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_splice",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_splice",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/quarry_cross_slide_support",
+        "y": 180
+      }
+    }
+  ]
+}

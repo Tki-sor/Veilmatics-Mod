@@ -1,0 +1,396 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false|true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay"
+      }
+    },
+    {
+      "when": {
+        "input": "down",
+        "facing": "up|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "input": "down",
+        "facing": "up|north|south|west|east",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "input": "down",
+        "facing": "up|north|south|west|east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "input": "up",
+        "facing": "down|north|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "input": "up",
+        "facing": "down|north|south|west|east",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "input": "up",
+        "facing": "down|north|south|west|east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "input": "north",
+        "facing": "down|up|south|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet"
+      }
+    },
+    {
+      "when": {
+        "input": "north",
+        "facing": "down|up|south|west|east",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join"
+      }
+    },
+    {
+      "when": {
+        "input": "north",
+        "facing": "down|up|south|west|east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live"
+      }
+    },
+    {
+      "when": {
+        "input": "south",
+        "facing": "down|up|north|west|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "input": "south",
+        "facing": "down|up|north|west|east",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "input": "south",
+        "facing": "down|up|north|west|east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "input": "west",
+        "facing": "down|up|north|south|east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "input": "west",
+        "facing": "down|up|north|south|east",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "input": "west",
+        "facing": "down|up|north|south|east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "input": "east",
+        "facing": "down|up|north|south|west"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_inlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "input": "east",
+        "facing": "down|up|north|south|west",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_outlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_join",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "input": "east",
+        "facing": "down|up|north|south|west",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_in_live",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_relay_out_live",
+        "y": 90
+      }
+    }
+  ]
+}

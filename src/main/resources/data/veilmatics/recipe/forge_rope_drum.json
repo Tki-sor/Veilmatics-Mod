@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    " S ",
+    " P "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "C": "minecraft:iron_chain",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:forge_rope_drum",
+    "count": 1
+  }
+}

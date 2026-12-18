@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:hall_press_beam",
+    "veilmatics:shaft",
+    "veilmatics:precision_bearing"
+  ],
+  "result": {
+    "id": "veilmatics:press_crown_link",
+    "count": 1
+  }
+}

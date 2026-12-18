@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/bar_turn_rack"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/bar_turn_rack_carrier_0"
+      }
+    ]
+  }
+}

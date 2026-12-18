@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WCW",
+    "BSB",
+    " P "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "W": "#minecraft:planks",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:kelp_capstan",
+    "count": 1
+  }
+}

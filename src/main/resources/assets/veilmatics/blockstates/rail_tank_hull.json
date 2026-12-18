@@ -1,0 +1,41 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/rail_tank_hull"
+      }
+    },
+    {
+      "when": {
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_tank_gauge_1"
+      }
+    },
+    {
+      "when": {
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_tank_gauge_2"
+      }
+    },
+    {
+      "when": {
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_tank_gauge_3"
+      }
+    },
+    {
+      "when": {
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_tank_gauge_4"
+      }
+    }
+  ]
+}

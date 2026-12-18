@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    "PWP"
+  ],
+  "key": {
+    "B": "veilmatics:copper_strip",
+    "C": "minecraft:charcoal",
+    "P": "veilmatics:iron_plate",
+    "W": "veilmatics:power_cable"
+  },
+  "result": {
+    "id": "veilmatics:dynamo_brush",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "RYR"
+  ],
+  "key": {
+    "C": "veilmatics:copper_wire",
+    "R": "minecraft:redstone",
+    "Y": "veilmatics:return_yoke"
+  },
+  "result": {
+    "id": "veilmatics:field_contactor",
+    "count": 1
+  }
+}

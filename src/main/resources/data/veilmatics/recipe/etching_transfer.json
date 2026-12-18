@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "GAG",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "G": "minecraft:glass",
+    "A": "veilmatics:shaft",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:etching_transfer",
+    "count": 1
+  }
+}

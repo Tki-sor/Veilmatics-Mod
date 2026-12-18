@@ -1,0 +1,317 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "inbound": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_in"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "inbound": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_out"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_flange"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_shoe"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "inbound": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_in",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "inbound": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_out",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_flange",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_shoe",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "inbound": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_in",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "inbound": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_out",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_flange",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_shoe",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fitted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "inbound": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_in",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "inbound": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_locate_out",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "true",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_flange",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "fitted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_shoe",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fitted": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/hall_press_lift_dock_loose",
+        "y": 270
+      }
+    }
+  ]
+}

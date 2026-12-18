@@ -1,0 +1,152 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true|false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver"
+      }
+    },
+    {
+      "when": {
+        "active": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_rest"
+      }
+    },
+    {
+      "when": {
+        "active": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_work"
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/resonant_engraver_port",
+        "y": 90
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    " S ",
+    "PPP"
+  ],
+  "key": {
+    "I": "veilmatics:copper_strip",
+    "S": "minecraft:stick",
+    "P": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "veilmatics:quarry_grade_post",
+    "count": 2
+  }
+}

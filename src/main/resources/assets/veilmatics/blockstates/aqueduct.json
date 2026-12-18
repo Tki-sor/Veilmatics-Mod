@@ -1,0 +1,193 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/aqueduct_floor"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_lining"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_outlet"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fall": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_drop"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fall": "true",
+        "spill": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_spill"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_lining",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_outlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fall": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_drop",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fall": "true",
+        "spill": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_spill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_lining",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_outlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fall": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_drop",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fall": "true",
+        "spill": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_spill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_lining",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_outlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fall": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_drop",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fall": "true",
+        "spill": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_spill",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "water": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_depth_1"
+      }
+    },
+    {
+      "when": {
+        "water": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_depth_2"
+      }
+    },
+    {
+      "when": {
+        "water": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_depth_3"
+      }
+    },
+    {
+      "when": {
+        "water": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/aqueduct_depth_4"
+      }
+    }
+  ]
+}

@@ -57,8 +57,13 @@ public final class ModuleNet {
     /// Packed relative cell (14 bits), three 6-bit face sets, visual shell.
     /// Even the largest survey never includes a live block entity or tag.
     public record Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict,
-                      int layout, List<LoomPart> runs) {
+                      int layout, List<LoomPart> runs, boolean kept) {
         public Ink { runs = List.copyOf(runs); }
+
+        public Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict,
+                   int layout,List<LoomPart> runs) {
+            this(key,shape,issue,pending,joined,conflict,layout,runs,false);
+        }
 
         public Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict, int layout) {
             this(key,shape,issue,pending,joined,conflict,layout,List.of());
@@ -164,6 +169,12 @@ public final class ModuleNet {
         /// A local geometry index. No extra survey or wire payload.
         public byte[] deckContacts() { return ModuleLinks.deckContacts(this); }
 
+        public int kept() {
+            int count=0;
+            for(var cell:cells)if(cell.kept)++count;
+            return count;
+        }
+
         public int boxed() {
             int quantity = 0;
             for (var part : parts) quantity += part.boxed;
@@ -185,7 +196,7 @@ public final class ModuleNet {
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(ModuleRace.Ask.TYPE, ModuleRace.Ask.CODEC, ModuleSession::watch)
                 .playToClient(ModuleRace.Sheet.TYPE, ModuleRace.Sheet.CODEC);
-        event.registrar("10").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("11").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
@@ -204,7 +215,8 @@ public final class ModuleNet {
         b.writeVarInt(r.cells.size());
         for (var cell : r.cells) {
             b.writeInt(cell.sigil());
-            b.writeVarInt(Block.getId(cell.shape)).writeEnum(cell.issue);
+            // Use the low bit beside the state ID so the quote remains compact.
+            b.writeVarInt(Block.getId(cell.shape) << 1 | (!r.action.survey() && cell.kept ? 1 : 0)).writeEnum(cell.issue);
             if (r.action.survey() && PortStencil.of(cell.shape) != null) b.writeVarInt(cell.layout);
             if (r.action.survey() && Conduits.is(cell.shape)) {
                 b.writeVarInt(cell.runs.size());
@@ -272,12 +284,14 @@ public final class ModuleNet {
             int value = b.readInt();
             int key = value & 16383;
             if (!span.valid(key)) throw new IllegalArgumentException("Invalid survey offset");
-            var state = Block.stateById(b.readVarInt());
+            int shell = b.readVarInt();
+            var state = Block.stateById(shell >>> 1);
+            boolean kept = !action.survey() && (shell & 1) != 0;
             var issue = b.readEnum(ModuleIssue.class);
             var type = action.survey() ? PortStencil.of(state) : null;
             cells.add(new Ink(key, state, issue, value >>> 14 & 63, value >>> 20 & 63, value >>> 26,
                     type == null ? 0 : Ink.readLayout(b,type),
-                    action.survey() && Conduits.is(state) ? readRuns(b) : List.of()));
+                    action.survey() && Conduits.is(state) ? readRuns(b) : List.of(),kept));
         }
         count = size(b, 2 * ModuleSpan.CELLS);
         var parts = new ArrayList<Material>(count);

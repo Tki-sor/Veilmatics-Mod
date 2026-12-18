@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "HH",
+    "PP",
+    " C"
+  ],
+  "key": {
+    "H": "minecraft:hopper",
+    "P": "veilmatics:copper_strip",
+    "C": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:stockyard_tripper",
+    "count": 1
+  }
+}

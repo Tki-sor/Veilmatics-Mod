@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "C C",
+    " S "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:steam_duct",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:engine_exhaust_hood",
+    "count": 1
+  }
+}

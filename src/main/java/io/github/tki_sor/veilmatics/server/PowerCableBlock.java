@@ -605,6 +605,17 @@ public final class PowerCableBlock extends PipeBlock {
         boolean visit(Link link, BlockPos pos, BlockState state, Direction output);
     }
 
+    /// An already funded appliance must still have a physical electrical
+    /// circuit. Empty storage is not a disconnected cable, and this probe
+    /// never buys a stroke or counts as present generation.
+    static boolean connectedSupply(ServerLevel level, BlockPos appliance, @Nullable Direction inlet) {
+        if (!activePosition(level, appliance)) return false;
+        var start=Link.load(appliance,level.getBlockState(appliance));
+        return route(level,start,Request.PROBE,inlet,appliance,null,(link,pos,state,output)->
+            state.getBlock() instanceof SpanMastBlock
+                ? SpanMastBlock.connectedFeed(level,pos,state,output) : PowerDispatch.terminalOpen(level,pos)).source()!=null;
+    }
+
     static Finding inspectSources(ServerLevel level, BlockPos tap, BlockState state, SourceVisitor visitor) {
         if (!activePosition(level, tap)) return Finding.UNAVAILABLE;
         Link start;

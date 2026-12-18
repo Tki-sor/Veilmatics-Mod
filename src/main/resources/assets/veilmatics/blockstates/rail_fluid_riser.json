@@ -1,0 +1,71 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true|false"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_riser"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rail_fluid_joint",
+        "y": 90
+      }
+    }
+  ]
+}

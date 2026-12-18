@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    " F ",
+    " T "
+  ],
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:forge_upright",
+    "count": 1
+  }
+}

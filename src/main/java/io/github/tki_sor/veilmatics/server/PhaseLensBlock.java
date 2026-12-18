@@ -38,7 +38,7 @@ public final class PhaseLensBlock extends Block implements PowerProbeItem.LocalR
         var base = pos.below();
         var state = PowerCableBlock.loaded(level, base);
         if (state == null) return unloaded();
-        if (!(state.getBlock() instanceof IndustrialAnalyzerBlock)) {
+        if (!PavilionBlock.isAnalyzer(state)) {
             return new Reading(ProcessBuffer.NO_STOCK, Component.translatable(KEY + "seat"), null);
         }
         if (!(level.getBlockEntity(base) instanceof AnalyzerEntity bench)) return unloaded();

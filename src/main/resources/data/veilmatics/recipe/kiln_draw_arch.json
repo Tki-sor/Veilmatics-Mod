@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "IBI"
+  ],
+  "key": {
+    "B": "minecraft:bricks",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:kiln_draw_arch",
+    "count": 1
+  }
+}

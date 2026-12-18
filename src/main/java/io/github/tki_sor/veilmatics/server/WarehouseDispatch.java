@@ -94,11 +94,12 @@ final class WarehouseDispatch {
             for(var item:categories)classes.computeIfAbsent(item,i->new LinkedHashSet<>()).add(p);
         }
         @Nullable Slot stock(ServerLevel l,Item item){return stock(l,item,p->true);}
-        @Nullable Slot stock(ServerLevel l,Item item,Predicate<BlockPos> reach){
+        @Nullable Slot stock(ServerLevel l,Item item,Predicate<BlockPos> reach){return stock(l,item,reach,false);}
+        @Nullable Slot stock(ServerLevel l,Item item,Predicate<BlockPos> reach,boolean loose){
             var candidates=item==Items.AIR?nonempty:classes.get(item);
             if(candidates==null)return null;
             for(var p:candidates)if(reach.test(p)&&TransportBlockEntity.present(l,p) instanceof WarehouseStock rack&&TransportBlockEntity.available(l,p)){
-                var read=take(rack,item);if(read!=null)return read;
+                var read=take(rack,item,loose);if(read!=null)return read;
             }
             return null;
         }
@@ -149,10 +150,12 @@ final class WarehouseDispatch {
         return part!=null&&part.exposed(side)?part:null;
     }
 
-    private static @Nullable Slot take(Container store,Item kind){
+    private static @Nullable Slot take(Container store,Item kind){return take(store,kind,false);}
+    private static @Nullable Slot take(Container store,Item kind,boolean loose){
         for(int i=0;i<store.getContainerSize();i++){
             var item=store.getItem(i);
-            if(!item.isEmpty()&&(kind==Items.AIR||item.is(kind)))return new Slot(store,i);
+            if(loose?WarehouseRailBridge.plain(item,kind):!item.isEmpty()&&(kind==Items.AIR||item.is(kind)))
+                return new Slot(store,i);
         }
         return null;
     }
@@ -166,6 +169,33 @@ final class WarehouseDispatch {
             else if(ItemStack.isSameItemSameComponents(item,cargo)&&item.getCount()<store.getMaxStackSize(item))return new Slot(store,i);
         }
         return vacancy&&open>=0?new Slot(store,open):null;
+    }
+
+    /// Project paid and already-quoted parcels into this one real shelf,
+    /// using the exact same compatible-stack-first rule as arrival. The
+    /// projection never becomes stock, leaves NBT alone and only exists
+    /// during a window containing actual work. Components are not fungible.
+    private static boolean roomAfterTransit(Container shelf,List<ItemStack> inbound,ItemStack next){
+        var simulated=new HashMap<Integer,ItemStack>();
+        for(var parcel:inbound)if(!reserveShelf(shelf,simulated,parcel))return false;
+        return reserveShelf(shelf,simulated,next);
+    }
+
+    private static boolean reserveShelf(Container shelf,Map<Integer,ItemStack> counts,ItemStack parcel){
+        int free=-1;
+        for(int i=0;i<shelf.getContainerSize();i++){
+            if(!shelf.canPlaceItem(i,parcel))continue;
+            var existing=counts.get(i);
+            if(existing==null)existing=shelf.getItem(i);
+            if(existing.isEmpty()){if(free<0)free=i;}
+            else if(ItemStack.isSameItemSameComponents(existing,parcel)&&existing.getCount()<shelf.getMaxStackSize(existing)){
+                counts.put(i,existing.copyWithCount(existing.getCount()+1));
+                return true;
+            }
+        }
+        if(free<0)return false;
+        counts.put(free,parcel.copyWithCount(1));
+        return true;
     }
 
     private static boolean pull(ServerLevel l,WarehouseGate port,Direction side){
@@ -278,7 +308,7 @@ final class WarehouseDispatch {
     }
 
     private record RailMove(WarehouseGate gate,Direction side,boolean output,int index,Slot slot,
-                            BlockPos shelf,WarehouseRails.Route route){}
+                            BlockPos shelf,WarehouseRails.Route route,@Nullable ShuttleDockEntity terminal,Item article){}
     private static @Nullable WarehouseStock shelf(ServerLevel level,Run r,BlockPos at){
         return r.bays.contains(at)&&TransportBlockEntity.available(level,at)
                 &&TransportBlockEntity.present(level,at) instanceof WarehouseStock node?node:null;
@@ -324,21 +354,35 @@ final class WarehouseDispatch {
         if(!SignalLanes.held(l,p)){
             int n=r.gates.size(), start=r.cursor;
             var planned=new ArrayList<RailMove>();
+            var inbound=inbound(l,r);
             for(int i=0;i<n&&planned.size()<MAX_SHUTTLES;i++){
                 int index=Math.floorMod(start+i,n);
                 var gatePos=r.gates.get(index);
                 if(!(TransportBlockEntity.present(l,gatePos) instanceof WarehouseGate gate)||gate.journey()!=null)continue;
                 var s=gate.getBlockState();var side=s.getValue(WarehouseBlock.Port.FACING);var out=s.getValue(WarehouseBlock.Port.OUTLET);
                 if(mouth(l,gate,side,out)==null)continue;
+                var terminal=out?WarehouseRailBridge.attached(l,gatePos,side):null;
+                var article=terminal==null?gate.sample():WarehouseRailBridge.outboundOrder(terminal,gate);
+                // Unset or conflicting station orders never buy internal
+                // work. An already-paid item still has its original owner.
+                if(article==null)continue;
                 if(out)eject(l,gate,side);else pull(l,gate,side);
                 Predicate<BlockPos> reachable=b->r.rails.reachable(gatePos,b,reserved);
-                var slot=out?(gate.empty()?r.stock(l,gate.sample(),reachable):null)
-                        :(!gate.empty()&&gate.allows(gate.offer())?r.room(l,gate.offer(),reachable):null);
+                Predicate<BlockPos> leavesRoom=b->{
+                    if(!reachable.test(b))return false;
+                    var coming=inbound.get(b);
+                    if(coming==null)return true;
+                    var rack=shelf(l,r,b);
+                    return rack!=null&&roomAfterTransit(rack,coming,gate.offer());
+                };
+                var slot=out?(gate.empty()?r.stock(l,article,reachable,terminal!=null):null)
+                        :(!gate.empty()&&gate.allows(gate.offer())?r.room(l,gate.offer(),leavesRoom):null);
                 if(slot==null||!(slot.bin() instanceof WarehouseStock rack))continue;
                 var route=r.rails.route(gatePos,rack.getBlockPos(),reserved);
                 if(route==null)continue;
                 reserved.add(route.aisle());
-                planned.add(new RailMove(gate,side,out,index,slot,rack.getBlockPos(),route));
+                planned.add(new RailMove(gate,side,out,index,slot,rack.getBlockPos(),route,terminal,article));
+                if(!out)inbound.computeIfAbsent(rack.getBlockPos(),unused->new ArrayList<>()).add(gate.offer());
             }
             // The actual power network meters the core as one device. Bid once
             // for the scheduled simultaneous jobs; do not draw at full rating per cart.
@@ -355,6 +399,11 @@ final class WarehouseDispatch {
                 if(gate.journey()!=null||mouth(l,gate,move.side(),out)==null||shelf(l,r,move.shelf())!=slot.bin())continue;
                 var current=slot.contents();
                 if(out&&(current.isEmpty()||!gate.empty()||!gate.allows(current)))continue;
+                if(out){
+                    var stop=WarehouseRailBridge.attached(l,gate.getBlockPos(),move.side());
+                    if(stop!=move.terminal()||stop!=null&&(WarehouseRailBridge.outboundOrder(stop,gate)!=move.article()
+                            ||!WarehouseRailBridge.plain(current,move.article())))continue;
+                }
                 if(!out&&(gate.empty()||!gate.allows(gate.offer())||fit(slot.bin(),gate.offer(),true)==null))continue;
                 core.store(core.joules()-WORK);
                 if(out)gate.park(current.copyWithCount(1));
@@ -386,6 +435,68 @@ final class WarehouseDispatch {
         var r=cached(l,core,structure);
         // An unloaded rack is unknown, not a zero that restarts a supply line.
         return new StockReading(r.balances.getOrDefault(item,0),r.summary.size()==r.bays.size(),true);
+    }
+
+    /// Project live and paused paid parcels without converting them into stock.
+    private static Map<BlockPos,List<ItemStack>> inbound(ServerLevel l,Run r){
+        var slots=new HashMap<BlockPos,List<ItemStack>>();
+        for(var address:r.gates){
+            if(!(TransportBlockEntity.present(l,address) instanceof WarehouseGate gate)||gate.empty())continue;
+            var trip=gate.journey();
+            if(trip!=null&&!trip.output()&&r.bays.contains(trip.shelf()))
+                slots.computeIfAbsent(trip.shelf(),unused->new ArrayList<>()).add(gate.offer());
+        }
+        return slots;
+    }
+
+    private static @Nullable Run railTerminal(ServerLevel l,WarehouseGate gate){
+        var shape=VoxelPlant.read(l,gate.getBlockPos());
+        if(!shape.formed()||!owns(shape)||shape.core()==null||!TransportBlockEntity.available(l,shape.core())
+                ||!(TransportBlockEntity.present(l,shape.core()) instanceof EnergyBuffer core))return null;
+        var run=cached(l,core,shape);
+        return run.rails.installed&&run.gates.contains(gate.getBlockPos())?run:null;
+    }
+
+    static boolean trainRoute(ServerLevel l,WarehouseGate gate){
+        var run=railTerminal(l,gate);
+        if(run==null)return false;
+        for(var bay:run.bays)if(run.rails.reachable(gate.getBlockPos(),bay,Set.of()))return true;
+        return false;
+    }
+
+    /// A wagon may not leave a parcel in the throat of an already-full
+    /// station. Count actual addresses only, including earlier paid carts.
+    static boolean roomForTrain(ServerLevel level,WarehouseGate gate,ItemStack one){
+        var run=railTerminal(level,gate);
+        if(run==null)return false;
+        var held=inbound(level,run);
+        // Another arm may already have put an item in its physical throat
+        // this tick. Count those earlier arrivals before the next external
+        // stroke, even though the internal trolley has not bought travel yet.
+        for(var address:run.gates){
+            if(address.equals(gate.getBlockPos())
+                    || !(TransportBlockEntity.present(level,address) instanceof WarehouseGate other)
+                    || other.empty()||other.journey()!=null
+                    || other.getBlockState().getValue(WarehouseBlock.Port.OUTLET)
+                    || !other.allows(other.offer()))continue;
+            var offer=other.offer();
+            var room=firstTrainRoom(level,run,address,offer,held);
+            if(room instanceof WarehouseStock rack)
+                held.computeIfAbsent(rack.getBlockPos(),unused->new ArrayList<>()).add(offer);
+        }
+        return firstTrainRoom(level,run,gate.getBlockPos(),one,held)!=null;
+    }
+
+    private static @Nullable Container firstTrainRoom(ServerLevel level,Run run,BlockPos address,ItemStack one,
+                                                      Map<BlockPos,List<ItemStack>> held){
+        var result=run.room(level,one,p->{
+            if(!run.rails.reachable(address,p,Set.of()))return false;
+            var claims=held.get(p);
+            if(claims==null)return true;
+            var stock=shelf(level,run,p);
+            return stock!=null&&roomAfterTransit(stock,claims,one);
+        });
+        return result==null?null:result.bin();
     }
 
     /// Diagnostics follow the same route planner as dispatch. An occupied lane

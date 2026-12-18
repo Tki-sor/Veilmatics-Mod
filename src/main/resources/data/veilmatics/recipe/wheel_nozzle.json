@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " PC",
+    " II"
+  ],
+  "key": {
+    "P": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:wheel_nozzle",
+    "count": 1
+  }
+}

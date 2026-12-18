@@ -24,7 +24,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     public static final String FAMILY="mine_headframe", DRIVE="winding_house", FOOT="collar", TRACK="guide", WHEEL="sheave", TIP="tippler";
     private static final Direction[] H={Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST};
     private static final Map<ProcessBuffer,Layout> CACHE=new WeakHashMap<>();
-    private record Shafts(VoxelPlant.Snapshot shape,List<Shaft> shafts,Set<BlockPos> outlets){}
+    record Shafts(VoxelPlant.Snapshot shape,List<Shaft> shafts,Set<BlockPos> outlets){}
     private static final Map<ProcessBuffer,Shafts> GEOMETRY=new WeakHashMap<>();
     static Shafts geometry(ServerLevel l,VoxelPlant.Snapshot s){
         var core=s.core()==null?null:ProcessBuffer.get(l,s.core(),false);var old=core==null?null:GEOMETRY.get(core);
@@ -53,6 +53,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
         @Override protected boolean observesPlant(){return true;}
         @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){
             var b=ProcessBuffer.get(l,p,false);if(b==null)return;
+            if(b.pitCargo!=null&&(!s.formed()||geometry(l,s).shafts().stream().noneMatch(sh->sh.pit().equals(p)&&sh.returnDocks().contains(b.pitCargo.route))))PitBackhaul.pause(l,b);
             if(s.formed()&&b.pitLift!=null)for(var shaft:geometry(l,s).shafts())if(shaft.pit().equals(p)&&shaft.rise()==b.pitLift.rise())return;
             PitLift.remove(l,b);
         }
@@ -61,6 +62,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
             if(player.isSecondaryUseActive()&&MachineHints.handsEmpty(player)&&player instanceof net.minecraft.server.level.ServerPlayer actor
                     &&world instanceof ServerLevel level&&MachinePorts.permitted(actor,level,pos)){
                 var b=ProcessBuffer.get(level,pos,false);
+                if(b!=null&&PitBackhaul.retrieve(level,b,actor))return net.minecraft.world.InteractionResult.SUCCESS;
                 if(b!=null&&b.pitOreFace!=null&&b.joules()>0&&!reachable(level,VoxelPlant.read(level,pos),pos,b.pitOreFace)){
                     b.pitOreFace=null;b.pitDestination=null;b.setChanged();actor.sendOverlayMessage(Component.translatable("status.veilmatics.drift.reassign",b.joules()));
                     return net.minecraft.world.InteractionResult.SUCCESS;
@@ -143,7 +145,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     }
     @Override public int tankCapacity(){return 0;}
     @Override public boolean acceptsPower(BlockState s,Direction face){return face==null||!joined(s,face);}
-    record Shaft(BlockPos pit,BlockPos crown,int rise,List<BlockPos> tips,List<BlockPos> drives,boolean drift,List<MineDrifts.Face> faces){
+    record Shaft(BlockPos pit,BlockPos crown,int rise,List<BlockPos> tips,List<BlockPos> drives,boolean drift,List<MineDrifts.Face> faces,List<PitBackhaul.Route> returnDocks){
         int travel(BlockPos tip){return tip.getY()-pit.getY();}
         int cost(BlockPos tip){return MineCycle.ENERGY_J+(travel(tip)-2)*500;}
         int joules(){return MineCycle.ENERGY_J+(rise-2)*500;}
@@ -172,7 +174,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
                     if(drive!=null&&drive.state().getBlock() instanceof PitCapstan&&drive.state().getValue(PitCapstan.FACE)==side
                             &&drive.exposed(side))drives.add(seat);
                 }
-                result.add(new Shaft(base.pos(),p,guides+1,List.copyOf(tips),List.copyOf(drives),drift,drift?MineDrifts.faces(shape,base.pos()):List.of()));
+                result.add(new Shaft(base.pos(),p,guides+1,List.copyOf(tips),List.copyOf(drives),drift,drift?MineDrifts.faces(shape,base.pos()):List.of(),drift?PitBackhaul.routes(shape,base.pos(),tips):List.of()));
             }
         }
         result.sort(Comparator.comparing(Shaft::pit));return List.copyOf(result);
@@ -239,7 +241,7 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
     }
 
     private record Ticket(DeepLodeReserves.Observation site,BlockPos bore,BlockPos tip,BlockPos to,Direction face,
-                          ElectricWorkshopBlock.@Nullable Batch shipment,@Nullable TransportBlockEntity belt,int pieces,int cost){}
+                          ElectricWorkshopBlock.@Nullable Batch shipment,@Nullable TransportBlockEntity belt,int pieces,int cost,GangueScreen.@Nullable Fines grain){}
     private static @Nullable Ticket stage(ServerLevel l,VoxelPlant.Snapshot s,Shaft shaft,long turn){
         if(SignalLanes.held(l,shaft.pit()))return null;
         var holder=ProcessBuffer.get(l,shaft.pit(),false);if(holder==null)return null;
@@ -272,11 +274,15 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
             if(!ComparatorOutput.canNotify(l,dest))continue;
             if(TransportBlockEntity.present(l,dest) instanceof TransportBlockEntity belt
                     &&belt.receivePitOre(l,tip,direction,new ItemStack(raw),false)){
-                return new Ticket(site,supply.bore(),tip,dest,direction,null,belt,1,beltShare(shaft.cost(tip)+supply.haul(),site));
+                var fines=GangueScreen.stage(l,s,tip,site,1);if(!fines.accepted())continue;
+                return new Ticket(site,supply.bore(),tip,dest,direction,null,belt,1,beltShare(shaft.cost(tip)+supply.haul(),site),fines.grain());
             }
             var bin=MechanicalPressBlock.inventory(l,dest);if(bin==null)continue;
             var tx=new ElectricWorkshopBlock.Batch(l);
-            if(tx.sharedReserve(bin,dest,raw,n))return new Ticket(site,supply.bore(),tip,dest,direction,tx,null,n,shaft.cost(tip)+supply.haul());
+            if(tx.sharedReserve(bin,dest,raw,n)){
+                var fines=GangueScreen.stage(l,s,tip,site,n);if(!fines.accepted())continue;
+                return new Ticket(site,supply.bore(),tip,dest,direction,tx,null,n,shaft.cost(tip)+supply.haul(),fines.grain());
+            }
         }
         return null;
     }
@@ -293,7 +299,11 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
                 for(var drive:station.drives())if(l.getBlockState(drive).getValue(PitCapstan.DRIVING))layout.live().add(drive);
             }
         }
-        var live=new HashSet<BlockPos>();if(!SignalLanes.held(l,p))lift(l,p,source,layout,live);
+        var live=new HashSet<BlockPos>();boolean stop=SignalLanes.held(l,p);
+        for(var sh:layout.shafts())if(!sh.returnDocks().isEmpty()){
+            var b=ProcessBuffer.get(l,sh.pit(),false);if(b!=null&&b.pitCargo!=null)PitBackhaul.pulse(l,b,sh,stop||SignalLanes.held(l,sh.pit()));
+        }
+        if(!stop)lift(l,p,source,layout,live);
         for(var shaft:layout.shafts())if(!live.contains(shaft.crown())){
             var holder=ProcessBuffer.get(l,shaft.pit(),false);
             if(holder!=null)PitLift.parked(l,holder,shaft.rise());
@@ -309,29 +319,41 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
             if(job==null)continue;active.add(shaft);
             // A physical shaft clutch has priority. A stalled torque source
             // does not silently buy power from the house's electrical circuit.
-            if(shaft.drives().isEmpty())need+=Math.clamp(job.cost()-b.joules(),0,500);
+            if(shaft.drives().isEmpty()){
+                int ask=Math.clamp(job.cost()-b.joules(),0,500);need+=ask-PitBackhaul.assist(b,ask);
+            }
         }
         if(active.isEmpty())return;int balance=source.joules();if(need>balance)source.store(balance+PowerCableBlock.transfer(l,p,null,need-balance,need,true));
         for(var shaft:active){
             if(source.isRemoved()||VoxelPlant.read(l,p)!=shape||SignalLanes.held(l,p))return;
             var b=ProcessBuffer.get(l,shaft.pit(),false);var ticket=stage(l,shape,shaft,t);if(b==null||ticket==null)continue;
             int cost=ticket.cost(),credit=b.joules();
-            int paid;
-            if(shaft.drives().isEmpty()){paid=Math.min(source.joules(),Math.clamp(cost-credit,0,500));if(paid>0)source.store(source.joules()-paid);}
-            else paid=PitCapstan.pull(l,shape,shaft,ticket.tip(),cost-credit,live);
+            int stroke=Math.clamp(cost-credit,0,shaft.drives().isEmpty()?500:200*Math.clamp(shaft.travel(ticket.tip()),2,5));
+            int request=stroke-PitBackhaul.assist(b,stroke),paid;
+            if(shaft.drives().isEmpty()){paid=Math.min(source.joules(),request);if(paid>0)source.store(source.joules()-paid);}
+            else paid=PitCapstan.pull(l,shape,shaft,ticket.tip(),request,live);
+            // The stored brake work assists a real powered stroke. It cannot
+            // run an unpowered stall, nor turn into exportable electrical power.
+            if(paid>0){int brake=Math.min(b.pitBrakeJ,Math.min(paid,Math.max(0,stroke-paid)));b.pitBrakeJ-=brake;paid+=brake;}
             if(paid>0){b.pitOreFace=ticket.bore();b.pitDestination=ticket.tip();b.store(credit+paid);live.add(shaft.crown());PitLift.set(l,b,shaft.rise(),shaft.travel(ticket.tip()),ticket.site().lode().material()==DeepLodes.Material.COPPER,cost,credit,paid);}
             if(b.joules()<cost)continue;
             boolean sent=DeepLodeReserves.extractObserved(l,ticket.bore(),ticket.site(),ticket.site().lode().material(),ticket.pieces(),()->{
                 if(b.isRemoved()||source.isRemoved()||VoxelPlant.read(l,p)!=shape||!ComparatorOutput.canNotify(l,ticket.to())||
                         SignalLanes.held(l,shaft.pit())||SignalLanes.held(l,ticket.tip())||SignalLanes.held(l,p)||b.joules()<cost||
                         !Tippler.admits(l.getBlockState(ticket.tip()),ore(ticket.site())))return false;
+                // A second shaft could have settled its skip between dispatch and unloading.
+                // Recheck the live ordinal before generating a companion mineral.
+                if(DeepLodeReserves.remaining(l,ticket.bore())!=ticket.site().remaining())return false;
+                var fines=ticket.grain();if(fines!=null&&!fines.ready())return false;
                 int work=b.joules();
                 var belt=ticket.belt();
                 if(belt!=null){
                     var piece=new ItemStack(ore(ticket.site()));
                     if(!belt.receivePitOre(l,ticket.tip(),ticket.face(),piece,false))return false;
+                    if(fines!=null)fines.set(true);
                     b.store(work-cost);
                     if(!belt.receivePitOre(l,ticket.tip(),ticket.face(),piece,true)){
+                        if(fines!=null)fines.set(false);
                         b.store(work);
                         return false;
                     }
@@ -339,8 +361,11 @@ public final class PitWorks extends VoxelPlantBlock implements ProcessBuffer.Hos
                 }
                 var shipment=ticket.shipment();
                 if(shipment==null)return false;
+                if(fines!=null)fines.set(true);
                 b.store(work-cost);shipment.release();return true;});
-            if(sent){b.pitOreFace=null;b.pitDestination=null;b.setChanged();live.add(shaft.crown());WorkshopMeter.observe(source,l.getGameTime(),ore(ticket.site()),ticket.pieces(),true);}
+            if(sent){
+                if(!shaft.returnDocks().isEmpty()&&(ticket.belt()==null||PitBackhaul.lastUnit(ticket.site())))PitBackhaul.launch(l,b,shaft,ticket.tip());
+                b.pitOreFace=null;b.pitDestination=null;b.setChanged();live.add(shaft.crown());WorkshopMeter.observe(source,l.getGameTime(),ore(ticket.site()),ticket.pieces(),true);}
         }
     }
 }

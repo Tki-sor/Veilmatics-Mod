@@ -1,0 +1,21 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/twin_runway"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/twin_runway",
+        "y": 90
+      }
+    }
+  ]
+}

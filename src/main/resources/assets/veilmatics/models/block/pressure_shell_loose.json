@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/pressure_workshop",
+    "vessel": "veilmatics:block/pressure_workshop"
+  },
+  "elements": [
+    {"from":[0.85,1.5,5.96],"to":[15.15,14.55,8.4],"faces":{"down":{"texture":"#vessel","uv":[0,0,4,4]},"up":{"texture":"#vessel","uv":[8,0,12,4]},"north":{"texture":"#vessel","uv":[0,0,4,4]},"south":{"texture":"#vessel","uv":[0,0,4,4]},"west":{"texture":"#vessel","uv":[0,0,4,4]},"east":{"texture":"#vessel","uv":[0,0,4,4]}}},
+    {"from":[1.25,2.04,5.3],"to":[14.75,13.96,5.96],"faces":{"down":{"texture":"#vessel","uv":[4,0,8,4]},"up":{"texture":"#vessel","uv":[8,0,12,4]},"north":{"texture":"#vessel","uv":[4,0,8,4]},"south":{"texture":"#vessel","uv":[4,0,8,4]},"west":{"texture":"#vessel","uv":[4,0,8,4]},"east":{"texture":"#vessel","uv":[4,0,8,4]}}},
+    {"from":[1.25,2.04,8.4],"to":[14.75,13.96,8.97],"faces":{"down":{"texture":"#vessel","uv":[4,0,8,4]},"up":{"texture":"#vessel","uv":[8,0,12,4]},"north":{"texture":"#vessel","uv":[4,0,8,4]},"south":{"texture":"#vessel","uv":[4,0,8,4]},"west":{"texture":"#vessel","uv":[4,0,8,4]},"east":{"texture":"#vessel","uv":[4,0,8,4]}}},
+    {"from":[1,0.3,5.16],"to":[3.5,2.07,10.08],"faces":{"down":{"texture":"#vessel","uv":[12,0,16,4]},"up":{"texture":"#vessel","uv":[8,0,12,4]},"north":{"texture":"#vessel","uv":[12,0,16,4]},"south":{"texture":"#vessel","uv":[12,0,16,4]},"west":{"texture":"#vessel","uv":[12,0,16,4]},"east":{"texture":"#vessel","uv":[12,0,16,4]}}},
+    {"from":[12.5,0.3,5.16],"to":[15,2.07,10.08],"faces":{"down":{"texture":"#vessel","uv":[12,0,16,4]},"up":{"texture":"#vessel","uv":[8,0,12,4]},"north":{"texture":"#vessel","uv":[12,0,16,4]},"south":{"texture":"#vessel","uv":[12,0,16,4]},"west":{"texture":"#vessel","uv":[12,0,16,4]},"east":{"texture":"#vessel","uv":[12,0,16,4]}}},
+    {"from":[1.45,3.34,4.94],"to":[2.3,4.2,5.3],"faces":{"down":{"texture":"#vessel","uv":[0,0,4,4]},"up":{"texture":"#vessel","uv":[4,4,8,8]},"north":{"texture":"#vessel","uv":[0,0,4,4]},"south":{"texture":"#vessel","uv":[0,0,4,4]},"west":{"texture":"#vessel","uv":[0,0,4,4]},"east":{"texture":"#vessel","uv":[0,0,4,4]}}},
+    {"from":[13.7,11.53,4.94],"to":[14.55,12.39,5.3],"faces":{"down":{"texture":"#vessel","uv":[0,0,4,4]},"up":{"texture":"#vessel","uv":[4,4,8,8]},"north":{"texture":"#vessel","uv":[0,0,4,4]},"south":{"texture":"#vessel","uv":[0,0,4,4]},"west":{"texture":"#vessel","uv":[0,0,4,4]},"east":{"texture":"#vessel","uv":[0,0,4,4]}}}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/paper_felt",
+    "felt": "veilmatics:block/paper_felt"
+  },
+  "elements": [
+    {"from":[2.15,3.5,0],"to":[13.85,4.22,2.16],"faces":{"down":{"texture":"#felt","uv":[8,4,12,8]},"up":{"texture":"#felt","uv":[12,0,16,4]},"north":{"texture":"#felt","uv":[8,4,12,8]},"south":{"texture":"#felt","uv":[8,4,12,8]},"west":{"texture":"#felt","uv":[8,4,12,8]},"east":{"texture":"#felt","uv":[8,4,12,8]}}},
+    {"from":[1.02,3.52,0.45],"to":[2.15,5.07,1.76],"faces":{"down":{"texture":"#felt","uv":[0,0,4,4]},"up":{"texture":"#felt","uv":[4,4,8,8]},"north":{"texture":"#felt","uv":[0,0,4,4]},"south":{"texture":"#felt","uv":[0,0,4,4]},"west":{"texture":"#felt","uv":[0,0,4,4]},"east":{"texture":"#felt","uv":[0,0,4,4]}}},
+    {"from":[13.85,3.52,0.45],"to":[14.98,5.07,1.76],"faces":{"down":{"texture":"#felt","uv":[0,0,4,4]},"up":{"texture":"#felt","uv":[4,4,8,8]},"north":{"texture":"#felt","uv":[0,0,4,4]},"south":{"texture":"#felt","uv":[0,0,4,4]},"west":{"texture":"#felt","uv":[0,0,4,4]},"east":{"texture":"#felt","uv":[0,0,4,4]}}}
+  ]
+}

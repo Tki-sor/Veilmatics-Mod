@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CP",
+    "PBA",
+    " TT"
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:copper_strip",
+    "P": "minecraft:piston",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:piston_compressor",
+    "count": 1
+  }
+}

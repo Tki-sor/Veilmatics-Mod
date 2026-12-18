@@ -1,0 +1,1186 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "down",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "down",
+        "down": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "up",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "up",
+        "up": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "north",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "north": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "south",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "south": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "west",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "west": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_l",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_r",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_b",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_shell_edge_t",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_loose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "facing": "east",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "east": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/pressure_manway_band_4",
+        "y": 90
+      }
+    }
+  ]
+}

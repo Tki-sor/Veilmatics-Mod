@@ -96,7 +96,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         for (int i = 0; i < unit; i++) {
             var cell = report.cells().get(slot * unit + i);
             cells.add(new Ink(survey.cells().get(i).key(), cell.shape(), cell.issue(), cell.pending(),
-                    cell.joined(), cell.conflict()));
+                    cell.joined(),cell.conflict(),0,List.of(),cell.kept()));
         }
         return new Report(report.sequence(), report.action(), report.ticket(), report.turns(),
                 report.pin().offset(stride.multiply(slot)), report.problem(), report.issue(), survey.span(),

@@ -53,6 +53,15 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Nullable BlockPos pitDestination;
     @Nullable BlockPos pitOreFace;
     @Nullable PitLift pitLift;
+    BurningFloor.@Nullable Load firingLoad;
+    int firingFuel;
+    @Nullable BlockPos firingLast;
+    @Nullable BlockPos lastDryingRack;
+    SeismicArray.@Nullable Run seismic;
+    int pitBrakeJ;
+    PitBackhaul.@Nullable Cargo pitCargo;
+    PitBackhaul.@Nullable View pitFreightView;
+    public PitBackhaul.@Nullable View pitFreightView(){return pitFreightView;}
     public @Nullable PitLift pitLift(){return pitLift;}
     PressureBank pressure =
             PressureBank.EMPTY;
@@ -68,9 +77,62 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
-    int salvageOrder;
+    int salvageOrder,cleanRinse;
     @Nullable MachiningOrder machiningOrder; // Present only on a shop controller or regional drive.
+    private @Nullable PortalTray portalTray;
+    PortalTray trayOnPortal(){if(portalTray==null)portalTray=new PortalTray(this);return portalTray;}
+    public net.minecraft.world.item.@Nullable Item portalProduct(){return portalTray==null?null:PortalTray.item(portalTray.visible());}
+    void portalChanged(){publish();}
+    private @Nullable PortalPosition portal;
+    int portalCredit;
+    int quillDepth,quillPrev,quillCredit,quillCapacity;long quillMoved;
+    public int quillReach(){return quillCapacity;}
+    public int quillDrop(){return quillDepth;}
+    public float quillPose(double now,boolean reduced){
+        return (float)(reduced?quillDepth:net.minecraft.util.Mth.lerp(Math.clamp((now-quillMoved)/7d,0,1),quillPrev,quillDepth));
+    }
+    int toolType;boolean toolReturning;
+    @Nullable BlockPos toolDock,toolBin;
+    public int borrowedHead(){return toolType;}
+    int turretSteps,turretCredit,turretPrevious;long turretMoved;
+    public float turretPose(double now,boolean reduced){
+        return (float)((reduced?turretSteps:net.minecraft.util.Mth.lerp(Math.clamp((now-turretMoved)/6d,0,1),turretPrevious,turretSteps))/TurretIndex.STEPS);
+    }
+    public @Nullable PortalPosition portal(){return portal;}
+    void setPortal(PortalPosition state){portal=state;publish();}
     @Nullable BlockPos toolCar; // Only a real charging traverse way stores its spindle address.
+    int beamCount;@Nullable BlockPos beamEnd,latheTail;int latheRests,latheMarks;
+    public int latheProfile(){return latheMarks;}
+    public int latheSteadies(){return latheRests;}
+    public int latheOrder(){return machiningJob;}
+    public @Nullable BlockPos latheCentre(){return latheTail;}
+    DrillGrid.@Nullable Path drillPath; @Nullable TurnIndex turn;
+    public @Nullable TurnIndex table(){return turn;} TurnIndex turningTable(){if(turn==null)turn=new TurnIndex();return turn;}
+    /// Signed directions only, bounded for the client's renderer as well as saved worlds.
+    public @Nullable BlockPos beamTail(){
+        if(beamCount<=0 || beamEnd==null || worldPosition.getY()!=beamEnd.getY())return null;
+        int x=beamEnd.getX()-worldPosition.getX(),z=beamEnd.getZ()-worldPosition.getZ();
+        if((x==0)==(z==0))return null;
+        return Math.max(Math.abs(x),Math.abs(z))<=VoxelPlant.PART_LIMIT?beamEnd:null;
+    }
+    boolean unchuck(ServerLevel level){
+        if(latheTail!=null){var raw=new ItemStack(CenterLathe.blank(machiningJob),CenterLathe.pieces(machiningJob));latheTail=null;machiningJob=0;store(0);setChanged();Block.popResource(level,worldPosition,raw);if(!isRemoved())publish();return true;}
+        if(turn!=null&&turn.hasRing){int work=joules();turn.clear();machiningJob=0;store(0);setChanged();
+            var blank=RimHandling.piece(work);if(!blank.isEmpty())Block.popResource(level,worldPosition,blank);if(!isRemoved())publish();return true;}
+        if(turn!=null&&turn.engaged()){turn.clear();machiningJob=0;store(0);setChanged();if(!isRemoved())publish();return true;}
+        if(drillPath!=null){
+            // Stock was never removed from the real crib before final fitting.
+            // Detaching only discards this plate setup and its spent spindle work.
+            drillPath=null;machiningJob=0;store(0);setChanged();if(!isRemoved())publish();return true;
+        }
+        int n=beamCount;if(n<=0)return false;
+        // The two raw ingredients are required to be plain stacks when charged.
+        // Relinquish ownership before spilling; losing the fixture never copies a blank.
+        beamCount=0;beamEnd=null;machiningJob=0;store(0);setChanged();
+        Block.popResource(level,worldPosition,new ItemStack(ContentRegistry.STEEL_PLATE.get(),2*n));
+        Block.popResource(level,worldPosition,new ItemStack(ContentRegistry.SHAFT_ITEM.get(),n));
+        if(!isRemoved())publish();return true;
+    }
     int machiningJob; // The fixture retains the actual paid operation until the right head returns.
     @Nullable KilnCharge kiln;
     long casting; // Paid carbon, committed mold count and cooling deadline.
@@ -118,6 +180,11 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if(toolType>0&&level instanceof ServerLevel mill)ToolExchange.drop(this,mill,pos);
+        if((beamCount>0||latheTail!=null||turn!=null&&turn.hasRing)&&level instanceof ServerLevel shop)unchuck(shop);
+        if(firingLoad!=null && level instanceof ServerLevel server){var old=firingLoad;firingLoad=null;old.drop(server,pos);}
+        if (pitCargo != null && level instanceof ServerLevel mine) PitBackhaul.drop(mine,this);
+        if(portalTray!=null&&level instanceof ServerLevel server){var load=portalTray;portalTray=null;load.drop(server,pos);}
         if (kiln != null && level instanceof ServerLevel server) {
             var load = kiln;
             kiln = null;
@@ -346,6 +413,9 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public static void capabilities(RegisterCapabilitiesEvent registry) {
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(world,p,s,be,face)->world instanceof ServerLevel level?AqueductCell.terminal(level,p,face):null,ContentRegistry.AQUEDUCT.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?EtchingGallery.intake(server,p,f):null,ContentRegistry.ETCHING_RINSE.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?EtchSettlingTank.drain(server,p,f):null,ContentRegistry.ETCHING_SETTLER.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(l,p,s,e,f)->l instanceof ServerLevel server?DistillationBody.tap(server,p,f):null,ContentRegistry.DESAL_PORT.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(level,pos,state,be,face)->level instanceof ServerLevel l?ReservoirEntity.intake(l,pos,face):null,ContentRegistry.DAM_INTAKE.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK,(world,pos,state,entity,side)->world instanceof ServerLevel l && entity instanceof WellGalleryEntity e?e.handle(l,side):null,ContentRegistry.WELL_HEAD.get(),ContentRegistry.WELL_RECHARGE.get());
@@ -361,7 +431,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (!(world instanceof ServerLevel server)) return null;
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
-        }, ContentRegistry.WASH_HEADWORKS.get(), ContentRegistry.GLASSWORKS_MOUTH.get(), ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
+        }, ContentRegistry.QUARRY_WATER_BOX.get(), ContentRegistry.GEOTHERMAL_WELLHEAD.get(), ContentRegistry.WASH_HEADWORKS.get(), ContentRegistry.GLASSWORKS_MOUTH.get(), ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.INDUCTION_HEARTH.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
                 ContentRegistry.BUCKET_DOCK.get(), ContentRegistry.OPTICAL_POLISHER.get(), ContentRegistry.TIMBER_MILL.get(), ContentRegistry.GEAR_LATHE.get(), ContentRegistry.CONTINUOUS_CASTER.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
@@ -731,6 +801,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (level instanceof ServerLevel server && hatch != null && hatch.loadedProduct()
                 && getBlockState().getBlock() instanceof AnnealingRollBlock table)
             server.scheduleTick(worldPosition, table, 1);
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof GangueScreen screen && hatch!=null && hatch.loadedProduct())
+            server.scheduleTick(worldPosition,screen,1);
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof ThermopileBlock head)
@@ -753,6 +825,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         setChanged();
         if (level instanceof ServerLevel server && !isRemoved()) {
             var state = getBlockState();
+            if(turn!=null && state.getBlock() instanceof PrecisionFixtureBlock)RimExchange.report(server,this);
             if (state.getBlock() instanceof SurgeTankBlock tank) {
                 updateDischarge(server, false);
                 tank.wake(server, worldPosition);
@@ -806,7 +879,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     public @Nullable ResourceHandler<FluidResource> handler(@Nullable Direction side, boolean manual) {
         if (!(level instanceof ServerLevel server) || isRemoved()) return null;
         Host host = (Host) getBlockState().getBlock();
-        if (host instanceof RiserGlassBlock || host instanceof CisternBlock) return null;
+        if (side==null && (host instanceof GeothermalWell || host instanceof QuarryCoolant) || host instanceof RiserGlassBlock || host instanceof CisternBlock) return null;
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         if (supply.capacity > 0 && (side == null || host.waterFace(getBlockState(),ports,side))) return new Port(side, manual, supply);
         if (core != null && ports.side(Role.MEDIUM) == side) return new Port(side, manual, core);
@@ -897,6 +970,15 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        if(getBlockState().getBlock() instanceof FiringTower){
+            firingFuel=Math.clamp(input.getIntOr("firing_fuel",0),0,FiringTower.KELP_BLOCK_UNITS-1);
+            firingLast=input.getLong("firing_last").map(BlockPos::of).orElse(null);
+            lastDryingRack=input.getLong("drying_last_tray").map(BlockPos::of).orElse(null);
+        }
+        if(getBlockState().getBlock() instanceof FiringTower.Port p && p.role().equals(FiringTower.DRAW))
+            firingLoad=BurningFloor.Load.read(input);
+        if(getBlockState().getBlock() instanceof SeismicArray)seismic=SeismicArray.Run.load(input);
+        cleanRinse=Math.clamp(input.getIntOr("clean_rinse_mb",0),0,RinseTrains.DRUM);
         if(getBlockState().getBlock() instanceof PitWorks.Collar){
             // Long galleries and tall hoists may exceed a small machine's 32 kJ
             // persisted cap; restore only this collar's already-paid work.
@@ -904,15 +986,38 @@ public final class ProcessBuffer extends EnergyBuffer {
             if(held>io.github.tki_sor.veilmatics.simulation.Electrical.STEAM_BATCH_J)
                 store(Math.min(held,4_000+VoxelPlant.PART_LIMIT*(500+MineDrifts.HAUL_J)+200));
             pitLift=PitLift.read(input);
+            pitBrakeJ=Math.clamp(input.getIntOr("pit_brake_j",0),0,PitBackhaul.MAX_WORK);
+            pitCargo=PitBackhaul.Cargo.load(input);pitFreightView=PitBackhaul.View.read(input);
             pitOreFace=input.getBooleanOr("pit_has_face",false)?BlockPos.of(input.getLongOr("pit_ore_face",0L)):null;
             pitDestination=input.getBooleanOr("pit_has_target",false)?BlockPos.of(input.getLongOr("pit_target",0L)):null;
         }
+        if(getBlockState().getBlock() instanceof PortalMillBlock.Datum){toolType=Math.clamp(input.getIntOr("borrowed_tool",0),0,2);
+            toolReturning=input.getBooleanOr("tool_return",false);
+            toolDock=input.getLong("tool_dock").isPresent()?BlockPos.of(input.getLongOr("tool_dock",0)):null;
+            toolBin=input.getLong("tool_bin").isPresent()?BlockPos.of(input.getLongOr("tool_bin",0)):null;
+            turretSteps=Math.clamp(input.getIntOr("turret_step",0),0,TurretIndex.STEPS);
+            turretPrevious=Math.clamp(input.getIntOr("turret_prev",turretSteps),0,TurretIndex.STEPS);
+            turretCredit=Math.clamp(input.getIntOr("turret_chuck_j",0),0,TurretIndex.STEP_J);
+            turretMoved=input.getLongOr("turret_moved",0L);
+            quillDepth=Math.clamp(input.getIntOr("quill_depth",0),0,VoxelPlant.PART_LIMIT);
+            quillPrev=Math.clamp(input.getIntOr("quill_prev",quillDepth),0,VoxelPlant.PART_LIMIT);
+            quillCapacity=Math.clamp(input.getIntOr("quill_length",0),0,VoxelPlant.PART_LIMIT);
+            quillCredit=Math.clamp(input.getIntOr("quill_motor_j",0),0,GantryQuill.LOADED_J);quillMoved=input.getLongOr("quill_moved",0);
+            portal=PortalPosition.read(input);portalTray=PortalTray.from(this,input);portalCredit=Math.clamp(input.getIntOr("portal_motor_j",0),0,100+40*VoxelPlant.PART_LIMIT);}
         machiningOrder=getBlockState().getBlock() instanceof MachiningControl?MachiningOrder.load(input):null;
         hatch = WorkshopHatch.restore(this, input);
         toolCar=getBlockState().getBlock() instanceof TraverseTrack && input.getBooleanOr("has_tool_car",false)
                 ?BlockPos.of(input.getLongOr("tool_car",0L)):null;
         machiningJob = getBlockState().getBlock() instanceof PrecisionFixtureBlock
-                ? Math.clamp(input.getIntOr("machining_job",input.getBooleanOr("profile_job",false)?1:0),0,FormedBoring.JACKET) : 0;
+                ? Math.clamp(input.getIntOr("machining_job",input.getBooleanOr("profile_job",false)?1:0),0,CenterLathe.GROOVE) : 0;
+        turn=getBlockState().getBlock() instanceof PrecisionFixtureBlock?TurnIndex.read(input):null;
+        latheTail=null;latheMarks=input.getIntOr("lathe_marks",0)&262143;latheRests=input.getIntOr("lathe_rests",0)&1022;
+        if(CenterLathe.job(machiningJob)&&input.getBooleanOr("chucked_shaft",false)){
+            var end=BlockPos.of(input.getLongOr("center_pos",worldPosition.asLong()));int dx=Math.abs(end.getX()-worldPosition.getX()),dz=Math.abs(end.getZ()-worldPosition.getZ());
+            if(dx+dz>=2&&dx+dz<=CenterLathe.MAX&&(dx==0||dz==0)&&end.getY()==worldPosition.getY())latheTail=end;
+        }drillPath=DrillGrid.Path.load(worldPosition,machiningJob,input);
+        beamCount=machiningJob==FormedBoring.BEAM?Math.clamp(input.getIntOr("beam_count",0),0,BeamRun.LIMIT):0;
+        beamEnd=beamCount>0?BlockPos.of(input.getLongOr("beam_end",worldPosition.asLong())):null;
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
         casting = getBlockState().getBlock() instanceof ContinuousCasterBlock
                 ? Math.max(0L, input.getLongOr("cast_bank", 0L))
@@ -961,15 +1066,35 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if(firingLoad!=null)firingLoad.save(output);
+        if(firingFuel>0)output.putInt("firing_fuel",firingFuel);
+        if(firingLast!=null)output.putLong("firing_last",firingLast.asLong());
+        if(lastDryingRack!=null)output.putLong("drying_last_tray",lastDryingRack.asLong());
+        if(seismic!=null)seismic.save(output);
+        if(cleanRinse>0)output.putInt("clean_rinse_mb",cleanRinse);
+        if(pitBrakeJ>0)output.putInt("pit_brake_j",pitBrakeJ);
+        if(pitCargo!=null)pitCargo.save(output);
         if(pitOreFace!=null){output.putBoolean("pit_has_face",true);output.putLong("pit_ore_face",pitOreFace.asLong());}
         if(pitDestination!=null){output.putBoolean("pit_has_target",true);output.putLong("pit_target",pitDestination.asLong());}
+        if(toolType>0){output.putInt("borrowed_tool",toolType);output.putBoolean("tool_return",toolReturning);
+            if(toolDock!=null)output.putLong("tool_dock",toolDock.asLong());if(toolBin!=null)output.putLong("tool_bin",toolBin.asLong());}
+        if(portalTray!=null&&portalTray.visible()>0)output.putInt("portal_workpiece",portalTray.visible());
+        if(portal!=null && (quillDepth!=0||quillCredit!=0||quillCapacity!=0)){
+            output.putInt("quill_depth",quillDepth);output.putInt("quill_motor_j",quillCredit);output.putInt("quill_length",quillCapacity);}
+        if(portal!=null){if(turretSteps!=0)output.putInt("turret_step",turretSteps);
+            if(turretCredit>0)output.putInt("turret_chuck_j",turretCredit);portal.store(output);if(portalCredit>0)output.putInt("portal_motor_j",portalCredit);}
         if(machiningOrder!=null && getBlockState().getBlock() instanceof MachiningControl)machiningOrder.save(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
         if (toolCar!=null && getBlockState().getBlock() instanceof TraverseTrack){
             output.putBoolean("has_tool_car",true);output.putLong("tool_car",toolCar.asLong());
         }
-        if (machiningJob!=0 && joules()>0 && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putInt("machining_job",machiningJob);
+        if(machiningJob==FormedBoring.BEAM&&beamEnd!=null&&beamCount>0){
+            output.putInt("beam_count",beamCount);output.putLong("beam_end",beamEnd.asLong());}
+        if(turn!=null)turn.save(output);
+        if(latheTail!=null&&CenterLathe.job(machiningJob)){output.putBoolean("chucked_shaft",true);output.putLong("center_pos",latheTail.asLong());output.putInt("lathe_rests",latheRests);output.putInt("lathe_marks",latheMarks);}
+        if(drillPath!=null&&joules()>0)drillPath.save(worldPosition,output);
+        if (machiningJob!=0 && (joules()>0||beamCount>0||latheTail!=null||turn!=null&&turn.engaged()) && getBlockState().getBlock() instanceof PrecisionFixtureBlock)output.putInt("machining_job",machiningJob);
         if (casting != 0 && getBlockState().getBlock() instanceof ContinuousCasterBlock)
             output.putLong("cast_bank", casting);
         if(casting>0 && casting<=6 && getBlockState().is(ContentRegistry.CASTING_TAP.get()) && hatch!=null
@@ -1020,7 +1145,18 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("process_water", waterMb());
+        if(latheTail!=null){tag.putInt("machining_job",machiningJob);tag.putBoolean("chucked_shaft",true);tag.putLong("center_pos",latheTail.asLong());tag.putInt("lathe_rests",latheRests);tag.putInt("lathe_marks",latheMarks);}
+        if(beamCount>0&&beamEnd!=null){tag.putInt("machining_job",FormedBoring.BEAM);
+            tag.putInt("beam_count",beamCount);tag.putLong("beam_end",beamEnd.asLong());}
+        if(toolType>0){tag.putInt("borrowed_tool",toolType);tag.putBoolean("tool_return",toolReturning);}
+        if(portalTray!=null&&portalTray.visible()>0)tag.putInt("portal_workpiece",portalTray.visible());
+        if(portal!=null && (quillDepth!=0||quillPrev!=0||quillCapacity!=0)){
+            tag.putInt("quill_depth",quillDepth);tag.putInt("quill_prev",quillPrev);tag.putInt("quill_length",quillCapacity);tag.putLong("quill_moved",quillMoved);}
+        if(turn!=null)turn.sync(tag);
+        if(portal!=null){portal.sync(tag);tag.putInt("turret_step",turretSteps);
+            if(turretMoved!=0){tag.putInt("turret_prev",turretPrevious);tag.putLong("turret_moved",turretMoved);}}
         if(pitLift!=null)pitLift.write(tag);
+        if(pitCargo!=null)PitBackhaul.viewTag(this,tag);
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock) {
             var stack = column(server);
             if (stack != null) tag.putInt("head_mb", stack.overhead());

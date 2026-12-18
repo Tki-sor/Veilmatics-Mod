@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAI"
+  ],
+  "key": {
+    "A": "veilmatics:machine_casing",
+    "B": "veilmatics:precision_bearing",
+    "D": "veilmatics:stepped_shaft",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "veilmatics:pit_capstan",
+    "count": 1
+  }
+}

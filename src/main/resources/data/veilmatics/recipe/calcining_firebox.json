@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "BFB",
+    " I "
+  ],
+  "key": {
+    "B": "minecraft:bricks",
+    "F": "minecraft:furnace",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:calcining_firebox",
+    "count": 1
+  }
+}

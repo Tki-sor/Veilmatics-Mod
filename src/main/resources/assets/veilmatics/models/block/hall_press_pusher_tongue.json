@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/hall_press_bed_transfer",
+    "asphalt": "veilmatics:block/hall_press_bed_transfer"
+  },
+  "elements": [
+    {"from": [4.56, 4.46, 3.12], "to": [6.42, 6.37, 11.74], "faces": {"north": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "south": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "east": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "west": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "up": {"texture": "#asphalt", "uv": [8.02, 0.02, 11.98, 3.98]}, "down": {"texture": "#asphalt", "uv": [12.02, 0.02, 15.98, 3.98]}}},
+    {"from": [9.58, 4.46, 3.12], "to": [11.44, 6.37, 11.74], "faces": {"north": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "south": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "east": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "west": {"texture": "#asphalt", "uv": [0.02, 8.02, 3.98, 11.98]}, "up": {"texture": "#asphalt", "uv": [8.02, 0.02, 11.98, 3.98]}, "down": {"texture": "#asphalt", "uv": [12.02, 0.02, 15.98, 3.98]}}},
+    {"from": [5.14, 3.96, 8.97], "to": [10.86, 5.32, 10.9], "faces": {"north": {"texture": "#asphalt", "uv": [0.02, 0.02, 3.98, 3.98]}, "south": {"texture": "#asphalt", "uv": [0.02, 0.02, 3.98, 3.98]}, "east": {"texture": "#asphalt", "uv": [0.02, 0.02, 3.98, 3.98]}, "west": {"texture": "#asphalt", "uv": [0.02, 0.02, 3.98, 3.98]}, "up": {"texture": "#asphalt", "uv": [0.02, 12.02, 3.98, 15.98]}, "down": {"texture": "#asphalt", "uv": [12.02, 0.02, 15.98, 3.98]}}},
+    {"from": [4.44, 4.85, 3.02], "to": [6.53, 5.75, 4.83], "faces": {"north": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "south": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "east": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "west": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "up": {"texture": "#asphalt", "uv": [4.02, 8.02, 7.98, 11.98]}, "down": {"texture": "#asphalt", "uv": [12.02, 0.02, 15.98, 3.98]}}},
+    {"from": [9.47, 4.85, 3.02], "to": [11.56, 5.75, 4.83], "faces": {"north": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "south": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "east": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "west": {"texture": "#asphalt", "uv": [0.02, 4.02, 3.98, 7.98]}, "up": {"texture": "#asphalt", "uv": [4.02, 8.02, 7.98, 11.98]}, "down": {"texture": "#asphalt", "uv": [12.02, 0.02, 15.98, 3.98]}}}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ITI",
+    " T "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:hammer_tup",
+    "count": 1
+  }
+}

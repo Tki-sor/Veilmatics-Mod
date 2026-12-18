@@ -42,15 +42,16 @@ public final class SignalLanes {
 
     static boolean receiver(BlockState state) {
         var block = state.getBlock();
-        return block instanceof SpindleTurnoutBlock || block instanceof GearCaseBlock.Port || block instanceof InertiaBlock.Spindle || block instanceof InertiaBlock.Clutch || block instanceof SwitchyardBlock.Terminal || block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
-                || block instanceof WarehouseBlock.Port || block instanceof WarehouseBlock.Controller || block instanceof LunariumPart || block instanceof LunarTemperBlock || block instanceof LunarGridTapBlock || block instanceof LunarHeatReceiverBlock || block instanceof InductionHearth
+        return block instanceof RotaryParts.Contactor || block instanceof DressingMill || block instanceof ReheatParts.Charger || block instanceof QuenchParts.Hook || block instanceof ForgeParts.Hoist || block instanceof ForgeParts.Face fp&&fp.role().equals("rope_drum") || block instanceof PlateRollBlock.Drive || block instanceof MillwheelBlock.Main || block instanceof MillwheelBlock.Face f&&f.job!=MillwheelBlock.Job.BUCKET || block instanceof PavilionBlock.Head || block instanceof PavilionBlock.Bay || block instanceof EnginePumpBlock || block instanceof PalletChanger || block instanceof PortalLandingBlock || block instanceof EngineHouseBlock.Bed || block instanceof EngineHouseBlock.Fitting || block instanceof PneumaticBlock.Header || block instanceof PneumaticBlock.Port || block instanceof PneumaticBlock.Dock || block instanceof SpindleTurnoutBlock || block instanceof GearCaseBlock.Port || block instanceof InertiaBlock.Spindle || block instanceof InertiaBlock.Clutch || block instanceof SwitchyardBlock.Terminal || block instanceof ElectricWorkshopBlock || block instanceof IndustrialAnalyzerBlock
+                || block instanceof EtchingPart.Head || block instanceof EtchingPart.Port || block instanceof EtchDiverter || block instanceof WarehouseBlock.Port || block instanceof WarehouseBlock.Controller || block instanceof LunariumPart || block instanceof LunarTemperBlock || block instanceof ResonantEtchBlock || block instanceof LunarGridTapBlock || block instanceof LunarHeatReceiverBlock || block instanceof InductionHearth
+                || block instanceof YardReclaimGallery || block instanceof YardCascade || block instanceof YardStackway.Spout || block instanceof Stockyard.Port || block instanceof WireQuarry || block instanceof KilnRecuperator || block instanceof FiringTower || block instanceof FiringTower.Port || block instanceof GeothermalWell || block instanceof GeothermalWell.Valve
                 || block instanceof PitWorks || block instanceof PitWorks.Collar || block instanceof PitWorks.Tippler
                 || block instanceof PoweredMineBlock || block instanceof HydroHoistBlock
                 || block instanceof WireMillBlock || block instanceof GearLatheBlock
                 || block instanceof AlloyFurnaceBlock || block instanceof BlastStoveBlock.Jacket || PowerDisconnectBlock.automatic(state)
                 || block instanceof EqualizingValveBlock || block instanceof MakeupValveBlock
                 || block instanceof MeteredFeederBlock || block instanceof DemandFeederBlock
-                || block instanceof LandingHeadBlock || state.is(ContentRegistry.CHUTE.get());
+                || block instanceof LandingHeadBlock || block instanceof ShuttleDockBlock || state.is(ContentRegistry.CHUTE.get());
     }
 
     private static boolean source(BlockState s, Direction fromWire) {

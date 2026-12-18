@@ -168,7 +168,10 @@
       "cycles": 3,
       "unlocks": [
         "powered_mine",
-        "lode_gauge"
+        "lode_gauge",
+        "seismic_recorder",
+        "drop_hammer",
+        "geophone"
       ],
       "milestone": "MINE"
     },
@@ -521,11 +524,17 @@
         "vessel_chamber",
         "vessel_glass",
         "vessel_impeller",
+        "dew_chiller",
+        "dew_coil",
         "vessel_port",
+        "shore_intake",
         "reservoir_gate",
         "dam_wall",
         "dam_crest",
-        "dam_intake"
+        "dam_intake",
+        "aqueduct",
+        "aqueduct_pier",
+        "aqueduct_weir"
       ]
     },
     {
@@ -566,7 +575,19 @@
       "cycles": 2,
       "unlocks": [
         "coppice_mill",
-        "coppice_bed"
+        "coppice_bed",
+        "terrace_headgate",
+        "terrace_inlet",
+        "reed_terrace",
+        "cane_reel",
+        "cane_planter",
+        "nursery_glazing",
+        "nursery_lamp",
+        "condensate_gutter",
+        "kelp_capstan",
+        "culture_float",
+        "kelp_dropper",
+        "mariculture_inlet"
       ]
     },
     {
@@ -674,7 +695,17 @@
         "flywheel_axle",
         "flywheel_spoke",
         "flywheel_rim",
-        "flywheel_clutch"
+        "flywheel_clutch",
+        "dynamo_bearing",
+        "armature_stack",
+        "armature_cheek",
+        "dynamo_tail_bearing",
+        "field_pole",
+        "return_yoke",
+        "wound_yoke",
+        "dynamo_brush",
+        "through_bearing",
+        "field_contactor"
       ]
     },
     {
@@ -821,8 +852,37 @@
         "traverse_way",
         "traverse_index",
         "spindle_turnout",
+        "portal_headstock",
+        "portal_spar",
+        "portal_landing",
+        "twin_runway",
+        "beam_steady",
+        "turning_headstock",
+        "turning_tailstock",
+        "boring_bar_guide",
+        "quill_stage",
+        "tool_exchange",
+        "pallet_changer",
+        "drill_jig",
+        "index_bearing",
         "machining_port",
-        "machining_drive"
+        "machining_drive",
+        "bar_feed_cradle",
+        "bar_feed_slide",
+        "bar_turn_rack",
+        "hall_press_control",
+        "hall_press_column",
+        "hall_press_beam",
+        "hall_press_ram",
+        "hall_press_intake",
+        "hall_press_pusher",
+        "hall_press_rollout",
+        "hall_press_bed",
+        "hall_press_eccentric",
+        "press_crown_link",
+        "hall_press_lift_rail",
+        "hall_press_lift_head",
+        "hall_press_lift_dock"
       ]
     },
     {
@@ -842,7 +902,8 @@
       "cycles": 1,
       "unlocks": [
         "rotary_fixture",
-        "pipe_vise"
+        "pipe_vise",
+        "spindle_turret"
       ]
     },
     {
@@ -933,7 +994,36 @@
         "empty_canister",
         "loading_yoke",
         "dispatch_mast",
-        "casing_press"
+        "casing_press",
+        "aggregate_stacker",
+        "stockyard_apron",
+        "stockyard_revetment",
+        "toe_reclaimer",
+        "stockyard_stackway",
+        "stockyard_tripper",
+        "stockyard_draw_grate",
+        "stockyard_spillway"
+      ]
+    },
+    {
+      "id": "bulk_liquid_freight",
+      "field": "logistics",
+      "column": 8,
+      "needs": [
+        "district_freight",
+        "plating"
+      ],
+      "cost": {
+        "steel_plate": 1,
+        "fluid_pipe": 1,
+        "precision_bearing": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "rail_tank_cart",
+        "rail_fluid_header",
+        "rail_fluid_riser",
+        "rail_fluid_coupler"
       ]
     },
     {
@@ -1066,7 +1156,9 @@
         "lunar_aperture",
         "lunar_bank",
         "lunar_feed",
-        "lunar_discharge"
+        "lunar_discharge",
+        "spring_lens",
+        "spring_bowl"
       ]
     },
     {
@@ -1114,7 +1206,9 @@
         "ore_tippler",
         "pit_capstan",
         "mine_gallery",
-        "ore_drawbell"
+        "ore_drawbell",
+        "countercage_dock",
+        "gangue_screen"
       ]
     },
     {
@@ -1171,6 +1265,539 @@
       "cycles": 4,
       "unlocks": [
         "lunar_heat_receiver"
+      ]
+    },
+    {
+      "id": "compressed_air",
+      "field": "power",
+      "column": 7,
+      "needs": [
+        "gear_hobbing",
+        "steamworks"
+      ],
+      "cost": {
+        "precision_bearing": 2,
+        "steel_plate": 2,
+        "copper_strip": 3
+      },
+      "cycles": 4,
+      "unlocks": [
+        "air_manifold",
+        "air_receiver",
+        "piston_compressor",
+        "air_expander",
+        "air_priority_valve"
+      ]
+    },
+    {
+      "id": "bottled_air",
+      "field": "logistics",
+      "column": 8,
+      "needs": [
+        "compressed_air",
+        "plant_restock"
+      ],
+      "cost": {
+        "empty_canister": 1,
+        "copper_strip": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "air_bottle_dock",
+        "compressed_air_flask"
+      ]
+    },
+    {
+      "id": "process_water",
+      "field": "precision",
+      "column": 8,
+      "needs": [
+        "plating",
+        "plant_restock"
+      ],
+      "cost": {
+        "silica_plate": 2,
+        "empty_canister": 1,
+        "minecraft:charcoal": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "carbon_filter",
+        "ion_column",
+        "rinse_head",
+        "rinse_canister"
+      ],
+      "preview": "carbon_filter"
+    },
+    {
+      "id": "industrial_etching",
+      "rank": 2,
+      "field": "materials",
+      "lane": "power",
+      "column": 8,
+      "needs": [
+        "gravity_washing",
+        "electrolysis"
+      ],
+      "cost": {
+        "motor_coil": 1,
+        "precision_bearing": 1,
+        "minecraft:amethyst_shard": 3
+      },
+      "cycles": 3,
+      "unlocks": [
+        "etching_hall",
+        "etching_bath",
+        "etching_electrode",
+        "etching_stock",
+        "etching_crystal",
+        "etching_grains",
+        "etching_rinse"
+      ]
+    },
+    {
+      "id": "reciprocating_plant",
+      "field": "power",
+      "column": 7,
+      "needs": [
+        "gear_hobbing",
+        "steamworks"
+      ],
+      "cost": {
+        "precision_bearing": 3,
+        "steel_plate": 3,
+        "copper_strip": 2
+      },
+      "cycles": 4,
+      "unlocks": [
+        "engine_main_bearing",
+        "engine_crank_throw",
+        "crosshead_guide",
+        "power_cylinder",
+        "engine_steam_chest",
+        "engine_exhaust_hood",
+        "engine_output_bearing",
+        "crosshead_pump"
+      ]
+    },
+    {
+      "id": "circuit_lamination",
+      "field": "precision",
+      "lane": "power",
+      "column": 9,
+      "needs": [
+        "industrial_etching",
+        "circuits",
+        "gear_hobbing"
+      ],
+      "cost": {
+        "control_circuit": 2,
+        "motor_coil": 1,
+        "machine_casing": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "etching_platen",
+        "etching_laminator",
+        "etching_board_gate",
+        "etching_transfer",
+        "etching_diverter"
+      ],
+      "preview": "etching_laminator"
+    },
+    {
+      "id": "geothermal_steam",
+      "rank": 2,
+      "field": "power",
+      "lane": "power",
+      "column": 5,
+      "needs": [
+        "survey",
+        "bearings"
+      ],
+      "cost": {
+        "fluid_pipe": 2,
+        "copper_strip": 2,
+        "steel_plate": 1
+      },
+      "cycles": 5,
+      "unlocks": [
+        "geothermal_wellhead",
+        "geothermal_casing",
+        "bore_exchanger",
+        "well_steam_valve"
+      ]
+    },
+    {
+      "id": "shared_specimen_hall",
+      "rank": 2,
+      "field": "precision",
+      "lane": "logistics",
+      "column": 8,
+      "needs": [
+        "sample_routing",
+        "phase_analysis",
+        "bearings"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "precision_bearing": 1,
+        "etched_crystal": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "research_pavilion",
+        "analysis_bus",
+        "specimen_bay"
+      ]
+    },
+    {
+      "id": "overshot_milling",
+      "field": "power",
+      "column": 5,
+      "needs": [
+        "bearings",
+        "rolling"
+      ],
+      "cost": {
+        "precision_bearing": 2,
+        "steel_plate": 3,
+        "copper_strip": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "wheel_bearing",
+        "wheel_axle",
+        "wheel_spoke",
+        "wheel_bucket",
+        "wheel_nozzle",
+        "wheel_tailrace",
+        "wheel_shaft_end"
+      ]
+    },
+    {
+      "id": "regenerative_firing",
+      "rank": 2,
+      "field": "materials",
+      "lane": "materials",
+      "column": 4,
+      "needs": [
+        "rolling"
+      ],
+      "cost": {
+        "iron_plate": 3,
+        "copper_strip": 2
+      },
+      "cycles": 5,
+      "unlocks": [
+        "calcining_firebox",
+        "kiln_draw_arch",
+        "kiln_charge_bell",
+        "firing_course",
+        "kiln_crossflue",
+        "kiln_recuperator",
+        "kiln_drying_rack",
+        "clay_washer",
+        "settling_bed",
+        "filter_platen",
+        "clay_cutter"
+      ]
+    },
+    {
+      "id": "etch_rinse_recovery",
+      "rank": 2,
+      "field": "materials",
+      "lane": "logistics",
+      "column": 9,
+      "needs": [
+        "industrial_etching",
+        "process_water"
+      ],
+      "cost": {
+        "carbon_filter": 1,
+        "copper_strip": 1,
+        "fluid_pipe": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "etching_settler"
+      ]
+    },
+    {
+      "id": "plate_forming",
+      "field": "mechanics",
+      "column": 5,
+      "needs": [
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 2,
+        "steel_plate": 4,
+        "shaft": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "roll_bender",
+        "bending_roll",
+        "roll_chock",
+        "screwdown_chock",
+        "sheet_feed_table",
+        "sheet_takeoff_table",
+        "rolled_steel_sleeve",
+        "curved_steel_panel"
+      ]
+    },
+    {
+      "id": "pressure_storage",
+      "field": "power",
+      "column": 8,
+      "needs": [
+        "compressed_air",
+        "plate_forming"
+      ],
+      "cost": {
+        "curved_steel_panel": 2,
+        "rolled_steel_sleeve": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "pressure_shell",
+        "pressure_manway"
+      ]
+    },
+    {
+      "id": "wire_quarrying",
+      "rank": 2,
+      "field": "materials",
+      "lane": "materials",
+      "column": 6,
+      "needs": [
+        "gear_hobbing"
+      ],
+      "cost": {
+        "steel_plate": 2,
+        "precision_bearing": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "wire_saw_drive",
+        "quarry_sheave",
+        "quarry_slide",
+        "quarry_cross_slide",
+        "quarry_water_box",
+        "quarry_backfill_chute",
+        "quarry_grade_post",
+        "quarry_paving_rack",
+        "quarry_scraper_dock"
+      ]
+    },
+    {
+      "id": "resonant_engraving",
+      "rank": 2,
+      "field": "lunar",
+      "lane": "lunar",
+      "column": 8,
+      "needs": [
+        "lunar_tempering",
+        "industrial_etching",
+        "substrates"
+      ],
+      "cost": {
+        "etched_crystal": 2,
+        "moon_steel": 2,
+        "precision_bearing": 1
+      },
+      "cycles": 6,
+      "unlocks": [
+        "resonant_engraver",
+        "resonant_emitter",
+        "resonant_relay"
+      ]
+    },
+    {
+      "id": "parallel_specimen_intake",
+      "rank": 2,
+      "field": "precision",
+      "lane": "logistics",
+      "column": 9,
+      "needs": [
+        "shared_specimen_hall"
+      ],
+      "cost": {
+        "control_circuit": 1,
+        "shaft": 2,
+        "copper_strip": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "specimen_feed"
+      ],
+      "preview": "specimen_feed"
+    },
+    {
+      "id": "architectural_sawing",
+      "rank": 2,
+      "field": "materials",
+      "lane": "materials",
+      "column": 5,
+      "needs": [
+        "rolling",
+        "wire_drawing"
+      ],
+      "cost": {
+        "steel_plate": 2,
+        "shaft": 3,
+        "copper_strip": 2
+      },
+      "cycles": 3,
+      "unlocks": [
+        "dressing_motor",
+        "dressing_bed",
+        "dressing_saw"
+      ]
+    },
+    {
+      "id": "drop_forging",
+      "field": "mechanics",
+      "column": 6,
+      "needs": [
+        "plate_forming",
+        "gear_hobbing"
+      ],
+      "cost": {
+        "rolled_steel_sleeve": 1,
+        "steel_gear": 2,
+        "steel_plate": 4
+      },
+      "cycles": 3,
+      "unlocks": [
+        "forge_hoist",
+        "forge_upright",
+        "forge_crossbeam",
+        "hammer_tup",
+        "swage_anvil",
+        "ring_fuller",
+        "forge_hearth",
+        "stepped_shaft",
+        "forged_ring",
+        "forge_rope_drum",
+        "forge_running_block"
+      ]
+    },
+    {
+      "id": "bridge_sawing",
+      "rank": 1,
+      "field": "materials",
+      "lane": "materials",
+      "column": 6,
+      "needs": [
+        "architectural_sawing",
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 2,
+        "motor_coil": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "saw_runway",
+        "travelling_saw"
+      ]
+    },
+    {
+      "id": "quench_treatment",
+      "field": "materials",
+      "column": 7,
+      "needs": [
+        "drop_forging"
+      ],
+      "cost": {
+        "stepped_shaft": 1,
+        "fluid_pipe": 4,
+        "copper_strip": 3
+      },
+      "cycles": 3,
+      "unlocks": [
+        "quench_hook",
+        "quench_trough",
+        "quench_manifold",
+        "quench_apron",
+        "hardened_mandrel",
+        "hardened_race",
+        "quench_rail",
+        "forge_pickup",
+        "quench_drain",
+        "hearth_charger",
+        "walking_hearth",
+        "hearth_firebox",
+        "soak_arch",
+        "hearth_exit",
+        "hearth_lift"
+      ]
+    },
+    {
+      "id": "wet_forming",
+      "rank": 1,
+      "field": "materials",
+      "lane": "materials",
+      "column": 5,
+      "needs": [
+        "regenerative_firing"
+      ],
+      "cost": {
+        "iron_plate": 1,
+        "minecraft:paper": 2,
+        "shaft": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "forming_wire",
+        "couch_roll"
+      ],
+      "preview": "forming_wire"
+    },
+    {
+      "id": "roll_tooling",
+      "field": "mechanics",
+      "column": 8,
+      "needs": [
+        "plate_forming",
+        "gear_hobbing"
+      ],
+      "cost": {
+        "bending_roll": 1,
+        "precision_bearing": 1,
+        "copper_strip": 2
+      },
+      "cycles": 2,
+      "preview": "copying_stop",
+      "unlocks": [
+        "copying_stop",
+        "beaded_form_roll",
+        "grooved_form_roll"
+      ]
+    },
+    {
+      "id": "canal_freight",
+      "field": "logistics",
+      "column": 4,
+      "needs": [
+        "handling",
+        "rolling"
+      ],
+      "cost": {
+        "shaft": 1,
+        "copper_strip": 2,
+        "fluid_pipe": 1
+      },
+      "cycles": 3,
+      "unlocks": [
+        "canal_lift",
+        "lock_guide",
+        "lock_landing",
+        "lock_sluice",
+        "lock_weighbridge",
+        "lock_return_dock"
       ]
     }
   ]

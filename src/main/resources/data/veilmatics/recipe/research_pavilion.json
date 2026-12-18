@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "ACA",
+    "FFF"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "A": "veilmatics:iron_plate",
+    "C": "veilmatics:control_circuit",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:research_pavilion",
+    "count": 1
+  }
+}

@@ -168,6 +168,13 @@ public final class DemandFeederEntity extends BlockEntity {
             }
         }
         var traffic = line.traffic();
+        if(line.endpoint() instanceof BarFeedTray tray && BarRackCall.port(tray,line.flow())){
+            supplyingBay=supplyingShop=true;supplyingLab=false;
+            var answer=dispense(server,first,nose,(l,cargo,depth,stock,start)->
+                FormedBoring.barCall(l,tray,traffic,depth,stock,start),traffic);
+            if(answer.phase()==Phase.SENT)first.machiningSent(server,tray.getBlockPos());
+            return answer;
+        }
         if(line.endpoint() instanceof ProcessBuffer mouth && MachiningPortBlock.open(mouth.getBlockState(),line.flow().getOpposite())){
             supplyingLab=false;supplyingBay=true;supplyingShop=true;
             var answer=dispense(server,first,nose,(l,trail,depth,stock,start)->

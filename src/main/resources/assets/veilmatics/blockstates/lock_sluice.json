@@ -1,0 +1,219 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice_flange"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice_flange",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice_flange",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_sluice_flange",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "north": "false",
+        "balance": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "east": "false",
+        "balance": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "south": "false",
+        "balance": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "west": "false",
+        "balance": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "north": "false",
+        "balance": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "east": "false",
+        "balance": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "south": "false",
+        "balance": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "west": "false",
+        "balance": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "north": "false",
+        "balance": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "east": "false",
+        "balance": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "south": "false",
+        "balance": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "west": "false",
+        "balance": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_balance_3",
+        "y": 270
+      }
+    }
+  ]
+}

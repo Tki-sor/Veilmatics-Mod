@@ -1,0 +1,208 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_frame"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "loaded": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_empty"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_loaded"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_back_tie"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_frame",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "loaded": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_empty",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_loaded",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_back_tie",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_frame",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "loaded": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_empty",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_loaded",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_back_tie",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_frame",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "loaded": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_empty",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_loaded",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "up": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_back_tie",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_link"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/portal_landing_foot"
+      }
+    }
+  ]
+}

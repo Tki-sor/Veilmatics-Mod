@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "CBC",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:copper_strip",
+    "B": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:etching_stock",
+    "count": 1
+  }
+}

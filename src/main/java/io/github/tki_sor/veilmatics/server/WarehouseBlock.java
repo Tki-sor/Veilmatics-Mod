@@ -11,6 +11,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -130,7 +131,7 @@ public class WarehouseBlock extends VoxelPlantBlock {
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){return WarehouseDispatch.status(l,p);}
     }
 
-    public static final class Port extends WarehouseBlock implements net.minecraft.world.level.block.EntityBlock {
+    public static final class Port extends WarehouseBlock implements net.minecraft.world.level.block.EntityBlock, ShuttleDockEntity.Service {
         public static final EnumProperty<Direction> FACING=BlockStateProperties.FACING;
         public static final BooleanProperty OUTLET=BooleanProperty.create("outlet");
         public Port(Properties p){super(p,GATE,false);registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(OUTLET,false));}
@@ -171,6 +172,11 @@ public class WarehouseBlock extends VoxelPlantBlock {
         }
         @Override protected LayoutPort layoutPort(BlockState s){
             return new LayoutPort(s.getValue(FACING),Component.translatable(STATUS+(s.getValue(OUTLET)?"port_out":"port_in")));
+        }
+        @Override public ShuttleDockEntity.@Nullable State exchange(ServerLevel level,BlockPos p,BlockState state,
+                        Direction facing,net.minecraft.world.entity.vehicle.minecart.MinecartChest cart,Item article,
+                        boolean load,java.util.function.BooleanSupplier charge,java.util.function.BooleanSupplier intact){
+            return WarehouseRailBridge.exchange(level,p,state,facing,cart,article,load,charge,intact);
         }
         @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
             var tab=TransportBlockEntity.present(l,p) instanceof WarehouseGate gate?gate:null;

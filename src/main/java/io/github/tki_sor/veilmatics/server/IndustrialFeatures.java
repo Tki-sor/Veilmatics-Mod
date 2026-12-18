@@ -125,7 +125,7 @@ final class IndustrialFeatures {
                 for (int pz = Math.max(originZ, cz - radius); pz <= Math.min(maxZ, cz + radius); pz++) {
                     int d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
                     int top = surface(px, pz);
-                    if (d > radius * radius || top <= 64) continue;
+                    if (d > radius * radius || top <= Math.max(64,IndustrialTerrain.waterline(seed,px,pz)+1)) continue;
                     int floor = cy - 1 + (d > 6 ? 1 : 0);
                     int ceiling = Math.min(top, cy + radius - d / radius);
                     if (queryRoot) {
@@ -167,13 +167,13 @@ final class IndustrialFeatures {
         if ((h & 1) == 0 && !nearSpawn(cx, cz, 23)
                 && cx >= originX - 3 && cx <= maxX + 3 && cz >= originZ - 3 && cz <= maxZ + 3) {
             int top = surface(cx, cz);
-            if (top >= 65) {
+            if (top >= Math.max(65,IndustrialTerrain.waterline(seed,cx,cz)+2)) {
                 for (int x = Math.max(cx - 3, originX); x <= Math.min(cx + 3, maxX); x++) {
                     for (int z = Math.max(cz - 3, originZ); z <= Math.min(cz + 3, maxZ); z++) {
                         long detail = hash(h, x, z);
                         int d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
                         int y = surface(x, z);
-                        if (d > 7 + (detail & 3) || y < 64 || Math.abs(y - top) > 2) continue;
+                        if (d > 7 + (detail & 3) || y <= Math.max(63,IndustrialTerrain.waterline(seed,x,z)) || Math.abs(y - top) > 2) continue;
                         if (queryRoot) return true;
                         if (!chunk.getBlockState(pos.set(x, y, z)).is(GRASS_BLOCK)) continue;
                         put(x, y - 1, z, SMOOTH_BASALT);
@@ -257,7 +257,7 @@ final class IndustrialFeatures {
                 boolean forest = IndustrialGenerator.forest(seed, x, z);
                 if (((h >>> 4) & 15) >= (forest ? 12 : 2) || nearSpawn(x, z, 9 + ((int) (h >>> 15) & 3))) continue;
                 int y = surface(x, z);
-                if (y < 65 || !local(x, z) && (gallery(x, z, true) || outcrop(x, z, true))) continue;
+                if (y <= Math.max(64,IndustrialTerrain.waterline(seed,x,z)) || !local(x, z) && (gallery(x, z, true) || outcrop(x, z, true))) continue;
                 boolean birch = (h & 768) == 0;
                 int top = y + 4 + (int) ((h >>> 10) % 3) + (birch ? 1 : 0);
                 if (local(x, z)) {

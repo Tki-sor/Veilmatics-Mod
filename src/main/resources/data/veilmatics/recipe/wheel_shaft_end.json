@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "IBI",
+    " F "
+  ],
+  "key": {
+    "A": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:wheel_shaft_end",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "RSR",
+    "PPP"
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "R": "minecraft:stick",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quarry_paving_rack",
+    "count": 1
+  }
+}

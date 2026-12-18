@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "BDB",
+    " S "
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "B": "veilmatics:copper_strip",
+    "D": "minecraft:redstone_torch",
+    "S": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "veilmatics:lock_weighbridge",
+    "count": 1
+  }
+}

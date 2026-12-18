@@ -1,0 +1,79 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus"
+      },
+      "when": {
+        "formed": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_hand"
+      },
+      "when": {
+        "formed": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm",
+        "x": 90
+      },
+      "when": {
+        "formed": "true",
+        "down": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm",
+        "x": 270
+      },
+      "when": {
+        "formed": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm"
+      },
+      "when": {
+        "formed": "true",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm",
+        "y": 180
+      },
+      "when": {
+        "formed": "true",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm",
+        "y": 270
+      },
+      "when": {
+        "formed": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/analysis_bus_arm",
+        "y": 90
+      },
+      "when": {
+        "formed": "true",
+        "east": "true"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/plate_roll",
+    "mill": "veilmatics:block/plate_roll"
+  },
+  "elements":[
+
+  ]
+}

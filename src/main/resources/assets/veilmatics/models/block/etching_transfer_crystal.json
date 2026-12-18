@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "transfer": "veilmatics:block/etching_transfer_parts",
+    "particle": "veilmatics:block/etching_transfer_parts"
+  },
+  "elements": [
+    {"from":[7.03,6.53,7.12],"to":[8.98,7.16,8.88],"faces":{"down":{"texture":"#transfer","uv":[0,12,4,16]},"up":{"texture":"#transfer","uv":[0,12,4,16]},"north":{"texture":"#transfer","uv":[0,12,4,16]},"south":{"texture":"#transfer","uv":[0,12,4,16]},"west":{"texture":"#transfer","uv":[0,12,4,16]},"east":{"texture":"#transfer","uv":[0,12,4,16]}}},
+    {"from":[6.59,7.16,7.12],"to":[9.41,8.16,8.88],"faces":{"down":{"texture":"#transfer","uv":[0,12,4,16]},"up":{"texture":"#transfer","uv":[4,12,8,16]},"north":{"texture":"#transfer","uv":[8,12,12,16]},"south":{"texture":"#transfer","uv":[0,12,4,16]},"west":{"texture":"#transfer","uv":[0,12,4,16]},"east":{"texture":"#transfer","uv":[0,12,4,16]}}},
+    {"from":[7.12,7.16,6.64],"to":[8.88,8.36,9.36],"faces":{"down":{"texture":"#transfer","uv":[8,12,12,16]},"up":{"texture":"#transfer","uv":[4,12,8,16]},"north":{"texture":"#transfer","uv":[0,12,4,16]},"south":{"texture":"#transfer","uv":[8,12,12,16]},"west":{"texture":"#transfer","uv":[8,12,12,16]},"east":{"texture":"#transfer","uv":[8,12,12,16]}}},
+    {"from":[7.02,8.16,7.18],"to":[8.98,8.73,8.82],"faces":{"down":{"texture":"#transfer","uv":[8,12,12,16]},"up":{"texture":"#transfer","uv":[4,12,8,16]},"north":{"texture":"#transfer","uv":[8,12,12,16]},"south":{"texture":"#transfer","uv":[8,12,12,16]},"west":{"texture":"#transfer","uv":[8,12,12,16]},"east":{"texture":"#transfer","uv":[8,12,12,16]}}},
+    {"from":[7.44,8.73,7.46],"to":[8.56,9.17,8.54],"faces":{"down":{"texture":"#transfer","uv":[0,12,4,16]},"up":{"texture":"#transfer","uv":[4,12,8,16]},"north":{"texture":"#transfer","uv":[0,12,4,16]},"south":{"texture":"#transfer","uv":[0,12,4,16]},"west":{"texture":"#transfer","uv":[0,12,4,16]},"east":{"texture":"#transfer","uv":[0,12,4,16]}}}
+  ]
+}

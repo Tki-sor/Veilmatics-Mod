@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "BMS",
+    " P "
+  ],
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:machine_casing",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:wire_saw_drive",
+    "count": 1
+  }
+}

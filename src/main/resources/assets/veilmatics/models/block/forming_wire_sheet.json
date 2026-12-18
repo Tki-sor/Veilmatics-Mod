@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/paper_felt",
+    "felt": "veilmatics:block/paper_felt"
+  },
+  "elements": [
+    {"from":[3.21,4.36,3.19],"to":[12.79,4.61,12.81],"faces":{"down":{"texture":"#felt","uv":[8,8,12,12]},"up":{"texture":"#felt","uv":[12,8,16,12]},"north":{"texture":"#felt","uv":[8,8,12,12]},"south":{"texture":"#felt","uv":[8,8,12,12]},"west":{"texture":"#felt","uv":[8,8,12,12]},"east":{"texture":"#felt","uv":[8,8,12,12]}}},
+    {"from":[3.42,4.61,3.39],"to":[12.59,4.7,12.54],"faces":{"down":{"texture":"#felt","uv":[8,8,12,12]},"up":{"texture":"#felt","uv":[12,8,16,12]},"north":{"texture":"#felt","uv":[8,8,12,12]},"south":{"texture":"#felt","uv":[8,8,12,12]},"west":{"texture":"#felt","uv":[8,8,12,12]},"east":{"texture":"#felt","uv":[8,8,12,12]}}}
+  ]
+}

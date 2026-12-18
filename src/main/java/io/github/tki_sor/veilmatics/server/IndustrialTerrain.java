@@ -30,7 +30,7 @@ final class IndustrialTerrain {
                 mix(value(seed, i, j + 1), value(seed, i + 1, j + 1), dx), smooth(v - j));
     }
 
-    static int surface(long seed, int x, int z) {
+    static int drySurface(long seed, int x, int z) {
         double u = x + 39 * noise(seed + 11, x, z, 115);
         double v = z + 39 * noise(seed + 12, x, z, 115);
         double river = Math.abs(noise(seed + 13, u, v, 183) + .12 * noise(seed + 14, v, u, 67));
@@ -42,6 +42,44 @@ final class IndustrialTerrain {
         double bed = 57 + 3 * detail;
         double land = mix(bed, grass, smooth((river - .018) * 5)) + peaks * smooth((river - .14) * 2.6);
         return (int) Math.round(land);
+    }
+
+    /// Inland basins belong to predetermined terrain cells, not to where the
+    /// first pump happens to be placed. Every chunk can regenerate its clipped
+    /// section of the same asymmetric shoreline in any order.
+    record Tarn(long seed,int gridX,int gridZ,int x,int z,int width,int length,int level,int deep,boolean valid){
+        double radius(int wx,int wz){
+            int dx=wx-x,dz=wz-z;
+            if(Math.abs(dx)>width*2||Math.abs(dz)>length*2)return 4;
+            double u=(dx+2.2*noise(seed+95,wx,wz,15))/width;
+            double v=(dz+2.6*noise(seed+96,wx,wz,20))/length;
+            return Math.sqrt(u*u+v*v)+.09*u*v;
+        }
+    }
+    private static final ThreadLocal<Tarn> NEARBY=new ThreadLocal<>();
+    static Tarn catchment(long seed,int x,int z) {
+        int gx=Math.floorDiv(x,320),gz=Math.floorDiv(z,320);
+        var a=NEARBY.get();if(a!=null&&a.seed==seed&&a.gridX==gx&&a.gridZ==gz)return a;
+        long bits=hash(seed+8204,gx,gz);
+        int cx=gx*320+92+(int)(bits&127),cz=gz*320+92+(int)((bits>>>8)&127);
+        int w=12+(int)((bits>>>15)&7),d=11+(int)((bits>>>19)&7);
+        int ground=drySurface(seed,cx,cz);int lake=ground-2;
+        boolean valid=ground>=69&&ground<=91;
+        if(valid)for(int[] off:EDGES){
+            int border=drySurface(seed,cx+(int)(w*1.45*off[0]),cz+(int)(d*1.45*off[1]));
+            if(border<lake-3||Math.abs(border-ground)>10){valid=false;break;}
+        }
+        a=new Tarn(seed,gx,gz,cx,cz,w,d,lake,4+(int)((bits>>>26)&3),valid); NEARBY.set(a);return a;
+    }
+    private static final int[][] EDGES={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}};
+    static int waterline(long seed,int x,int z){
+        var a=catchment(seed,x,z);return a.valid&&a.radius(x,z)<1.0?a.level:62;
+    }
+    static int surface(long seed,int x,int z){
+        var a=catchment(seed,x,z);if(!a.valid)return drySurface(seed,x,z);
+        double r=a.radius(x,z);if(r>=1.6)return drySurface(seed,x,z);
+        if(r<1)return a.level+1-(int)Math.ceil((a.deep+1)*(1-r*r));
+        return (int)Math.round(mix(a.level+1,drySurface(seed,x,z),smooth((r-1)/.6)));
     }
 
     static boolean forest(long seed, int x, int z) {
@@ -59,13 +97,14 @@ final class IndustrialTerrain {
             int x = ((int) (bits & 63) - 32) * 16 + 8;
             int z = ((int) ((bits >>> 8) & 63) - 32) * 16 + 8;
             int y = surface(seed, x, z);
-            if (i > 0 && (y < 66 || y > 89)) continue;
+            if (waterline(seed,x,z)>=y || i > 0 && (y < 66 || y > 89)) continue;
             int worst = 0;
             for (int dx = -9; dx <= 9; dx += 9) {
                 for (int dz = -9; dz <= 9; dz += 9) {
                     worst = Math.max(worst, Math.abs(y - surface(seed, x + dx, z + dz)));
                 }
             }
+            if (waterline(seed,x-9,z-9)>=y || waterline(seed,x+9,z+9)>=y) continue;
             // The camp footprint should not require cutting into a sunlit slope.
             int excavation = 0;
             for (int dx = -5; dx <= 5 && excavation == 0; dx++) {
@@ -83,6 +122,7 @@ final class IndustrialTerrain {
                 if (cost == 0) break;
             }
         }
-        return best;
+        if(best!=null)return best;
+        return new Start(8,Math.max(surface(seed,8,8),waterline(seed,8,8))+1,8);
     }
 }

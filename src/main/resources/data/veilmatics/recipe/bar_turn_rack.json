@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "veilmatics:bar_feed_cradle",
+    "veilmatics:precision_bearing",
+    "veilmatics:copper_strip"
+  ],
+  "result": {
+    "id": "veilmatics:bar_turn_rack",
+    "count": 1
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/drill_jig",
+    "plate": "veilmatics:block/drill_jig"
+  },
+  "elements": [
+    {
+      "from": [
+        5.25,
+        7.1,
+        5
+      ],
+      "to": [
+        10.75,
+        8.65,
+        5.65
+      ],
+      "faces": {
+        "up": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ]
+        },
+        "north": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9.55
+          ]
+        },
+        "south": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9.55
+          ]
+        },
+        "west": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            9,
+            9.55
+          ]
+        },
+        "east": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            9,
+            9.55
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.25,
+        7.1,
+        10.35
+      ],
+      "to": [
+        10.75,
+        8.65,
+        11
+      ],
+      "faces": {
+        "up": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9
+          ]
+        },
+        "north": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9.55
+          ]
+        },
+        "south": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            13.5,
+            9.55
+          ]
+        },
+        "west": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            9,
+            9.55
+          ]
+        },
+        "east": {
+          "texture": "#plate",
+          "uv": [
+            8,
+            8,
+            9,
+            9.55
+          ]
+        }
+      }
+    }
+  ]
+}

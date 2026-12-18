@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "GCG",
+    " I "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "G": "minecraft:glass",
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_crystal",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCS",
+    "PMP"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:shaft",
+    "P": "veilmatics:iron_plate",
+    "M": "veilmatics:motor_coil"
+  },
+  "result": {
+    "id": "veilmatics:dressing_motor",
+    "count": 1
+  }
+}

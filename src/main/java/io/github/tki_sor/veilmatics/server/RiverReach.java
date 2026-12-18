@@ -38,7 +38,7 @@ public final class RiverReach extends SavedData {
     private RiverReach(){}
     private RiverReach(List<Bed> beds){for(var b:beds)used.put(b.cell,b);}
     static boolean source(ServerLevel level,BlockPos pos){
-        if(level.dimension()!=Level.OVERWORLD||pos.getY()!=level.getSeaLevel()-1||!level.isLoaded(pos))return false;
+        if(!InlandLakes.waterWorld(level)||pos.getY()!=level.getSeaLevel()-1||!level.isLoaded(pos))return false;
         var block=level.getBlockState(pos);
         if(!block.is(Blocks.WATER)||!block.getFluidState().isSource())return false;
         var biome=level.getBiome(pos);return biome.is(Biomes.RIVER)||biome.is(Biomes.FROZEN_RIVER);
@@ -53,11 +53,18 @@ public final class RiverReach extends SavedData {
         var book=l.getDataStorage().get(a.page);var bed=book==null?null:book.used.get(a.cell);
         return bed==null?DEPTH_MB:bed.available(l.getGameTime());
     }
-    static int available(ServerLevel l,BlockPos p){return l.getServer().isSameThread()&&source(l,p)?available(l,at(p)):0;}
+    static int available(ServerLevel l,BlockPos p){
+        if(!l.getServer().isSameThread())return 0;
+        var lake=InlandLakes.lookup(l,p);if(lake.pool()!=null)return InlandLakes.available(l,p.getY(),lake.pool());
+        return !lake.pending()&&!lake.artificial()&&source(l,p)?available(l,at(p)):0;
+    }
     /// Delivery callbacks are synchronous and must report only accepted water.
     /// Nested observations are safe; a nested debit cannot spend the same flow.
     static int draw(ServerLevel l,BlockPos p,int requested,boolean whole,IntUnaryOperator delivery){
-        if(requested<=0||BOOKING.isBound()||!l.getServer().isSameThread()||!source(l,p))return 0;
+        if(requested<=0||BOOKING.isBound()||!l.getServer().isSameThread())return 0;
+        var lake=InlandLakes.lookup(l,p);
+        if(lake.pool()!=null)return ScopedValue.where(BOOKING,true).call(()->InlandLakes.deliver(l,p.getY(),lake.pool(),requested,whole,delivery));
+        if(lake.pending()||lake.artificial()||!source(l,p))return 0;
         var a=at(p);int stock=available(l,a),offer=Math.min(stock,requested);
         if(offer==0||whole&&offer<requested)return 0;
         int delivered=ScopedValue.where(BOOKING,true).call(()->delivery.applyAsInt(offer));

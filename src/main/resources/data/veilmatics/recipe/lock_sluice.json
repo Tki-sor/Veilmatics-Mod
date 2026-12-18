@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SPS",
+    " B "
+  ],
+  "key": {
+    "B": "minecraft:stone_bricks",
+    "S": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:lock_sluice",
+    "count": 1
+  }
+}

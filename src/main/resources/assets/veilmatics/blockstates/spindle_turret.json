@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/spindle_turret"
+      }
+    }
+  ]
+}

@@ -93,7 +93,13 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         var old = resolve(level,pos,state);
         if (old.equals(this)) return true;
         if (type == PortStencil.VALVE) return ShuttleValveBlock.wire(level, pos, state, this);
+        if (type == PortStencil.HALL_PRESS_BED && old.side(Role.FEED) != side(Role.FEED)
+                && PressBedSeat.stagedAt(level,pos)) return false;
         bind(level, pos);
+        if(state.getBlock() instanceof PressHallController){
+            var arranged=state.setValue(PressHallController.SOCKET,side(Role.POWER));
+            if(arranged!=state){level.setBlock(pos,arranged,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);state=arranged;}
+        }
         if (state.getBlock() instanceof GlassKilnBlock && old.side(Role.PRODUCT) != side(Role.PRODUCT)) {
             var shell = GlassKilnBlock.fitted(state,this);
             if (shell != state) {
@@ -113,6 +119,12 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         }
         if (type == PortStencil.PRESS && old.side(Role.PRODUCT) != side(Role.PRODUCT))
             ModuleBench.clearPress(level, pos, true);
+        if (type == PortStencil.HALL_PRESS_BED && (old.side(Role.FEED) != side(Role.FEED)
+                || old.side(Role.PRODUCT) != side(Role.PRODUCT))){
+            PressHallController.portalPortsChanged(level,pos);
+            // The actual input and outlet both affect the nearby C-frame preview.
+            level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
         if (refreshOutlet(level, pos, state, old))
             level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {

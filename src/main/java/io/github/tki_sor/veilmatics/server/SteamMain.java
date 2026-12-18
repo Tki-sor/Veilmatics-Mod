@@ -82,6 +82,8 @@ public final class SteamMain {
         }
 
         private Admission reserve(ServerLevel level, boolean commit) {
+            var source=PowerCableBlock.loaded(level,pos);
+            if(source!=null && source.getBlock() instanceof GeothermalWell.Valve) return GeothermalWell.offer(level,pos,output,commit);
             if (phase==Phase.STORED) {
                 var state=PowerCableBlock.loaded(level,pos);
                 if (state!=null && state.getBlock() instanceof SteamReservoirBlock.Port)
@@ -118,6 +120,8 @@ public final class SteamMain {
         var output = from.getOpposite();
         var block = PowerCableBlock.loaded(level,first);
         if (block==null || !PowerCableBlock.activePosition(level,first)) return new Feed(first,output,0,Phase.DETACHED);
+        if (block.getBlock() instanceof GeothermalWell.Valve)
+            return new Feed(first,output,0,!SteamDuctBlock.socket(level,first,block,output) ? Phase.BACKWARDS : GeothermalWell.offer(level,first,output,false)==Admission.WET ? Phase.CHARGED : Phase.EMPTY);
         if (block.getBlock() instanceof SteamGeneratorBlock) {
             return new Feed(first,output,0,SteamDuctBlock.socket(level,first,block,output)
                     ? check(level,first,block,output) : Phase.BACKWARDS);
@@ -296,6 +300,15 @@ public final class SteamMain {
                         queue.addLast(new Hop(pos, SteamCourse.extend(hop.path(), side.ordinal()), hop.depth()+1,
                                 inlet, back, routed ? hop : null));
                     }
+                } else if (!downstream && next.getBlock() instanceof GeothermalWell.Valve) {
+                    sources++;
+                    if(GeothermalWell.offer(level,pos,back,false)==Admission.WET){
+                        ready++;
+                        if(best==null||!best.ready()||!finish && best.phase()!=Phase.STORED){
+                            best=new Feed(pos,back,SteamCourse.extend(hop.path(),side.ordinal()),Phase.CHARGED,routed?hop:null);
+                            secondary=false;
+                        }
+                    } else if(best==null && reason==Phase.DETACHED)reason=Phase.EMPTY;
                 } else if (!downstream && next.getBlock() instanceof SteamGeneratorBlock) {
                     candidate(level, pos, next, hop, side);
                     if (!countAll && finish) return;
@@ -304,7 +317,7 @@ public final class SteamMain {
                 } else if (next.getBlock() instanceof SteamReservoirBlock.Port port) {
                     if (!downstream && !charging && !port.intake) gallery(level,pos,hop,side);
                     else if (port.intake) uses++;
-                } else if (next.getBlock() instanceof CoastalStillBlock.Core || next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
+                } else if (next.getBlock() instanceof EngineHouseBlock.Fitting f && f.job==EngineHouseBlock.Fitting.Job.ADMISSION || next.getBlock() instanceof CoastalStillBlock.Core || next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
                     uses++;
                 }
             }

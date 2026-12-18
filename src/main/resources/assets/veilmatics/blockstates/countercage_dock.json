@@ -1,0 +1,262 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "lower": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lower": "false",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lower": "false",
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lower": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_low"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lower": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lower": "true",
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "false",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "false",
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_low",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lower": "true",
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "false",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "false",
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_low",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lower": "true",
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "false",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "false",
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_upper_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "true",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lower": "true",
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/countercage_dock_lower_mouth",
+        "y": 270
+      }
+    }
+  ]
+}

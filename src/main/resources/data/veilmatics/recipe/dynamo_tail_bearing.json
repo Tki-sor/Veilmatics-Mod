@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "PSP",
+    "P P"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:dynamo_tail_bearing",
+    "count": 1
+  }
+}

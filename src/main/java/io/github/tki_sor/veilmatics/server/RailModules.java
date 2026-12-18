@@ -99,7 +99,7 @@ final class RailModules implements ModuleRule {
     @Override public Note read(Source src) {
         if (src.live().getBlock() instanceof ShuttleDockBlock
                 && TransportBlockEntity.present(src.level(), src.pos()) instanceof ShuttleDockEntity dock)
-            return controls(dock.dial(), dock.flexible() ? 1 : 0, dock.ticket());
+            return controls(dock.dial(), dock.dispatchSettings(), dock.ticket());
         if (src.live().getBlock() instanceof PointStandBlock
                 && TransportBlockEntity.present(src.level(), src.pos()) instanceof PointStandEntity stand)
             return controls(stand.control(), 0, stand.ticket());
@@ -117,8 +117,10 @@ final class RailModules implements ModuleRule {
         if (note.numbers().size() != 2 || note.ids().size() > 1) return false;
         var item = filter(note);
         if (item != null && (item == Items.AIR || CraneManifest.article(item.getDefaultInstance()) != item)) return false;
+        int dispatch=note.number(1);
         return b instanceof ShuttleDockBlock
-                ? note.number(0) == RailBill.clamp(note.number(0)) && (note.number(1) == 0 || note.number(1) == 1)
+                ? note.number(0) == RailBill.clamp(note.number(0))
+                  && ShuttleDockEntity.validDispatch(note.number(0),dispatch,item)
                 : note.number(0) >= 0 && note.number(0) <= 2 && note.number(1) == 0;
     }
 
@@ -176,7 +178,7 @@ final class RailModules implements ModuleRule {
         var note = site.note();
         if (state.getBlock() instanceof ShuttleDockBlock)
             return TransportBlockEntity.present(site.level(), site.pos()) instanceof ShuttleDockEntity dock
-                    && dock.prime(note.number(0), note.number(1) == 1, filter(note));
+                    && dock.prime(note.number(0), note.number(1), filter(note));
         if (state.getBlock() instanceof PointStandBlock)
             return TransportBlockEntity.present(site.level(), site.pos()) instanceof PointStandEntity stand
                     && stand.prime(note.number(0), filter(note));

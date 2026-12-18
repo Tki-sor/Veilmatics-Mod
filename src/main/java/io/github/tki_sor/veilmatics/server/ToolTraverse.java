@@ -8,14 +8,14 @@ import org.jspecify.annotations.Nullable;
 
 /// A physical powered slide can serve several fixtures in sequence. Its durable
 /// address lives on the ways, not on the fixture that most recently called it.
-final class ToolTraverse {
+final class ToolTraverse extends CutterMotion {
     static final int TRAVEL_J=200;
-    final BlockPos tool;final List<BlockPos> rails;final Map<BlockPos,Integer> docks;
+    final List<BlockPos> rails;final Map<BlockPos,Integer> docks;
     private final int[][] incoming;private final boolean[] serviceable;private final int[] nextToward;private int cachedDock=-1;
     private final int[] districts;private final int district;private boolean trackOccupied;
-    final int home;int car;@Nullable BlockPos target,lastFinished;
+    final int home;int car;
     ToolTraverse(BlockPos tool,List<BlockPos> rails,int home,Map<BlockPos,Integer> docks,int[][] permitted,int[][] incoming,int[] districts,int district){
-        this.tool=tool;this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;this.districts=districts;this.district=district;nextToward=new int[rails.size()];this.incoming=incoming;
+        super(tool);this.rails=List.copyOf(rails);this.home=home;this.docks=Map.copyOf(docks);this.car=home;this.districts=districts;this.district=district;nextToward=new int[rails.size()];this.incoming=incoming;
         // One flood when the actual route changes. Empty production ticks never
         // rescan the footprint, and an inactive branch cannot repeatedly call the carriage.
         serviceable=new boolean[rails.size()];serviceable[home]=true;var q=new ArrayDeque<Integer>();q.add(home);

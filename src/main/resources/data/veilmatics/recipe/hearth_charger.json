@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PBP",
+    "SGS",
+    " C "
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "G": "veilmatics:steel_gear",
+    "C": "veilmatics:electric_motor"
+  },
+  "result": {
+    "id": "veilmatics:hearth_charger",
+    "count": 1
+  }
+}

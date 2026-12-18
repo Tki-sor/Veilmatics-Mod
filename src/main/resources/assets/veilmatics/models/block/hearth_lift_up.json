@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "heater": "veilmatics:block/walking_hearth_sheet",
+    "particle": "veilmatics:block/walking_hearth_sheet"
+  },
+  "elements": [
+    {"from":[0.008,14.96,0.008],"to":[0.34,16,0.34],"faces":{"down":{"texture":"#heater","uv":[0,0,4,4]},"up":{"texture":"#heater","uv":[4,0,8,4]},"north":{"texture":"#heater","uv":[0,0,4,4]},"south":{"texture":"#heater","uv":[0,0,4,4]},"west":{"texture":"#heater","uv":[0,0,4,4]},"east":{"texture":"#heater","uv":[0,0,4,4]}}},
+    {"from":[0.008,14.96,15.66],"to":[0.34,16,15.992],"faces":{"down":{"texture":"#heater","uv":[0,0,4,4]},"up":{"texture":"#heater","uv":[4,0,8,4]},"north":{"texture":"#heater","uv":[0,0,4,4]},"south":{"texture":"#heater","uv":[0,0,4,4]},"west":{"texture":"#heater","uv":[0,0,4,4]},"east":{"texture":"#heater","uv":[0,0,4,4]}}},
+    {"from":[15.66,14.96,0.008],"to":[15.992,16,0.34],"faces":{"down":{"texture":"#heater","uv":[0,0,4,4]},"up":{"texture":"#heater","uv":[4,0,8,4]},"north":{"texture":"#heater","uv":[0,0,4,4]},"south":{"texture":"#heater","uv":[0,0,4,4]},"west":{"texture":"#heater","uv":[0,0,4,4]},"east":{"texture":"#heater","uv":[0,0,4,4]}}},
+    {"from":[15.66,14.96,15.66],"to":[15.992,16,15.992],"faces":{"down":{"texture":"#heater","uv":[0,0,4,4]},"up":{"texture":"#heater","uv":[4,0,8,4]},"north":{"texture":"#heater","uv":[0,0,4,4]},"south":{"texture":"#heater","uv":[0,0,4,4]},"west":{"texture":"#heater","uv":[0,0,4,4]},"east":{"texture":"#heater","uv":[0,0,4,4]}}}
+  ]
+}

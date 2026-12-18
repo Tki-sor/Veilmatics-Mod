@@ -121,7 +121,8 @@ public final class LoomHydraulics {
                     ? (block instanceof PenstockBlock ? Role.PRODUCT : Role.WATER) : null;
         if (!FluidPipeBlock.terminal(machine, socket, ports)) return null;
         Role first = Role.PRODUCT, second = null;
-        if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock) {
+        if(block instanceof LunarSpring.Bowl){if(socket==machine.getValue(LunarSpring.FACING))first=Role.PRODUCT;}
+        else if(block instanceof AqueductBlock){first=socket==machine.getValue(AqueductBlock.FACING)?Role.PRODUCT:Role.WATER;} else if (block instanceof RelayPumpBlock || block instanceof SteamGeneratorBlock) {
             if (ports.side(Role.WATER) == socket) {
                 first = Role.WATER;
                 if (ports.side(Role.PRODUCT) == socket) second = Role.PRODUCT;

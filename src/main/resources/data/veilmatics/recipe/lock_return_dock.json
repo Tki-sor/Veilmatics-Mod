@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "CBC"
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:lock_landing",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:lock_return_dock",
+    "count": 1
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/etching_enamel",
+    "structure": "veilmatics:block/plant_shell_metal",
+    "socket": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/workshop_copper",
+    "dark": "veilmatics:block/plant_shell_roof",
+    "gasket": "veilmatics:block/bridge_ceramic",
+    "enamel": "veilmatics:block/etching_enamel",
+    "wet": "veilmatics:block/etching_water",
+    "violet": "veilmatics:block/etching_marker",
+    "gold": "veilmatics:block/dynamo_copper",
+    "ceramic": "veilmatics:block/brine_works_enamel"
+  },
+  "elements": [
+    {
+      "from": [
+        1.75,
+        4.960000000000001,
+        1.85
+      ],
+      "to": [
+        14.25,
+        5.23,
+        14.15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wet"
+        },
+        "east": {
+          "texture": "#wet"
+        },
+        "south": {
+          "texture": "#wet"
+        },
+        "west": {
+          "texture": "#wet"
+        },
+        "up": {
+          "texture": "#wet"
+        },
+        "down": {
+          "texture": "#wet"
+        }
+      }
+    }
+  ]
+}

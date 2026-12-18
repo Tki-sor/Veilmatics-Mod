@@ -1,0 +1,1 @@
+{"multipart":[{"when":{"facing":"north"},"apply":{"model":"veilmatics:block/calcining_firebox"}},{"when":{"facing":"east"},"apply":{"model":"veilmatics:block/calcining_firebox","y":90}},{"when":{"facing":"south"},"apply":{"model":"veilmatics:block/calcining_firebox","y":180}},{"when":{"facing":"west"},"apply":{"model":"veilmatics:block/calcining_firebox","y":270}}]}

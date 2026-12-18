@@ -54,7 +54,9 @@ final class RailPlate extends ProcessPlate {
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
         for (int i = 0; i < FIT.length; i++) {
             builder.addSlot(CRAFTING_STATION, 4 + i * 20, 97).addItemStacks(recipe.kept().get(i).displayStacks())
-                    .addRichTooltipCallback(ProcessLayout.hint(text("rail_yard.fit." + FIT[i])));
+                    .addRichTooltipCallback(i == FIT.length - 1
+                            ? ProcessLayout.hint(text("rail_yard.fit." + FIT[i]), text("rail_yard.fit.warehouse"))
+                            : ProcessLayout.hint(text("rail_yard.fit." + FIT[i])));
         }
     }
 

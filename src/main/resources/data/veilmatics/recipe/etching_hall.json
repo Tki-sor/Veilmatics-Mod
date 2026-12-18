@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "PCP",
+    "GGG"
+  ],
+  "key": {
+    "S": "veilmatics:precision_bearing",
+    "P": "veilmatics:iron_plate",
+    "C": "veilmatics:motor_coil",
+    "G": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:etching_hall",
+    "count": 1
+  }
+}

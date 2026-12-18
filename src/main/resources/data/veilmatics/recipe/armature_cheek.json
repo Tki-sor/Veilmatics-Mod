@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " CI",
+    "PBP"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:steel_plate",
+    "B": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "veilmatics:armature_cheek",
+    "count": 1
+  }
+}

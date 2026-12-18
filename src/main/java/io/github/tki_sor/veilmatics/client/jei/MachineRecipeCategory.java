@@ -34,6 +34,9 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
             case PUMPING -> MachineRecipe.text("pump.title");
             case MINING -> MachineRecipe.text("mining.title");
             case THERMAL -> MachineRecipe.text("thermal.title");
+            case STONE_WIRE -> MachineRecipe.text("stone_wire.title");
+            case CLAY_WASH -> MachineRecipe.text("paper_floor.wet_processing");
+            case SHAFT_FIRING -> MachineRecipe.text("shaft_firing.title");
             case CARBONIZATION -> MachineRecipe.text("stoker.supply");
             case LUNAR -> MachineRecipe.text("luna.title");
             case POWER_GRID -> MachineRecipe.text("grid.title");
@@ -50,9 +53,9 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
     ProcessDesk desk() {
         return switch (machine) {
             case ELECTROLYSIS, ASSEMBLY, INTERLOCK, POWER_GRID, ANALYSIS -> ProcessDesk.CURRENT;
-            case WASHING, PUMPING, CRYSTALLIZING, FORESTRY, PLATING, WATER_EXCHANGE, POLISHING, REFLUX, CONDENSING -> ProcessDesk.WATER;
-            case CASTING, GLASSWORKS, ALLOYING, CARBONIZATION, BLAST, LAVA_BUCKETING, STEAM_POWER, THERMAL -> ProcessDesk.FORGE;
-            case PRESS, ROLLING, WIREWORK, GEARWORK, SALVAGE, RESAW, MINING, CONVEYING, KITTING, WAREHOUSING -> ProcessDesk.MILL;
+            case CLAY_WASH, WASHING, PUMPING, CRYSTALLIZING, FORESTRY, PLATING, WATER_EXCHANGE, POLISHING, REFLUX, CONDENSING -> ProcessDesk.WATER;
+            case SHAFT_FIRING, CASTING, GLASSWORKS, ALLOYING, CARBONIZATION, BLAST, LAVA_BUCKETING, STEAM_POWER, THERMAL -> ProcessDesk.FORGE;
+            case STONE_WIRE, PRESS, ROLLING, WIREWORK, GEARWORK, SALVAGE, RESAW, MINING, CONVEYING, KITTING, WAREHOUSING -> ProcessDesk.MILL;
             case INFUSION, RESONANCE, CELL_POWER, LUNAR -> ProcessDesk.MOON;
         };
     }

@@ -48,8 +48,9 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
 
     @Nullable Reagent reagent() { return null; }
 
+    Reagent reagent(ServerLevel level,BlockPos pos){return reagent();}
     final boolean reserveReagent(Batch batch, BlockPos pos, MachinePorts ports) {
-        var need = reagent();
+        var need = reagent(batch.level(),pos);
         if (need == null) return true;
         var side = pos.relative(ports.side(REAGENT));
         var stock = WorkshopHatch.input(batch.level(), pos, REAGENT, side);

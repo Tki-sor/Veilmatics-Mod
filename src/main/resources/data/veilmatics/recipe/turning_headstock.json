@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CBC",
+    "PSP",
+    " I "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:turning_headstock",
+    "count": 1
+  }
+}

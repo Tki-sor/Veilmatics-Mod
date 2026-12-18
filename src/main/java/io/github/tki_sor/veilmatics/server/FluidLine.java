@@ -230,9 +230,9 @@ final class FluidLine {
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof WeirBlock || next.getBlock() instanceof CisternValveBlock
-                        || next.getBlock() instanceof FoundryTuyere || next.getBlock() instanceof BlastStoveBlock.Jacket
+                        || next.getBlock() instanceof EtchingPart.Port || next.getBlock() instanceof FoundryTuyere || next.getBlock() instanceof BlastStoveBlock.Jacket
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
-                        || next.getBlock() instanceof WellGalleryBlock || next.getBlock() instanceof DamPlant.Intake || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
+                        || next.getBlock() instanceof AqueductBlock || next.getBlock() instanceof WellGalleryBlock || next.getBlock() instanceof DamPlant.Intake || next.getBlock() instanceof WaterworksBlock.Port || next.getBlock() instanceof SteamCondenserBlock.Drain
                         || next.getBlock() instanceof RelayPumpBlock || next.getBlock() instanceof RefluxStillBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
@@ -301,6 +301,34 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube, boolean second) {
         if (FluidPipeBlock.sealed(state.getBlock())) return;
         BlockPos valve = null;
+        if(state.getBlock() instanceof EtchingPart.Settler){
+            waterRoot=true;
+            var drain=intake?EtchSettlingTank.drain(level,pos,side):null;
+            if(drain==null)return;
+            for(var other:sinks)if(other.pos.equals(pos))return;
+            shared=true;
+            int stock=drain.owner().volume();
+            sinks.add(new Sink(pos,side,tube,false,true,0,stock,stock,EtchSettlingTank.CAPACITY,pos));
+            return;
+        }
+        if(state.getBlock() instanceof EtchingPart.Port part && part.role().equals(EtchingPart.WATER)){
+            if(intake)return;
+            var plug=EtchingGallery.intake(level,pos,side);
+            var owner=plug==null?null:plug.tank(0);
+            if(owner==null)return;
+            waterRoot=true;
+            for(var sink:sinks)if(sink.pos.equals(owner.getBlockPos()))return;
+            int amount=owner.water(),max=Math.max(amount,owner.capacity());
+            shared=true;sinks.add(new Sink(owner.getBlockPos(),side,tube,false,false,max-amount,0,amount,max,pos));
+            return;
+        }
+        if(state.getBlock() instanceof AqueductBlock){
+            waterRoot=true;var port=AqueductCell.terminal(level,pos,side);
+            if(port==null||port.out()!=intake)return;
+            for(var sink:sinks)if(sink.pos.equals(pos))return;
+            shared=true;sinks.add(new Sink(pos.immutable(),side,tube,false,true,intake?0:port.room(),intake?port.stock():0,
+                    port.stock(),AqueductBlock.CAP,pos.immutable()));return;
+        }
         if(state.getBlock() instanceof CoastalStillBlock.Port){
             waterRoot=true;var tap=intake?DistillationBody.tap(level,pos,side):null;
             if(tap==null)return;var owner=tap.body().getBlockPos();
@@ -425,7 +453,7 @@ final class FluidLine {
             // The registered inventory can sit high above a volumetric inlet. The real
             // water path ends at its socket, not at the machine controller's height.
             var valve = sink.valve == null ? null : level.getBlockState(sink.valve).getBlock();
-            if (!(valve instanceof DamPlant.Intake) && !(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain) && !(valve instanceof FoundryTuyere))
+            if (!(valve instanceof EtchingPart.Port) && !(valve instanceof DamPlant.Intake) && !(valve instanceof WaterworksBlock.Port) && !(valve instanceof SteamCondenserBlock.Drain) && !(valve instanceof FoundryTuyere))
                 top = Math.max(top, 16 * sink.pos.getY() + 8);
             if (sink.valve != null) top = Math.max(top, 16 * sink.valve.getY() + 8);
         }
@@ -435,6 +463,17 @@ final class FluidLine {
     /// Static pipe crest plus true receiving waterline. A single foreign
     /// terrain reservoir is a finite tailrace; block an unidentified buffer
     /// or a pipe branch returning to the source rather than inventing head.
+    int openWaterHeight16(BlockPos mouth,BlockPos source,int stroke) {
+        int high=receivingHead16(mouth,source,stroke,false);
+        for(var sink:sinks){
+            if(sink.valve==null)continue;var st=PowerCableBlock.loaded(level,sink.valve);
+            if(st!=null && st.getBlock() instanceof WaterworksBlock.Port){
+                var tap=WaterworksEntity.tap(level,sink.valve,sink.face);if(tap==null||tap.out())return Integer.MAX_VALUE;
+                high=Math.max(high,tap.owner().rack.courses().surface16(tap.owner().volume()+Math.min(stroke,tap.room())));
+            }
+        }
+        return high;
+    }
     int receivingHead16(BlockPos rotor,@Nullable BlockPos source,int maximumStroke,boolean hydro){
         int high=crest16(rotor);
         for(var sink:sinks){
@@ -442,6 +481,11 @@ final class FluidLine {
             if(!sink.reserve)continue;
             if(sink.valve==null){if(hydro)return Integer.MAX_VALUE;continue;}
             var port=PowerCableBlock.loaded(level,sink.valve);
+            if(port!=null&&port.getBlock() instanceof AqueductBlock){
+                var t=AqueductCell.terminal(level,sink.valve,sink.face);
+                if(t==null||t.out())return Integer.MAX_VALUE;
+                high=Math.max(high,sink.valve.getY()*16+4+Math.ceilDiv(9*(t.stock()+Math.min(maximumStroke,t.room())),AqueductBlock.CAP));continue;
+            }
             if(port==null||!(port.getBlock() instanceof DamPlant.Intake)){if(hydro)return Integer.MAX_VALUE;continue;}
             var tap=ReservoirEntity.intake(level,sink.valve,sink.face);
             if(tap==null)return Integer.MAX_VALUE;
@@ -449,6 +493,26 @@ final class FluidLine {
             high=Math.max(high,(int)Math.ceil(chart.surfaceY(dst.volume()+Math.min(maximumStroke,tap.room()))*16));
         }
         return high;
+    }
+    /// Tailwater for a wheel that can discharge to a *different* finite reservoir.
+    /// A full receiving tower has its real waterline, not merely a pipe socket at its foot.
+    int wheelTail16(BlockPos lip,BlockPos source,int transfer){
+        int top=crest16(lip);
+        for(var sink:sinks){
+            if(sink.pos.equals(source))return Integer.MAX_VALUE;
+            if(!sink.reserve)continue;
+            var st=PowerCableBlock.loaded(level,sink.pos);if(st==null)return Integer.MAX_VALUE;
+            if(st.getBlock() instanceof SurgeTankBlock){
+                var tank=ProcessBuffer.get(level,sink.pos,false);if(tank==null)return Integer.MAX_VALUE;
+                int high=sink.pos.getY()*16+(int)Math.ceil(16*io.github.tki_sor.veilmatics.simulation.TowerHead.surface(tank.stock(level)+Math.min(transfer,sink.room)));
+                top=Math.max(top,high);continue;
+            }
+            if(sink.valve==null)return Integer.MAX_VALUE;
+            var tap=ReservoirEntity.intake(level,sink.valve,sink.face);if(tap==null||tap.body().getBlockPos().equals(source))return Integer.MAX_VALUE;
+            var body=tap.body();var chart=body.chart(level,VoxelPlant.read(level,sink.valve));if(!chart.certain())return Integer.MAX_VALUE;
+            top=Math.max(top,(int)Math.ceil(16*chart.surfaceY(body.volume()+Math.min(transfer,tap.room()))));
+        }
+        return top;
     }
     /// Ordinary process transfers retain their original price. For an actual
     /// terrain reservoir, a lift spanning multiple drops must cost more than
@@ -634,6 +698,16 @@ final class FluidLine {
         // Recheck the wall, selected direction and effective owner at transaction time.
         if (sink.valve != null) {
             var shell = PowerCableBlock.loaded(level,sink.valve);
+            if(shell!=null&&shell.getBlock() instanceof AqueductBlock){
+                var t=AqueductCell.terminal(level,sink.valve,sink.face);return t!=null&&t.out()==intake?t:null;
+            }
+            if(shell!=null&&shell.getBlock() instanceof EtchingPart.Settler)
+                return intake&&sink.pos.equals(sink.valve)?EtchSettlingTank.drain(level,sink.valve,sink.face):null;
+            if(shell!=null&&shell.getBlock() instanceof EtchingPart.Port){
+                var plug=intake?null:EtchingGallery.intake(level,sink.valve,sink.face);
+                var owner=plug==null?null:plug.tank(0);
+                return owner!=null&&sink.pos.equals(owner.getBlockPos())?plug:null;
+            }
             if(shell!=null&&shell.getBlock() instanceof CoastalStillBlock.Port){
                 var tap=intake?DistillationBody.tap(level,sink.valve,sink.face):null;
                 return tap!=null&&tap.body().getBlockPos().equals(sink.pos)?tap:null;

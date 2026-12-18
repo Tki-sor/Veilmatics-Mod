@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "SIS",
+    "WCW"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:copper_strip",
+    "I": "minecraft:iron_bars",
+    "W": "minecraft:stone_bricks",
+    "C": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "veilmatics:terrace_headgate",
+    "count": 1
+  }
+}

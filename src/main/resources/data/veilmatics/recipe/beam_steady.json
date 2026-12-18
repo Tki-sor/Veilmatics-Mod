@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PBP",
+    " I "
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:beam_steady",
+    "count": 1
+  }
+}

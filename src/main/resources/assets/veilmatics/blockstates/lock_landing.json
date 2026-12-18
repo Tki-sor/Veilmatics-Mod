@@ -1,0 +1,125 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_nose"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_nose",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_nose",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "berth": "1|2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_nose",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_receipt"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_receipt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_receipt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true",
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_landing_receipt",
+        "y": 270
+      }
+    }
+  ]
+}

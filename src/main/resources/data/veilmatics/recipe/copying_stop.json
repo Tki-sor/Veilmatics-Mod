@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " IB",
+    "PSC"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:plant_frame",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:copying_stop",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "GPG",
+    " A "
+  ],
+  "key": {
+    "A": "veilmatics:curved_steel_panel",
+    "G": "minecraft:glass",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:air_receiver",
+    "count": 1
+  }
+}

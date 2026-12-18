@@ -1,0 +1,21 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_axle",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "veilmatics:block/wheel_axle"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    " F ",
+    "S S"
+  ],
+  "key": {
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:crosshead_guide",
+    "count": 1
+  }
+}

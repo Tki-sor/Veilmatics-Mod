@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/pallet_transfer",
+    "rack": "veilmatics:block/pallet_transfer"
+  },
+  "ambientocclusion": true,
+  "elements":[
+    {"from":[3.0,5.85,0],"to":[4.25,7.85,1.35],"faces":{"up":{"texture":"#rack","uv":[8,0,12,4]},"down":{"texture":"#rack","uv":[0,0,4,4]},"north":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]}}},
+    {"from":[11.75,5.85,0],"to":[13.0,7.85,1.35],"faces":{"up":{"texture":"#rack","uv":[8,0,12,4]},"down":{"texture":"#rack","uv":[0,0,4,4]},"north":{"texture":"#rack","uv":[0,0,4,4]},"east":{"texture":"#rack","uv":[0,0,4,4]},"south":{"texture":"#rack","uv":[0,0,4,4]},"west":{"texture":"#rack","uv":[0,0,4,4]}}}
+  ]
+}

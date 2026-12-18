@@ -78,13 +78,19 @@ public final class VoxelPlant {
 
     private static State state(ServerLevel level) { return LEVELS.computeIfAbsent(level,l -> new State()); }
 
+    /// An existing survey only. A status probe must not initiate a scan.
+    static @Nullable Snapshot cached(ServerLevel level,BlockPos pos){
+        var cache=LEVELS.get(level);
+        return cache==null?null:cache.known.get(pos);
+    }
+
     /// Exact, never forces loading. Adjacent incompatible branches fail visibly;
     /// they cannot silently share inventories or impose a fictitious boundary.
     public static Snapshot read(ServerLevel level, BlockPos pos) {
         var cache = state(level);
         var seen = cache.known.get(pos);
         if (seen != null) return seen;
-        var result = inspect(level,pos);
+        var result = inspect(pos,(at,chunks)->lookup(level,at,chunks));
         // Failed oversized structures aren't usable. Key their surveyed part
         // once; avoid applying a partial success or overwriting another scan.
         if (result.parts.isEmpty()) return result;
@@ -94,10 +100,42 @@ public final class VoxelPlant {
         return result;
     }
 
-    private static Snapshot inspect(ServerLevel level, BlockPos start) {
+    @FunctionalInterface
+    private interface SurveyWorld {
+        @Nullable BlockState sample(BlockPos pos,Set<ChunkPos> checked);
+    }
+
+    /// Use the same snapshot and per-family formation rules for a read-only
+    /// view of a proposed part. null tells the survey a neighbor is unloaded,
+    /// not empty. The supplied world and every returned state remain untouched.
+    public static Snapshot preview(BlockPos start,BlockState piece,
+            java.util.function.Function<BlockPos,@Nullable BlockState> loaded){
+        return preview(start,at->at.equals(start)?piece:loaded.apply(at));
+    }
+
+    /// Overlay any real planned slots in one bounded, read-only survey.
+    public static Snapshot preview(BlockPos start,java.util.function.Function<BlockPos,@Nullable BlockState> loaded){
+        return inspect(start,(at,chunks)->{
+            chunks.add(ChunkPos.containing(at));
+            return loaded.apply(at);
+        });
+    }
+
+    /// Apply the same skin/mask as formation without mutating a block.
+    public static BlockState projected(Snapshot shape,Part part,BlockState current){
+        var block=(VoxelPlantBlock)current.getBlock();
+        var skin=VoxelPlantBlock.shell(current,shape.formed(),~part.exposedMask());
+        skin=MillGantryFrame.machineBed(MillGantryFrame.dressed(skin,shape.family()),part.pos(),shape);
+        return block.formSurface(skin,part.pos(),p->{
+            var mate=shape.parts().get(p);
+            return mate==null?null:mate.state();
+        });
+    }
+
+    private static Snapshot inspect(BlockPos start, SurveyWorld world) {
         var chunks = new LinkedHashSet<ChunkPos>();
         var parts = new LinkedHashMap<BlockPos, Part>();
-        var state = lookup(level,start,chunks);
+        var state = world.sample(start,chunks);
         if (state == null || !(state.getBlock() instanceof VoxelPlantBlock))
             return new Snapshot(state == null ? Phase.OFFLINE : Phase.NO_CORE,null,null,
                     Map.of(),new Bounds(start.immutable(),start.immutable()),Set.copyOf(chunks));
@@ -127,7 +165,7 @@ public final class VoxelPlant {
                 // Look up the edge even when a loop already reached the other tile.
                 // N and S must agree about a seam regardless of which core was queried.
                 var known = found.get(next);
-                var other = known == null ? lookup(level,next,chunks) : known;
+                var other = known == null ? world.sample(next,chunks) : known;
                 if (other == null) {
                     offline = true;
                     exposed |= 1 << face.get3DDataValue();
@@ -254,17 +292,11 @@ public final class VoxelPlant {
     public static Snapshot refresh(ServerLevel level, BlockPos pos) {
         var snapshot = read(level,pos);
         var cache = state(level);
-        java.util.function.Function<BlockPos,@Nullable BlockState> neighbor = p -> {
-            var part=snapshot.parts.get(p);
-            return part==null?null:part.state();
-        };
         for (var part : snapshot.parts.values()) {
             cache.pending.remove(part.pos);
             var now = PowerCableBlock.loaded(level,part.pos);
             if (now == null || now.getBlock() != part.state.getBlock()) continue;
-            var formed = VoxelPlantBlock.shell(now,snapshot.formed(),~part.exposedMask);
-            formed=MillGantryFrame.dressed(formed,snapshot.family());
-            formed=((VoxelPlantBlock)formed.getBlock()).formSurface(formed,part.pos(),neighbor);
+            var formed = projected(snapshot,part,now);
             if (formed != now) {
                 level.setBlock(part.pos,formed,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 ((VoxelPlantBlock)formed.getBlock()).shellChanged(level,part.pos,formed);

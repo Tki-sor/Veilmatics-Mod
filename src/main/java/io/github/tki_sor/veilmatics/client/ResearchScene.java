@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
 import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
+import io.github.tki_sor.veilmatics.client.processscene.KelpExhibit;
 import io.github.tki_sor.veilmatics.research.TechTree;
 import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.BlastStoveBlock;
@@ -87,17 +88,47 @@ final class ResearchScene {
     private final ReservoirPreview reservoir;
     private final WindFarmPreview ridge;
     private final WaterworksExhibit waterworks;
+    private final RinseBenchExhibit rinse;
+    private final SpringCascadeExhibit spring;
+    private final ReedTerraceExhibit field;
+    private final KelpExhibit kelp;
     private final io.github.tki_sor.veilmatics.client.processscene.WellGalleryExhibit groundwater;
     private final SwitchyardPreview switchyard;
     private final CrystalHousePreview crystalHouse;
     private final InertiaExhibit inertia;
     private final io.github.tki_sor.veilmatics.client.processscene.TerraceExhibit valley;
     private final CoastalStillExhibit coast;
+    private final EtchingHallExhibit etching;
+    private final PavilionExhibit pavilion;
     private final GearWorkshopPreview gears;
+    private final AirStationPreview airStation;
+    private final EngineHallPreview engineHall; private final MillwheelPreview millwheel;
+    private final SheetRollPreview sheetRoll;
+    private final PressureRoomPreview vesselRoom;
+    private final DropForgePreview forge;
+    private final QuenchPreview bath;
+    private final DynamoGallery armature;
+    private final ReheatPreview reheat;
     private final GlassworksExhibit glassPlant;
     private final WarehouseExhibit warehouse;
+    private final RailTankExhibit tanker;
+    private final io.github.tki_sor.veilmatics.client.processscene.RailJunctionExhibit railJunction;
+    private final CanalLiftExhibit canalLift;
     private final DeckIcons icons = new DeckIcons(Minecraft.getInstance().getItemModelResolver());
     private final DriftExhibit drift;
+    private final SeismicExhibit fieldSurvey;
+    private final StockyardExhibit bulkYard;
+    private final StockyardSection yardCutaway;
+    private final TerracedYardSection yardTerraces;
+    private final DressingExhibit masonry;
+    private final io.github.tki_sor.veilmatics.client.processscene.PaperFloorExhibit paperFloor;
+    private final io.github.tki_sor.veilmatics.client.processscene.ClayFloorExhibit clayFloor;
+    private final QuarrySurvey quarry;
+    private final KilnSurvey kilnSurvey;
+    private final BoreExhibit bore;
+    private final PickingLandingExhibit pickingLanding;
+    private final LatheCutaway cuttingBay;
+    private final PressHallExhibit hallPress;
     private final CellTray tray = new CellTray(icons);
     private final AssemblyLoad assembling = new AssemblyLoad(icons);
 
@@ -106,11 +137,30 @@ final class ResearchScene {
         item = explicit ? icon : specimen(techId, icon);
         var key = BuiltInRegistries.ITEM.getKey(item.getItem());
         name = key.getNamespace().equals(Veilmatics.MOD_ID) ? key.getPath() : key.toString();
+        hallPress=switch(name){
+            case "press_crown_link","hall_press_intake"->new PressHallExhibit(3);
+            case "hall_press_pusher","hall_press_rollout"->new PressHallExhibit(4);
+            case "hall_press_eccentric"->new PressHallExhibit(5);
+            default -> name.startsWith("hall_press_")?new PressHallExhibit(
+                name.equals("hall_press_column")||name.equals("hall_press_beam")?4:3):null;
+        };
+        cuttingBay=switch(name){
+            case "turning_headstock","turning_tailstock","bar_feed_cradle","bar_feed_slide","bar_turn_rack" -> new LatheCutaway(true,true);
+            default -> null;
+        };
+        tanker=name.equals("rail_tank_cart")?new RailTankExhibit():null;
+        railJunction=name.startsWith("rail_fluid_")
+                ?new io.github.tki_sor.veilmatics.client.processscene.RailJunctionExhibit(!name.equals("rail_fluid_header")):null;
+        canalLift=switch(name){
+            case "canal_lift","lock_sluice" -> new CanalLiftExhibit(false);
+            case "lock_guide","lock_landing" -> new CanalLiftExhibit(true);
+            default -> null;
+        };
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
             case "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> "continuous_caster";
-            case "boring_slide", "profile_spindle", "pipe_vise", "rotary_fixture", "traverse_way", "traverse_index", "workholding_bed", "machining_port", "machining_drive" -> "precision_works";
+            case "drill_jig", "tool_exchange", "quill_stage", "beam_steady", "spindle_turret", "twin_runway", "portal_headstock", "portal_spar", "portal_landing", "boring_slide", "profile_spindle", "pipe_vise", "rotary_fixture", "traverse_way", "traverse_index", "workholding_bed", "machining_port", "machining_drive" -> "precision_works";
             case "indexing_head" -> "gear_lathe";
             case "pulp_screen" -> "timber_mill";
             case "rotor_bed", "field_coil", "rotor_takeoff" -> "shaft_alternator";
@@ -130,6 +180,30 @@ final class ResearchScene {
             case "freight_gallery", "freight_gate" -> "freight_hub";
             default -> name;
         };
+        millwheel=switch(name){
+            case "wheel_bearing","wheel_bucket","wheel_shaft_end" -> new MillwheelPreview(false);
+            case "wheel_axle","wheel_spoke","wheel_nozzle","wheel_tailrace" -> new MillwheelPreview(true);
+            default -> null;
+        };
+        vesselRoom=switch(name){case "pressure_shell"->new PressureRoomPreview(false,false);case "pressure_manway"->new PressureRoomPreview(true,true);default->null;};
+        armature=switch(name){case "dynamo_bearing","armature_stack","dynamo_tail_bearing","dynamo_brush" -> new DynamoGallery(false);case "through_bearing" -> new DynamoGallery(true,true);case "field_contactor" -> DynamoGallery.contactor();case "wound_yoke","armature_cheek","field_pole","return_yoke" -> new DynamoGallery(true);default -> null;};
+        reheat=switch(name){case "hearth_lift"->new ReheatPreview(true,true);case "walking_hearth","hearth_charger","hearth_firebox" -> new ReheatPreview(false);case "soak_arch" -> new ReheatPreview(true);case "hearth_exit"->new ReheatPreview(true,true,true);default -> null;};
+        bath=switch(name){case "quench_trough","quench_manifold","quench_apron","hardened_mandrel" -> new QuenchPreview(false);
+            case "quench_hook","hardened_race" -> new QuenchPreview(true);case "quench_rail","forge_pickup" -> new QuenchPreview(false,true);default -> null;};
+        forge=switch(name){case "forge_hoist","forge_upright","swage_anvil","forge_hearth","stepped_shaft" -> new DropForgePreview(false);
+            case "forge_rope_drum","forge_running_block" -> new DropForgePreview(true,true);case "forge_crossbeam","hammer_tup","ring_fuller","forged_ring" -> new DropForgePreview(true);default -> null;};
+        sheetRoll=switch(name){case "roll_bender","roll_chock","sheet_feed_table","rolled_steel_sleeve" -> new SheetRollPreview(false);
+            case "bending_roll","screwdown_chock","sheet_takeoff_table","curved_steel_panel" -> new SheetRollPreview(true);default -> null;};
+        engineHall=switch (name) {
+            case "engine_main_bearing","engine_steam_chest","crosshead_guide" -> new EngineHallPreview(false);
+            case "engine_crank_throw","power_cylinder","engine_exhaust_hood","engine_output_bearing" -> new EngineHallPreview(true);
+            default -> null;
+        };
+        airStation=switch(name){
+            case "air_manifold","piston_compressor","air_expander" -> new AirStationPreview(false);
+            case "air_receiver","air_bottle_dock","compressed_air_flask" -> new AirStationPreview(true);
+            default -> null;
+        };
         gears=switch(name){
             case "line_pulley","belt_take_up" -> new GearWorkshopPreview(false,false,true);
             case "gearbox_selector" -> new GearWorkshopPreview(true,true);
@@ -137,6 +211,21 @@ final class ResearchScene {
             case "gearbox_takeoff","bull_wheel","line_shaft_post" -> new GearWorkshopPreview(true);
             default -> null;
         };
+        paperFloor=switch(name){case "forming_wire","couch_roll"->new io.github.tki_sor.veilmatics.client.processscene.PaperFloorExhibit(name.equals("couch_roll"),false);default->null;};
+        clayFloor=switch(name){
+            case "clay_washer","settling_bed","filter_platen","clay_cutter" ->
+                    new io.github.tki_sor.veilmatics.client.processscene.ClayFloorExhibit(false,name.equals("clay_cutter"));
+            default -> null;
+        };
+        yardTerraces=name.equals("stockyard_spillway")?new TerracedYardSection():null;
+        yardCutaway=switch(name){case "stockyard_tripper","stockyard_stackway" -> new StockyardSection(false);case "stockyard_draw_grate" -> new StockyardSection(true);default -> null;};
+        bulkYard=switch(name){case "stockyard_apron","toe_reclaimer" -> new StockyardExhibit(false);case "aggregate_stacker","stockyard_revetment" -> new StockyardExhibit(true);default->null;};
+        masonry=switch(name){case "dressing_motor","dressing_bed","dressing_saw" -> new DressingExhibit(false);case "saw_runway","travelling_saw" -> new DressingExhibit(true);default->null;};
+        quarry=switch(name){case "wire_saw_drive","quarry_sheave","quarry_slide","quarry_cross_slide","quarry_water_box","quarry_backfill_chute","quarry_grade_post","quarry_paving_rack","quarry_scraper_dock"->new QuarrySurvey(name.equals("quarry_cross_slide"),name.equals("quarry_water_box"),name.equals("quarry_backfill_chute")||name.equals("quarry_grade_post"),name.equals("quarry_grade_post")||name.equals("quarry_paving_rack"),name.equals("quarry_paving_rack"),name.equals("quarry_scraper_dock"));default->null;};
+        kilnSurvey=switch(name){case "calcining_firebox","kiln_charge_bell","kiln_draw_arch","firing_course","kiln_crossflue"->new KilnSurvey(false);case "kiln_recuperator"->new KilnSurvey(true);default->null;};
+        bore=switch(name){case "geothermal_casing","bore_exchanger" -> new BoreExhibit(true);case "geothermal_wellhead","well_steam_valve" -> new BoreExhibit(false);default->null;};
+        pickingLanding=name.equals("gangue_screen")?new PickingLandingExhibit():null;
+        fieldSurvey=switch(name){case "seismic_recorder","drop_hammer","geophone" -> new SeismicExhibit();default -> null;};
         drift=exhibit.equals("mine_drift")?new DriftExhibit():null;
         inertia=switch(name){
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new InertiaExhibit(false);
@@ -153,6 +242,9 @@ final class ResearchScene {
             default->null;};
         valley = switch(name){case "reservoir_gate","dam_wall","dam_crest","dam_intake" -> new io.github.tki_sor.veilmatics.client.processscene.TerraceExhibit();default -> null;};
         coast = switch(name){case "coastal_still","desal_port","flash_vessel","distiller_bundle" -> new CoastalStillExhibit();default -> null;};
+        etching=name.startsWith("etching_") ? new EtchingHallExhibit(name) : null;
+        pavilion=name.equals("research_pavilion")||name.equals("analysis_bus")||name.equals("specimen_bay")||name.equals("specimen_feed")
+                ?new PavilionExhibit(name):null;
         glassPlant = switch(name) {
             case "glassworks_core", "glassworks_bath", "glassworks_electrode", "glassworks_mouth" -> new GlassworksExhibit(name);
             default -> null;
@@ -170,8 +262,26 @@ final class ResearchScene {
             default -> null;
         };
         groundwater=switch(name){case "well_recharge","well_head","well_screen"->new io.github.tki_sor.veilmatics.client.processscene.WellGalleryExhibit();default->null;};
+        field=switch(name){
+            case "terrace_headgate","reed_terrace","cane_reel" -> new ReedTerraceExhibit(false,false);
+            case "terrace_inlet" -> new ReedTerraceExhibit(true,false);
+            case "cane_planter" -> new ReedTerraceExhibit(false,true);
+            case "nursery_glazing","nursery_lamp","condensate_gutter" -> new ReedTerraceExhibit(false,false,true);
+            default -> null;
+        };
+        kelp = switch(name){
+            case "kelp_capstan","culture_float","kelp_dropper" -> new KelpExhibit(false);
+            case "mariculture_inlet" -> new KelpExhibit(true);
+            default -> null;
+        };
+        spring = name.equals("spring_lens") ? new SpringCascadeExhibit(1) : name.equals("spring_bowl") ? new SpringCascadeExhibit(4) : null;
+        rinse = switch (name) {
+            case "carbon_filter" -> new RinseBenchExhibit(false);
+            case "ion_column", "rinse_head", "rinse_canister" -> new RinseBenchExhibit(true);
+            default -> null;
+        };
         waterworks = switch(name){
-            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> new WaterworksExhibit(name);
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port","dew_chiller","dew_coil" -> new WaterworksExhibit(name);
             default -> null;
         };
         reservoir = switch (name) {
@@ -196,6 +306,8 @@ final class ResearchScene {
             case "lunarium", "lunar_aperture", "lunar_bank" -> new LunariumExhibit(true);
             case "lunar_feed", "lunar_discharge" -> new LunariumExhibit(false);
             case "lunar_temper" -> new LunariumExhibit(true,true);
+            case "resonant_engraver","resonant_emitter" -> new LunariumExhibit(name.equals("resonant_emitter"),false,false,false,true);
+            case "resonant_relay" -> new LunariumExhibit(true,false,false,false,true,true);
             case "lunar_grid_tap" -> new LunariumExhibit(true,false,true);
             case "lunar_heat_receiver" -> new LunariumExhibit(true,true,true,true);
             default -> null;
@@ -210,7 +322,9 @@ final class ResearchScene {
             case "phase_lens", "cell_rack" -> AnalyzerPreview.optics(icons, techId);
             default -> null;
         };
-        layout = valley != null ? new Layout(136,36,5,4,7,.04f) : gears != null ? gears.layout() : coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+        layout = hallPress!=null?new Layout(145,29,hallPress.width,hallPress.height,hallPress.depth):cuttingBay!=null?cuttingBay.layout():canalLift!=null?canalLift.layout():armature!=null?armature.layout():reheat!=null?reheat.layout():bath!=null?bath.layout():forge!=null?forge.layout():vesselRoom!=null?vesselRoom.layout():sheetRoll!=null?sheetRoll.layout():tanker != null ? tanker.layout() : pavilion!=null?pavilion.layout():millwheel != null ? millwheel.layout() : engineHall != null ? engineHall.layout() : etching != null ? etching.layout() : kelp != null ? new Layout(146,31,7,4.5f,6,.045f) : field != null ? field.layout() : spring != null ? spring.layout() : rinse != null ? rinse.layout() : valley != null ? new Layout(136,36,5,4,7,.04f) : airStation != null ? airStation.layout() : gears != null ? gears.layout() : coast != null ? coast.layout() : washFloor != null ? washFloor.layout() : lunarium != null ? lunarium.layout() : crystalHouse != null ? crystalHouse.layout() : pressure != null ? pressure.layout() : glassPlant != null ? glassPlant.layout() : condenser != null ? condenser.layout() : foundry != null ? foundry.layout() : switch (name) {
+            case "rail_fluid_header" -> new Layout(-26,31,6.2f,4.5f,7.6f,.12f);
+            case "rail_fluid_riser","rail_fluid_coupler" -> new Layout(-28,30,8.8f,6.2f,12f,.15f);
             case "precision_bearing", "control_circuit", "assembly_gantry", "assembly_outfeed" -> FabricationPreview.layout(name);
             case "picker_arm", "rotary_gripper" -> new Layout(-10, 30, 3, 1.37f, 1.66f, -.12f);
             case "kitting_rail" -> new Layout(-155, 48, 3, 1.76f, 2);
@@ -244,7 +358,7 @@ final class ResearchScene {
             case "recovery_sluice" -> new Layout(33, 34, 2, 2, 2, .45f);
             case "optical_spindle" -> new Layout(-22, 42, 2, 1.12f, 2, .08f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
-            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.layout();
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port","dew_chiller","dew_coil" -> waterworks.layout();
             case "warehouse_controller","warehouse_shuttle","warehouse_bay","warehouse_port" -> warehouse.layout();
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
@@ -263,6 +377,13 @@ final class ResearchScene {
             case "continuous_caster", "chill_roll", "carbon_head", "casting_trough", "casting_diverter" -> new Layout(-28, 39, 2, 1.75f, 2, .04f);
             case "traverse_index" -> new Layout(-24,34,4.2f,3.2f,3.3f,.02f);
             case "traverse_way" -> new Layout(-26,36,4.2f,1.75f,2.4f,.02f);
+            case "drill_jig" -> new Layout(-34,35,5.3f,4.4f,5.5f,.02f);
+            case "tool_exchange" -> new Layout(-30,22,9.8f,4.6f,4.4f,.02f);
+            case "quill_stage" -> new Layout(-38,18,4.8f,7.8f,5.4f,.02f);
+            case "beam_steady" -> new Layout(-37,25,4.4f,4.7f,5.3f,.04f);
+            case "spindle_turret" -> new Layout(-31,26,4.2f,4.6f,3.5f,.04f);
+            case "twin_runway" -> new Layout(-30,29,7.9f,4.1f,4.5f,.02f);
+            case "portal_headstock","portal_spar","portal_landing" -> new Layout(-31,27,5.3f,4.3f,3.4f,.05f);
             case "precision_works", "boring_slide", "profile_spindle", "pipe_vise", "rotary_fixture", "workholding_bed", "machining_port", "machining_drive" -> new Layout(-28,28,3,3,3,.0f);
             case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "timber_mill" -> new Layout(-26,34,1,1,1,.03f);
@@ -289,6 +410,20 @@ final class ResearchScene {
             case "induction_coil" -> new Layout(32, 29, 3, 2, 1);
             case "blast_stove" -> new Layout(21, 18, 3, 2, 1);
             case "pit_winder","shaft_collar","skip_guide","head_sheave","ore_tippler" -> new Layout(-27,22,4,4.5f,3,.03f);
+            case "saw_runway","travelling_saw" -> new Layout(-23,24,6.55f,3.75f,3.3f,.05f);
+            case "forming_wire","couch_roll" -> new Layout(-34,25,5.8f,4.0f,5.9f,.08f);
+            case "clay_washer","settling_bed","filter_platen","clay_cutter" -> new Layout(-33,27,4.8f,3.6f,4.7f,.08f);
+            case "stockyard_tripper","stockyard_stackway" -> new Layout(-30,29,6.4f,4.3f,4.8f,.08f);
+            case "stockyard_spillway" -> new Layout(-25,18,6.3f,5.8f,4.9f,.08f);
+            case "stockyard_draw_grate" -> new Layout(-28,20,4.9f,4.3f,4.6f,.08f);
+            case "aggregate_stacker","stockyard_revetment","stockyard_apron","toe_reclaimer" -> new Layout(-32,26,6.15f,3.65f,4.7f,.08f);
+            case "dressing_motor","dressing_saw","dressing_bed" -> new Layout(-28,23,5.65f,3.35f,3.7f,.07f);
+            case "wire_saw_drive","quarry_sheave","quarry_slide","quarry_cross_slide","quarry_water_box","quarry_backfill_chute","quarry_grade_post","quarry_paving_rack","quarry_scraper_dock" -> new Layout(-24,25,5.7f,3.7f,3.5f,.03f);
+            case "calcining_firebox","kiln_charge_bell","kiln_draw_arch","firing_course","kiln_crossflue" -> new Layout(-30,23,5.2f,4.5f,4.4f,.03f);
+            case "geothermal_casing","bore_exchanger" -> new Layout(-30,19,5.8f,6.0f,6.1f,.03f);
+            case "geothermal_wellhead","well_steam_valve" -> new Layout(-28,20,4.0f,3.8f,4.2f,.03f);
+            case "gangue_screen" -> new Layout(-31,24,4.9f,3.8f,3.3f,.03f);
+            case "seismic_recorder","drop_hammer","geophone" -> new Layout(-29,27,7.3f,4.6f,4.0f,.06f);
             case "mine_gallery","ore_drawbell" -> new Layout(-27,19,5.4f,5.3f,4.15f,.02f);
             case "hydro_hoist" -> new Layout(-28, 23, 3, 2, 1);
             case "exhaust_turbine" -> new Layout(21, 25, 3, 2, 1, .12f);
@@ -310,7 +445,7 @@ final class ResearchScene {
             case "crystal_retort" -> new Layout(24, 28, 2, 1, 2, .10f);
             default -> new Layout(-34, 30, 1, 1, 1);
         };
-        stand = valley != null ? new BenchStand(5,7,-1.43) : gears != null ? gears.stand() : coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
+        stand = canalLift!=null?canalLift.stand():railJunction!=null?railJunction.stand():armature!=null?armature.stand():paperFloor!=null?paperFloor.stand():clayFloor!=null?clayFloor.stand():reheat!=null?reheat.stand():bath!=null?bath.stand():forge!=null?forge.stand():vesselRoom!=null?vesselRoom.stand():sheetRoll!=null?sheetRoll.stand():tanker != null ? tanker.stand() : pavilion!=null?pavilion.stand():millwheel != null ? millwheel.stand() : engineHall != null ? engineHall.stand() : etching != null ? etching.stand() : kelp != null ? kelp.stand() : field != null ? field.stand() : spring != null ? spring.stand() : rinse != null ? rinse.stand() : valley != null ? new BenchStand(5,7,-1.43) : airStation != null ? airStation.stand() : gears != null ? gears.stand() : coast != null ? coast.stand() : washFloor != null ? washFloor.stand() : lunarium != null ? lunarium.stand() : crystalHouse != null ? crystalHouse.stand() : pressure != null ? pressure.stand() : glassPlant != null ? glassPlant.stand() : condenser != null ? condenser.stand() : foundry != null ? foundry.stand() : switch (exhibit) {
             case "inertia_spindle","flywheel_axle","flywheel_clutch" -> new BenchStand(3,3,-1.5);
             case "flywheel_rim","flywheel_spoke" -> new BenchStand(5,5,-2.5);
             case "switchboard","incoming_feeder","outgoing_feeder" -> new BenchStand(5,5,-2.5);
@@ -318,14 +453,14 @@ final class ResearchScene {
             case "rotor_weight", "sail_bearing","canvas_vane","copper_vane" -> new BenchStand(5,5,-2.5);
             case "wind_foot" -> new BenchStand(5,5,-2.5);
             case "wind_mast" -> new BenchStand(3,3,-1.5);
-            case "precision_works" -> name.equals("traverse_index")?new BenchStand(4,3,-1.5):name.equals("traverse_way")?new BenchStand(4,2,-.95):new BenchStand(3,3,-1.5);
+            case "precision_works" -> name.equals("drill_jig")?new BenchStand(5,5,-1.45):name.equals("tool_exchange")?new BenchStand(9,5,-1.47):name.equals("quill_stage")?new BenchStand(4,5,-3.45):name.equals("beam_steady")?new BenchStand(4,5,-1.95):name.equals("spindle_turret")?new BenchStand(4,4,-1.95):name.equals("twin_runway")?new BenchStand(7,4,-1.95):name.startsWith("portal_")?new BenchStand(5,3,-1.95):name.equals("traverse_index")?new BenchStand(4,3,-1.5):name.equals("traverse_way")?new BenchStand(4,2,-.95):new BenchStand(3,3,-1.5);
             case "continuous_caster" -> new BenchStand(2, 2, -.78);
             case "gear_lathe", "forming_die" -> new BenchStand(2, 2, -.5);
             case "timber_mill" -> new BenchStand(1, 1, name.equals("pulp_screen") ? -.94 : -.5);
             case "wire_mill" -> name.equals("strip_payoff") ? new BenchStand(3, 1, -.50) : new BenchStand(2, 1, -.92);
             case "well_recharge","well_head","well_screen" -> new BenchStand(6,3,-1.71);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
-            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port" -> waterworks.stand();
+            case "waterworks_core","vessel_chamber","vessel_glass","vessel_impeller","vessel_port","dew_chiller","dew_coil" -> waterworks.stand();
             case "warehouse_controller","warehouse_shuttle","warehouse_bay","warehouse_port" -> warehouse.stand();
             case "cistern" -> new BenchStand(2, 2, -1);
             case "cistern_valve" -> new BenchStand(3, 3, -1);
@@ -348,6 +483,7 @@ final class ResearchScene {
             case "blast_foundry" -> new BenchStand(1, 1, -.5f * layout.height());
             case "capacitor_bank" -> new BenchStand(2, 2, -1);
             case "capacitor_tap" -> new BenchStand(3, 2, -1);
+            case "gangue_screen" -> new BenchStand(5,3,-2);
             case "pit_winder" -> new BenchStand(4,3,-2);
             case "mine_drift" -> new BenchStand(5,4,-2.5f);
             case "hydro_hoist" -> new BenchStand(1, 1, -1);
@@ -386,6 +522,8 @@ final class ResearchScene {
     /// Open on an identifiable operation, including when motion is disabled:
     /// an ore bucket between decks, for example, rather than behind its station.
     float keyframe() {
+        if(hallPress!=null)return 21;
+        if(cuttingBay!=null)return cuttingBay.keyframe();
         return switch (exhibit) {
             case "bridge_crane", "ropeway_station", "freight_dispatcher", "roll_stand", "powered_mine" -> 24;
             case "freight_hub", "electrolysis_cell" -> 17;
@@ -416,6 +554,8 @@ final class ResearchScene {
     }
 
     void draw(BenchRenderer.Canvas canvas, float tick) {
+        if(hallPress!=null){hallPress.draw(models.on(canvas),AssemblyGeometry.Mode.FORMED,(tick%60)/60,false);return;}
+        if(cuttingBay!=null){cuttingBay.draw(models.on(canvas),tick,true);return;}
         var pose = canvas.pose();
         pose.pushPose();
         pose.translate(0, layout.lift(), 0);
@@ -425,6 +565,20 @@ final class ResearchScene {
     }
 
     private void render(BenchRenderer.Canvas canvas, float tick) {
+        if(paperFloor!=null){paperFloor.draw(canvas,tick);return;}
+        if(clayFloor!=null){clayFloor.draw(canvas,tick);return;}
+        if(yardTerraces!=null){yardTerraces.show(canvas,tick);return;}
+        if(yardCutaway!=null){yardCutaway.show(canvas,tick);return;}
+        if(bulkYard!=null){bulkYard.render(canvas,tick);return;}
+        if(masonry!=null){masonry.draw(canvas,tick);return;}
+        if(quarry!=null){quarry.draw(canvas,tick);return;}
+        if(kilnSurvey!=null){kilnSurvey.draw(canvas,(tick/60)%2>=1);return;}
+        if(railJunction!=null){railJunction.draw(canvas,tick);return;}
+        if(canalLift!=null){canalLift.draw(canvas,tick);return;}
+        if(tanker!=null){tanker.draw(canvas,tick);return;}
+        if(bore!=null){bore.draw(canvas);return;}
+        if(pickingLanding!=null){pickingLanding.draw(canvas,tick);return;}
+        if(fieldSurvey!=null){fieldSurvey.draw(canvas,tick);return;}
         if(drift!=null){drift.draw(canvas,tick);return;}
         if (pressure != null) {
             pressure.draw(canvas,tick);
@@ -438,12 +592,23 @@ final class ResearchScene {
             condenser.draw(canvas,tick);
             return;
         }
+        if(millwheel!=null){millwheel.draw(canvas,tick);return;}
+        if(vesselRoom!=null){vesselRoom.draw(canvas);return;}
+        if(armature!=null){armature.draw(canvas,tick);return;}
+        if(reheat!=null){reheat.draw(canvas,tick);return;}
+        if(bath!=null){bath.draw(canvas,tick);return;}
+        if(forge!=null){forge.draw(canvas,tick);return;}
+        if(sheetRoll!=null){sheetRoll.draw(canvas,tick);return;}
+        if (engineHall != null) {engineHall.draw(canvas,tick);return;}
+        if (airStation != null) {airStation.draw(canvas,tick);return;}
         if (gears != null) {gears.draw(canvas,tick); return;}
         if (inertia != null) { inertia.draw(canvas,tick); return; }
         if (switchyard != null) { switchyard.render(canvas); return; }
         if(crystalHouse!=null){crystalHouse.draw(canvas,tick);return;}
         if (washFloor != null) { washFloor.draw(canvas,tick); return; }
         if (valley != null) {valley.draw(canvas,tick);return;}
+        if (pavilion!=null){pavilion.draw(canvas);return;}
+        if (etching != null) {etching.draw(canvas,tick);return;}
         if (coast != null) {coast.draw(canvas,tick);return;}
         if (glassPlant != null) { glassPlant.draw(canvas,tick); return; }
         if (ridge != null) { ridge.draw(canvas,tick); return; }
@@ -453,6 +618,10 @@ final class ResearchScene {
         }
         if(warehouse!=null){warehouse.draw(canvas);return;}
         if(groundwater!=null){groundwater.draw(canvas,tick);return;}
+        if (kelp != null){kelp.draw(canvas,tick);return;}
+        if (field != null){field.draw(canvas,tick);return;}
+        if (spring != null){spring.draw(canvas,tick);return;}
+        if (rinse != null){rinse.draw(canvas,tick,icons);return;}
         if (waterworks != null){waterworks.draw(canvas,tick);return;}
         if (reservoir != null) {
             reservoir.draw(canvas, tick);
@@ -579,6 +748,13 @@ final class ResearchScene {
                 machine(canvas, ContentRegistry.CONTINUOUS_CASTER.get().defaultBlockState(), -.5f, -.28f, .5f, tick);
             }
             case "precision_works" -> {
+                if(name.equals("drill_jig")){drillingPlate(canvas,tick);break;}
+                if(name.equals("tool_exchange")){sharedToolHistory(canvas,tick);break;}
+                if(name.equals("quill_stage")){basementMill(canvas,tick);break;}
+                if(name.equals("beam_steady")){cutGirders(canvas,tick);break;}
+                if(name.equals("spindle_turret")){turretMachine(canvas,tick);break;}
+                if(name.equals("twin_runway")){tandemMachine(canvas,tick);break;}
+                if(name.startsWith("portal_")){portalMill(canvas,tick);break;}
                 if(name.equals("traverse_index")){foldedSpindle(canvas,tick);break;}
                 boolean rail=name.equals("traverse_way");
                 // One carriage, one active fixture. The example mirrors a
@@ -850,6 +1026,173 @@ final class ResearchScene {
         machine(c, drum, 1, 0, 0, tick);
     }
 
+    /// Two paid examples on one bridge. The transfer moves along one real axis
+    /// at a time, in the same order and time steps as the full-scale machine.
+    private void drillingPlate(BenchRenderer.Canvas c,float tick){
+        // Staged example of the algorithm: approach in Z, then X, dwell on
+        // three real non-collinear guides, and return to the fixture for fitting.
+        float u=tick%235,x=0,z=0,stroke=0;int cx=-1,cz=-1;
+        final int[] sx={1,1,2,1,1};final int[] sz={0,1,2,2,0};final int[] hold={20,20,20,20,25};
+        int ox=0,oz=0;
+        for(int i=0;i<sx.length;i++){
+            int dz=sz[i]-oz,dx=sx[i]-ox,tz=10*Math.abs(dz),tx=10*Math.abs(dx);
+            x=ox;z=oz;
+            if(u<tz){z+=Math.signum(dz)*u/10;break;}u-=tz;z=sz[i];
+            if(u<tx){x+=Math.signum(dx)*u/10;break;}u-=tx;x=sx[i];
+            if(u<hold[i]){stroke=plunge(u/hold[i]);if(i>0&&i<4){cx=sx[i];cz=sz[i];}break;}
+            u-=hold[i];ox=sx[i];oz=sz[i];
+        }
+        for(var part:PrecisionExhibit.DRILL_GRID){var q=part.pos();var state=part.state();
+            if(q.getX()==cx&&q.getZ()==cz&&state.is(ContentRegistry.DRILL_JIG.get())&&stroke>.15)
+                state=state.setValue(io.github.tki_sor.veilmatics.server.DrillJig.CONTACT,true);
+            c.block(state,1.5-q.getX(),q.getY()-1,1.5-q.getZ(),1);}
+        var rig=new VesselRenderer.State();rig.facing=Direction.EAST;rig.portalWidth=3;rig.jumpRow=z;rig.jumpColumn=x;
+        rig.jumpDepth=stroke;rig.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+        var pose=c.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);pose.translate(-2,.5,-2);
+        PortalCar.draw(rig,pose,c.out());pose.popPose();
+    }
+    private void sharedToolHistory(BenchRenderer.Canvas c,float tick){
+        for(var piece:PrecisionExhibit.SHARED_TOOL){var q=piece.pos();c.block(piece.state(),4-q.getX(),q.getY()-1.5f,1-q.getZ(),1);}
+        // Finite one-tool example. Only the bay that has actually visited
+        // the middle store displays the loaned milling cutter.
+        float u=tick%560;toolLoanCar(c,u,false);toolLoanCar(c,u-280,true);
+    }
+    private void toolLoanCar(BenchRenderer.Canvas c,float t,boolean right){
+        var v=new VesselRenderer.State();v.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+        v.portalWidth=2;v.exchangeTool=true;v.facing=right?Direction.WEST:Direction.EAST;
+        if(t>=0&&t<280){
+            v.loan=t>=30&&t<260?2:0;
+            if(t<30){v.jumpRow=Math.min(t/10,1);v.jumpColumn=Math.clamp((t-10)/10,0,2);}
+            else if(t<40){v.jumpRow=1;v.jumpColumn=2-(t-30)/10;}
+            else if(t<200){v.jumpRow=v.jumpColumn=1;v.jumpDepth=plunge((t-40)/160);}
+            else if(t<220){v.jumpRow=1-Math.clamp((t-200)/10,0,1);v.jumpColumn=1-Math.clamp((t-210)/10,0,1);
+                v.retired=icons.icon(ContentRegistry.FORMING_DIE_ITEM.get(),Minecraft.getInstance().level);}
+            else {v.jumpRow=Math.clamp((t-220)/10,0,1);v.jumpColumn=Math.clamp((t-230)/10,0,2);}
+        }else if(t>=280){v.jumpRow=1;v.jumpColumn=2;}
+        var matrix=c.pose();matrix.pushPose();matrix.rotateDegrees(Axis.YP,180);
+        matrix.translate(right?3.5:-4.5,0,right?.5:-1.5);PortalCar.draw(v,matrix,c.out());matrix.popPose();
+    }
+    private void basementMill(BenchRenderer.Canvas c,float tick){
+        var state=new VesselRenderer.State();state.portalWidth=2;state.sleeveCount=2;state.lightCoords=LightCoordsUtil.FULL_BRIGHT;state.facing=Direction.EAST;
+        float t=tick%430,depth=0,x=0,z=0,stroke=0;boolean loaded=false;
+        // Stroke and cargo are separate: carry the actual bearing back up the
+        // two floors, then travel sideways to the receiver.
+        boolean lower=t>=175;
+        float u=lower?t-175:t;int row=lower?3:1,drop=lower?2:0,go=(row+1)*10;
+        int cutting=go+drop*10,end=cutting+120,ret=end+drop*10;
+        if(u<go){z=Math.min(row,u/10);x=Math.clamp((u-row*10)/10,0,1);}
+        else if(u<cutting){x=1;z=row;depth=(u-go)/10;}
+        else if(u<end){x=1;z=row;depth=drop;stroke=plunge((u-cutting)/120);}
+        else if(u<ret){x=1;z=row;depth=drop-(u-end)/10;loaded=true;}
+        else if(u<ret+go){z=Math.max(0,row-(u-ret)/10);x=1-Math.clamp((u-ret-row*10)/10,0,1);loaded=true;}
+        for(var piece:PrecisionExhibit.STEPPED){
+            var q=piece.pos();c.block(piece.state(),1-q.getX(),q.getY()-3,1.5-q.getZ(),1);
+        }
+        var pose=c.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);pose.translate(-1.5,.5,-2);
+        state.jumpRow=z;state.jumpColumn=x;state.jumpDepth=stroke;state.verticalTravel=depth;
+        if(loaded)state.retired=icons.icon(ContentRegistry.PRECISION_BEARING.get(),Minecraft.getInstance().level);
+        PortalCar.draw(state,pose,c.out());pose.popPose();
+    }
+    private void cutGirders(BenchRenderer.Canvas c,float tick){
+        float t=tick%220f;
+        for(var part:PrecisionExhibit.LONG_STOCK){
+            var q=part.pos();c.block(part.state(),1-q.getX(),q.getY()-1.5f,1.5-q.getZ(),1);
+        }
+        var crate=ContentRegistry.WORKS_CRATE.get().defaultBlockState().setValue(BlockStateProperties.FACING,Direction.UP);
+        c.block(crate,0,-1.5,-2.5,1);
+        var rig=new VesselRenderer.State();rig.facing=Direction.EAST;rig.portalWidth=2;rig.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+        // Per operation at 2 kW: setup 40 ticks, each cut 30 ticks, and
+        // real one-axis moves between the stations. Return only to start a new lot.
+        rig.jumpColumn=t<10?t/10:1;
+        float section=Math.clamp(t-50,0,120);int mark=Math.min(2,(int)(section/40));
+        float within=section-40*mark;rig.jumpRow=t<50?0:t<170?mark+Math.min(1,within/10):Math.max(0,3-(t-182)/10);
+        rig.jumpRow=Math.min(3,rig.jumpRow);
+        rig.jumpDepth=t>=50&&t<170&&within>=10?plunge((within-10)/30):0;
+        var m=c.pose();m.pushPose();m.rotateDegrees(Axis.YP,180);m.translate(-1.5,0,-2);
+        PortalCar.draw(rig,m,c.out());
+        if(t>=10&&t<170){
+            m.translate(1,-2,0);rig.facing=Direction.SOUTH;rig.stockLength=3;
+            PortalCar.longStock(rig,m,c.out());
+        }
+        m.popPose();
+    }
+    private void turretMachine(BenchRenderer.Canvas c,float tick){
+        float t=tick%470,site=t<190?t:t-230,x=0,z=0,depth=0;
+        boolean second=t>=230&&t<430,first=t<190;
+        boolean processing=first&&site>=20&&site<140 || second&&site>=20&&site<180;
+        boolean full=false;
+        if(first||second){
+            int end=first?140:180;
+            if(site<20){z=Math.clamp(site/10,0,1);x=Math.clamp((site-10)/10,0,1);}
+            else if(site<end){x=z=1;depth=plunge((site-20)/(end-20));}
+            else if(site<end+20){z=1-Math.clamp((site-end)/10,0,1);x=1-Math.clamp((site-end-10)/10,0,1);full=true;}
+        }
+        for(var part:PrecisionExhibit.INDEXED){
+            var q=part.pos();float px=q.getX()-1,py=q.getY()-1.5f,pz=q.getZ();
+            if(part.state().is(ContentRegistry.WORKHOLDING_BED.get())&&processing)
+                machine(c,part.state(),px,py,pz,site-20);
+            else c.block(part.state(),-px,py,-pz,1);
+        }
+        var state=new VesselRenderer.State();state.portalWidth=2;state.turretTool=true;state.facing=Direction.EAST;
+        state.indexPose=t<190?0:t<230?Math.clamp((t-190)/40,0,1):t<430?1:1-Math.clamp((t-430)/40,0,1);
+        state.jumpColumn=x;state.jumpRow=z;state.jumpDepth=depth;state.lightCoords=LightCoordsUtil.FULL_BRIGHT;
+        if(full)state.retired=icons.icon((first?ContentRegistry.PRECISION_BEARING.get():ContentRegistry.FORMING_DIE_ITEM.get()),Minecraft.getInstance().level);
+        var pose=c.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);pose.translate(-1.5f,0,-.5f);
+        PortalCar.draw(state,pose,c.out());pose.popPose();
+    }
+    private void portalMill(BenchRenderer.Canvas canvas,float tick){
+        // The rail-side dock in this example is at (0,2): on both jobs the
+        // finished piece travels on the tool until it physically reaches that dock.
+        float t=tick%480f,x=0,z=2,depth=0;
+        boolean flat=t>=20&&t<180,round=t>=240&&t<440;
+        boolean die=t>=180&&t<200,pump=t>=440&&t<470;
+        if(t<20){z=2-Math.clamp(t/10,0,1);x=Math.clamp((t-10)/10,0,1);}
+        else if(flat){x=1;z=1;depth=plunge((t-20)/160);}
+        else if(die){z=1+Math.clamp((t-180)/10,0,1);x=1-Math.clamp((t-190)/10,0,1);}
+        else if(t>=210&&t<240)x=(t-210)/10;
+        else if(round){x=3;depth=plunge((t-240)/200);}
+        else if(pump)x=3-(t-440)/10;
+        for(var piece:PrecisionExhibit.PORTAL){
+            var q=piece.pos();float px=q.getX()-2,py=q.getY()-1.5f,pz=q.getZ()-1;
+            if(flat&&piece.state().is(ContentRegistry.WORKHOLDING_BED.get())||round&&piece.state().is(ContentRegistry.ROTARY_FIXTURE.get()))
+                machine(canvas,piece.state(),px,py,pz,flat?t-20:t-240);
+            else if(piece.state().is(ContentRegistry.PORTAL_LANDING.get())){
+                boolean parcel=t>=200&&t<208||t>=470&&t<478;
+                canvas.block(piece.state().setValue(io.github.tki_sor.veilmatics.server.PortalLandingBlock.LOADED,parcel),-px,py,-pz,1);
+            }else canvas.block(piece.state(),-px,py,-pz,1);
+        }
+        var pose=canvas.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);pose.translate(-2.5f,0,-1.5f);
+        var render=new VesselRenderer.State();render.portalWidth=4;render.facing=Direction.EAST;render.jumpRow=z;
+        if(die||pump)render.retired=icons.icon(die?ContentRegistry.FORMING_DIE_ITEM.get():ContentRegistry.VESSEL_IMPELLER_ITEM.get(),Minecraft.getInstance().level);
+        render.jumpColumn=x;render.jumpDepth=depth;render.lightCoords=LightCoordsUtil.FULL_BRIGHT;PortalCar.draw(render,pose,canvas.out());pose.popPose();
+    }
+    /// The two work areas and heads are independent. The shared beam is a real
+    /// two-track member, so each bogie rides its own side, even in the same row.
+    private void tandemMachine(BenchRenderer.Canvas canvas,float tick){
+        float a=tick%172,b=tick%272;
+        for(var piece:PrecisionExhibit.TANDEM){
+            var q=piece.pos();float x=q.getX()-3,y=q.getY()-1.5f,z=q.getZ()-1.5f;
+            if(piece.state().is(ContentRegistry.WORKHOLDING_BED.get()) && a>=20&&a<140)machine(canvas,piece.state(),x,y,z,a-20);
+            else if(piece.state().is(ContentRegistry.ROTARY_FIXTURE.get()) && b>=30&&b<230)machine(canvas,piece.state(),x,y,z,b-30);
+            else canvas.block(piece.state(),-x,y,-z,1);
+        }
+        tandemCar(canvas,a,false);tandemCar(canvas,b,true);
+    }
+    private void tandemCar(BenchRenderer.Canvas c,float t,boolean eastBay){
+        int steps=eastBay?2:1,cost=eastBay?200:120,arrive=(steps+1)*10,finished=arrive+cost;
+        var state=new VesselRenderer.State();state.portalWidth=eastBay?4:2;state.farLane=1;
+        state.lightCoords=LightCoordsUtil.FULL_BRIGHT;state.facing=eastBay?Direction.WEST:Direction.EAST;
+        if(t<arrive){state.jumpRow=Math.clamp(t/10,0,1);state.jumpColumn=Math.clamp((t-10)/10,0,steps);}
+        else if(t<finished){state.jumpRow=1;state.jumpColumn=steps;state.jumpDepth=plunge((t-arrive)/cost);}
+        else if(t<finished+arrive){
+            state.jumpRow=1-Math.clamp((t-finished)/10,0,1);
+            state.jumpColumn=steps-Math.clamp((t-finished-10)/10,0,steps);
+            state.retired=icons.icon(eastBay?ContentRegistry.VESSEL_IMPELLER_ITEM.get():ContentRegistry.PRECISION_BEARING.get(),Minecraft.getInstance().level);
+        }
+        var pose=c.pose();pose.pushPose();pose.rotateDegrees(Axis.YP,180);pose.translate(eastBay?2.5:-3.5,0,eastBay?0:-2);
+        PortalCar.draw(state,pose,c.out());pose.popPose();
+    }
+    private static float plunge(float progress){return Math.min(.7f,Math.min(progress,1-progress)*5);}
     private void foldedSpindle(BenchRenderer.Canvas canvas,float tick){
         float cycle=tick%440,position=cycle<160?0:cycle<200?(cycle-160)/10:cycle<400?4:(440-cycle)/10;
         for(var piece:PrecisionExhibit.FOLDED){
@@ -1041,7 +1384,7 @@ final class ResearchScene {
                 BoringCut.submit(s,poses,out,camera);
             }
             case "workholding_bed" -> {
-                boolean mill=name.equals("traverse_way")||name.equals("traverse_index")||name.equals("profile_spindle");
+                boolean mill=name.equals("spindle_turret")||name.equals("twin_runway")||name.startsWith("portal_")||name.equals("traverse_way")||name.equals("traverse_index")||name.equals("profile_spindle");
                 int cycle=mill?io.github.tki_sor.veilmatics.server.FormedBoring.MILL_TICKS:io.github.tki_sor.veilmatics.server.FormedBoring.CYCLE;
                 s.recipe=mill?5:1;s.phase=tick%cycle/cycle;
                 s.quartet=true;s.ejecting=false;s.arrival=0;

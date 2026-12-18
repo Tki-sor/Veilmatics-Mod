@@ -97,14 +97,14 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
     }
 
     @Override public int room(ServerLevel server) {
-        if (processing || server != level || isRemoved()) return 0;
+        if (processing || server != level || isRemoved() || !installed(server)) return 0;
         int open = 0;
         for (int slot : SLOTS) if (tray[slot].isEmpty()) open++;
         return open;
     }
 
     @Override public int deficit(ServerLevel server, Item item) {
-        if (server != level || isRemoved() || vacant() < 0) return 0;
+        if (server != level || isRemoved() || vacant() < 0 || !installed(server)) return 0;
         var ledger = ResearchLedger.get(server);
         if (ledger.request(item) == null) return 0;
         return Math.max(0, ledger.unclaimed(server, worldPosition, item) - available(ledger, item));
@@ -260,11 +260,15 @@ public final class AnalyzerEntity extends BlockEntity implements WorldlyContaine
         }
     }
 
+    private boolean installed(ServerLevel server) {
+        return !(getBlockState().getBlock() instanceof PavilionBlock.Bay)||PavilionRail.connected(server,worldPosition);
+    }
+
     private void analyze(ServerLevel server, ResearchLedger ledger) {
         // Reading a conductor's indirect power can cross a second block.
         // Do not fetch an unloaded neighbor or run as though it had no signal.
         boolean missingArea = !ledger.paused() && !server.isAreaLoaded(worldPosition, 2);
-        if (ledger.paused() || missingArea || SignalLanes.held(server, worldPosition)) {
+        if (ledger.paused() || missingArea || SignalLanes.held(server, worldPosition) || !installed(server)) {
             int held = current(ledger, null);
             ledger.observePaused(server, this, held < 0 ? null : plans[held], held < 0 ? 0 : paid[held]);
             display(server, missingArea ? Mode.UNLOADED : Mode.PAUSED, held, 0);

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "SS"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "minecraft:smooth_stone"
+  },
+  "result": {
+    "id": "veilmatics:stockyard_apron",
+    "count": 4
+  }
+}

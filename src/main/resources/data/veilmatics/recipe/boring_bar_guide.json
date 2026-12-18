@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "PTP",
+    " S "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "P": "veilmatics:iron_plate",
+    "T": "veilmatics:fluid_pipe",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:boring_bar_guide",
+    "count": 1
+  }
+}

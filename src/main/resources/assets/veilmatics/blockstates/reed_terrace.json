@@ -1,0 +1,159 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/reed_terrace"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/terrace_soil_edge",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "growth": "1",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "growth": "2",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "growth": "3",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "growth": "4",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_4"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "growth": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_1"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "growth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_2"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "growth": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_3"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "growth": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/reed_stand_4"
+      }
+    }
+  ]
+}

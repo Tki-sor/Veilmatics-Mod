@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "PSP"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:fluid_pipe",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:bore_exchanger",
+    "count": 1
+  }
+}

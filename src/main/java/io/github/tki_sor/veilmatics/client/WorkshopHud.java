@@ -205,7 +205,10 @@ public final class WorkshopHud {
                         else if (pins == 0 && !mc.options.keyUse.isUnbound())
                             summary = label("belt_start", mc.options.keyUse.getTranslatedKeyMessage());
                         else summary = label("belt_pins", pins);
-                    } else summary = label("spacing", WorkshopPlan.spacing(), pins);
+                    } else {
+                        var plant=PlantPlacementPreview.caption();
+                        summary=plant==null?label("spacing",WorkshopPlan.spacing(),pins):plant;
+                    }
                 } else if (!stack.is(ContentRegistry.POWER_PROBE.get())) {
                     summary = itemHint(stack, FactoryPorts.active() ? null : label("choose"));
                 }

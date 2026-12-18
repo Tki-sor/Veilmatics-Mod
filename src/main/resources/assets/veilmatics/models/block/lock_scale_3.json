@@ -1,0 +1,145 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "p": "veilmatics:block/hydraulic_cargo_lock",
+    "particle": "veilmatics:block/hydraulic_cargo_lock"
+  },
+  "elements": [
+    {
+      "from": [
+        9.5,
+        7.1,
+        1
+      ],
+      "to": [
+        11.23,
+        9.9,
+        3.65
+      ],
+      "faces": {
+        "up": {
+          "texture": "#p",
+          "uv": [
+            4,
+            4,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#p",
+          "uv": [
+            12,
+            8,
+            16,
+            12
+          ]
+        },
+        "north": {
+          "texture": "#p",
+          "uv": [
+            12,
+            8,
+            16,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#p",
+          "uv": [
+            12,
+            8,
+            16,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#p",
+          "uv": [
+            12,
+            8,
+            16,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#p",
+          "uv": [
+            12,
+            8,
+            16,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        9.77,
+        9.9,
+        1.46
+      ],
+      "to": [
+        10.95,
+        10.5,
+        2.2
+      ],
+      "faces": {
+        "up": {
+          "texture": "#p",
+          "uv": [
+            4,
+            4,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#p",
+          "uv": [
+            8,
+            4,
+            12,
+            8
+          ]
+        },
+        "north": {
+          "texture": "#p",
+          "uv": [
+            8,
+            4,
+            12,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#p",
+          "uv": [
+            8,
+            4,
+            12,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#p",
+          "uv": [
+            8,
+            4,
+            12,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#p",
+          "uv": [
+            8,
+            4,
+            12,
+            8
+          ]
+        }
+      }
+    }
+  ]
+}

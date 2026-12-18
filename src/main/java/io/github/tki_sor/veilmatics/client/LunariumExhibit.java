@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.LunariumPart;
 import io.github.tki_sor.veilmatics.server.LunarTemperBlock;
 import io.github.tki_sor.veilmatics.server.LunarGridTapBlock;
 import io.github.tki_sor.veilmatics.server.LunarHeatReceiverBlock;
+import io.github.tki_sor.veilmatics.server.ResonantEtchBlock;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
@@ -25,15 +26,23 @@ final class LunariumExhibit {
             BlockStateProperties.NORTH,BlockStateProperties.SOUTH,BlockStateProperties.WEST,BlockStateProperties.EAST};
     private record Piece(BlockPos pos,BlockState block) {}
     private final List<Piece> shapes;
-    private final boolean high, heating;
+    private final boolean high, heating, engraving;
 
     LunariumExhibit(boolean high){this(high,false);}
     LunariumExhibit(boolean high,boolean forging) {this(high,forging,false);}
     LunariumExhibit(boolean high,boolean forging,boolean electrical) {this(high,forging,electrical,false);}
     LunariumExhibit(boolean high,boolean forging,boolean electrical,boolean heating) {
+        this(high,forging,electrical,heating,false);
+    }
+    LunariumExhibit(boolean high,boolean forging,boolean electrical,boolean heating,boolean engraving) {
+        this(high,forging,electrical,heating,engraving,false);
+    }
+    LunariumExhibit(boolean high,boolean forging,boolean electrical,boolean heating,boolean engraving,boolean folded) {
         this.high=high;
         this.heating=heating;
-        var cells=LunariumLayouts.cells(high,high,forging,electrical,heating);
+        this.engraving=engraving;
+        var cells=folded?LunariumLayouts.foldedEngraving(high)
+                :engraving?LunariumLayouts.engraving(high):LunariumLayouts.cells(high,high,forging,electrical,heating);
         var view=new ArrayList<Piece>();
         cells.forEach((p,state)-> {
             var body=state.setValue(VoxelPlantBlock.FORMED,true);
@@ -51,7 +60,7 @@ final class LunariumExhibit {
 
     void draw(BenchRenderer.Canvas canvas,float tick) {
         float y=high?-2.5f:-1.5f;
-        float x=high?-1.5f:-.5f;
+        float x=engraving?(high?-2f:-1f):high?-1.5f:-.5f;
         for (var p : shapes) {
             var state=p.block;
             if (state.getBlock() instanceof LunariumPart.Aperture)
@@ -62,7 +71,9 @@ final class LunariumExhibit {
                 state=state.setValue(LunarGridTapBlock.LIT,tick%80<45);
             if(state.getBlock() instanceof LunarHeatReceiverBlock)
                 state=state.setValue(LunarHeatReceiverBlock.LIT,tick%100>74);
-            canvas.block(state,p.pos.getX()+x,p.pos.getY()+y+.5,p.pos.getZ()-(high?1.5:.5),1);
+            if(state.getBlock() instanceof ResonantEtchBlock)
+                state=state.setValue(ResonantEtchBlock.ACTIVE,tick%100>=24&&tick%100<72);
+            canvas.block(state,p.pos.getX()+x,p.pos.getY()+y+.5,p.pos.getZ()-(engraving?(high?2:1):(high?1.5:.5)),1);
         }
         if(heating){
             var bridge=ContentRegistry.HEAT_BRIDGE.get().defaultBlockState().setValue(HeatBridgeBlock.FACING,Direction.EAST)

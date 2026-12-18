@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "TCG",
+    " S "
+  ],
+  "key": {
+    "M": "veilmatics:shaft",
+    "T": "veilmatics:etching_transfer",
+    "C": "minecraft:redstone",
+    "G": "minecraft:glass",
+    "S": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:etching_diverter",
+    "count": 1
+  }
+}

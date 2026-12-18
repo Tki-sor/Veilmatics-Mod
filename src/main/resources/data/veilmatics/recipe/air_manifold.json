@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FC",
+    "TFT",
+    " C "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:air_manifold",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/aqueduct_weir"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/aqueduct_weir",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/aqueduct_weir",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/aqueduct_weir",
+      "y": 270
+    }
+  }
+}

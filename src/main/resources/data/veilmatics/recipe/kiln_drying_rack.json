@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SIS",
+    "BFB"
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "I": "minecraft:iron_bars",
+    "B": "minecraft:brick",
+    "F": "veilmatics:kiln_crossflue"
+  },
+  "result": {
+    "id": "veilmatics:kiln_drying_rack",
+    "count": 1
+  }
+}

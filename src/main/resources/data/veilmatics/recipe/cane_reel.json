@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SBS",
+    "CSC",
+    " F "
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "B": "veilmatics:precision_bearing",
+    "C": "minecraft:iron_ingot",
+    "F": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:cane_reel",
+    "count": 1
+  }
+}

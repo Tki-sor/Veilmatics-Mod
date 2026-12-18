@@ -17,6 +17,7 @@ import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -28,12 +29,15 @@ import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import org.jspecify.annotations.Nullable;
 
-/// Feed the real inventory of a vanilla chest minecart at a dead-end track.
+/// Exchange real freight or water with a vehicle stopped at a dead-end track.
 /// There is deliberately no second inventory, chunk ticket or remote destination.
 public final class ShuttleDockEntity extends BlockEntity {
-    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE, FILTERS, PARTIAL }
+    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART, SIDING, CONFLICT, THROUGH, BRAKE, FILTERS, PARTIAL,
+        WAREHOUSE_ORDER, WAREHOUSE_PORT, WAREHOUSE_ROUTE, WAREHOUSE_FILTER, TANK_ORDER, TANK_PIPE }
     private static final String KEY = "status.veilmatics.shuttle_dock.";
     private ItemStack sample = ItemStack.EMPTY;
     private int dial = RailBill.DEFAULT;
@@ -44,6 +48,15 @@ public final class ShuttleDockEntity extends BlockEntity {
     private long moved = -1;
     private boolean outward;
     private boolean flexible;
+    private boolean tankView;
+    private boolean tankShort;
+    private boolean tankReturn;
+    private static final int QUIET_WATER_STROKES = 4;
+    // Observations belong to the currently parked wagon and physical port.
+    // They are never serialized, sent to clients, or shared with another visit.
+    private int quietStrokes;
+    private @Nullable UUID quietCart;
+    private @Nullable BlockState quietPort;
     private ItemStack badge = ItemStack.EMPTY;
     // The receiving dock cannot launch an empty visitor until it has unloaded
     // something from that particular wagon. This also bounds two empty docks.
@@ -59,15 +72,34 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     /// Only a newly placed buffer may inherit the surveyor's settings.
     boolean prime(int order, boolean partial, @Nullable Item article) {
-        if (!stowed() || state != State.RAIL || !sample.isEmpty() || order != RailBill.clamp(order)) return false;
+        return prime(order,partial ? 1 : 0,article);
+    }
+
+    boolean prime(int order, int dispatch, @Nullable Item article) {
+        if (!stowed() || state != State.RAIL || !sample.isEmpty() || order != RailBill.clamp(order)
+                || !validDispatch(order,dispatch,article)) return false;
         sample = article == null ? ItemStack.EMPTY : new ItemStack(article);
         dial = order;
-        flexible = partial;
+        flexible = (dispatch & 1) != 0;
+        tankShort = (dispatch & 2) != 0;
+        tankReturn = (dispatch & 4) != 0;
         return true;
     }
 
+    static boolean validDispatch(int order,int flags,@Nullable Item article) {
+        if(flags<0||flags>7)return false;
+        if((flags&6)==0)return true;
+        return article==Items.WATER_BUCKET && (order>0 ? (flags&6)==2 : (flags&6)==4);
+    }
+
     public State state() { return state; }
-    public boolean flexible() { return flexible; }
+    public boolean flexible() { return tankView ? tankGoal() > 0 ? tankShort : tankReturn : flexible; }
+    int dispatchSettings() {
+        int dry=flexible?1:0;
+        if(ticket()!=Items.WATER_BUCKET)return dry;
+        return dry | (tankGoal()>0 ? tankShort?2:0 : tankReturn?4:0);
+    }
+    public boolean tankView() { return tankView; }
     public int signal() { return signal; }
     public int progress() { return progress; }
     public int limit() { return RailBill.target(dial); }
@@ -80,6 +112,12 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     public Component readout() {
         var action = Component.translatable(KEY + state.name().toLowerCase(Locale.ROOT));
+        if(tankView){
+            int goal=tankGoal();
+            var order=goal==0 ? Component.translatable(KEY+(tankReturn?"tank_unload_partial":"tank_unload"))
+                    : Component.translatable(KEY+(tankShort?"tank_load_partial":"tank_load"),goal);
+            return Component.translatable(KEY+"tank_reading",order,progress,RailTankCart.CAPACITY,action);
+        }
         var mode = limit() == 0 ? Component.translatable(KEY + "unload")
                 : Component.translatable(KEY + "load", limit());
         var kind = sample.isEmpty() ? Component.translatable(KEY + "all") : sample.getHoverName();
@@ -94,6 +132,19 @@ public final class ShuttleDockEntity extends BlockEntity {
 
     Component toggleReturn(ServerLevel server) {
         if (armPresent()) return Component.translatable(KEY + "terminal");
+        if (tankView || liquidTerminal(server)) {
+            if(ticket()!=Items.WATER_BUCKET)return Component.translatable(KEY+"tank_order");
+            if(tankGoal()==0){
+                tankReturn=!tankReturn;
+                clearQuietTank();
+                publish(server,false);
+                return Component.translatable(KEY+(tankReturn?"tank_return_on":"tank_fixed"));
+            }
+            tankShort = !tankShort;
+            clearQuietTank();
+            publish(server,false);
+            return Component.translatable(KEY+(tankShort?"tank_short_on":"tank_short_off"));
+        }
         flexible = !flexible;
         publish(server, false);
         return Component.translatable(KEY + (flexible ? "flow" : "hold"));
@@ -106,6 +157,7 @@ public final class ShuttleDockEntity extends BlockEntity {
             sample = RailWater.sample(server, this, test).copyWithCount(1);
         } else dial = RailBill.next(dial);
         received = null;
+        clearQuietTank();
         if (visit != null) visit.remaining = 0;
         state = State.WAIT;
         signal = progress = 0;
@@ -140,10 +192,12 @@ public final class ShuttleDockEntity extends BlockEntity {
                 (facing.getAxis() == Direction.Axis.X ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH);
     }
 
-    private static boolean aligned(MinecartChest cart, BlockPos rail, Direction facing) {
+    private static boolean aligned(AbstractMinecart cart, BlockPos rail, Direction facing) {
         if (!cart.isAlive() || cart.isPassenger() || cart.isVehicle() || !cart.isOnRails()
-                || cart.getClass() != MinecartChest.class || cart.getContainerLootTable() != null
                 || !rail.equals(cart.getCurrentBlockPosOrRailBelow())) return false;
+        if(cart instanceof MinecartChest crate && (crate.getClass()!=MinecartChest.class||crate.getContainerLootTable()!=null))
+            return false;
+        if(!(cart instanceof MinecartChest)&&!(cart instanceof RailTankCart))return false;
         var velocity = cart.getDeltaMovement();
         double along = velocity.x * facing.getStepX() + velocity.z * facing.getStepZ();
         return along * along <= 0.0001 && velocity.lengthSqr() < .0004;
@@ -175,6 +229,14 @@ public final class ShuttleDockEntity extends BlockEntity {
         return articles;
     }
 
+    private int freightCount(MinecartChest cart, boolean warehouse, @Nullable Item article) {
+        return warehouse ? WarehouseRailBridge.count(cart, article) : count(cart);
+    }
+
+    private static boolean warehouse(@Nullable BlockState rear) {
+        return rear != null && rear.getBlock() instanceof WarehouseBlock.Port;
+    }
+
     private record Shift(int from, int to, ItemStack moved) {}
 
     private @Nullable Shift plan(Container source, Container receiver, int room) {
@@ -202,7 +264,7 @@ public final class ShuttleDockEntity extends BlockEntity {
         return wallet == RailBill.JOULES;
     }
 
-    private static boolean exitClear(ServerLevel server, BlockPos rail, Direction facing, MinecartChest cart) {
+    private static boolean exitClear(ServerLevel server, BlockPos rail, Direction facing, AbstractMinecart cart) {
         var next = rail.relative(facing);
         if (!TransportBlockEntity.available(server, next)) return false;
         var state = server.getBlockState(next);
@@ -334,7 +396,8 @@ public final class ShuttleDockEntity extends BlockEntity {
         var other = peer == null ? null : peer.worldPosition.above();
         if (!server.getBlockState(rail.above()).getCollisionShape(server, rail.above()).isEmpty())
             return blocked(server, peer, State.ROOF);
-        if (server.hasNeighborSignal(above) || other != null && server.hasNeighborSignal(other))
+        if (SignalLanes.held(server,worldPosition) || server.hasNeighborSignal(above)
+                || peer != null && (SignalLanes.held(server,peer.worldPosition) || server.hasNeighborSignal(other)))
             return blocked(server, peer, State.HELD);
 
         long now = server.getGameTime();
@@ -453,7 +516,7 @@ public final class ShuttleDockEntity extends BlockEntity {
             var seat = base.worldPosition;
             return base.live(server) && base.visit == job && base.limit() == limit && base.ticket() == item
                     && seat.relative(base.face()).equals(rail) && server.getBlockState(seat.above()) == head
-                    && !server.hasNeighborSignal(seat.above())
+                    && !SignalLanes.held(server,seat) && !server.hasNeighborSignal(seat.above())
                     && FreightBay.find(server, seat.relative(base.face().getOpposite())) == bin;
         }
 
@@ -497,16 +560,24 @@ public final class ShuttleDockEntity extends BlockEntity {
         }
         int setting = dial;
         var article = ticket();
+        var rear = worldPosition.relative(facing.getOpposite());
+        boolean warehouse = warehouse(PowerCableBlock.loaded(server, rear));
         if (!charge(server)) {
             show(server, State.LOW, n, meter, false);
             return;
         }
         if (!live(server) || facing != face() || ticket() != article || !berth(server, rail, facing)
                 || dial != setting || !roomAbove(server, rail)
-                || server.hasNeighborSignal(worldPosition) || !aligned(cart, rail, facing)
-                || !exitClear(server, rail, facing, cart) || count(cart) != n
+                || SignalLanes.held(server,worldPosition) || !aligned(cart, rail, facing)
+                || !exitClear(server, rail, facing, cart)
+                || warehouse(PowerCableBlock.loaded(server, rear)) != warehouse
+                || freightCount(cart, warehouse, article) != n
                 || partial && (!flexible || !stillBlocked.getAsBoolean())
                 || !DispatchMastBlock.permits(server, worldPosition.above(), rail, facing, cart, true)) return;
+        depart(server,cart,facing,n,meter,partial);
+    }
+
+    private void depart(ServerLevel server,AbstractMinecart cart,Direction facing,int n,int meter,boolean partial) {
         received = null;
         wallet = 0;
         moved = server.getGameTime();
@@ -514,6 +585,107 @@ public final class ShuttleDockEntity extends BlockEntity {
         cart.setDeltaMovement(.39 * facing.getStepX(), 0, .39 * facing.getStepZ());
         cart.needsSync = true;
         show(server, partial ? State.PARTIAL : State.DEPART, n, partial ? meter : 15, true);
+    }
+
+    private int tankGoal(){return Math.min(RailTankCart.CAPACITY,limit()*1000);}
+
+    private boolean liquidTerminal(ServerLevel l) {
+        if (ticket()!=Items.WATER_BUCKET) return false;
+        var rear = worldPosition.relative(face().getOpposite());
+        var st = PowerCableBlock.loaded(l,rear);
+        return st!=null && TankRailExchange.port(l,rear,st,face(),tankGoal()>0)!=null;
+    }
+
+    private void clearQuietTank() {
+        quietStrokes=0;quietCart=null;quietPort=null;
+    }
+
+    private boolean quietTankReady(RailTankCart car, BlockState source){
+        if (!car.getUUID().equals(quietCart)||quietPort!=source) {
+            quietCart=car.getUUID();quietPort=source;quietStrokes=0;
+        }
+        quietStrokes=Math.min(quietStrokes+1,QUIET_WATER_STROKES);
+        return quietStrokes>=QUIET_WATER_STROKES;
+    }
+
+    private void launchTank(ServerLevel l,RailTankCart cart,Direction facing,BlockPos rail,int before,int meter,
+                            boolean partial,BooleanSupplier valid){
+        if(!DispatchMastBlock.permits(l,worldPosition.above(),rail,facing,cart,false)||!exitClear(l,rail,facing,cart)){
+            show(l,State.JAM,before,meter,false);return;
+        }
+        if(!valid.getAsBoolean())return;
+        if(!charge(l)){show(l,State.LOW,before,meter,false);return;}
+        if(valid.getAsBoolean()&&exitClear(l,rail,facing,cart)
+                &&DispatchMastBlock.permits(l,worldPosition.above(),rail,facing,cart,true)){
+            clearQuietTank();
+            depart(l,cart,facing,before,meter,partial);
+        }
+    }
+
+    private void tanks(ServerLevel l,RailTankCart cart,Direction facing,BlockPos rail,boolean newlySeen) {
+        int before=cart.volume();
+        int goal=tankGoal();
+        boolean loading=goal>0;
+        boolean complete=loading?before>=goal:before==0&&cart.getUUID().equals(received);
+        int meter=RailBill.indication(before,loading?goal:RailTankCart.CAPACITY,complete);
+        if(!aligned(cart,rail,facing)){clearQuietTank();show(l,State.ARRIVAL,before,meter,newlySeen);return;}
+        if(SignalLanes.held(l,worldPosition)){clearQuietTank();show(l,State.HELD,before,meter,newlySeen);return;}
+        if(!roomAbove(l,rail)){clearQuietTank();show(l,State.ROOF,before,meter,newlySeen);return;}
+        if(ticket()!=Items.WATER_BUCKET){clearQuietTank();show(l,State.TANK_ORDER,before,meter,newlySeen);return;}
+        int order=dial;
+        BooleanSupplier intact=()->live(l)&&face()==facing&&dial==order&&ticket()==Items.WATER_BUCKET
+                &&berth(l,rail,facing)&&roomAbove(l,rail)&&!SignalLanes.held(l,worldPosition)
+                &&cart.volume()==before&&aligned(cart,rail,facing);
+        if(complete){
+            clearQuietTank();
+            launchTank(l,cart,facing,rail,before,meter,false,intact);
+            return;
+        }
+        if(!loading&&before==0){clearQuietTank();show(l,State.WAIT,0,meter,newlySeen);return;}
+        var rear=worldPosition.relative(facing.getOpposite());
+        var state=PowerCableBlock.loaded(l,rear);
+        var port=state==null?null:TankRailExchange.port(l,rear,state,facing,loading);
+        if(port==null){clearQuietTank();show(l,State.TANK_PIPE,before,meter,newlySeen);return;}
+        int limit=Math.min(TankRailExchange.PACKET,loading?goal-before:before);
+        int quoted=TankRailExchange.quote(port,loading,limit);
+        if(quoted<=0){
+            if(partialWaterVisit(cart,port,loading)){
+                if(quietTankReady(cart,state)){
+                    launchTank(l,cart,facing,rail,before,meter,true,()->{
+                        if(!intact.getAsBoolean())return false;
+                        var current=TankRailExchange.port(l,rear,state,facing,loading);
+                        return current!=null&&partialWaterVisit(cart,current,loading)
+                                &&TankRailExchange.quote(current,loading,limit)==0;
+                    });
+                    return;
+                }
+            }else clearQuietTank();
+            show(l,loading?State.STOCK:State.FULL,before,meter,newlySeen);
+            return;
+        }
+        clearQuietTank();
+        if(!charge(l)){show(l,State.LOW,before,meter,newlySeen);return;}
+        var fresh=TankRailExchange.port(l,rear,state,facing,loading);
+        if(fresh==null||!intact.getAsBoolean())return;
+        int actual=TankRailExchange.handoff(fresh,cart,loading,before,quoted,()->intact.getAsBoolean()
+                &&PowerCableBlock.loaded(l,rear)==state);
+        if(actual==0)return;
+        if(!loading)received=cart.getUUID();
+        wallet=0;
+        moved=l.getGameTime();outward=loading;badge=ItemStack.EMPTY;
+        int amount=cart.volume();
+        show(l,State.STROKE,amount,RailBill.indication(amount,loading?goal:RailTankCart.CAPACITY,
+                loading?amount>=goal:amount==0),true);
+    }
+
+    private boolean partialWaterVisit(RailTankCart cart,
+            ResourceHandler<FluidResource> port,
+            boolean loading) {
+        if(cart.volume()==0)return false;
+        if(loading)return tankShort;
+        // Do not turn a full destination into a perpetual fare loop: this
+        // visit must have actually committed at least one unloading stroke.
+        return tankReturn && cart.getUUID().equals(received) && TankRailExchange.full(port);
     }
 
     private boolean hasFreight(MinecartChest cart) {
@@ -540,21 +712,30 @@ public final class ShuttleDockEntity extends BlockEntity {
         }
         var in = new AABB(rail).deflate(.02);
         var wagons = server.getEntitiesOfClass(AbstractMinecart.class, in);
+        boolean hadTank=tankView;
+        tankView=wagons.size()==1&&wagons.getFirst() instanceof RailTankCart;
+        if(tankView){tanks(server,(RailTankCart)wagons.getFirst(),facing,rail,!hadTank);return;}
+        if(quietCart!=null)clearQuietTank();
         if (wagons.isEmpty()) {
             if (received != null) { received = null; server.blockEntityChanged(worldPosition); }
-            show(server, State.FREE, 0, 0, false);
+            show(server, State.FREE, 0, 0, hadTank);
             return;
         }
+        if(hadTank)publish(server,false);
         if (wagons.size() != 1 || !(wagons.getFirst() instanceof MinecartChest cart)
                 || !aligned(cart, rail, facing)) {
             show(server, State.ARRIVAL, 0, 1, false);
             return;
         }
-        int n = count(cart);
+        var rear = worldPosition.relative(facing.getOpposite());
+        var rearState = PowerCableBlock.loaded(server, rear);
+        var article = ticket();
+        boolean warehouse = warehouse(rearState);
+        int n = freightCount(cart, warehouse, article);
         boolean load = limit() > 0;
         boolean complete = load ? n >= limit() : n == 0 && cart.getUUID().equals(received);
         int meter = RailBill.indication(n, limit(), complete);
-        if (server.hasNeighborSignal(worldPosition)) {
+        if (SignalLanes.held(server,worldPosition)) {
             show(server, State.HELD, n, meter, false);
             return;
         }
@@ -562,13 +743,14 @@ public final class ShuttleDockEntity extends BlockEntity {
             show(server, State.ROOF, n, meter, false);
             return;
         }
+        if (warehouse && article == null) {
+            show(server, State.WAREHOUSE_ORDER, n, meter, false);
+            return;
+        }
         if (complete) {
             launch(server, cart, facing, rail, n, meter, false, () -> true);
             return;
         }
-        var rear = worldPosition.relative(facing.getOpposite());
-        var rearState = PowerCableBlock.loaded(server, rear);
-        var article = ticket();
         if (!load && n == 0) {
             // A filling stop can send back its still empty shell when dry.
             // It is the only valid substitute at a water stop. A new empty
@@ -591,8 +773,8 @@ public final class ShuttleDockEntity extends BlockEntity {
                     () -> charge(server),
                     () -> live(server) && face() == facing && dial == order && ticket() == article
                             && PowerCableBlock.loaded(server, rear) == rearState && berth(server, rail, facing)
-                            && roomAbove(server, rail) && !server.hasNeighborSignal(worldPosition)
-                            && aligned(cart, rail, facing) && count(cart) == n);
+                            && roomAbove(server, rail) && !SignalLanes.held(server,worldPosition)
+                            && aligned(cart, rail, facing) && freightCount(cart, warehouse, article) == n);
             if (result != null) {
                 if (result == State.STROKE) {
                     badge = new ItemStack(article);
@@ -601,7 +783,7 @@ public final class ShuttleDockEntity extends BlockEntity {
                     wallet = 0;
                     if (!load) received = cart.getUUID();
                     if (!live(server)) return;
-                    int after = count(cart);
+                    int after = freightCount(cart, warehouse, article);
                     show(server, result, after, RailBill.indication(after, limit(),
                             load ? after >= limit() : after == 0), true);
                 } else if (live(server)) {
@@ -636,7 +818,7 @@ public final class ShuttleDockEntity extends BlockEntity {
             return;
         }
         if (!live(server) || facing != face() || !berth(server, rail, facing) || !roomAbove(server, rail)
-                || dial != setting || server.hasNeighborSignal(worldPosition)
+                || dial != setting || SignalLanes.held(server,worldPosition)
                 || !aligned(cart, rail, facing) || FreightBay.find(server, rear) != bay || count(cart) != n) return;
         var fresh = plan(source, dest, room);
         if (fresh == null) return;
@@ -681,6 +863,9 @@ public final class ShuttleDockEntity extends BlockEntity {
         out.putString("state", state.name());
         out.putBoolean("forward", outward);
         if (flexible) out.putBoolean("short_return", true);
+        if (tankView) out.putBoolean("tank_view",true);
+        if (tankShort) out.putBoolean("tank_short_depart",true);
+        if (tankReturn) out.putBoolean("tank_return_remainder",true);
         out.putLong("moved", moved);
         out.store("stamp", ItemStack.OPTIONAL_CODEC, badge);
         if (received != null) {
@@ -695,7 +880,11 @@ public final class ShuttleDockEntity extends BlockEntity {
         dial = RailBill.clamp(in.getIntOr("step", RailBill.DEFAULT));
         sample = in.read("sample", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         wallet = Math.clamp(in.getIntOr("traction", 0), 0, RailBill.JOULES);
-        progress = Math.clamp(in.getIntOr("freight", 0), 0, 1728);
+        tankView = in.getBooleanOr("tank_view",false);
+        tankShort = in.getBooleanOr("tank_short_depart",false);
+        tankReturn = in.getBooleanOr("tank_return_remainder",false);
+        clearQuietTank();
+        progress = Math.clamp(in.getIntOr("freight", 0), 0, tankView ? RailTankCart.CAPACITY : 1728);
         signal = Math.clamp(in.getIntOr("signal", 0), 0, 15);
         outward = in.getBooleanOr("forward", false);
         flexible = in.getBooleanOr("short_return", false);

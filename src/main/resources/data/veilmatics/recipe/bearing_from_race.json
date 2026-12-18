@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CRC",
+    " S "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "R": "veilmatics:hardened_race",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:precision_bearing",
+    "count": 4
+  }
+}

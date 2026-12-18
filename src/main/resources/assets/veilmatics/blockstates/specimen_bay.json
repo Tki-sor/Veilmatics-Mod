@@ -1,0 +1,36 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/specimen_bay"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/specimen_floor_key"
+      },
+      "when": {
+        "formed": "true",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/specimen_support_west"
+      },
+      "when": {
+        "formed": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/specimen_support_east"
+      },
+      "when": {
+        "formed": "true",
+        "east": "true"
+      }
+    }
+  ]
+}

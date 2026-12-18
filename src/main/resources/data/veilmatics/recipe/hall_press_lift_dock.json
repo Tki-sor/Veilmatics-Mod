@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:steel_plate",
+    "veilmatics:shaft",
+    "veilmatics:iron_plate"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_lift_dock",
+    "count": 2
+  }
+}

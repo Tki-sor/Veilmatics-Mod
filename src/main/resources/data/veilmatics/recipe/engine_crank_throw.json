@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " XB",
+    " SX",
+    " S "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:steel_plate",
+    "X": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:engine_crank_throw",
+    "count": 1
+  }
+}

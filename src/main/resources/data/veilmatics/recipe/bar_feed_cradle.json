@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "IPI"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:bar_feed_cradle",
+    "count": 1
+  }
+}

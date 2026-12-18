@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "WBW",
+    " I "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "W": "minecraft:copper_ingot",
+    "B": "minecraft:brick",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_grains",
+    "count": 1
+  }
+}

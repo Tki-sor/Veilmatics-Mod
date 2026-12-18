@@ -27,7 +27,7 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
     private final int rating;
     private final int priority;
     private final boolean windOnly, steamOnly, surplusOnly, yardCharging, winding;
-    private @Nullable Long2IntOpenHashMap yardPreview, lunarPreview;
+    private @Nullable Long2IntOpenHashMap yardPreview, lunarPreview, rotorPreview;
     final int coilMask;
     private final boolean charging;
     private final boolean commit;
@@ -194,6 +194,19 @@ final class PowerDispatch implements PowerCableBlock.SourceVisitor {
                     if(supplied>0 && supplied+received<demand){
                         if(lunarPreview==null)lunarPreview=new Long2IntOpenHashMap();
                         lunarPreview.addTo(shared,supplied);
+                    }
+                }
+            } else if (!commit && source.getBlock() instanceof RotaryParts.Brush brush) {
+                // Optional brush boxes expose one rotor. Quotes walking two
+                // paths must not count the same crank impulse twice.
+                var rotor=RotaryMachine.at(level,pos);
+                if(rotor!=null && rotor.generating() && brush.canServe(level,pos,source,output)){
+                    long id=rotor.getBlockPos().asLong();int earlier=rotorPreview==null?0:rotorPreview.get(id);
+                    int joint=rotor.generate(level,Math.min(PowerWindow.LINE_J,earlier+available),false,false);
+                    supplied=Math.min(available,Math.max(0,joint-earlier));
+                    if(supplied>0 && received+supplied<demand){
+                        if(rotorPreview==null)rotorPreview=new Long2IntOpenHashMap();
+                        rotorPreview.addTo(id,supplied);
                     }
                 }
             } else if (source.getBlock() instanceof PowerPlant plant) {

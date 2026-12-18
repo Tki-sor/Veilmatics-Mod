@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "FAF",
+    " P "
+  ],
+  "key": {
+    "C": "veilmatics:etched_crystal",
+    "F": "veilmatics:plant_frame",
+    "A": "veilmatics:industrial_analyzer",
+    "P": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:specimen_bay",
+    "count": 1
+  }
+}

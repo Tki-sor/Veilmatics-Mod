@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "IOI",
+    " I "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "O": "#minecraft:planks"
+  },
+  "result": {
+    "id": "veilmatics:wheel_bucket",
+    "count": 1
+  }
+}

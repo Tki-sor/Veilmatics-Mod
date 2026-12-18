@@ -114,7 +114,9 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
                 && sender.getValue(SteamGeneratorBlock.FACING).getAxis() != flow.getAxis();
         if (!steam && !sideOfFurnace(sender, flow)) return Phase.SOURCE;
         BlockState receiver = level.getBlockState(target);
-        if (receiver.getBlock() instanceof LunarHeatReceiverBlock) {
+        if(receiver.getBlock() instanceof KilnRecuperator){
+            if(!KilnRecuperator.takes(level,target,receiver,flow.getOpposite()))return Phase.TARGET;
+        }else if (receiver.getBlock() instanceof LunarHeatReceiverBlock) {
             if (steam || bridge.getValue(STEAM_HEAT)) return Phase.RESONATOR_PURE;
             if (!LunarHeatReceiverBlock.takes(level,target,receiver,flow.getOpposite())) return Phase.TARGET;
         } else if (!sideOfFurnace(receiver, flow) && !sideOfPress(receiver, flow)
@@ -200,6 +202,11 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
 
     /// Only the original clean furnace charge may enter the lens exchanger.
     /// It is one actual distance-one bridge; no circuit visits or fallback.
+    static @Nullable Link kilnDamper(ServerLevel l,BlockPos port,Direction inlet){
+        var at=port.relative(inlet);var s=PowerCableBlock.loaded(l,at);
+        if(s==null||!(s.getBlock() instanceof HeatBridgeBlock)||s.getValue(FACING)!=inlet.getOpposite()||s.getValue(HEAT)!=CAPACITY)return null;
+        var phase=phase(l,at,s);return phase==Phase.HOT||phase==Phase.WARM?new Link(at,s):null;
+    }
     static @Nullable Link lunarHeat(ServerLevel level,BlockPos receiver,Direction inlet){
         int amount=lunarHeatLevel(level,receiver,inlet);
         if(amount!=CAPACITY)return null;

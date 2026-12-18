@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,inset=false": {
+      "model": "veilmatics:block/copying_stop"
+    },
+    "facing=north,inset=true": {
+      "model": "veilmatics:block/copying_stop_inset"
+    },
+    "facing=east,inset=false": {
+      "model": "veilmatics:block/copying_stop",
+      "y": 90
+    },
+    "facing=east,inset=true": {
+      "model": "veilmatics:block/copying_stop_inset",
+      "y": 90
+    },
+    "facing=south,inset=false": {
+      "model": "veilmatics:block/copying_stop",
+      "y": 180
+    },
+    "facing=south,inset=true": {
+      "model": "veilmatics:block/copying_stop_inset",
+      "y": 180
+    },
+    "facing=west,inset=false": {
+      "model": "veilmatics:block/copying_stop",
+      "y": 270
+    },
+    "facing=west,inset=true": {
+      "model": "veilmatics:block/copying_stop_inset",
+      "y": 270
+    }
+  }
+}

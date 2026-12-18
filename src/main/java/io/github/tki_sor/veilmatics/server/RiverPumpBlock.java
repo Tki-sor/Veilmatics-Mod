@@ -94,7 +94,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         Phase phase = cycle(level, pos, state, Intent.FILL, null);
         HydraulicDrive.publish(level, pos, state, switch (phase) {
             case READY, LIFTING -> ProcessBuffer.RUNNING;
-            case HEIGHT, RIVER, SOURCE, LOW_FLOW, WORLD -> ProcessBuffer.DRY;
+            case HEIGHT, RIVER, SOURCE, SHORE, ARTIFICIAL, LOW_FLOW, WORLD -> ProcessBuffer.DRY;
             case CLUTCH, AXIS, POWER -> ProcessBuffer.UNPOWERED;
             case PIPE_FULL, PIPE_LIMIT, FULL, OUTPUT_WATER, TWIN_FULL, TWIN_MIXED,
                  SHARED_WATER, QUENCH_WATER -> ProcessBuffer.JAMMED;
@@ -110,7 +110,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     private enum Intent { LOCAL, PREVIEW, FILL }
 
     private enum Phase {
-        WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, LOW_FLOW, INPUT, BUCKET, INPUT_WATER,
+        WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, SHORE, ARTIFICIAL, LOW_FLOW, INPUT, BUCKET, INPUT_WATER,
         OUTLET, FULL, OUTPUT_WATER, SHARED_BUCKET, SHARED_WATER, QUENCH_BUCKET, QUENCH_WATER,
         TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED,
         LIFTING, PIPE_FULL, PIPE_LIMIT, PIPE_DRY, PIPE_READY, SETPOINT;
@@ -146,11 +146,15 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     }
 
     private static @Nullable Phase obstruction(ServerLevel level, BlockPos pos, BlockPos intake, BlockPos outlet) {
-        if (level.dimension() != Level.OVERWORLD) return Phase.WORLD;
+        if (!InlandLakes.waterWorld(level)) return Phase.WORLD;
         BlockPos water = pos.relative(MachinePorts.resolved(level, pos, Role.MEDIUM, Direction.DOWN));
         if (!PowerCableBlock.activePosition(level, water) || !PowerCableBlock.activePosition(level, intake)
                 || !PowerCableBlock.activePosition(level, outlet) || !level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
+        var basin=InlandLakes.lookup(level,water);
+        if(basin.pending())return Phase.SHORE;
+        if(basin.artificial())return Phase.ARTIFICIAL;
+        if(basin.pool()!=null)return null;
         if (water.getY() != waterY(level)) return Phase.HEIGHT;
         var biome = level.getBiome(water);
         if (!biome.is(Biomes.RIVER) && !biome.is(Biomes.FROZEN_RIVER)) return Phase.RIVER;
@@ -435,13 +439,21 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (!player.isSecondaryUseActive() && player instanceof net.minecraft.server.level.ServerPlayer viewer
                 && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) {
-            player.sendOverlayMessage(cycle(server, pos, state, Intent.PREVIEW, player).hint(server));
+            player.sendOverlayMessage(shoreline(server,pos,cycle(server, pos, state, Intent.PREVIEW, player).hint(server)));
         }
         return InteractionResult.SUCCESS;
     }
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return shoreline(level,pos,machineStatus(level,pos,state));
+    }
+    private static Component shoreline(ServerLevel l,BlockPos p,Component action){
+        var inlet=river(l,p);var shore=InlandLakes.lookup(l,inlet).pool();if(shore==null)return action;
+        return action.copy().append("\n").append(Component.translatable(STATUS+"lake_stock",
+                EngineeringUnits.volume(InlandLakes.available(l,inlet.getY(),shore)),EngineeringUnits.volume(shore.volume()),shore.seepage()));
+    }
+    private Component machineStatus(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.isAreaLoaded(pos, 2) && TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive
                 && !level.hasNeighborSignal(pos)) {
             int lifted = drive.joules() / Electrical.PUMP_J_PER_MB;

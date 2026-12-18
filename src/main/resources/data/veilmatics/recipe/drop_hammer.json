@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SPS",
+    " B ",
+    " I "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "P": "minecraft:piston",
+    "B": "minecraft:iron_block",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:drop_hammer",
+    "count": 1
+  }
+}

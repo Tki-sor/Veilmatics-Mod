@@ -52,10 +52,10 @@ final class WarehousePlate extends ProcessPlate {
                 text("rack.lesson"), text("rack.pairing")), CranePlate.recipe(), WinchPlate.recipe(), StowagePlate.recipe(),
                 PickerPlate.recipe(), JigPlate.recipe(), PairedDiePlate.recipe(), OutfeedPlate.recipe(), FollowerPlate.recipe(), OrderRackPlate.recipe(),
                 BandingPlate.recipe(), PrismPlate.recipe(),
-                RopePlate.recipe(), LoaderPlate.recipe(), RailPlate.recipe(), SidingPlate.recipe(), TwinArmPlate.recipe(), DeparturePlate.recipe(), WeighPlate.recipe(), SpurPlate.recipe(),
+                RopePlate.recipe(), LoaderPlate.recipe(), RailPlate.recipe(), RailJunctionPlate.recipe(), SidingPlate.recipe(), TwinArmPlate.recipe(), DeparturePlate.recipe(), WeighPlate.recipe(), SpurPlate.recipe(),
                 FreightPlate.recipe(), SampleRoutePlate.recipe(), SampleBankPlate.recipe(), SampleRailPlate.recipe(), SampleSorterPlate.recipe(),
                 RestockPlate.recipe(), CasingPlate.recipe(), LiftRelayPlate.recipe(),
-                DistrictPlate.recipe());
+                DistrictPlate.recipe(), BulkTerracePlate.recipe());
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {

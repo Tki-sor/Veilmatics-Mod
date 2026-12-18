@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "P P",
+    " I "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:geothermal_casing",
+    "count": 1
+  }
+}

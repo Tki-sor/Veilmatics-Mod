@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "AAA",
+    " S "
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:wheel_axle",
+    "count": 1
+  }
+}

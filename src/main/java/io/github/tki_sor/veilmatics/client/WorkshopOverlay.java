@@ -87,6 +87,7 @@ public final class WorkshopOverlay {
         }
 
         var path = WorkshopPlan.preview();
+        if(path.size()!=1)PlantPlacementPreview.clear();
         int roof = 0, stands = 0, surveyed = 0;
         var frustum = frame.levelRenderState.cameraRenderState.cullFrustum;
         boolean visible = false;
@@ -117,7 +118,8 @@ public final class WorkshopOverlay {
                         if (frustum.isVisible(new AABB(centre, centre).inflate(.01))) surveyed++;
                     }
                 }
-                else ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
+                else if(path.size()!=1||!PlantPlacementPreview.draw(mc,cell))
+                    ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }
             if (CanopyDraft.active()) continue;

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB",
+    "P P"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:soak_arch",
+    "count": 1
+  }
+}

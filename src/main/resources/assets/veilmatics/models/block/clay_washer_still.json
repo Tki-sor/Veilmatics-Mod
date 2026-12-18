@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "mud": "veilmatics:block/clay_settling",
+    "particle": "veilmatics:block/clay_settling"
+  },
+  "elements": [
+    {"from":[4.67,6.17,7.95],"to":[11.33,7.24,8.84],"faces":{"down":{"texture":"#mud","uv":[4,12,8,16]},"up":{"texture":"#mud","uv":[12,12,16,16]},"north":{"texture":"#mud","uv":[4,12,8,16]},"south":{"texture":"#mud","uv":[4,12,8,16]},"west":{"texture":"#mud","uv":[4,12,8,16]},"east":{"texture":"#mud","uv":[4,12,8,16]}}},
+    {"from":[4.63,5.18,7.36],"to":[6.09,6.5,9.11],"faces":{"down":{"texture":"#mud","uv":[0,0,4,4]},"up":{"texture":"#mud","uv":[4,0,8,4]},"north":{"texture":"#mud","uv":[0,0,4,4]},"south":{"texture":"#mud","uv":[0,0,4,4]},"west":{"texture":"#mud","uv":[0,0,4,4]},"east":{"texture":"#mud","uv":[0,0,4,4]}}},
+    {"from":[9.91,5.18,7.65],"to":[11.37,6.5,9.37],"faces":{"down":{"texture":"#mud","uv":[0,0,4,4]},"up":{"texture":"#mud","uv":[4,0,8,4]},"north":{"texture":"#mud","uv":[0,0,4,4]},"south":{"texture":"#mud","uv":[0,0,4,4]},"west":{"texture":"#mud","uv":[0,0,4,4]},"east":{"texture":"#mud","uv":[0,0,4,4]}}}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "B",
+    "I"
+  ],
+  "key": {
+    "S": "veilmatics:steam_duct",
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:well_steam_valve",
+    "count": 1
+  }
+}

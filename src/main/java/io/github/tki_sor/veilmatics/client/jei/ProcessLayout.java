@@ -32,6 +32,14 @@ enum ProcessLayout {
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     TERRAIN_DAM(TerracedGatePlate::paint,TerracedGatePlate::slots,TerracedGatePlate::new),
     COAST(CoastalPlate::paint, CoastalPlate::slots, CoastalPlate::new),
+    NURSERY(NurseryPlate::paint,NurseryPlate::slots,NurseryPlate::new),
+    REED_FIELD(ReedFieldPlate::paint,ReedFieldPlate::slots,ReedFieldPlate::new),
+    KELP_LINES(KelpLinePlate::paint,KelpLinePlate::slots,KelpLinePlate::new),
+    SPRING_CASCADE(SpringCascadePlate::paint,SpringCascadePlate::slots,SpringCascadePlate::new),
+    DRY_LAMINATION(DryLaminationPlate::paint,DryLaminationPlate::slots,DryLaminationPlate::new),
+    LUNAR_ENGRAVING(ResonantEngravingPlate::paint,ResonantEngravingPlate::slots,ResonantEngravingPlate::new),
+    RINSE_TRAIN(RinseTrainPlate::paint,RinseTrainPlate::slots,RinseTrainPlate::new),
+    DEW(AtmospherePlate::paint,AtmospherePlate::slots,AtmospherePlate::new),
     WELL_SECTION(WellSectionPlate::shell,WellSectionPlate::slots,WellSectionPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
     TANK_LINK(LinkPlate::sheet, LinkPlate::slots, LinkPlate::new),
@@ -46,9 +54,16 @@ enum ProcessLayout {
     SURPLUS(SurplusPlate::paint, SurplusPlate::slots, SurplusPlate::new),
     DISCHARGE("discharge", CellPowerPlate::slots, CellPowerPlate::new),
     TURBINE("steam", SteamPlate::slots, SteamPlate::new),
+    MILLWHEEL(MillwheelPlate::paint,MillwheelPlate::slots,MillwheelPlate::new),
+    REHEAT_BAY(ReheatPlate::paint,ReheatPlate::slots,ReheatPlate::new),
+    QUENCH_BATH(QuenchPlate::paint,QuenchPlate::slots,QuenchPlate::new),
+    DROP_FORGE(DropForgePlate::paint,DropForgePlate::slots,DropForgePlate::new),
+    SHEET_BENDER(SheetRollPlate::paint,SheetRollPlate::slots,SheetRollPlate::new),
+    ENGINE_HALL(EngineHallPlate::paint,EngineHallPlate::slots,EngineHallPlate::new),
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
     MIST("mist_bench", MistPlate::slots, MistPlate::new),
     EXPANDER(ImpulsePlate::sheet, ImpulsePlate::slots, ImpulsePlate::new),
+    FIELD_DYNAMO(DynamoPlate::sheet,DynamoPlate::slots,DynamoPlate::new),
     ALTERNATOR(AlternatorPlate::sheet, AlternatorPlate::slots, AlternatorPlate::new),
     HEADER(DrumPlate::sheet, DrumPlate::slots, DrumPlate::new),
     EXHAUST(ExhaustPlate::sheet, ExhaustPlate::slots, ExhaustPlate::new),
@@ -58,6 +73,7 @@ enum ProcessLayout {
     CRYSTAL(CrystallizationPlate::background, CrystallizationPlate::slots, CrystallizationPlate::new),
     GROVE(CoppicePlate::paint, CoppicePlate::slots, CoppicePlate::new),
     BUCKET(BucketPlate::background, BucketPlate::slots, BucketPlate::new),
+    CANAL_FREIGHT(CanalFreightPlate::paint,CanalFreightPlate::slots,CanalFreightPlate::new),
     LAPPING(PolishingPlate::background, PolishingPlate::slots, PolishingPlate::new),
     COATING(PlatingPlate::background, PlatingPlate::slots, PlatingPlate::new),
     GLASSWORKS(GlassPlate::paint, GlassPlate::slots, GlassPlate::new),
@@ -69,6 +85,13 @@ enum ProcessLayout {
     PIPE_VISE(JacketPlate::background,JacketPlate::slots,JacketPlate::new),
     ROTARY(RotaryPlate::background,RotaryPlate::slots,RotaryPlate::new),
     PROFILE(ProfilePlate::background,ProfilePlate::slots,ProfilePlate::new),
+    INDEX_TABLE(IndexedPlate::background,IndexedPlate::slots,IndexedPlate::new),
+    DRILL_TEMPLATE(DrillPlate::background,DrillPlate::slots,DrillPlate::new),
+    PALLET(PalletPlate::background,PalletPlate::slots,PalletPlate::new),
+    BAR_MAGAZINE(StockRoomPlate::background,StockRoomPlate::slots,StockRoomPlate::new),
+    COPY_ROLL(CopyPassPlate::background,CopyPassPlate::slots,CopyPassPlate::new),
+    DEEP_BORE(DeepBorePlate::background,DeepBorePlate::slots,DeepBorePlate::new),
+    CENTER_TURN(CenterPlate::background,CenterPlate::slots,CenterPlate::new),
     BORING(BoringPlate::background,BoringPlate::slots,BoringPlate::new),
     GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
     SALVAGE(SalvagePlate::paint, SalvagePlate::slots, SalvagePlate::new),
@@ -76,6 +99,11 @@ enum ProcessLayout {
     RESAW(TimberPlate::paint, TimberPlate::slots, TimberPlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     STOKER(StokerPlate::paint, StokerPlate::slots, StokerPlate::new),
+    WIRE_QUARRY(QuarryStonePlate::paint,QuarryStonePlate::slots,QuarryStonePlate::new),
+    REGENERATIVE(ShaftFiringPlate::paint,ShaftFiringPlate::slots,ShaftFiringPlate::new),
+    PAPER_FLOOR(PaperFormingPlate::paint,PaperFormingPlate::slots,PaperFormingPlate::new),
+    CLAY_FLOOR(ClayFloorPlate::paint,ClayFloorPlate::slots,ClayFloorPlate::new),
+    BULK_TERRACES(BulkTerracePlate::paint,BulkTerracePlate::slots,BulkTerracePlate::new),
     VOLUME_MELT(VolumeMeltPlate::paint, VolumeMeltPlate::slots, VolumeMeltPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
     HYDRAULIC_LIFT(HoistPlate::paint, HoistPlate::slots, HoistPlate::new),
@@ -96,10 +124,14 @@ enum ProcessLayout {
     YOKE("rail_yard", TwinArmPlate::slots, TwinArmPlate::new),
     WAYSIDE("rail_yard", SidingPlate::slots, SidingPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
+    RAIL_JUNCTION(RailJunctionPlate::paint,RailJunctionPlate::slots,RailJunctionPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
+    SHAFT_SCREEN(FinesPlate::paint,FinesPlate::slots,FinesPlate::new),
     LODE_RELAY(LodePlate::paint, LodePlate::slots, LodePlate::new),
     SURVEY(SurveyPlate::paint, SurveyPlate::slots, SurveyPlate::new),
     CELL_BANK(CellBankPlate::paint, CellBankPlate::slots, CellBankPlate::new),
+    SECTIONAL_GAS(VesselSectionPlate::paint,VesselSectionPlate::slots,VesselSectionPlate::new),
+    AIR_FREIGHT(PneumaticPlate::paint, PneumaticPlate::slots, PneumaticPlate::new),
     CELL_DOCK(CellDockPlate::paint, CellDockPlate::slots, CellDockPlate::new),
     PHASE_LENS(PhasePlate::paint, PhasePlate::slots, PhasePlate::new),
     SAMPLE_BANK(SampleBankPlate::paint, SampleBankPlate::slots, SampleBankPlate::new),
@@ -122,6 +154,7 @@ enum ProcessLayout {
     OUTFEED("outfeed", OutfeedPlate::slots, OutfeedPlate::new),
     FOLLOWER("die_follower", FollowerPlate::slots, FollowerPlate::new),
     ORDERS(OrderRackPlate::paint, OrderRackPlate::slots, OrderRackPlate::new),
+    INDUSTRIAL_PRESS(PressHallPlate::paint, PressHallPlate::slots, PressHallPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
@@ -189,6 +222,9 @@ enum ProcessLayout {
             case WIREWORK -> WIREWORK;
             case SALVAGE -> SALVAGE;
             case RESAW -> RESAW;
+            case STONE_WIRE -> WIRE_QUARRY;
+            case SHAFT_FIRING -> REGENERATIVE;
+            case CLAY_WASH -> CLAY_FLOOR;
             case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;
             case WASHING -> SLUICE;
@@ -220,18 +256,40 @@ enum ProcessLayout {
     }
 
     private ProcessLayout card(MachineRecipe recipe) {
+        if(PaperFormingPlate.supports(recipe))return PAPER_FLOOR;
         String path = recipe.id().getPath();
         return switch (path) {
+            case "forestry/terrace" -> REED_FIELD;
+            case "forestry/kelp_ocean","forestry/kelp_channel" -> KELP_LINES;
+            case "forestry/nursery_day","forestry/nursery_night" -> NURSERY;
+
+            case "press/hall_plate","press/hall_crown" -> INDUSTRIAL_PRESS;
+            case "press/reheat_shaft","press/reheat_ring","press/reheat_tower" -> REHEAT_BAY;
+            case "press/hot_transfer","press/hardened_mandrel","press/hardened_race" -> QUENCH_BATH;
+            case "press/stepped_shaft","press/forged_ring","press/reeved_ring" -> DROP_FORGE;
+            case "rolling/closed_sleeve","rolling/curved_sheet" -> SHEET_BENDER;
+            case "gearwork/index_crank","gearwork/index_forged_crank","gearwork/index_emitter","gearwork/index_gear_ring" -> INDEX_TABLE;
+            case "gearwork/bore_exchange_plate","gearwork/drill_intake_plate" -> DRILL_TEMPLATE;
+            case "gearwork/bore_pallet","gearwork/line_pallet" -> PALLET;
+            case "gearwork/turn_grooved_die", "gearwork/turn_beaded_die", "rolling/roll_wash_flumes", "rolling/form_warehouse_tracks" -> COPY_ROLL;
+            case "gearwork/bar_magazine_cell" -> BAR_MAGAZINE;
+            case "gearwork/bore_steam_cylinder" -> DEEP_BORE;
+                case "gearwork/turn_flywheel_axle","gearwork/turn_wheel_axle" -> CENTER_TURN;
             case "gearwork/bore_liner" -> BORING;
             case "gearwork/pump_rotor" -> ROTARY;
             case "gearwork/foundry_jacket" -> PIPE_VISE;
             case "gearwork/mill_die" -> PROFILE;
+            case "moon_room/spring_single","moon_room/spring_cascade" -> SPRING_CASCADE;
+            case "electrolysis/hall_laminated_boards" -> DRY_LAMINATION;
+            case "moon_room/paired_engraving" -> LUNAR_ENGRAVING;
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
             case "carbonization/stoker", "carbonization/trunk" -> STOKER;
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
+            case "power_grid/sectional_pressure","power_grid/compact_pressure"->SECTIONAL_GAS;
+            case "power_grid/air_fill", "power_grid/air_decant" -> AIR_FREIGHT;
             case "power_grid/capacitor" -> CAPACITORS;
             case "mining/hoist_iron", "mining/hoist_copper" -> HYDRAULIC_LIFT;
             case "mining/pan_iron", "mining/pan_copper" -> BRINE;
@@ -251,8 +309,11 @@ enum ProcessLayout {
             case "warehousing/dispatch_mast" -> MAST;
             case "warehousing/wayside_loader" -> WAYSIDE;
             case "warehousing/rail_yard" -> RAIL_YARD;
+            case "warehousing/rail_fluid_junction" -> RAIL_JUNCTION;
+            case "water_exchange/freight_lock_single","water_exchange/freight_lock_corner" -> CANAL_FREIGHT;
             case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/cable_feed" -> CABLE_FEED;
+            case "warehousing/stockyard_spillway" -> BULK_TERRACES;
             case "warehousing/freight" -> FREIGHT;
             case "warehousing/lift_relay" -> LIFT_RELAY;
             case "warehousing/restock" -> RESTOCK;
@@ -262,6 +323,7 @@ enum ProcessLayout {
             case "blast/volume_iron","blast/volume_copper","blast/volume_crushed_iron","blast/volume_crushed_copper","blast/volume_steel",
                     "blast/volume_warm_iron","blast/volume_warm_copper","blast/volume_warm_crushed_iron","blast/volume_warm_crushed_copper" -> VOLUME_MELT;
             case "mining/survey" -> SURVEY;
+            case "mining/fines_calcite","mining/fines_quartz","mining/fines_redstone" -> SHAFT_SCREEN;
             case "mining/gauge" -> LODE_RELAY;
             case "moon_room/phase_lens" -> PHASE_LENS;
             case "moon_room/cell_rack" -> CELL_BANK;
@@ -284,12 +346,17 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "steam_power/expansion" -> EXPANDER;
             case "steam_power/header" -> HEADER;
+            case "steam_power/rotary_motor","steam_power/rotary_generator","steam_power/rotary_contactor" -> FIELD_DYNAMO;
             case "steam_power/shaft_alternator" -> ALTERNATOR;
             case "steam_power/exhaust" -> EXHAUST;
             case "steam_power/bank" -> TURBINE_BANK;
+            case "pumping/double_wheel","pumping/bucket_wheel" -> MILLWHEEL;
+            case "steam_power/engine_house","steam_power/engine_hall" -> ENGINE_HALL;
             case "pumping/terrain_dam" -> TERRAIN_DAM;
             case "pumping/coast_single","pumping/coast_cascade" -> COAST;
+            case "pumping/dew_desert","pumping/dew_jungle" -> DEW;
             case "pumping/groundwater_gallery","pumping/recharge_gallery" -> WELL_SECTION;
+            case "pumping/rinse_single","pumping/rinse_double" -> RINSE_TRAIN;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/equalize" -> TANK_LINK;

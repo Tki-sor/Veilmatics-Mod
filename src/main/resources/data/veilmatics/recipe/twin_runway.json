@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RPR"
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "R": "veilmatics:traverse_way"
+  },
+  "result": {
+    "id": "veilmatics:twin_runway",
+    "count": 1
+  }
+}

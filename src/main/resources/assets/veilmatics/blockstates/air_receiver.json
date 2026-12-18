@@ -1,0 +1,256 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/air_receiver_vessel"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_top"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "tank_up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_top"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "tank_up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_join_up"
+      }
+    },
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_foot"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "tank_down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_foot"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "tank_down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_join_down"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_0"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_1"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_2"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_3"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_4"
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "band": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "band": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "band": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "band": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "band": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/air_receiver_dial_4",
+        "y": 90
+      }
+    }
+  ]
+}

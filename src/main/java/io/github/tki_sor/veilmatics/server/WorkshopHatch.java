@@ -51,9 +51,10 @@ final class WorkshopHatch {
         boolean foundry = machine instanceof BlastFoundryBlock || machine instanceof CharcoalKilnBlock
                 || machine instanceof ContinuousCasterBlock;
         boolean mouth=machine instanceof InductionHearth.Mouth;
-        reagent = foundry || mouth ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", machine instanceof MachiningPortBlock ? 7 : 4);
-        trays = machine instanceof LunariumPart.Socket socket ? socket.inlet ? new Tray[]{feed} : new Tray[]{main}
-                : machine instanceof FoundryRegenerator ? new Tray[]{reagent} : mouth ? owner.getBlockState().is(ContentRegistry.CHARGE_HATCH.get()) ? new Tray[]{feed, reagent} : new Tray[]{main}
+        reagent = foundry || mouth ? new Tray("fuel", 1) : boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", machine instanceof MachiningPortBlock ? 15 : 4);
+        trays = machine instanceof ClayWorks.Washer ? new Tray[]{feed} : machine instanceof ClayWorks.Platen ? new Tray[]{main} : machine instanceof KilnDryingRack ? new Tray[]{feed,main} : machine instanceof GangueScreen ? new Tray[]{main} : machine instanceof LunariumPart.Socket socket ? socket.inlet ? new Tray[]{feed} : new Tray[]{main}
+                : machine instanceof FiringTower.Port port ? port.role().equals(FiringTower.BELL) ? new Tray[]{feed} : new Tray[0]
+                : machine instanceof FiringTower || machine instanceof FoundryRegenerator ? new Tray[]{reagent} : mouth ? owner.getBlockState().is(ContentRegistry.CHARGE_HATCH.get()) ? new Tray[]{feed, reagent} : new Tray[]{main}
                 : foundry ? new Tray[]{feed, reagent, main} : boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
                 : new Tray[]{feed, reagent, cell, main, side};
     }
@@ -82,7 +83,10 @@ final class WorkshopHatch {
             lastWait = OutletWait.QUEUED;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved()){
                 level.blockEntityChanged(owner.getBlockPos());
-                if(owner.getBlockState().getBlock() instanceof GravityWash.Deck deck && (this==main||this==side))level.scheduleTick(owner.getBlockPos(),deck,1);
+                if(owner.getBlockState().getBlock() instanceof KilnDryingRack)KilnDryingRack.wake(level,owner.getBlockPos());
+                else if(owner.getBlockState().getBlock() instanceof GravityWash.Deck deck && (this==main||this==side))level.scheduleTick(owner.getBlockPos(),deck,1);
+                else if(owner.getBlockState().getBlock() instanceof GangueScreen gate && this==main && !isEmpty())
+                    level.scheduleTick(owner.getBlockPos(),gate,1);
                 else if(owner.getBlockState().getBlock() instanceof MachiningPortBlock port)
                     level.scheduleTick(owner.getBlockPos(),port,1);
                 else if(owner.getBlockState().getBlock() instanceof LunariumPart.Socket socket && !socket.inlet)
@@ -264,7 +268,12 @@ final class WorkshopHatch {
         if (SignalLanes.held(level, pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
+        if(state.getBlock() instanceof KilnDryingRack)return KilnDryingRack.admit(level,target,face,stack,commit);
+        if(state.getBlock() instanceof ClayWorks.Washer)return ClayWorks.Washer.admit(level,target,face,stack,commit);
         if(state.getBlock() instanceof GravityWash.Deck)return WashLanding.admit(level,target,face,stack,commit);
+        if(state.getBlock() instanceof FiringTower || state.getBlock() instanceof FiringTower.Port port && port.role().equals(FiringTower.BELL))
+            return FiringTower.admit(level,target,face,stack,commit);
+        if(state.getBlock() instanceof FiringTower.Port)return Admission.WRONG_FACE;
         if(state.getBlock() instanceof FoundryRegenerator)
             return FoundryRegenerator.admit(level,target,face,stack,commit);
         if(state.getBlock() instanceof LunariumPart.Socket socket)return socket.admit(level,target,face,stack,commit);
@@ -286,7 +295,9 @@ final class WorkshopHatch {
             int slot=stack.is(ContentRegistry.COPPER_STRIP.get())?0:stack.is(ContentRegistry.STEEL_PLATE.get())?1:
                     stack.is(ContentRegistry.IRON_PLATE.get())?2:stack.is(ContentRegistry.SHAFT_ITEM.get())?3:
                     stack.is(Items.COPPER_INGOT)?4:stack.is(ContentRegistry.FLUID_PIPE_ITEM.get())?5:
-                    stack.is(ContentRegistry.CONTROL_CIRCUIT.get())?6:-1;
+                    stack.is(ContentRegistry.CONTROL_CIRCUIT.get())?6:stack.is(Items.IRON_BARS)?7:
+                    stack.is(ContentRegistry.PRECISION_BEARING.get())?8:stack.is(ContentRegistry.MOTOR_COIL.get())?9:
+                    stack.is(ContentRegistry.MOON_LENS_ITEM.get())?10:stack.is(ContentRegistry.MOON_STEEL.get())?11:stack.is(ContentRegistry.PLANT_FRAME_ITEM.get())?12:stack.is(TurnWork.stepped())?13:stack.is(TurnWork.forgedRing())?14:-1;
             if(slot>=0){
                 if(!commit && target.hatch==null)return Admission.OPEN;
                 var pocket=target.workshop().reagent;var stored=pocket.getItem(slot);
@@ -804,6 +815,10 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof CrystalRetortBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)
                 && !(owner.getBlockState().getBlock() instanceof GravityWash.Deck)
+                && !(owner.getBlockState().getBlock() instanceof ClayWorks.Washer) && !(owner.getBlockState().getBlock() instanceof ClayWorks.Platen)
+                && !(owner.getBlockState().getBlock() instanceof KilnDryingRack)
+                && !(owner.getBlockState().getBlock() instanceof GangueScreen)
+                && !(owner.getBlockState().getBlock() instanceof FiringTower) && !(owner.getBlockState().getBlock() instanceof FiringTower.Port)
                 && !(owner.getBlockState().getBlock() instanceof FoundryRegenerator)
                 && !(owner.getBlockState().getBlock() instanceof InductionHearth.Mouth)) return null;
         var hatch = new WorkshopHatch(owner);

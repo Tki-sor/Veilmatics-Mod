@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BIB",
+    "TCT",
+    " B "
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "I": "veilmatics:iron_plate",
+    "T": "veilmatics:fluid_pipe",
+    "C": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:shore_intake",
+    "count": 1
+  }
+}

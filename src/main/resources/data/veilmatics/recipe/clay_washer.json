@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "ICI",
+    " P "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:copper_strip",
+    "C": "minecraft:cauldron",
+    "P": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:clay_washer",
+    "count": 1
+  }
+}

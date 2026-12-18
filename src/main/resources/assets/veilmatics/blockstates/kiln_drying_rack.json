@@ -1,0 +1,246 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "load": "1|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_fresh"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "load": "2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_dried"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_stack"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_bottom"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "load": "1|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_fresh",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "load": "2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_dried",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_stack",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_bottom",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "load": "1|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_fresh",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "load": "2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_dried",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_stack",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "south",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_bottom",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "load": "1|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_fresh",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "load": "2|3"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_dried",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_stack",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "west",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_bottom",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "east|south|west",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_shoe"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north|south|west",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_shoe",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north|east|west",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_shoe",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "facing": "north|east|south",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/kiln_drying_rack_shoe",
+        "y": 270
+      }
+    }
+  ]
+}

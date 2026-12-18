@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "CBC",
+    " I "
+  ],
+  "key": {
+    "P": "veilmatics:kiln_crossflue",
+    "C": "veilmatics:copper_strip",
+    "B": "minecraft:bricks",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:kiln_recuperator",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "mud": "veilmatics:block/clay_settling",
+    "particle": "veilmatics:block/clay_settling"
+  },
+  "elements": [
+    {"from":[3.22,5.67,0],"to":[4.25,7.92,0.68],"faces":{"down":{"texture":"#mud","uv":[8,0,12,4]},"up":{"texture":"#mud","uv":[12,12,16,16]},"north":{"texture":"#mud","uv":[8,0,12,4]},"south":{"texture":"#mud","uv":[8,0,12,4]},"west":{"texture":"#mud","uv":[8,0,12,4]},"east":{"texture":"#mud","uv":[8,0,12,4]}}},
+    {"from":[11.75,5.67,0],"to":[12.78,7.92,0.68],"faces":{"down":{"texture":"#mud","uv":[8,0,12,4]},"up":{"texture":"#mud","uv":[12,12,16,16]},"north":{"texture":"#mud","uv":[8,0,12,4]},"south":{"texture":"#mud","uv":[8,0,12,4]},"west":{"texture":"#mud","uv":[8,0,12,4]},"east":{"texture":"#mud","uv":[8,0,12,4]}}}
+  ]
+}

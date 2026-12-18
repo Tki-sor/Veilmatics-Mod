@@ -1,0 +1,117 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "nip": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_idle"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "nip": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_nip"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "nip": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_idle",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "nip": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_nip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "nip": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_idle",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "nip": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_nip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "nip": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_idle",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "nip": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/couch_roll_nip",
+        "y": 270
+      }
+    }
+  ]
+}

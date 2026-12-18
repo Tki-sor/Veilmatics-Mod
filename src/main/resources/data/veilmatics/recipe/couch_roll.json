@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IFI",
+    "CSC"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "F": "minecraft:white_wool",
+    "C": "veilmatics:copper_strip",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:couch_roll",
+    "count": 1
+  }
+}

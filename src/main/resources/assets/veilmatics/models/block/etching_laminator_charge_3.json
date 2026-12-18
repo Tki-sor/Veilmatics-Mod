@@ -1,0 +1,114 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/etching_enamel",
+    "structure": "veilmatics:block/plant_shell_metal",
+    "socket": "veilmatics:block/plant_shell_base",
+    "metal": "veilmatics:block/workshop_copper",
+    "dark": "veilmatics:block/plant_shell_roof",
+    "gasket": "veilmatics:block/bridge_ceramic",
+    "enamel": "veilmatics:block/etching_enamel",
+    "wet": "veilmatics:block/etching_water",
+    "violet": "veilmatics:block/etching_marker",
+    "gold": "veilmatics:block/dynamo_copper",
+    "ceramic": "veilmatics:block/brine_works_enamel"
+  },
+  "elements": [
+    {
+      "from": [
+        5.3,
+        6.8999999999999995,
+        6
+      ],
+      "to": [
+        10.7,
+        9.35,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        7.2,
+        9.25,
+        7.75
+      ],
+      "to": [
+        8.8,
+        13.5,
+        10.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#structure"
+        },
+        "east": {
+          "texture": "#structure"
+        },
+        "south": {
+          "texture": "#structure"
+        },
+        "west": {
+          "texture": "#structure"
+        },
+        "up": {
+          "texture": "#structure"
+        },
+        "down": {
+          "texture": "#structure"
+        }
+      }
+    },
+    {
+      "from": [
+        4.8,
+        13.95,
+        4.25
+      ],
+      "to": [
+        9.600000000000001,
+        14.6,
+        5.35
+      ],
+      "faces": {
+        "north": {
+          "texture": "#violet"
+        },
+        "east": {
+          "texture": "#violet"
+        },
+        "south": {
+          "texture": "#violet"
+        },
+        "west": {
+          "texture": "#violet"
+        },
+        "up": {
+          "texture": "#violet"
+        },
+        "down": {
+          "texture": "#violet"
+        }
+      }
+    }
+  ]
+}

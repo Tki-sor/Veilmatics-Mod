@@ -1,0 +1,175 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "generating": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_false",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "generating": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/dynamo_bearing_lever_true",
+        "x": 90
+      }
+    }
+  ]
+}

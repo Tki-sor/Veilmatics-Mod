@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " PC",
+    "CSC",
+    " P "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:steam_duct",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:engine_steam_chest",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "TCT"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:quench_trough",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "CAC",
+    " I "
+  ],
+  "key": {
+    "W": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "A": "minecraft:amethyst_shard",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:geophone",
+    "count": 1
+  }
+}

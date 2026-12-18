@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    " S "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "C": "veilmatics:control_circuit",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:spindle_turret",
+    "count": 1
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/iron_plate",
+    "steel": "veilmatics:block/hall_press_steel",
+    "iron": "veilmatics:block/iron_plate"
+  },
+  "elements": [
+    {
+      "from": [
+        4.5,
+        0,
+        5.35
+      ],
+      "to": [
+        11.5,
+        1.95,
+        10.65
+      ],
+      "faces": {
+        "up": {
+          "texture": "#iron",
+          "uv": [
+            2,
+            5,
+            12,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            12,
+            4,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4.8,
+        1.95,
+        5.7
+      ],
+      "to": [
+        11.2,
+        2.3,
+        10.3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#iron",
+          "uv": [
+            3,
+            4,
+            12,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            12,
+            4,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#iron",
+          "uv": [
+            1,
+            10,
+            12,
+            15
+          ]
+        }
+      }
+    }
+  ]
+}

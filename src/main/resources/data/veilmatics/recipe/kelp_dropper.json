@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    " W ",
+    " I "
+  ],
+  "key": {
+    "C": "minecraft:copper_nugget",
+    "W": "minecraft:white_wool",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "veilmatics:kelp_dropper",
+    "count": 1
+  }
+}

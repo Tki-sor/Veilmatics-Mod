@@ -1,0 +1,364 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/etching_transfer"
+      }
+    },
+    {
+      "apply": {
+        "model": "veilmatics:block/etching_diverter"
+      }
+    },
+    {
+      "when": {
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_crystal"
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|down_south|down_west|down_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|down_south|down_west|down_east",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|south_down|west_down|east_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|south_down|west_down|east_down",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "up_north|up_south|up_west|up_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|down_south|down_west|down_east|north_down|south_down|west_down|east_down|up_north|up_south|up_west|up_east",
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "up_north|up_south|up_west|up_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "up_north|up_south|up_west|up_east",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "north_up|south_up|west_up|east_up"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "north_up|south_up|west_up|east_up",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|down_south|down_west|down_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "up_north|up_south|up_west|up_east|north_up|south_up|west_up|east_up|down_north|down_south|down_west|down_east",
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|north_up|north_west|north_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet"
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|north_up|north_west|north_east",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger"
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|up_north|west_north|east_north"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch"
+      }
+    },
+    {
+      "when": {
+        "fork": "down_north|up_north|west_north|east_north",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger"
+      }
+    },
+    {
+      "when": {
+        "fork": "south_down|south_up|south_west|south_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet"
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|north_up|north_west|north_east|down_north|up_north|west_north|east_north|south_down|south_up|south_west|south_east",
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint"
+      }
+    },
+    {
+      "when": {
+        "fork": "south_down|south_up|south_west|south_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "south_down|south_up|south_west|south_east",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "down_south|up_south|west_south|east_south"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "down_south|up_south|west_south|east_south",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "north_down|north_up|north_west|north_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "south_down|south_up|south_west|south_east|down_south|up_south|west_south|east_south|north_down|north_up|north_west|north_east",
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fork": "west_down|west_up|west_north|west_south"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "west_down|west_up|west_north|west_south",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "down_west|up_west|north_west|south_west"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "down_west|up_west|north_west|south_west",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "east_down|east_up|east_north|east_south"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "west_down|west_up|west_north|west_south|down_west|up_west|north_west|south_west|east_down|east_up|east_north|east_south",
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fork": "east_down|east_up|east_north|east_south"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_outlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "east_down|east_up|east_north|east_south",
+        "diverted": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "down_east|up_east|north_east|south_east"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_branch",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "down_east|up_east|north_east|south_east",
+        "diverted": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_diverter_finger",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "west_down|west_up|west_north|west_south"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_inlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fork": "east_down|east_up|east_north|east_south|down_east|up_east|north_east|south_east|west_down|west_up|west_north|west_south",
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/etching_transfer_joint",
+        "y": 90
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "GIG",
+    "III"
+  ],
+  "key": {
+    "P": "veilmatics:silica_plate",
+    "G": "minecraft:glass",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:etching_platen",
+    "count": 1
+  }
+}

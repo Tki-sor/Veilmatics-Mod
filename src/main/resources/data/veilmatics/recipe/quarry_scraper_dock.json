@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "SHS",
+    " P "
+  ],
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "veilmatics:quarry_scraper_dock",
+    "count": 1
+  }
+}

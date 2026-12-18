@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:iron_plate",
+    "veilmatics:shaft",
+    "veilmatics:steel_plate",
+    "veilmatics:copper_strip"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_intake",
+    "count": 1
+  }
+}

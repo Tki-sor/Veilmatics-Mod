@@ -10,6 +10,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
@@ -152,6 +154,16 @@ final class ConduitModules implements ModuleRule {
         if (next == null) return Conduits.preview(s.level(), at);
         return Conduits.is(next)
                 ? preview(s.plannedNote(at), s.rotation()) : List.of();
+    }
+
+    /// A proposed carrier already knows the actual individual pipe and
+    /// cable going into its block entity. Quote their exact geometric forms.
+    static VoxelShape sweptServices(Site s) {
+        var lanes=preview(s.note(),s.rotation());
+        var shape=Shapes.empty();
+        for(var lane:lanes)
+            shape=Shapes.or(shape,Conduits.form(lanes,lane,side->adjacent(s,s.pos().relative(side))).outline());
+        return shape;
     }
 
     @Override public ModuleIssue readiness(Site s) {

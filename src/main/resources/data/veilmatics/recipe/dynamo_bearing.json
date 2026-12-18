@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PBP",
+    "SCG",
+    "PBP"
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:motor_coil",
+    "G": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "veilmatics:dynamo_bearing",
+    "count": 1
+  }
+}

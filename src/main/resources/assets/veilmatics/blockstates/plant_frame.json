@@ -13,7 +13,9 @@
         "formed": "true",
         "down": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel_floor",
@@ -25,7 +27,9 @@
         "formed": "true",
         "up": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel_roof",
@@ -37,7 +41,9 @@
         "formed": "true",
         "north": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel"
@@ -48,7 +54,9 @@
         "formed": "true",
         "south": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -60,7 +68,9 @@
         "formed": "true",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -72,7 +82,9 @@
         "formed": "true",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_panel",
@@ -85,7 +97,9 @@
         "down": "false",
         "north": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_north"
@@ -97,7 +111,9 @@
         "down": "false",
         "south": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_south"
@@ -109,7 +125,9 @@
         "down": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_west"
@@ -121,7 +139,9 @@
         "down": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_down_east"
@@ -133,7 +153,9 @@
         "up": "false",
         "north": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_north"
@@ -145,7 +167,9 @@
         "up": "false",
         "south": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_south"
@@ -157,7 +181,9 @@
         "up": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_west"
@@ -169,7 +195,9 @@
         "up": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_up_east"
@@ -181,7 +209,9 @@
         "north": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_north_west"
@@ -193,7 +223,9 @@
         "north": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_north_east"
@@ -205,7 +237,9 @@
         "south": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_south_west"
@@ -217,7 +251,9 @@
         "south": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_edge_south_east"
@@ -230,7 +266,9 @@
         "north": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_north_west"
@@ -243,7 +281,9 @@
         "north": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_north_east"
@@ -256,7 +296,9 @@
         "south": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_south_west"
@@ -269,7 +311,9 @@
         "south": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_down_south_east"
@@ -282,7 +326,9 @@
         "north": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_north_west"
@@ -295,7 +341,9 @@
         "north": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_north_east"
@@ -308,7 +356,9 @@
         "south": "false",
         "west": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_south_west"
@@ -321,7 +371,9 @@
         "south": "false",
         "east": "false",
         "girder": "false",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false",
+        "etch_truss": "false"
       },
       "apply": {
         "model": "veilmatics:block/plant_joint_up_south_east"
@@ -331,7 +383,8 @@
       "when": {
         "formed": "true",
         "girder": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_splice"
@@ -342,7 +395,8 @@
         "formed": "true",
         "girder": "true",
         "down": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_down"
@@ -353,7 +407,8 @@
         "formed": "true",
         "girder": "true",
         "up": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_up"
@@ -364,7 +419,8 @@
         "formed": "true",
         "girder": "true",
         "north": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_north"
@@ -375,7 +431,8 @@
         "formed": "true",
         "girder": "true",
         "south": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_south"
@@ -386,7 +443,8 @@
         "formed": "true",
         "girder": "true",
         "west": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_west"
@@ -397,7 +455,8 @@
         "formed": "true",
         "girder": "true",
         "east": "true",
-        "optic": "false"
+        "optic": "false",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/mill_portal_east"
@@ -406,7 +465,8 @@
     {
       "when": {
         "formed": "true",
-        "optic": "true"
+        "optic": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_joint"
@@ -416,7 +476,8 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "north": "true"
+        "north": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link"
@@ -426,7 +487,8 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "south": "true"
+        "south": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link",
@@ -437,7 +499,8 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "west": "true"
+        "west": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link",
@@ -448,7 +511,8 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "east": "true"
+        "east": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link",
@@ -459,7 +523,8 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "up": "true"
+        "up": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link",
@@ -470,11 +535,204 @@
       "when": {
         "formed": "true",
         "optic": "true",
-        "down": "true"
+        "down": "true",
+        "lock_pier": "false"
       },
       "apply": {
         "model": "veilmatics:block/lunarium_truss_link",
         "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_column"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_foot"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_crown"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_span"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_span",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_span",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "lock_pier": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lock_pier_span",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_hanger"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "north": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "east": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "south": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "west": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "up": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "false",
+        "optic": "false",
+        "etch_truss": "true",
+        "down": "true",
+        "lock_pier": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/etch_truss_brace",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "true",
+        "optic": "false",
+        "lock_pier": "false",
+        "lathe_bed": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/lathe_way_span",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "girder": "true",
+        "optic": "false",
+        "lock_pier": "false",
+        "lathe_bed": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/lathe_way_span"
       }
     }
   ]

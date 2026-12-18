@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/walking_hearth_sheet",
+    "skin": "veilmatics:block/walking_hearth_sheet"
+  },
+  "elements": [
+    {"from":[0.05,7.7,0.27],"to":[15.95,9.7,1.58],"faces":{"down":{"texture":"#skin","uv":[8,12,12,16]},"up":{"texture":"#skin","uv":[8,0,12,4]},"north":{"texture":"#skin","uv":[8,12,12,16]},"south":{"texture":"#skin","uv":[8,12,12,16]},"west":{"texture":"#skin","uv":[8,12,12,16]},"east":{"texture":"#skin","uv":[8,12,12,16]}}},
+    {"from":[0.1,8.8,0.22],"to":[15.9,9.22,0.57],"faces":{"down":{"texture":"#skin","uv":[8,8,12,12]},"up":{"texture":"#skin","uv":[0,4,4,8]},"north":{"texture":"#skin","uv":[8,8,12,12]},"south":{"texture":"#skin","uv":[8,8,12,12]},"west":{"texture":"#skin","uv":[8,8,12,12]},"east":{"texture":"#skin","uv":[8,8,12,12]}}}
+  ]
+}

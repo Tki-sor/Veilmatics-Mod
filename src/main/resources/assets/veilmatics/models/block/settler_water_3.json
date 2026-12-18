@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "enamel": "veilmatics:block/etching_enamel",
+    "steel": "veilmatics:block/plant_shell_metal",
+    "pan": "veilmatics:block/plant_shell_roof",
+    "ceramic": "veilmatics:block/brine_works_enamel",
+    "copper": "veilmatics:block/workshop_copper",
+    "char": "veilmatics:block/settler_carbon",
+    "wet": "veilmatics:block/etching_water",
+    "particle": "veilmatics:block/etching_enamel"
+  },
+  "ambientocclusion": true,
+  "elements":[
+    {"from":[3.78,6.23,3.78],"to":[12.22,6.340000000000001,12.22],"faces":{"down":{"texture":"#wet"},"up":{"texture":"#wet"},"north":{"texture":"#wet"},"south":{"texture":"#wet"},"west":{"texture":"#wet"},"east":{"texture":"#wet"}}}
+  ]
+}

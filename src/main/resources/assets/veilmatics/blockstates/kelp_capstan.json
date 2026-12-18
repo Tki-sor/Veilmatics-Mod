@@ -1,0 +1,160 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_capstan"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "turning": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_rest"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "turning": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_turn"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_feed"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_capstan",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "turning": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_rest",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "turning": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_turn",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_feed",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_capstan",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "turning": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_rest",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "turning": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_turn",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_feed",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/kelp_capstan",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "turning": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_rest",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "turning": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_turn",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/capstan_feed",
+        "y": 270
+      }
+    }
+  ]
+}

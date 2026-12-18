@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "TBT",
+    " F "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "T": "veilmatics:steel_plate",
+    "B": "veilmatics:precision_bearing",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:screwdown_chock",
+    "count": 1
+  }
+}

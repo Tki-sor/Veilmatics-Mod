@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/quarry_wire",
+    "cut": "veilmatics:block/quarry_wire"
+  },
+  "elements":[
+    {"from":[3.46,1.0,0.02],"to":[4.86,2.6,2.0],"faces":{"down":{"texture":"#cut","uv":[12,4,16,8]},"up":{"texture":"#cut","uv":[0,12,4,16]},"north":{"texture":"#cut","uv":[12,4,16,8]},"south":{"texture":"#cut","uv":[12,4,16,8]},"west":{"texture":"#cut","uv":[12,4,16,8]},"east":{"texture":"#cut","uv":[12,4,16,8]}}},
+    {"from":[11.14,1.0,0.02],"to":[12.54,2.6,2.0],"faces":{"down":{"texture":"#cut","uv":[12,4,16,8]},"up":{"texture":"#cut","uv":[0,12,4,16]},"north":{"texture":"#cut","uv":[12,4,16,8]},"south":{"texture":"#cut","uv":[12,4,16,8]},"west":{"texture":"#cut","uv":[12,4,16,8]},"east":{"texture":"#cut","uv":[12,4,16,8]}}}
+  ]
+}

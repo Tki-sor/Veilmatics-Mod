@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GFG",
+    "ISI",
+    " P "
+  ],
+  "key": {
+    "G": "veilmatics:fluid_pipe",
+    "F": "veilmatics:carbon_filter",
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:plant_frame",
+    "P": "veilmatics:copper_strip"
+  },
+  "result": {
+    "id": "veilmatics:etching_settler",
+    "count": 1
+  }
+}

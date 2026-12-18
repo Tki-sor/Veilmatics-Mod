@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "SBS",
+    "SBS"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "minecraft:stone_bricks",
+    "B": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "veilmatics:stockyard_revetment",
+    "count": 4
+  }
+}

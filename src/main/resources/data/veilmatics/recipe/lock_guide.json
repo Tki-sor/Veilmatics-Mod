@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "BSB",
+    "I I"
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "B": "minecraft:stone_bricks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "veilmatics:lock_guide",
+    "count": 1
+  }
+}

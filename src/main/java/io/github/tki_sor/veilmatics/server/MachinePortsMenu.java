@@ -225,6 +225,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         if (!PortPlan.valid(now.type(),code)) return false;
         var next = new PortPlan(now.type(),code).facing(now.front());
+        if(now.type()==PortStencil.HALL_PRESS_BED&&next.side(MachinePorts.Role.FEED)!=now.side(MachinePorts.Role.FEED)
+                &&PressBedSeat.stagedAt(level,site)){
+            owner.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("status.veilmatics.press_bed.transfer.mouth_busy"));
+            return false;
+        }
         if (!next.write(level,site,state)) return false;
         broadcastChanges();
         return true;

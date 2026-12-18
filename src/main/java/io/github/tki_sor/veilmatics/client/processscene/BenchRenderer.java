@@ -11,6 +11,8 @@ import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.ConnectedBeltModel;
+import io.github.tki_sor.veilmatics.client.AssemblyGeometry;
+import io.github.tki_sor.veilmatics.client.MachineAssemblyView;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.function.Consumer;
@@ -121,6 +123,20 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
         void glass(Consumer<BenchMesh> liquid) {
             out.order(1).submitCustomGeometry(pose,GLASS,(frame,vertices) -> liquid.accept(new BenchMesh(frame,vertices,yaw,pitch)));
         }
+        public void assembly(AssemblyGeometry.Plan plan,AssemblyGeometry.Mode mode) {
+            assembly(plan,mode,true,Double.POSITIVE_INFINITY);
+        }
+        public void assembly(AssemblyGeometry.Plan source,AssemblyGeometry.Mode mode,boolean detail,double ceiling) {
+            var plan=source.below(ceiling);
+            if (MachineAssemblyView.colored(plan,mode,false))
+                out.submitCustomGeometry(pose,PARTS,
+                        (frame,verts)->MachineAssemblyView.bench(plan,mode,detail,false,frame,verts));
+            if (MachineAssemblyView.colored(plan,mode,true))
+                out.order(1).submitCustomGeometry(pose,GLASS,
+                        (frame,verts)->MachineAssemblyView.bench(plan,mode,detail,true,frame,verts));
+            MachineAssemblyView.benchAtlas(pose,out,plan,mode,detail);
+        }
+
         public void block(BlockState state, double x, double y, double z, double edge) {
             var model = models == null ? bake(state) : models.fixtures.computeIfAbsent(state, Canvas::bake);
             block(model, x, y, z, edge);

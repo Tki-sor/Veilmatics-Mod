@@ -1,0 +1,281 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/plant_shell_metal",
+    "steel": "veilmatics:block/plant_shell_metal"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        13.35,
+        0
+      ],
+      "to": [
+        5.1,
+        15.75,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        10.5,
+        13.35,
+        0
+      ],
+      "to": [
+        11.6,
+        15.75,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            6,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3.5,
+        14.45,
+        1
+      ],
+      "to": [
+        12.65,
+        15.85,
+        2.75
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3.5,
+        14.45,
+        13
+      ],
+      "to": [
+        12.65,
+        15.85,
+        14.75
+      ],
+      "faces": {
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            2,
+            5,
+            5
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "SSS",
+    "B B"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "S": "minecraft:smooth_stone_slab",
+    "B": "minecraft:stone_bricks"
+  },
+  "result": {
+    "id": "veilmatics:lock_landing",
+    "count": 1
+  }
+}

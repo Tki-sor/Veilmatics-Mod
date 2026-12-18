@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " RC",
+    " SF",
+    " CC"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "veilmatics:copper_strip",
+    "F": "veilmatics:fluid_pipe",
+    "S": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:air_priority_valve",
+    "count": 1
+  }
+}

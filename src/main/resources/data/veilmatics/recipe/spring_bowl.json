@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "CFG",
+    " P "
+  ],
+  "key": {
+    "S": "veilmatics:copper_strip",
+    "C": "veilmatics:moon_steel",
+    "F": "veilmatics:plant_frame",
+    "G": "minecraft:glass",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:spring_bowl",
+    "count": 1
+  }
+}

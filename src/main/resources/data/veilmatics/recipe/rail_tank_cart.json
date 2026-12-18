@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SNS",
+    "VMV"
+  ],
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "N": "veilmatics:fluid_pipe",
+    "V": "veilmatics:vessel_chamber",
+    "M": "minecraft:minecart"
+  },
+  "result": {
+    "id": "veilmatics:rail_tank_cart",
+    "count": 1
+  }
+}

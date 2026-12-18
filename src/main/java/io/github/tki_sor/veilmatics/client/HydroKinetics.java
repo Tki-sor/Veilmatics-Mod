@@ -71,7 +71,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean directHead,gearing; int[] gearWheels=new int[0]; double gearTurns;
+        boolean hotCarriage; int carriageStock; float carriageX,carriageZ;
+        double plateFlow; int plateGauge,plateSheets; long heatClock; boolean rotary,tailClaws; Direction dynamoOut=Direction.WEST; int dynamoLength; boolean reheating,quenching,forging,bending,directHead,gearing,pneumatic,reciprocating,overshot; Direction.Axis engineAxis=Direction.Axis.X; int[] gearWheels=new int[0],rigging=new int[0],ropePath=new int[0]; double gearTurns;
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean wide, jaw, reflux;
         boolean builtSail, flywheelPit;
@@ -102,6 +103,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public AABB getRenderBoundingBox(EnergyBuffer entity) {
         var cell = new AABB(entity.getBlockPos());
+        if(entity instanceof io.github.tki_sor.veilmatics.server.MillwheelDrive wheel)return wheel.extent();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine e)return e.bounds();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth h)return h.extent();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.QuenchBath b)return b.extent();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.ForgingHammer h)return h.extent();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.PlateBender b)return b.extent();
+        if(entity instanceof io.github.tki_sor.veilmatics.server.EngineShaft e)return e.extent();
         if(entity instanceof io.github.tki_sor.veilmatics.server.GearHead h)return h.extent();
         if(entity instanceof io.github.tki_sor.veilmatics.server.KineticStore)return cell.inflate(6,0,6).expandTowards(0,12,0);
         if (entity instanceof AmethystCollectorBlock.Jaw) {
@@ -118,7 +126,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof io.github.tki_sor.veilmatics.server.GearHead || entity instanceof io.github.tki_sor.veilmatics.server.KineticStore || entity instanceof AlternatorBlock.CoilBuffer || entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+        if(entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine e)return e.bounds().minY<=WorkshopCutaway.ceiling()+1L&&e.bounds().distanceToSqr(camera)<96*96;
+        if(entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth h)return h.extent().minY<=WorkshopCutaway.ceiling()+1L&&h.extent().distanceToSqr(camera)<96*96;
+        if(entity instanceof io.github.tki_sor.veilmatics.server.QuenchBath b)return b.extent().minY<=WorkshopCutaway.ceiling()+1L&&b.extent().distanceToSqr(camera)<96*96;
+        if(entity instanceof io.github.tki_sor.veilmatics.server.ForgingHammer h)return h.extent().minY<=WorkshopCutaway.ceiling()+1L&&h.extent().distanceToSqr(camera)<96*96;
+        return (entity instanceof io.github.tki_sor.veilmatics.server.PlateBender || entity instanceof io.github.tki_sor.veilmatics.server.MillwheelDrive || entity instanceof io.github.tki_sor.veilmatics.server.EngineShaft || entity instanceof io.github.tki_sor.veilmatics.server.AirWorks && entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.PneumaticBlock.Port || entity instanceof io.github.tki_sor.veilmatics.server.GearHead || entity instanceof io.github.tki_sor.veilmatics.server.KineticStore || entity instanceof AlternatorBlock.CoilBuffer || entity instanceof RollStandBlock.Spindle || entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
                 || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume || entity instanceof RefluxDrive
                 || entity instanceof AmethystCollectorBlock.Jaw
                 || entity instanceof ResonatorSlide && camera.y > entity.getBlockPos().getY() + 1
@@ -144,6 +156,14 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         long now = world.getGameTime();
         state.alternator = entity instanceof AlternatorBlock.CoilBuffer;
         state.wind = entity instanceof RidgeDrive;
+        state.pneumatic=entity instanceof io.github.tki_sor.veilmatics.server.AirWorks && block.getBlock() instanceof io.github.tki_sor.veilmatics.server.PneumaticBlock.Port;
+        state.overshot=entity instanceof io.github.tki_sor.veilmatics.server.MillwheelDrive;
+        state.rotary=entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine;
+        state.reheating=entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth;
+        state.quenching=entity instanceof io.github.tki_sor.veilmatics.server.QuenchBath;
+        state.forging=entity instanceof io.github.tki_sor.veilmatics.server.ForgingHammer;
+        state.bending=entity instanceof io.github.tki_sor.veilmatics.server.PlateBender;
+        state.reciprocating=entity instanceof io.github.tki_sor.veilmatics.server.EngineShaft;
         state.gearing=entity instanceof io.github.tki_sor.veilmatics.server.GearHead;
         state.flywheelPit=entity instanceof io.github.tki_sor.veilmatics.server.KineticStore;
         state.runner = entity instanceof HeadRunnerBlock.Spindle;
@@ -156,6 +176,57 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.rolls = entity instanceof RollStandBlock.Spindle;
         state.resonator = entity instanceof ResonatorSlide;
         state.reflux = entity instanceof RefluxDrive;
+        if(state.pneumatic && entity instanceof io.github.tki_sor.veilmatics.server.AirWorks air) {
+            Direction d=block.getValue(io.github.tki_sor.veilmatics.server.PneumaticBlock.Port.FACING);
+            state.yaw=yaw(d);state.pitch=d==Direction.UP?90:d==Direction.DOWN?-90:0;
+            long latest=air.lastMotion();
+            float age=latest==Long.MIN_VALUE?10:Math.clamp(now-latest+partial,0,10);
+            state.turns=WorkshopMotion.reduced()||age>=10?0:age/10f;
+            double theta=Math.toRadians(state.yaw),c=Math.cos(theta),si=Math.sin(theta),dx=16*(camera.x-pos.getX()-.5),dz=16*(camera.z-pos.getZ()-.5);
+            state.eye=new SolidView(c*dx-si*dz,16*(camera.y-pos.getY()-.5),si*dx+c*dz).pitched(state.pitch);
+            return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.MillwheelDrive e){
+            state.engineAxis=block.getValue(io.github.tki_sor.veilmatics.server.MillwheelBlock.Bearing.AXIS);
+            state.gearWheels=e.scene();state.show=state.gearWheels.length>0;
+            state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.gearTurns=WorkshopMotion.reduced()?0:e.turns(now,partial);
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.RotaryMachine e){
+            state.tailClaws=e.coupled();state.dynamoOut=e.outward();state.engineAxis=e.outward().getAxis();state.gearWheels=e.rotors();state.dynamoLength=e.length();state.show=state.dynamoLength>0;
+            state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.gearTurns=e.angle(now,WorkshopMotion.reduced()?0:partial);
+            state.eye=DynamoMotion.inverse(new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5)),state.engineAxis,state.gearTurns);return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.WalkingHearth h){
+            state.gearWheels=h.draw();state.show=state.gearWheels.length>0;state.heatClock=now;state.gearTurns=WorkshopMotion.reduced()?-1:partial;
+            state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.QuenchBath b){
+            state.gearWheels=b.floor();state.show=state.gearWheels.length>=5;state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.hotCarriage=b.carriage();state.carriageStock=b.carried(now);state.carriageX=(float)(16*b.cartX(now,WorkshopMotion.reduced()?0:partial));state.carriageZ=(float)(16*b.cartZ(now,WorkshopMotion.reduced()?0:partial));
+            state.plateGauge=b.shown();state.plateFlow=b.hoist(now,partial,WorkshopMotion.reduced())/100.;state.plateSheets=b.levelBand();
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.ForgingHammer h){
+            state.rigging=h.ropes();state.ropePath=h.crown();state.gearWheels=h.weights();state.show=state.gearWheels.length>=5;state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.plateFlow=h.position(now,WorkshopMotion.reduced()?0:partial);state.plateGauge=h.blank();
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.PlateBender b){
+            state.gearWheels=b.pose();state.show=state.gearWheels.length>0;state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.plateFlow=b.forming(now,partial);state.plateSheets=b.sheets();state.plateGauge=b.profile();state.gearTurns=WorkshopMotion.reduced()?0:b.phase(now,partial);
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
+        if(entity instanceof io.github.tki_sor.veilmatics.server.EngineShaft e){
+            state.engineAxis=block.getValue(io.github.tki_sor.veilmatics.server.EngineHouseBlock.Axial.AXIS);
+            state.gearWheels=e.scene();state.show=state.gearWheels.length>0;
+            state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
+            state.gearTurns=WorkshopMotion.reduced()?0:e.turns(now,partial);
+            state.eye=new SolidView(16*(camera.x-pos.getX()-.5),16*(camera.y-pos.getY()-.5),16*(camera.z-pos.getZ()-.5));return;
+        }
         if(entity instanceof io.github.tki_sor.veilmatics.server.GearHead drive){
             state.gearWheels=drive.scene();state.show=state.gearWheels.length>0;
             state.gear=Math.clamp((long)WorkshopCutaway.ceiling()-pos.getY(),-1024,1024);
@@ -399,7 +470,24 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if(state.gearing){
+        if(state.rotary){
+            poses.last().rotateDegrees(switch(state.engineAxis){case X->Axis.XP;case Y->Axis.YP;case Z->Axis.ZP;},(float)state.gearTurns);
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(DynamoMotion.SHEET),(p,sink)->DynamoMotion.draw(p,sink,state));
+        }else if(state.reheating){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(ReheatMotion.SHEET),(p,sink)->ReheatMotion.render(p,sink,state));
+        }else if(state.quenching){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(QuenchMotion.SHEET),(p,sink)->QuenchMotion.render(p,sink,state));
+        }else if(state.forging){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(ForgeMotion.SHEET),(p,sink)->ForgeMotion.draw(p,sink,state));
+        }else if(state.bending){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(PlateRollMotion.SHEET),(p,sink)->PlateRollMotion.draw(p,sink,state));
+        }else if(state.overshot){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(WaterwheelMotion.SHEET),(p,sink)->WaterwheelMotion.draw(p,sink,state));
+        }else if(state.reciprocating){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(PistonEngineMotion.SHEET),(p,sink)->PistonEngineMotion.draw(p,sink,state));
+        }else if(state.pneumatic){
+            out.submitCustomGeometry(poses,RenderTypes.entitySolid(AirWorksMotion.SHEET),(p,sink)->AirWorksMotion.draw(p,sink,state));
+        }else if(state.gearing){
             out.submitCustomGeometry(poses,RenderTypes.entitySolid(GearExhibit.SHEET),(p,sink)->GearExhibit.draw(p,sink,state));
         }else if(state.flywheelPit){
             poses.last().rotateDegrees(Axis.YP,360*state.turns);

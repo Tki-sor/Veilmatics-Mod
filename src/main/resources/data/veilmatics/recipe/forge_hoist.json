@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "MGS",
+    " F "
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "F": "veilmatics:plant_frame",
+    "G": "veilmatics:steel_gear",
+    "M": "veilmatics:electric_motor",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:forge_hoist",
+    "count": 1
+  }
+}

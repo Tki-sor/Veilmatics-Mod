@@ -28,6 +28,14 @@ public final class DemandDial extends BlockEntity {
     private final Object mount = new Object();
     private final DemandWatch watch = new DemandWatch();
     private DemandTape.Spool spool;
+    private boolean shaft;
+    private int shaftWatts=-1;
+
+    static boolean shaft(@org.jspecify.annotations.Nullable BlockState support) {
+        return support != null && support.getBlock() instanceof RotaryParts.Bearing;
+    }
+
+    int shaftWatts() { return shaft ? shaftWatts : -1; }
     // A trace belongs to a physical kind of pickup, not just a matching capacity.
     private StoreKind traceKind = StoreKind.NONE;
     private enum StoreKind { NONE, ACCUMULATOR, CAPACITOR, YARD, BAY }
@@ -173,12 +181,25 @@ public final class DemandDial extends BlockEntity {
         int analog = watch.comparator();
         int held = watch.peak();
         boolean reserve = watch.reserve();
-        if (contact > 0 && core != null && (storage(core) || PowerCableBlock.isConductor(core))) {
+        boolean mechanical = shaft(core), switched = mechanical != shaft;
+        if (switched) {
+            shaft = mechanical;
+            shaftWatts = -1;
+            contact = 0;
+            spool = null;
+            traceKind = StoreKind.NONE;
+            watch.restore(watch.notch(), 0, false);
+        }
+        if (contact > 0 && core != null && (mechanical || storage(core) || PowerCableBlock.isConductor(core))) {
             contact = 0;
             spool = null;
             watch.restore(watch.notch(), 0, false);
         }
-        if (storage(core)) {
+        if (mechanical) {
+            var drive = RotaryMachine.at(level, below);
+            shaftWatts = drive == null ? -1 : drive.recentShaftW(level.getGameTime());
+            watch.sample(shaftWatts);
+        } else if (storage(core)) {
             var sample=sampleStorage(level,below,core);
             if(sample.target()==0)spool=null;
             else {
@@ -203,7 +224,7 @@ public final class DemandDial extends BlockEntity {
         }
         var state = getBlockState();
         boolean edge = state.getValue(DemandWatchBlock.TRIPPED) != watch.shed();
-        if (old == watch.face() && !edge && former == contact) return;
+        if (old == watch.face() && !edge && former == contact && !switched) return;
         if (edge) {
             state = state.setValue(DemandWatchBlock.TRIPPED, watch.shed());
             level.setBlock(worldPosition, state, Block.UPDATE_ALL);
@@ -212,7 +233,7 @@ public final class DemandDial extends BlockEntity {
             level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .26F, watch.shed() ? .62F : 1.05F);
         } else level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         if (isRemoved()) return;
-        if (reserve != watch.reserve() || held != watch.peak() || former != contact) setChanged();
+        if (switched || reserve != watch.reserve() || held != watch.peak() || former != contact) setChanged();
         if (analog != watch.comparator()) ComparatorOutput.update(level, worldPosition, state.getBlock());
     }
 
@@ -259,6 +280,7 @@ public final class DemandDial extends BlockEntity {
         output.putInt("peak", watch.peak());
         output.putInt("setting", watch.notch());
         if (watch.reserve()) output.putBoolean("reserve", true);
+        if (shaft) output.putBoolean("measured_shaft", true);
     }
 
     @Override protected void loadAdditional(ValueInput input) {
@@ -276,6 +298,8 @@ public final class DemandDial extends BlockEntity {
                 movement = level == null ? Long.MIN_VALUE : level.getGameTime();
             }
         } else {
+            shaft = input.getBooleanOr("measured_shaft", false);
+            shaftWatts = -1;
             watch.restore(input.getIntOr("setting", 3), input.getIntOr("peak", 0),
                     getBlockState().getValue(DemandWatchBlock.TRIPPED), input.getBooleanOr("reserve", false));
             movement = Long.MIN_VALUE;

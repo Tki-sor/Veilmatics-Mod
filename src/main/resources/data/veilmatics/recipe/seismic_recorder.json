@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "ICI",
+    " W "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "I": "veilmatics:iron_plate",
+    "C": "veilmatics:etched_crystal",
+    "W": "minecraft:redstone"
+  },
+  "result": {
+    "id": "veilmatics:seismic_recorder",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/forge_hammer",
+    "forge": "veilmatics:block/forge_hammer"
+  },
+  "elements": [
+    {"from":[5,0,5],"to":[11,1.2,11],"faces":{"down":{"texture":"#forge","uv":[8,4,12,8]},"up":{"texture":"#forge","uv":[4,4,8,8]},"north":{"texture":"#forge","uv":[8,4,12,8]},"south":{"texture":"#forge","uv":[8,4,12,8]},"west":{"texture":"#forge","uv":[8,4,12,8]},"east":{"texture":"#forge","uv":[8,4,12,8]}}}
+  ]
+}

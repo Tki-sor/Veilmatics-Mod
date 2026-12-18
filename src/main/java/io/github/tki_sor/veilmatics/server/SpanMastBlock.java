@@ -204,6 +204,24 @@ public sealed class SpanMastBlock extends BaseEntityBlock implements PowerInlet,
                 && !level.hasNeighborSignal(pos);
     }
 
+    /// Check the real span and its sending feed without using any capacity
+    /// quota or metering energy. The sender scan itself disallows another span.
+    static boolean connectedFeed(ServerLevel level,BlockPos pos,BlockState state,Direction output){
+        if(!supplies(state)||output!=tap(state)||!available(level,pos)
+                ||!(TransportBlockEntity.present(level,pos) instanceof MastHead))return false;
+        var run=survey(level,pos,state,true);
+        if(!run.linked())return false;
+        var send=pos.relative(state.getValue(FACING).getOpposite(),run.length);
+        if(connectedSender(level,send))return true;
+        return run.bus==Bus.PARALLEL&&connectedSender(level,state.getBlock() instanceof WindingBlock?send.below():send.above());
+    }
+
+    private static boolean connectedSender(ServerLevel level,BlockPos at){
+        var state=PowerCableBlock.loaded(level,at);
+        return state!=null&&state.getBlock() instanceof SpanMastBlock&&!supplies(state)&&available(level,at)
+            &&TransportBlockEntity.present(level,at) instanceof MastHead&&PowerCableBlock.connectedSupply(level,at,null);
+    }
+
     /// No relay chaining: each source search stops at the first upstream
     /// overhead head. A parallel bank tries its own tap before the other; the
     /// donor uses its own copper quota and the same protected inventory.

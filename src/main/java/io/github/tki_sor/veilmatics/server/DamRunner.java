@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
 /// Recover each drop only after delivery to its real tail. A second, lower dam
 /// can use the next drop, never the head that the first machine already used.
 final class DamRunner {
-    private record Connection(BlockPos gate,boolean shut){}
-    private static @Nullable Connection connection(ServerLevel l,BlockPos pos,Direction feed){
+    record Connection(BlockPos gate,boolean shut){}
+    static @Nullable Connection connection(ServerLevel l,BlockPos pos,Direction feed){
         var at=pos.relative(feed);var first=PowerCableBlock.loaded(l,at);
         if(first==null)return null;
         if(first.getBlock() instanceof DamPlant.Gate&&first.getValue(DamPlant.Gate.FACING)==feed.getOpposite())return new Connection(at,false);

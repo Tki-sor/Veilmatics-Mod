@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    " I ",
+    "I I"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:kiln_charge_bell",
+    "count": 1
+  }
+}

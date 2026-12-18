@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "OPO"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "O": "#minecraft:planks",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:wheel_tailrace",
+    "count": 1
+  }
+}

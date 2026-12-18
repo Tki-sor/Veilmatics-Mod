@@ -47,9 +47,9 @@ final class UtilityMachineRecipes {
         var drive = new ProcessStats(Power.FLOW, ProcessWater.PUMP_MB, ProcessWater.PUMP_TICKS, 0);
         var outlet = new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, ProcessWater.PUMP_MB);
         return List.of(
-                TerracedGatePlate.recipe(),
+                MillwheelPlate.recipe(false),MillwheelPlate.recipe(true),TerracedGatePlate.recipe(),RinseTrainPlate.recipe(1),RinseTrainPlate.recipe(2),
                 CoastalPlate.recipe(1), CoastalPlate.recipe(2),
-                WellSectionPlate.sheet(false),WellSectionPlate.sheet(true),
+                WellSectionPlate.sheet(false),WellSectionPlate.sheet(true),AtmospherePlate.recipe(false),AtmospherePlate.recipe(true),
                 card(Machine.PUMPING, "pipe_water", "pump.pipe", List.of(),
                         List.of(drivers.getFirst(), drivers.getLast(), pipe()), List.of(), drive,
                         List.of(outlet), text("pump.source"), text("pump.drive")),
@@ -162,7 +162,8 @@ final class UtilityMachineRecipes {
                         stack(FRONT, ContentRegistry.ALLOY_FURNACE_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
                         text("recover.guide"), text("recover.script")),
-                AlternatorPlate.card(), ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card(), TurbinePlate.card());
+                DynamoPlate.recipe(false), DynamoPlate.recipe(true), DynamoPlate.contactor(), AlternatorPlate.card(), ImpulsePlate.card(), DrumPlate.card(), ExhaustPlate.card(), TurbinePlate.card(),
+                EngineHallPlate.recipe(false),EngineHallPlate.recipe(true));
     }
 
     static List<MachineRecipe> condensing() {
@@ -189,7 +190,8 @@ final class UtilityMachineRecipes {
                 RifflePlate.recipe(true, true), RifflePlate.recipe(false, true),
                 SluicePocketPlate.recipe(true), SluicePocketPlate.recipe(false),
                 FormingPlate.recipe(true), FormingPlate.recipe(false),
-                SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card(), LodePlate.card());
+                SwagePlate.recipe(true), SwagePlate.recipe(false), SurveyPlate.card(), LodePlate.card(),
+                FinesPlate.district("calcite",5696,0),FinesPlate.district("quartz",6720,64),FinesPlate.district("redstone",4544,192));
     }
 
     private static MachineRecipe mine(boolean iron, boolean sorted) {

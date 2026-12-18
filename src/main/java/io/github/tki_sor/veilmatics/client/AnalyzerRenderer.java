@@ -42,6 +42,7 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
         RunLight.Lens lamp;
         ItemStackRenderState sample;
         float phase, optical;
+        boolean pavilion;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -60,7 +61,8 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         var level = entity.getLevel();
         float age = level.getGameTime() - entity.sampledAt() + partial;
-        state.facing = entity.getBlockState().getValue(IndustrialAnalyzerBlock.FACING);
+        state.pavilion = !entity.getBlockState().hasProperty(IndustrialAnalyzerBlock.FACING);
+        state.facing = state.pavilion ? Direction.NORTH : entity.getBlockState().getValue(IndustrialAnalyzerBlock.FACING);
         state.sample = state.blockPos.distToCenterSqr(camera) < 24 * 24
                 ? icons.parcel(entity.sample(), level) : null;
         state.lamp = switch (entity.mode()) {
@@ -105,7 +107,7 @@ public final class AnalyzerRenderer implements BlockEntityRenderer<AnalyzerEntit
             default -> 0f;
         });
         poses.scale(.0625f, .0625f, .0625f);
-        poses.translate(-8, 0, -8);
+        poses.translate(-8, s.pavilion ? 2.4 : 0, -8);
         float end = Math.min(s.phase, 1 - s.phase);
         float slide = 4.75f + 2.95f * ease(end / .19f);
         float focus = 9.05f - 1.56f * ease((end - .17f) / .13f);

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "BSB",
+    " P "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "B": "veilmatics:copper_strip",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:quarry_sheave",
+    "count": 1
+  }
+}

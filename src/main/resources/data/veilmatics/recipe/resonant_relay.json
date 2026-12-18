@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CLC",
+    " F "
+  ],
+  "key": {
+    "C": "veilmatics:copper_wire",
+    "L": "veilmatics:moon_lens",
+    "F": "veilmatics:plant_frame",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "veilmatics:resonant_relay",
+    "count": 1
+  }
+}

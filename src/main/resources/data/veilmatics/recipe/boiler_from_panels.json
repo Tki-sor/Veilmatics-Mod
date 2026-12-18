@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "AFA",
+    " C "
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "A": "veilmatics:curved_steel_panel",
+    "F": "veilmatics:plant_frame"
+  },
+  "result": {
+    "id": "veilmatics:steam_vessel",
+    "count": 2
+  }
+}

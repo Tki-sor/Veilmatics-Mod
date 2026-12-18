@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/research_hall",
+    "lab": "veilmatics:block/research_hall"
+  },
+  "elements":[
+    {"from":[3.55,6.24,0],"to":[4.72,8.93,2.2],"faces":{"down":{"texture":"#lab","uv":[0,0,4,4]},"up":{"texture":"#lab","uv":[12,0,16,4]},"north":{"texture":"#lab","uv":[0,0,4,4]},"south":{"texture":"#lab","uv":[0,0,4,4]},"west":{"texture":"#lab","uv":[0,0,4,4]},"east":{"texture":"#lab","uv":[0,0,4,4]}}},
+    {"from":[11.28,6.24,0],"to":[12.45,8.93,2.2],"faces":{"down":{"texture":"#lab","uv":[0,0,4,4]},"up":{"texture":"#lab","uv":[12,0,16,4]},"north":{"texture":"#lab","uv":[0,0,4,4]},"south":{"texture":"#lab","uv":[0,0,4,4]},"west":{"texture":"#lab","uv":[0,0,4,4]},"east":{"texture":"#lab","uv":[0,0,4,4]}}},
+    {"from":[4.72,6.24,0],"to":[11.28,6.83,2.2],"faces":{"down":{"texture":"#lab","uv":[0,4,4,8]},"up":{"texture":"#lab","uv":[8,0,12,4]},"north":{"texture":"#lab","uv":[0,4,4,8]},"south":{"texture":"#lab","uv":[0,4,4,8]},"west":{"texture":"#lab","uv":[0,4,4,8]},"east":{"texture":"#lab","uv":[0,4,4,8]}}}
+  ]
+}

@@ -131,6 +131,10 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
             viewer.sendOverlayMessage(readStatus(server, pos, state));
             return InteractionResult.SUCCESS;
         }
+        if (DemandDial.shaft(PowerCableBlock.loaded(server, pos.below()))) {
+            viewer.sendOverlayMessage(Component.translatable(KEY + "shaft_paper"));
+            return InteractionResult.SUCCESS;
+        }
         var tape = dial.print(server);
         if (tape == null) viewer.sendOverlayMessage(Component.translatable(KEY + "wait"));
         else if (sheet.getItem() instanceof DemandSlipItem && viewer.hasInfiniteMaterials()) {
@@ -157,6 +161,13 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (!(TransportBlockEntity.present(level, pos) instanceof DemandDial dial)) return getName();
         var below = PowerCableBlock.loaded(level, pos.below());
         var watch = dial.watch();
+        if (DemandDial.shaft(below)) {
+            int watts = dial.shaftWatts();
+            if (watts < 0) return Component.translatable(KEY + "shaft_detached");
+            return Component.translatable(KEY + (watch.shed() ? "shaft_high" : "shaft_read"),
+                    EngineeringUnits.power(watts), EngineeringUnits.power(watch.peak()),
+                    EngineeringUnits.power(watch.threshold()));
+        }
         if (DemandDial.storage(below)) {
             if (!watch.reserve() || watch.incomplete()) return Component.translatable(KEY + "checking");
             String tap = below.getBlock() instanceof PowerAccumulatorBlock ? "bank"

@@ -1,0 +1,4 @@
+{"parent":"minecraft:block/block","textures":{"atlas":"veilmatics:block/deep_drift","particle":"veilmatics:block/deep_drift"},"elements":[
+{"from":[3.3,7.18,11.66],"to":[4.38,16,12.74],"faces":{"north":{"uv":[0,0,4,4],"texture":"#atlas"},"east":{"uv":[0,0,4,4],"texture":"#atlas"},"south":{"uv":[0,0,4,4],"texture":"#atlas"},"west":{"uv":[0,0,4,4],"texture":"#atlas"},"up":{"uv":[8,0,12,4],"texture":"#atlas"},"down":{"uv":[0,0,4,4],"texture":"#atlas"}}},
+{"from":[11.62,7.18,11.66],"to":[12.7,16,12.74],"faces":{"north":{"uv":[0,0,4,4],"texture":"#atlas"},"east":{"uv":[0,0,4,4],"texture":"#atlas"},"south":{"uv":[0,0,4,4],"texture":"#atlas"},"west":{"uv":[0,0,4,4],"texture":"#atlas"},"up":{"uv":[8,0,12,4],"texture":"#atlas"},"down":{"uv":[0,0,4,4],"texture":"#atlas"}}}
+]}

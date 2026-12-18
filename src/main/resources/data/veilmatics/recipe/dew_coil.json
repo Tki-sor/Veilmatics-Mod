@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "TGT",
+    "C C"
+  ],
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "T": "veilmatics:fluid_pipe",
+    "G": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "veilmatics:dew_coil",
+    "count": 1
+  }
+}

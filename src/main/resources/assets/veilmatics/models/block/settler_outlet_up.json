@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "enamel": "veilmatics:block/etching_enamel",
+    "steel": "veilmatics:block/plant_shell_metal",
+    "pan": "veilmatics:block/plant_shell_roof",
+    "ceramic": "veilmatics:block/brine_works_enamel",
+    "copper": "veilmatics:block/workshop_copper",
+    "char": "veilmatics:block/settler_carbon",
+    "wet": "veilmatics:block/etching_water",
+    "particle": "veilmatics:block/etching_enamel"
+  },
+  "ambientocclusion": true,
+  "elements":[
+    {"from":[5.6,10.19,5.6],"to":[6.45,16,10.4],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[9.55,10.19,5.6],"to":[10.4,16,10.4],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[6.45,10.19,5.6],"to":[9.55,16,6.45],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[6.45,10.19,9.55],"to":[9.55,16,10.4],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}}
+  ]
+}

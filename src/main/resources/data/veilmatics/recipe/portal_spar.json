@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PSP"
+  ],
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:portal_spar",
+    "count": 1
+  }
+}

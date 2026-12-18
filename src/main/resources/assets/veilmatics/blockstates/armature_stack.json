@@ -1,0 +1,41 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/armature_stack",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/armature_stack",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/armature_stack"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/rotary_seat_empty"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " XB",
+    " B ",
+    " SF"
+  ],
+  "key": {
+    "B": "veilmatics:precision_bearing",
+    "F": "veilmatics:plant_frame",
+    "S": "veilmatics:steel_plate",
+    "X": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:engine_output_bearing",
+    "count": 1
+  }
+}

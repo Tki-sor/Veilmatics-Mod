@@ -41,21 +41,25 @@ public class LunariumPart extends VoxelPlantBlock {
             return missing(body).isEmpty();
         }
         private static String missing(VoxelPlant.Snapshot s) {
-            boolean sky=false,in=false,out=false,temper=false,grid=false;
+            boolean sky=false,in=false,out=false,temper=false,grid=false,spring=false;
             for (var p:s.parts().values()) {
                 if(p.role().equals(LIGHT)) sky|=p.exposed(Direction.UP);
                 else if(LunarTemperBlock.reaches(p))temper=true;
+                else if(LunarSpring.focus(p))spring=true;
                 else if(LunarGridTapBlock.exposed(s,p))grid=true;
                 else if(p.state().getBlock() instanceof Socket port && p.exposed(p.state().getValue(Socket.FACING))){
                     if(port.inlet) in=true;
                     else out=true;
                 }
             }
-            return !sky?"no_aperture":temper||grid?"":!in?"no_input":!out?"no_output":"";
+            if(!sky)return "no_aperture";
+            if(temper||grid||ResonantEtchBlock.found(s)||spring&&s.count(LunarSpring.CUP)>0||in&&out)return "";
+            return s.count(ResonantEtchBlock.BED)>0?"unpaired_engraver":!in?"no_input":"no_output";
         }
         @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot shape) {
             var cause=missing(shape);
-            return cause.isEmpty()?null:Component.translatable(STATUS+cause);
+            return cause.isEmpty()?null:Component.translatable(cause.equals("unpaired_engraver")
+                    ?ResonantEtchBlock.TEXT+"unpaired":STATUS+cause);
         }
         @Override protected void plantChanged(ServerLevel level,BlockPos pos,VoxelPlant.Snapshot shape) {
             if(shape.formed())wake(level,pos,2);

@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/quench_workshop",
+    "quench": "veilmatics:block/quench_workshop"
+  },
+  "elements": [
+    {"from":[0.9,0.35,0.9],"to":[4.1,1.2,4.1],"faces":{"down":{"texture":"#quench","uv":[0,4,4,8]},"up":{"texture":"#quench","uv":[8,0,12,4]},"north":{"texture":"#quench","uv":[0,4,4,8]},"south":{"texture":"#quench","uv":[0,4,4,8]},"west":{"texture":"#quench","uv":[0,4,4,8]},"east":{"texture":"#quench","uv":[0,4,4,8]}}},
+    {"from":[11.9,0.35,0.9],"to":[15.1,1.2,4.1],"faces":{"down":{"texture":"#quench","uv":[0,4,4,8]},"up":{"texture":"#quench","uv":[8,0,12,4]},"north":{"texture":"#quench","uv":[0,4,4,8]},"south":{"texture":"#quench","uv":[0,4,4,8]},"west":{"texture":"#quench","uv":[0,4,4,8]},"east":{"texture":"#quench","uv":[0,4,4,8]}}},
+    {"from":[0.9,0.35,11.9],"to":[4.1,1.2,15.1],"faces":{"down":{"texture":"#quench","uv":[0,4,4,8]},"up":{"texture":"#quench","uv":[8,0,12,4]},"north":{"texture":"#quench","uv":[0,4,4,8]},"south":{"texture":"#quench","uv":[0,4,4,8]},"west":{"texture":"#quench","uv":[0,4,4,8]},"east":{"texture":"#quench","uv":[0,4,4,8]}}},
+    {"from":[11.9,0.35,11.9],"to":[15.1,1.2,15.1],"faces":{"down":{"texture":"#quench","uv":[0,4,4,8]},"up":{"texture":"#quench","uv":[8,0,12,4]},"north":{"texture":"#quench","uv":[0,4,4,8]},"south":{"texture":"#quench","uv":[0,4,4,8]},"west":{"texture":"#quench","uv":[0,4,4,8]},"east":{"texture":"#quench","uv":[0,4,4,8]}}},
+    {"from":[0.72,1.2,0.72],"to":[15.28,2.58,15.28],"faces":{"down":{"texture":"#quench","uv":[0,0,4,4]},"up":{"texture":"#quench","uv":[8,0,12,4]},"north":{"texture":"#quench","uv":[0,0,4,4]},"south":{"texture":"#quench","uv":[0,0,4,4]},"west":{"texture":"#quench","uv":[0,0,4,4]},"east":{"texture":"#quench","uv":[0,0,4,4]}}},
+    {"from":[1.04,2.58,1.04],"to":[14.96,3,14.96],"faces":{"down":{"texture":"#quench","uv":[0,12,4,16]},"up":{"texture":"#quench","uv":[12,0,16,4]},"north":{"texture":"#quench","uv":[0,12,4,16]},"south":{"texture":"#quench","uv":[0,12,4,16]},"west":{"texture":"#quench","uv":[0,12,4,16]},"east":{"texture":"#quench","uv":[0,12,4,16]}}}
+  ]
+}

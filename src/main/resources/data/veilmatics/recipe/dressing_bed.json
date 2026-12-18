@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "RIR"
+  ],
+  "key": {
+    "S": "minecraft:smooth_stone",
+    "R": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:dressing_bed",
+    "count": 1
+  }
+}

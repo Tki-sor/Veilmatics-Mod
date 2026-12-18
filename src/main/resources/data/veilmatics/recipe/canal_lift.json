@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "IPI",
+    " B "
+  ],
+  "key": {
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:fluid_pipe",
+    "B": "minecraft:barrel"
+  },
+  "result": {
+    "id": "veilmatics:canal_lift",
+    "count": 1
+  }
+}

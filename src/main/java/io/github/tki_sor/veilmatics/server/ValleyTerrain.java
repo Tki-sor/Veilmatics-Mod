@@ -52,7 +52,7 @@ public final class ValleyTerrain {
         if (upper(x, z)) return DATUM;
         if (lower(x, z)) return LOWER;
         int edge = Math.max(Math.abs(x), Math.abs(z));
-        if (edge >= 112) return IndustrialTerrain.surface(SEED, x, z);
+        if (edge >= 112) return IndustrialTerrain.drySurface(SEED, x, z);
 
         double bend = -19 + 3.2 * Math.sin((z + 6) * .067) + 1.1 * Math.sin((z + 6) * .152);
         double cross = x - bend, bank = Math.abs(cross);
@@ -66,7 +66,7 @@ public final class ValleyTerrain {
         double hill = apron + cliff + (4.5 * broad + 2 * small) * ramp(cliff / 10);
         // Sharp outcrops flank the water; the inner bank stays shallow.
         double h = gravel + (hill - gravel) * ramp((bank - 3 + small) / (cross < 0 ? 8 : 11));
-        if (edge > 75) h += (IndustrialTerrain.surface(SEED, x, z) - h) * ramp((edge - 75) / 37.0);
+        if (edge > 75) h += (IndustrialTerrain.drySurface(SEED, x, z) - h) * ramp((edge - 75) / 37.0);
         int top = (int) Math.round(h);
         if (x > QUAY && x < -6 && Math.abs(z - WALK) <= 1) {
             top = Math.min(top, walkway(x) - 2);

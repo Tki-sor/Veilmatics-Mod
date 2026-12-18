@@ -20,7 +20,10 @@ import org.jspecify.annotations.Nullable;
 /// An intake counter, not a generator. The only place rotation is bought is the installed driveshaft.
 public final class GearHead extends EnergyBuffer {
     public static final int STILL_WHEEL=Integer.MIN_VALUE;
-    private static final GearTrain.Layout EMPTY=new GearTrain.Layout(GearTrain.NO_WHEELS,Map.of(),List.of(),Set.of());
+    /// Presentation flag in the existing pitch slot. The real wheel remains
+    /// the same eight-tooth driver of the registered vertical joint.
+    public static final int PINION_WITH_RISER=2;
+    private static final GearTrain.Layout EMPTY=new GearTrain.Layout(GearTrain.NO_WHEELS,Map.of(),List.of(),Set.of(),Set.of());
     private VoxelPlant.@Nullable Snapshot structure;
     GearTrain.Layout layout=EMPTY;
     private long checked=Long.MIN_VALUE, window=Long.MIN_VALUE, receipt=Long.MIN_VALUE, totalTeeth;
@@ -89,7 +92,12 @@ public final class GearHead extends EnergyBuffer {
     }
     public AABB extent(){
         if(bounds!=null)return bounds;var p=worldPosition;var b=new AABB(p);
-        for(int i=0;i+4<scene.length;i+=5){var q=p.offset(scene[i],scene[i+1],scene[i+2]);b=b.minmax(new AABB(q).inflate((scene[i+3]<0?.47:scene[i+3]*.5),0,(scene[i+3]<0?.47:scene[i+3]*.5)));}
+        for(int i=0;i+4<scene.length;i+=5){
+            var q=p.offset(scene[i],scene[i+1],scene[i+2]);int pitch=scene[i+3];
+            if(pitch==PINION_WITH_RISER)pitch=1;
+            double radius=pitch<0?.47:pitch*.5;
+            b=b.minmax(new AABB(q).inflate(radius,0,radius));
+        }
         return bounds=b;
     }
     private void broadcast(ServerLevel l){if(!isRemoved()){var st=getBlockState();l.sendBlockUpdated(worldPosition,st,st,Block.UPDATE_CLIENTS);}}

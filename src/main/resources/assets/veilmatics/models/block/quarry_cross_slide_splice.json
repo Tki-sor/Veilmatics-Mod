@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/quarry_wire",
+    "track": "veilmatics:block/quarry_wire"
+  },
+  "elements": [
+    {"from":[2.6,1.27,0],"to":[5.4,2.12,1.17],"faces":{"down":{"texture":"#track","uv":[0,0,4,4]},"up":{"texture":"#track","uv":[8,12,12,16]},"north":{"texture":"#track","uv":[0,0,4,4]},"south":{"texture":"#track","uv":[0,0,4,4]},"west":{"texture":"#track","uv":[0,0,4,4]},"east":{"texture":"#track","uv":[0,0,4,4]}}},
+    {"from":[2.6100000000000003,2.12,0.14],"to":[2.8600000000000003,3.39,0.92],"faces":{"down":{"texture":"#track","uv":[8,0,12,4]},"up":{"texture":"#track","uv":[0,8,4,12]},"north":{"texture":"#track","uv":[8,0,12,4]},"south":{"texture":"#track","uv":[8,0,12,4]},"west":{"texture":"#track","uv":[8,0,12,4]},"east":{"texture":"#track","uv":[8,0,12,4]}}},
+    {"from":[5.14,2.12,0.14],"to":[5.39,3.39,0.92],"faces":{"down":{"texture":"#track","uv":[8,0,12,4]},"up":{"texture":"#track","uv":[0,8,4,12]},"north":{"texture":"#track","uv":[8,0,12,4]},"south":{"texture":"#track","uv":[8,0,12,4]},"west":{"texture":"#track","uv":[8,0,12,4]},"east":{"texture":"#track","uv":[8,0,12,4]}}},
+    {"from":[10.6,1.27,0],"to":[13.4,2.12,1.17],"faces":{"down":{"texture":"#track","uv":[0,0,4,4]},"up":{"texture":"#track","uv":[8,12,12,16]},"north":{"texture":"#track","uv":[0,0,4,4]},"south":{"texture":"#track","uv":[0,0,4,4]},"west":{"texture":"#track","uv":[0,0,4,4]},"east":{"texture":"#track","uv":[0,0,4,4]}}},
+    {"from":[10.61,2.12,0.14],"to":[10.86,3.39,0.92],"faces":{"down":{"texture":"#track","uv":[8,0,12,4]},"up":{"texture":"#track","uv":[0,8,4,12]},"north":{"texture":"#track","uv":[8,0,12,4]},"south":{"texture":"#track","uv":[8,0,12,4]},"west":{"texture":"#track","uv":[8,0,12,4]},"east":{"texture":"#track","uv":[8,0,12,4]}}},
+    {"from":[13.14,2.12,0.14],"to":[13.39,3.39,0.92],"faces":{"down":{"texture":"#track","uv":[8,0,12,4]},"up":{"texture":"#track","uv":[0,8,4,12]},"north":{"texture":"#track","uv":[8,0,12,4]},"south":{"texture":"#track","uv":[8,0,12,4]},"west":{"texture":"#track","uv":[8,0,12,4]},"east":{"texture":"#track","uv":[8,0,12,4]}}}
+  ]
+}

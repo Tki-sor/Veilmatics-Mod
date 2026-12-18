@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "enamel": "veilmatics:block/etching_enamel",
+    "steel": "veilmatics:block/plant_shell_metal",
+    "pan": "veilmatics:block/plant_shell_roof",
+    "ceramic": "veilmatics:block/brine_works_enamel",
+    "copper": "veilmatics:block/workshop_copper",
+    "char": "veilmatics:block/settler_carbon",
+    "wet": "veilmatics:block/etching_water",
+    "particle": "veilmatics:block/etching_enamel"
+  },
+  "ambientocclusion": true,
+  "elements":[
+    {"from":[5.05,1.85,0],"to":[6.05,5.55,1.85],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[9.95,1.85,0],"to":[10.95,5.55,1.85],"faces":{"down":{"texture":"#steel"},"up":{"texture":"#copper"},"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"}}},
+    {"from":[6.05,1.85,0],"to":[9.95,2.7,1.85],"faces":{"down":{"texture":"#copper"},"up":{"texture":"#steel"},"north":{"texture":"#copper"},"south":{"texture":"#copper"},"west":{"texture":"#copper"},"east":{"texture":"#copper"}}},
+    {"from":[6.05,4.7,0],"to":[9.95,5.55,1.85],"faces":{"down":{"texture":"#copper"},"up":{"texture":"#steel"},"north":{"texture":"#copper"},"south":{"texture":"#copper"},"west":{"texture":"#copper"},"east":{"texture":"#copper"}}},
+    {"from":[5.55,2.05,1.85],"to":[6.45,5.35,5.05],"faces":{"down":{"texture":"#enamel"},"up":{"texture":"#copper"},"north":{"texture":"#enamel"},"south":{"texture":"#enamel"},"west":{"texture":"#enamel"},"east":{"texture":"#enamel"}}},
+    {"from":[9.55,2.05,1.85],"to":[10.45,5.35,5.05],"faces":{"down":{"texture":"#enamel"},"up":{"texture":"#copper"},"north":{"texture":"#enamel"},"south":{"texture":"#enamel"},"west":{"texture":"#enamel"},"east":{"texture":"#enamel"}}},
+    {"from":[6.45,2.05,1.85],"to":[9.55,2.95,5.05],"faces":{"down":{"texture":"#enamel"},"up":{"texture":"#ceramic"},"north":{"texture":"#enamel"},"south":{"texture":"#enamel"},"west":{"texture":"#enamel"},"east":{"texture":"#enamel"}}},
+    {"from":[6.45,4.45,1.85],"to":[9.55,5.35,5.05],"faces":{"down":{"texture":"#enamel"},"up":{"texture":"#ceramic"},"north":{"texture":"#enamel"},"south":{"texture":"#enamel"},"west":{"texture":"#enamel"},"east":{"texture":"#enamel"}}}
+  ]
+}

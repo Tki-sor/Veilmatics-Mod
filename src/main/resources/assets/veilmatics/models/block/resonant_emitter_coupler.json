@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "works": "veilmatics:block/resonance_workshop",
+    "particle": "veilmatics:block/resonance_workshop"
+  },
+  "elements": [
+    {"from":[5.15,5.15,0],"to":[5.75,10.85,2.44],"faces":{"down":{"texture":"#works","uv":[0,0,4,4]},"up":{"texture":"#works","uv":[4,0,8,4]},"north":{"texture":"#works","uv":[0,0,4,4]},"south":{"texture":"#works","uv":[0,0,4,4]},"west":{"texture":"#works","uv":[0,0,4,4]},"east":{"texture":"#works","uv":[0,0,4,4]}}},
+    {"from":[10.25,5.15,0],"to":[10.85,10.85,2.44],"faces":{"down":{"texture":"#works","uv":[0,0,4,4]},"up":{"texture":"#works","uv":[4,0,8,4]},"north":{"texture":"#works","uv":[0,0,4,4]},"south":{"texture":"#works","uv":[0,0,4,4]},"west":{"texture":"#works","uv":[0,0,4,4]},"east":{"texture":"#works","uv":[0,0,4,4]}}},
+    {"from":[5.75,5.15,0],"to":[10.25,5.75,2.44],"faces":{"down":{"texture":"#works","uv":[8,0,12,4]},"up":{"texture":"#works","uv":[0,4,4,8]},"north":{"texture":"#works","uv":[8,0,12,4]},"south":{"texture":"#works","uv":[8,0,12,4]},"west":{"texture":"#works","uv":[8,0,12,4]},"east":{"texture":"#works","uv":[8,0,12,4]}}},
+    {"from":[5.75,10.25,0],"to":[10.25,10.85,2.44],"faces":{"down":{"texture":"#works","uv":[8,0,12,4]},"up":{"texture":"#works","uv":[0,4,4,8]},"north":{"texture":"#works","uv":[8,0,12,4]},"south":{"texture":"#works","uv":[8,0,12,4]},"west":{"texture":"#works","uv":[8,0,12,4]},"east":{"texture":"#works","uv":[8,0,12,4]}}}
+  ]
+}

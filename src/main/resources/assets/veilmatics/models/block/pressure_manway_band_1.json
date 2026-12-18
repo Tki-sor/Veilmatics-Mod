@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "veilmatics:block/pressure_workshop",
+    "vessel": "veilmatics:block/pressure_workshop"
+  },
+  "elements": [
+    {"from":[12.425,12.6,-0.9],"to":[12.49,13.99,-0.82],"faces":{"down":{"texture":"#vessel","uv":[4,8,8,12]},"up":{"texture":"#vessel","uv":[4,8,8,12]},"north":{"texture":"#vessel","uv":[4,8,8,12]},"south":{"texture":"#vessel","uv":[4,8,8,12]},"west":{"texture":"#vessel","uv":[4,8,8,12]},"east":{"texture":"#vessel","uv":[4,8,8,12]}},"rotation":{"origin":[12.46,12.68,-0.86],"axis":"z","angle":22.5,"rescale":false}},
+    {"from":[12.353,12.568,-1],"to":[12.556,12.78,-0.9],"faces":{"down":{"texture":"#vessel","uv":[4,12,8,16]},"up":{"texture":"#vessel","uv":[8,4,12,8]},"north":{"texture":"#vessel","uv":[4,12,8,16]},"south":{"texture":"#vessel","uv":[4,12,8,16]},"west":{"texture":"#vessel","uv":[4,12,8,16]},"east":{"texture":"#vessel","uv":[4,12,8,16]}}}
+  ]
+}

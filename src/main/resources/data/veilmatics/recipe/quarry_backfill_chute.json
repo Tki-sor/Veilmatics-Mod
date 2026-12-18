@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IHI",
+    " R "
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "H": "minecraft:hopper",
+    "R": "veilmatics:shaft"
+  },
+  "result": {
+    "id": "veilmatics:quarry_backfill_chute",
+    "count": 1
+  }
+}

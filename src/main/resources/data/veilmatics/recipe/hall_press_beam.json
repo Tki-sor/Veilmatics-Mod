@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "veilmatics:plant_frame",
+    "veilmatics:steel_plate",
+    "veilmatics:iron_plate"
+  ],
+  "result": {
+    "id": "veilmatics:hall_press_beam",
+    "count": 2
+  }
+}

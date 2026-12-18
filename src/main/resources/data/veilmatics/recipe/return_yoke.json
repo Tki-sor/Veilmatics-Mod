@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "PP"
+  ],
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "P": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:return_yoke",
+    "count": 1
+  }
+}

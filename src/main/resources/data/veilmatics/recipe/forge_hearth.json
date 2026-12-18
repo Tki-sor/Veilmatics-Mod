@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "BCB",
+    " F "
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "C": "minecraft:charcoal",
+    "F": "veilmatics:plant_frame",
+    "T": "veilmatics:steel_plate"
+  },
+  "result": {
+    "id": "veilmatics:forge_hearth",
+    "count": 1
+  }
+}

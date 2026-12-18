@@ -48,6 +48,9 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /** 单件缓冲。只有上游能推入，下游不会从相邻输送块抽取。 */
@@ -773,6 +776,17 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         return true;
     }
 
+    boolean receiveFired(ServerLevel l,BlockPos bed,Direction exit,ItemStack one,boolean commit){
+        if(one.getCount()!=1||!bed.relative(exit).equals(worldPosition)||!FiringTower.exposed(l,bed,exit,FiringTower.DRAW))return false;
+        var state=PowerCableBlock.loaded(l,bed);
+        if(state==null||!(state.getBlock() instanceof FiringTower.Port))return false;
+        if(exit==state.getValue(FiringTower.FACE))return receivePick(l,bed,exit,one,commit);
+        if(exit!=Direction.DOWN||!flatBelt()||!cargo.isEmpty()||l!=getLevel()||isRemoved()
+                ||!available(l,worldPosition)||present(l,worldPosition)!=this||loadStatus(l)!=Handoff.ACCEPTED
+                ||!ComparatorOutput.canNotify(l,worldPosition))return false;
+        if(commit){cargo=one;entrySide=Direction.UP;publish(l);}return true;
+    }
+
     boolean receiveWashCut(ServerLevel l,BlockPos bed,Direction exit,ItemStack one,boolean commit){
         if(one.getCount()!=1||!bed.relative(exit).equals(worldPosition))return false;
         var part=WashLanding.part(l,bed);
@@ -819,6 +833,73 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             entrySide = output.getOpposite();
             publish(level);
         }
+        return true;
+    }
+
+    // Exact provenance for the native press handoff picture. This is not
+    // inventory, persisted state, another tick, or a source filter.
+    private @Nullable ItemStack pressRollerParcel;
+    public boolean pressRollerArrival(){return pressRollerParcel!=null&&pressRollerParcel==cargo;}
+    private record PortParcel(ItemStack item, Direction entry,@Nullable ItemStack pressParcel) {}
+    private @Nullable SnapshotJournal<PortParcel> portJournal;
+
+    /// Ordinary flat transport. Lift/merge gates and slopes retain their
+    /// existing ownership and cannot be exposed by a transactional socket.
+    boolean transactionalBelt(ServerLevel level) {
+        return !isRemoved() && getLevel()==level && flatBelt() && available(level,worldPosition)
+                && present(level,worldPosition)==this && level.getBlockState(worldPosition)==getBlockState()
+                && ComparatorOutput.canNotify(level,worldPosition);
+    }
+
+    ItemResource portParcel(ServerLevel level, BlockPos socket) {
+        if (!transactionalBelt(level) || !available(level,socket) || !clear(level)
+                || !outlet(TransportBlock.output(getBlockState())).equals(socket)
+                || !waitingForOutput(level.getGameTime()) || cargo.getCount()!=1
+                || sealedCargo() || reservedByTool(level)) return ItemResource.EMPTY;
+        return ItemResource.of(cargo);
+    }
+
+    private SnapshotJournal<PortParcel> portJournal() {
+        if (portJournal==null) portJournal=new SnapshotJournal<>() {
+            @Override protected PortParcel createSnapshot() { return new PortParcel(cargo,entrySide,pressRollerParcel); }
+            @Override protected void revertToSnapshot(PortParcel saved) {
+                cargo=saved.item();
+                entrySide=saved.entry();
+                pressRollerParcel=saved.pressParcel();
+            }
+            @Override protected void onRootCommit(PortParcel before) {
+                if (getLevel() instanceof ServerLevel server && transactionalBelt(server)
+                        && (before.item()!=cargo || before.entry()!=entrySide)) {
+                    if (!before.item().isEmpty() && before.item()!=cargo) recordDelivery(server,before.item().getItem());
+                    publish(server);
+                }
+            }
+        };
+        return portJournal;
+    }
+
+    boolean portInsert(ServerLevel level,BlockPos socket,Direction out,ItemResource resource,TransactionContext tx) {
+        if (resource.isEmpty() || !transactionalBelt(level) || !available(level,socket)) return false;
+        var one=resource.toStack(1);
+        if (!receivePick(level,socket,out,one,false)) return false;
+        portJournal().updateSnapshots(tx);
+        cargo=one;
+        entrySide=out.getOpposite();
+        var source=level.getBlockState(socket);
+        pressRollerParcel=one.is(ContentRegistry.IRON_PLATE.get())&&one.isComponentsPatchEmpty()
+                &&source.getBlock() instanceof PressBedTransferBlock
+                &&source.getValue(PressBedTransferBlock.FITTED)
+                &&source.getValue(PressBedTransferBlock.FACING)==out
+                &&!source.is(ContentRegistry.HALL_PRESS_INTAKE.get())
+                &&!source.getValueOrElse(PressBedTransferBlock.INBOUND,false)
+                &&!VoxelPlantBlock.joined(source,out)?one:null;
+        return true;
+    }
+
+    boolean portExtract(ServerLevel level,BlockPos socket,ItemResource resource,TransactionContext tx) {
+        if (resource.isEmpty() || !resource.equals(portParcel(level,socket))) return false;
+        portJournal().updateSnapshots(tx);
+        cargo=ItemStack.EMPTY;
         return true;
     }
 
@@ -973,6 +1054,12 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
+        if(endpoint instanceof BarFeedTray rack){
+            if(sealedCargo()&&!addressedToShop(rack.getBlockPos()))return "port_tag";
+            if(!flatBelt()||!BarRackCall.port(rack,output))return "port_face";
+            if(cargo.getCount()!=1||BarFeedCradle.shape(cargo)==0||!cargo.isComponentsPatchEmpty())return "port_recipe";
+            return BarRackCall.accept(rack,output,cargo,false)?"ready":"full";
+        }
         if(endpoint instanceof ProcessBuffer aperture && aperture.getBlockState().getBlock() instanceof MachiningPortBlock && sealedCargo() && !addressedToShop(aperture.getBlockPos()))return "port_recipe";
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MachiningPortBlock
                 || tank.getBlockState().getBlock() instanceof WireMillBlock
@@ -983,15 +1070,16 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                 || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof InductionHearth.Mouth
                 || tank.getBlockState().getBlock() instanceof GravityWash.Deck
-                || tank.getBlockState().getBlock() instanceof FoundryRegenerator
+                || tank.getBlockState().getBlock() instanceof FoundryRegenerator || tank.getBlockState().getBlock() instanceof FiringTower || tank.getBlockState().getBlock() instanceof FiringTower.Port
                 || tank.getBlockState().getBlock() instanceof LunariumPart.Socket
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof CrystalRetortBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
-            return (tank.getBlockState().getBlock() instanceof InductionHearth.Mouth || tank.getBlockState().getBlock() instanceof GravityWash.Deck || tank.getBlockState().getBlock() instanceof FoundryRegenerator) && sealedCargo()
+            return (tank.getBlockState().getBlock() instanceof InductionHearth.Mouth || tank.getBlockState().getBlock() instanceof GravityWash.Deck || tank.getBlockState().getBlock() instanceof FoundryRegenerator || tank.getBlockState().getBlock() instanceof FiringTower || tank.getBlockState().getBlock() instanceof FiringTower.Port) && sealedCargo()
                     ? WorkshopHatch.Admission.CUSTOM.phase
                     : WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
+        if(endpoint instanceof DressingTable bed)return sealedCargo()?"port_tag":bed.admit(server,output.getOpposite(),cargo,false)?"ready":"full";
         if(endpoint instanceof WarehouseGate gate)
             return sealedCargo()?"port_tag":WarehouseDispatch.mouth(server,gate,output.getOpposite(),false)==null?"port_face"
                     :!gate.allows(cargo)?"port_recipe":gate.empty()?"ready":"full";
@@ -1780,17 +1868,29 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
         }
+        if(endpoint instanceof DressingTable bed){
+            if(descending||sealedCargo()||!bed.admit(server,output.getOpposite(),cargo,false))return Handoff.REJECTED;
+            var stock=cargo;cargo=ItemStack.EMPTY;
+            if(bed.admit(server,output.getOpposite(),stock,true))return Handoff.ACCEPTED;
+            cargo=stock;return Handoff.REJECTED;
+        }
         if(endpoint instanceof WarehouseGate gate){
             if(descending||sealedCargo()||!gate.admits(server,output.getOpposite(),cargo,false))return Handoff.REJECTED;
             var one=cargo;cargo=ItemStack.EMPTY;
             if(gate.admits(server,output.getOpposite(),one,true))return Handoff.ACCEPTED;
             cargo=one;return Handoff.REJECTED;
         }
+        if(endpoint instanceof BarFeedTray rack){
+            if(!flatBelt()||descending||sealedCargo()&&!addressedToShop(rack.getBlockPos())||!BarRackCall.accept(rack,output,cargo,false))return Handoff.REJECTED;
+            var billet=cargo;cargo=ItemStack.EMPTY;
+            if(BarRackCall.accept(rack,output,billet,true))return Handoff.ACCEPTED;
+            cargo=billet;return Handoff.REJECTED;
+        }
         if (endpoint instanceof ProcessBuffer buffer) {
             if (descending || cargo.getCount() != 1
                     || sealedCargo() && (buffer.getBlockState().getBlock() instanceof InductionHearth.Mouth
                             || buffer.getBlockState().getBlock() instanceof GravityWash.Deck
-                            || buffer.getBlockState().getBlock() instanceof FoundryRegenerator
+                            || buffer.getBlockState().getBlock() instanceof FoundryRegenerator || buffer.getBlockState().getBlock() instanceof FiringTower || buffer.getBlockState().getBlock() instanceof FiringTower.Port
                             || buffer.getBlockState().getBlock() instanceof MachiningPortBlock && !addressedToShop(buffer.getBlockPos())
                             || buffer.getBlockState().getBlock() instanceof LunariumPart.Socket)
                     || !WorkshopHatch.accepts(server, buffer, output.getOpposite(), cargo, true))
@@ -1932,6 +2032,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
 
     private void publish(ServerLevel server) {
         if (isRemoved()) return;
+        if(pressRollerParcel!=cargo)pressRollerParcel=null;
         if (stockOrder != null && !stockOrder.carries(cargo)) {
             stockOrder.release(server);
             stockOrder = null;
@@ -2001,6 +2102,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        pressRollerParcel=!cargo.isEmpty()&&input.getBooleanOr("shown_press_roller_arrival",false)?cargo:null;
         slip = DispatchSlip.read(input);
         sampleTrip = SampleDispatch.Trip.read(input, cargo);
         stockOrder = sampleTrip == null ? AssemblyTransit.read(input, worldPosition, cargo) : null;
@@ -2077,6 +2179,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         DispatchSlip.stamp(tag, sampleTrip != null && sampleTrip.cargo() == cargo,
                 stockOrder != null && stockOrder.carries(cargo));
         if (liftBlocked()) tag.putBoolean("lift_blocked", true);
+        if(pressRollerArrival())tag.putBoolean("shown_press_roller_arrival",true);
         if (fuelStroke != null && fuelStroke.side() != null && level != null && level.getGameTime() - fuelStroke.at() < 8) {
             tag.putInt("stoker_exit", fuelStroke.side().get3DDataValue());
             tag.putLong("stoker_tick", fuelStroke.at());

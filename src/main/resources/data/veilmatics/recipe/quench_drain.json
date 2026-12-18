@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "T T",
+    "CGC"
+  ],
+  "key": {
+    "T": "veilmatics:steel_plate",
+    "C": "veilmatics:copper_strip",
+    "G": "veilmatics:fluid_pipe"
+  },
+  "result": {
+    "id": "veilmatics:quench_drain",
+    "count": 1
+  }
+}
