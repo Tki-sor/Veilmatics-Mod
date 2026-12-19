@@ -19,6 +19,18 @@ final class TurbineCastSurface {
     private TurbineCastSurface(){}
     static double span(Point a,Point b){return Math.sqrt(a.minus(b).lengthSquared());}
 
+    /// Foundry-only steel, anchored to the cabinet/flank/sill of the local
+    /// steam machinery. The broad casting never uses a bare silver swatch;
+    /// the machine-built rim and edge pieces provide those accents.
+    static int pressureInk(double rise,double cap,double normalY){
+        if(rise<-.13)return 0xff384950;
+        if(rise<.127)return 0xff465d66;
+        if(normalY<.32)return rise>cap*.60?0xff4b636b:0xff475d66;
+        if(rise<cap*.66)return 0xff5b737a;
+        if(rise<cap*.92)return 0xff637b82;
+        return 0xff687f86;
+    }
+
     /** Positive and negative shoulder arcs start from the same crown.
      * Their only UV seam is down the middle of the unseen underside. */
     static double[] shoulder(Point[] ring){
