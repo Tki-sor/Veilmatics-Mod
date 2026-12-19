@@ -290,9 +290,13 @@ public final class AssemblyGeometry {
         }
 
         public Part quad(int color,Point a,Point b,Point c,Point d,FaceUV paint) {
+            return shadedQuad(color,a,b,c,d,paint,b.minus(a).cross(c.minus(a)).unit());
+        }
+
+        /// Same polygon/winding; an opt-in baked shading normal for a narrow cast fillet.
+        Part shadedQuad(int color,Point a,Point b,Point c,Point d,FaceUV paint,Point unitNormal) {
             if (ended) throw new IllegalStateException("Assembly fragment already finalized");
-            var normal=b.minus(a).cross(c.minus(a)).unit();
-            faces.add(new Face(a,b,c,d,normal,color,paint));
+            faces.add(new Face(a,b,c,d,unitNormal,color,paint));
             bounds=(bounds==null?new Bounds(a,a):bounds.include(a)).include(b).include(c).include(d);
             return this;
         }

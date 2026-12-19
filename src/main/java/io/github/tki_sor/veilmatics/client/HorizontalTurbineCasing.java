@@ -150,11 +150,24 @@ final class HorizontalTurbineCasing {
             double b1=i==n/2?vb[i]+TurbineCastSurface.span(q[i],q[j]):vb[j];
             int tint=TurbineCastSurface.pressureInk((a[i].rise+a[j].rise+b[i].rise+b[j].rise)*.25,
                     (span.from.cap+span.to.cap)*.5,ny/hypot(ny,nz));
+            double a0=va[i],b0=vb[i];
+            // Only the two exposed shelf lips pick up a machined edge. Sample short,
+            // staggered wear marks at the same 16 px/block as the untouched casting,
+            // using its existing bevel faces rather than an overlay or extra geometry.
+            int facet=min(i,n-1-i);
+            if(facet==5||facet==9){
+                double mid=(facet==5?12.5:44.5)/16.0;
+                double da=(a1-a0)*.5,db=(b1-b0)*.5;
+                if(i>=n/2)mid+=2; // the reverse lip uses a different patch of paint
+                a0=mid-da;a1=mid+da;
+                b0=mid-db;b1=mid+db;
+                tint=facet==5?0xff7b929c:0xff69828c;
+            }
             TurbineCastSurface.face(skin,tint,out,
-                    new TurbineCastSurface.Corner(p[i],previous[i],va[i]),
+                    new TurbineCastSurface.Corner(p[i],previous[i],a0),
                     new TurbineCastSurface.Corner(p[j],previous[j],a1),
                     new TurbineCastSurface.Corner(q[j],next[j],b1),
-                    new TurbineCastSurface.Corner(q[i],next[i],vb[i]));
+                    new TurbineCastSurface.Corner(q[i],next[i],b0));
         }
         System.arraycopy(next,0,previous,0,n);
     }

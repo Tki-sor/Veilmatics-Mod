@@ -79,11 +79,11 @@ public final class CompoundTurbineModel {
             int pipingSide=side>0?1:side<0?-1:0;
             // A genuine first duct fixes the cast elbow. Inline, upper and
             // below-axis inlets stay on their existing compact chest geometry.
-            HorizontalTurbineFoundry.staticGeometry(build,activeLamp,activePilot,direction,axis,stages,fields,pipingSide);
+            var pressureShell=HorizontalTurbineFoundry.staticGeometry(build,activeLamp,activePilot,direction,axis,stages,fields,pipingSide);
             if(pipingSide!=0&&step.lengthSquared()==1&&(!inlet.tube.isEmpty()||inlet.outside.getAxis().isHorizontal())){
                 var outward=inlet.tube.isEmpty()?inlet.outside:Direction.getNearest((int)step.x(),0,(int)step.z(),inlet.outside);
                 var section=SteamTrainFootprint.dimensions(stages[0],direction,false);
-                HorizontalTurbineFoundry.raisedAdmission(build,motion,at,axis,riser,outward,section);
+                HorizontalTurbineFoundry.raisedAdmission(build,motion,at,axis,riser,outward,section,pressureShell,pipingSide,bands);
                 if(!inlet.tube.isEmpty())service(build,"live-admission-feed-to-high-chest",at,inlet,OXIDE);
             }else inletChest(build,motion,at,inlet,axis);
         }else{
@@ -193,10 +193,12 @@ public final class CompoundTurbineModel {
             double a=TAU*i/sides,b=TAU*(i+1)/sides;
             var ra=side.times(cos(a)).minus(up.times(sin(a)));
             var rb=side.times(cos(b)).minus(up.times(sin(b)));
-            boolean index=witness&&i>=9&&i<=11;
+            // Four adjacent facets make one index. Its darker trailing cut and
+            // return face leave a readable leading edge at both camera angles.
+            boolean index=witness&&i>=8&&i<=11;
             for(int k=0;k<steel.length;k++){
                 var u=at(axis,x[k]);var v=at(axis,x[k+1]);
-                p.quad(index?(k==0||k==5?WARM:PIN):steel[k],
+                p.quad(index?(i==8||k==5?WARM:PIN):steel[k],
                        u.plus(ra.times(r[k])),u.plus(rb.times(r[k])),
                        v.plus(rb.times(r[k+1])),v.plus(ra.times(r[k+1])));
             }

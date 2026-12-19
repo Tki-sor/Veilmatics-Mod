@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 final class HorizontalTurbineFoundry {
     private static final Point HUB=new Point(.5,.5,.5), Y=new Point(0,1,0);
     private static final int COPPER=0xffad7345, RIM=0xffc28e57;
+    static final int METER_GLASS=0xff86e1d2;
     record Axial(Point line,Point side) {
         Point at(double x,double y,double z){return HUB.plus(line.times(x)).plus(Y.times(y)).plus(side.times(z));}
         void box(Part p,int tint,double a,double b,double low,double high,double left,double right){
@@ -20,7 +21,7 @@ final class HorizontalTurbineFoundry {
             p.box(tint,min(one.x(),two.x()),one.y(),min(one.z(),two.z()),max(one.x(),two.x()),two.y(),max(one.z(),two.z()));
         }
     }
-    static void staticGeometry(Builder b,Builder lamp,Builder pilot,Direction toward,Point axis,int[] data,int fields,int pipingSide){
+    static java.util.List<HorizontalTurbineCasing.Span> staticGeometry(Builder b,Builder lamp,Builder pilot,Direction toward,Point axis,int[] data,int fields,int pipingSide){
         var f=new Axial(axis,CompoundTurbineModel.vector(SteamTrainFootprint.side(toward)));
         int n=data.length;
         var profiles=HorizontalTurbineCasing.spans(data,toward,pipingSide);
@@ -62,6 +63,7 @@ final class HorizontalTurbineFoundry {
             nose.beam(BONNET_FLANK,f.at(.62,-.35,z),f.at(.74,-.23,z),.052,.058);
         }
         nose.finish();
+        return profiles;
     }
 
     private static boolean hp(int i,int n){return i>n-max(1,n/2);}
@@ -213,18 +215,18 @@ final class HorizontalTurbineFoundry {
         f.box(p,SOLE,t-.577,t+.552,h-.007,h+.216,-.110,.151);
         f.box(p,PAINT,t-.581,t+.556,h+.211,h+.240,-.114,.153);
         f.box(p,CHAR,t-.561,t+.539,h+.234,h+.250,-.095,.135);
-        double from=t-.443,to=t+.517;
+        double from=t-.443,to=t+.517,left=-.091,right=.131;
         // Inactive windows and the separator walls are built into the bezel;
         // only the band of lit glass changes length under the walls.
-        f.box(p,WEB,from,to,h+.247,h+.251,-.070,.106);
+        f.box(p,WEB,from,to,h+.247,h+.251,left,right);
         for(int bay=1;bay<4;bay++){
             double rib=from+bay*(to-from)*.25;
-            f.box(p,CHAR,rib-.010,rib+.010,h+.250,h+.268,-.075,.111);
+            f.box(p,CHAR,rib-.010,rib+.010,h+.250,h+.268,-.095,.135);
         }
         f.box(p,CHAR,t-.538,t-.468,h+.249,h+.269,-.027,.065);
         p.finish();
         var active=lamp.part("alternator-load-four-bay-meter",SERVICES);
-        f.box(active,LIVE,from,to,h+.250,h+.262,-.070,.106);
+        f.box(active,METER_GLASS,from,to,h+.250,h+.262,left,right);
         active.finish();
         var on=pilot.part("alternator-output-pilot",SERVICES);
         f.box(on,LIVE,t-.534,t-.472,h+.268,h+.275,-.023,.061);
@@ -239,7 +241,8 @@ final class HorizontalTurbineFoundry {
         }
     }
 
-    static void raisedAdmission(Builder b,Builder motion,Point spindle,Point shaft,Point port,Direction face,Section section){
+    static void raisedAdmission(Builder b,Builder motion,Point spindle,Point shaft,Point port,Direction face,Section section,
+                                java.util.List<HorizontalTurbineCasing.Span> shell,int pipingSide,int bands){
         // Called only for a transverse first port. Inline and top ports keep the
         // existing close-fitted chest rather than spuriously growing a lateral branch.
         var radial=port.minus(spindle);
@@ -287,21 +290,9 @@ final class HorizontalTurbineFoundry {
         valve.tube(RUST,f.at(0,deck+.085,.345),f.at(0,deck+.159,.345),.267,.178,14,true,true);
         valve.tube(RUST,f.at(0,deck-.205,1),f.at(0,deck-.125,1),.263,.177,14,true,true);
 
-        // The small control return joins a pressure take-off and the side of
-        // the actuator. It stays entirely on this inlet's shoulder. A wide
-        // valve does not imply a second steam or condensate network.
-        if(section.cap()>1.1){
-            var takeoff=f.at(-.293,deck-.211,1.052);
-            var inside=f.at(.311,deck+.087,.948);
-            var route=new Point[]{takeoff,f.at(-.324,deck-.133,1.172),
-                    f.at(-.266,deck-.079,1.218),f.at(.187,deck-.079,1.218),
-                    f.at(.266,deck-.047,1.203),f.at(.311,deck+.028,1.118),inside};
-            formedTube(valve,COPPER,.067,Y,route,10);
-            valve.tube(RUST,takeoff,route[1],.090,.067,10,true,true);
-            valve.tube(WEB,f.at(-.178,deck-.079,1.218),f.at(-.107,deck-.079,1.218),.088,.066,10,true,true);
-            valve.tube(WEB,f.at(.069,deck-.079,1.218),f.at(.139,deck-.079,1.218),.088,.066,10,true,true);
-            for(double x:new double[]{-.138,.101})f.box(valve,WEB,x-.034,x+.034,deck-.122,deck-.036,1.026,1.215);
-        }
+        // One impulse line: tap the connected pressure casting, run along
+        // its service shoulder, then enter the stationary actuator sleeve.
+        if(section.cap()>1.1)controlLine(valve,f,deck,shell,pipingSide,bands);
 
         // Open U-guide on the end side of the elbow: there is clear daylight
         // behind the copper crosshead, including at the real .108 maximum lift.
@@ -334,13 +325,107 @@ final class HorizontalTurbineFoundry {
         valve.finish();
 
         var moving=motion.part("guided-inlet-crosshead-and-travel-index",SERVICES);
-        moving.tube(STEEL,f.at(rod,deck+.024,reach),f.at(rod,deck+.521,reach),.038,0,10,true,true);
-        f.box(moving,RUST,rod-.042,rod+.043,deck+.260,deck+.319,.800,1.040);
+        moving.tube(FIN,f.at(rod,deck+.024,reach),f.at(rod,deck+.521,reach),.038,0,10,true,true);
+        f.box(moving,COPPER,rod-.042,rod+.043,deck+.260,deck+.319,.800,1.040);
         f.box(moving,RIM,rod-.038,rod+.040,deck+.307,deck+.342,.811,1.029);
-        moving.tube(COPPER,f.at(rod,deck+.513,reach),f.at(rod,deck+.539,reach),.056,0,10,true,true);
+        moving.tube(RIM,f.at(rod,deck+.513,reach),f.at(rod,deck+.539,reach),.056,0,10,true,true);
         var index=dial.plus(normal.times(.024)).plus(Y.times(-.050));
         moving.beam(RUST,index.plus(shaft.times(-.037)),index.plus(shaft.times(.060)),.019,.022);
         moving.finish();
+    }
+
+    private static HorizontalTurbineCasing.Profile profileAt(java.util.List<HorizontalTurbineCasing.Span> shell,double x){
+        for(var span:shell)if(x<=span.end())return span.at(x);
+        return shell.getLast().to();
+    }
+    // Actual service-side wall at a given gauge elevation, including taper.
+    private static double flank(HorizontalTurbineCasing.Profile shell,int side,double y){
+        var ring=shell.loop();double outer=0;
+        for(int i=0;i<11;i++){
+            var a=ring[side>0?i:(ring.length-i)%ring.length];
+            var b=ring[side>0?i+1:ring.length-i-1];
+            if(y<min(a.rise(),b.rise())||y>max(a.rise(),b.rise()))continue;
+            double dy=b.rise()-a.rise();
+            if(abs(dy)<1e-8)outer=max(outer,max(abs(a.across()),abs(b.across())));
+            else outer=max(outer,abs(a.across()+(b.across()-a.across())*(y-a.rise())/dy));
+        }
+        return outer;
+    }
+    private static void controlLine(Part p,ValveFrame f,double deck,java.util.List<HorizontalTurbineCasing.Span> shell,int side,int bands){
+        var bay=HorizontalTurbineJoinery.bay(shell);
+        double reach=bay==null?.57:clamp((bay.last()-bay.first())*.5+.26,.57,1.64);
+        double tapX=max(shell.getFirst().start()+.10,bands-reach);
+        if(bay!=null)for(double rib:new double[]{bay.ribA(),bay.ribB()})
+            if(abs(tapX-rib)<bay.half()+.10)tapX=rib-bay.half()-.13;
+        tapX=clamp(tapX,shell.getFirst().start()+.10,bands-.42);
+        double x=tapX-bands;
+        var tap=profileAt(shell,tapX);
+        var ring=tap.loop();
+        double y=(ring[side>0?6:ring.length-6].rise()+ring[side>0?7:ring.length-7].rise())*.5;
+        double wall=flank(tap,side,y);
+        // Keep clear of the finite ribs and of the existing large steam
+        // elbow. If the casting narrows, dogleg in near the valve, not over
+        // the inspection cover. All coordinates rotate/mirror with the inlet.
+        double along=wall+.19;
+        for(var span:shell)if(span.end()>=tapX&&span.start()<=bands-.39){
+            for(double sample:new double[]{max(span.start(),tapX),min(span.end(),bands-.39)})
+                along=max(along,flank(span.at(sample),side,y-.066)+.16);
+        }
+        // The inlet contracts below the broad pressure stage. Follow it down
+        // instead of spanning the narrow shoulder at the broad section's height.
+        double lead=min(-.43,x+.46),level=y,z0=along;
+        if(lead<-.67){
+            var c=profileAt(shell,bands+(lead-.39)*.5).loop();
+            double shelf=(c[side>0?6:c.length-6].rise()+c[side>0?7:c.length-7].rise())*.5;
+            double width=0;
+            for(var s:shell)if(s.end()>=bands+lead&&s.start()<=bands-.39){
+                for(double q:new double[]{max(s.start(),bands+lead),min(s.end(),bands-.39)})
+                    width=max(width,flank(s.at(q),side,shelf-.066));
+            }
+            if(shelf<y-.075&&width+.158<along-.08){level=shelf;z0=width+.158;}
+        }
+        double around=max(1.319,z0);
+        double rise=max(deck+.122,level+.065);
+        var path=new Point[]{f.at(x,y,wall-.019),f.at(x,y,along-.079),
+                f.at(x+.023,y,along-.023),f.at(x+.079,y,along),
+                f.at(lead,level,z0),f.at(-.408,level,z0),
+                f.at(-.346,level+(rise-level)*.11,z0+(around-z0)*.15),
+                f.at(-.251,level+(rise-level)*.60,z0+(around-z0)*.73),
+                f.at(-.158,rise,around),f.at(.378,rise,around),
+                f.at(.449,rise,around-.021),f.at(.489,rise,around-.088),
+                f.at(.489,deck+.087,.999),f.at(.483,deck+.076,.962),f.at(.417,deck+.068,.928)};
+        formedTube(p,RUST,.061,Y,path,10,true);
+        p.tube(RUST,f.at(x,y,wall-.022),f.at(x,y,wall+.058),.082,.059,10,true,true);
+        // Find a real landing on the nearest shoulder of the same paid
+        // casing. On steep reduced sections the flank may end *below* the
+        // pipe; anchor the shoe on the terrace instead of dropping its clip.
+        double begin=lead,end=-.438;
+        if(begin>end){begin=x+.117;end=begin;}
+        double cx=begin,fy=level,fz=z0,best=Double.MAX_VALUE;
+        for(double t:new double[]{.48,.33,.66,.19,.08,0}){
+            double at=begin+t*max(0,end-begin);
+            var cross=profileAt(shell,bands+at).loop();
+            for(int k=2;k<11;k++){
+                var a=cross[side>0?k:cross.length-k];
+                var h=cross[side>0?k+1:cross.length-k-1];
+                double az=abs(a.across()),dz=abs(h.across())-az,dy=h.rise()-a.rise();
+                double f0=clamp(((z0-az)*dz+(level-a.rise())*dy)/max(1e-9,dy*dy+dz*dz),0,1);
+                double zz=az+dz*f0,yy=a.rise()+dy*f0;
+                double score=hypot(zz-z0,yy-level)+abs(t-.48)*.11;
+                if(score<best){best=score;cx=at;fz=zz;fy=yy;}
+            }
+        }
+        var foot=f.at(cx,fy-.013,fz-.010);
+        p.beam(WEB,foot,f.at(cx,level,z0),.069,.061);
+        p.tube(WEB,f.at(cx-.043,level,z0),f.at(cx+.043,level,z0),.081,.059,10,true,true);
+        // One fixed clip on the valve chest. It is independent of the rod.
+        double z=1.043,near=min(around-.11,1.19);
+        if(around-near<.31){
+            f.box(p,WEB,.146,.207,deck+.016,rise-.034,z-.055,z);
+            f.box(p,WEB,.146,.207,rise-.06,rise-.023,z-.009,near);
+            f.box(p,WEB,.146,.207,rise-.060,rise-.023,near-.01,around);
+            p.tube(WEB,f.at(.143,rise,around),f.at(.210,rise,around),.077,.059,10,true,true);
+        }
     }
 
     private static void chestCasting(Part p,ValveFrame f,double deck){
@@ -362,6 +447,9 @@ final class HorizontalTurbineFoundry {
     /// Shared mitred rings: no coincident caps or floating segments. Tangent
     /// averaging is local, so mirrored inlets keep the same seamless bends.
     private static void formedTube(Part p,int color,double radius,Point side,Point[] path,int sides){
+        formedTube(p,color,radius,side,path,sides,false);
+    }
+    private static void formedTube(Part p,int color,double radius,Point side,Point[] path,int sides,boolean copperElbow){
         Point[] last=null;
         for(int i=0;i<path.length;i++){
             var ray=i==0?path[1].minus(path[0]):i+1==path.length?path[i].minus(path[i-1]):
@@ -374,7 +462,9 @@ final class HorizontalTurbineFoundry {
             }
             if(last!=null)for(int k=0;k<sides;k++){
                 int j=(k+1)%sides;
-                face(p,color,last[k],last[j],ring[j],ring[k],ring[k].minus(path[i]).plus(ring[j].minus(path[i])));
+                var normal=ring[k].minus(path[i]).plus(ring[j].minus(path[i]));
+                int tint=copperElbow&&(i==2||i==3||i==path.length-4)&&normal.y()>radius*1.54?RIM:color;
+                face(p,tint,last[k],last[j],ring[j],ring[k],normal);
             }
             last=ring;
         }

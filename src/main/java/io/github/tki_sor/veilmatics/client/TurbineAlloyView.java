@@ -84,7 +84,7 @@ final class TurbineAlloyView {
                 var up=d.between(c,(float)x/cols);var across=d.between(c,(float)(x+1)/cols);
                 for(int g=0;g<rows;g++){
                     float t=(float)g/rows,s=(float)(g+1)/rows;
-                    int tint=color==HorizontalTurbineFoundry.BONNET_TOP?0xffd0eced:color==HorizontalTurbineFoundry.FIN?0xffd8e7e5:color==TurbineFoundry.LIVE?0xff8df7e2:color==TurbineFoundry.PORCELAIN?0xffffecc4:ny<-.65?0xffcdd9d7:0xffffffff;
+                    int tint=color==HorizontalTurbineFoundry.BONNET_TOP?0xffd0eced:color==HorizontalTurbineFoundry.FIN?0xffd8e7e5:color==HorizontalTurbineFoundry.METER_GLASS?0xffa0ffee:color==TurbineFoundry.LIVE?0xff8df7e2:color==TurbineFoundry.PORCELAIN?0xffffecc4:ny<-.65?0xffcdd9d7:0xffffffff;
                     list.add(new Paint(lo.between(up,t),hi.between(across,t),hi.between(across,s),lo.between(up,s),
                             nx,ny,nz,tint,material));
                 }
@@ -97,7 +97,7 @@ final class TurbineAlloyView {
         if(c==HorizontalTurbineFoundry.FIN)return Swatch.MACHINED;
         if(c==HorizontalTurbineFoundry.BONNET_FLANK)return Swatch.EDGE;
         if(c==HorizontalTurbineFoundry.BONNET_LOW)return Swatch.STEEL;
-        if(c==TurbineFoundry.PORCELAIN||c==TurbineFoundry.LIVE)return Swatch.GLAZE;
+        if(c==TurbineFoundry.PORCELAIN||c==TurbineFoundry.LIVE||c==HorizontalTurbineFoundry.METER_GLASS)return Swatch.GLAZE;
         if(c==TurbineFoundry.PAINT)return Swatch.CAST;
         if(c==TurbineFoundry.DOME)return Swatch.STEEL;
         if(c==TurbineFoundry.SOLE)return Swatch.CHAR;

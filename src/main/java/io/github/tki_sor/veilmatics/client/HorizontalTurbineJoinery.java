@@ -20,9 +20,9 @@ import static java.lang.Math.*;
 final class HorizontalTurbineJoinery {
     private static final Point UP=new Point(0,1,0);
     private static final double SPLIT=.13;
-    private static final int POCKET=0xff39484d, GASKET=0xff2c3a3e, FLANK=0xff53676e,
-            SHOULDER=0xff647d83, RIB_CAST=0xff788c91, LID_CAST=0xff789096,
-            DRESSED=0xff99a8aa, STUD=0xffa4aeae;
+    private static final int POCKET=0xff39484d, GASKET=0xff3b4c52, FLANK=0xff566b71,
+            SHOULDER=0xff667e83, LID_CAST=0xff71878b, SPLIT_LIP=0xff819499,
+            DRESSED=0xff95a6a7, STUD=0xffa4aeae;
     private HorizontalTurbineJoinery() {}
 
     static void details(Builder b,Axial f,List<Span> spans,int stages){
@@ -42,7 +42,7 @@ final class HorizontalTurbineJoinery {
         if(stages<1||spans.isEmpty())return;
         var flange=b.part("three-piece-machined-split-joint",COVER,SHEET);
         for(var s:spans)for(int sign:new int[]{-1,1})
-            flange(flange,f,s,sign);
+            flange(flange,f,s,sign,s==spans.getFirst()||s==spans.getLast());
         for(int sign:new int[]{-1,1}){
             endFlange(flange,f,spans.getFirst().start(),spans.getFirst().from(),sign,false);
             endFlange(flange,f,spans.getLast().end(),spans.getLast().to(),sign,true);
@@ -88,7 +88,7 @@ final class HorizontalTurbineJoinery {
     }
     private static double width(Profile p,int s){return s>0?p.a():p.b();}
     private static double lipInset(int band){return switch(band){case 0 -> .096;case 1 -> .059;default -> .115;};}
-    private static void flange(Part p,Axial f,Span s,int side){
+    private static void flange(Part p,Axial f,Span s,int side,boolean endSeat){
         double a=s.start(),b=s.end();
         double aw=width(s.from(),side),bw=width(s.to(),side);
         double ua=a,ub=ua+hypot(b-a,bw-aw);
@@ -104,8 +104,9 @@ final class HorizontalTurbineJoinery {
             if(undersideInner<over)edge(p,f,a,b,aw,bw,side,lo,over,undersideInner,POCKET,false);
             double inner=i==0?lipInset(1):i==2?-.046:over;
             if(i==2){
-                edge(p,f,a,b,aw,bw,side,hi,over,over-.043,DRESSED,true);
-                edge(p,f,a,b,aw,bw,side,hi,over-.043,inner,SHOULDER,true);
+                edge(p,f,a,b,aw,bw,side,hi,over,over-.043,SPLIT_LIP,true);
+                if(endSeat)endSeat(p,f,a,b,aw,bw,side,hi,over-.043,inner);
+                else edge(p,f,a,b,aw,bw,side,hi,over-.043,inner,SHOULDER,true);
             }else if(inner<over)edge(p,f,a,b,aw,bw,side,hi,over,inner,c,true);
         }
     }
@@ -129,6 +130,38 @@ final class HorizontalTurbineJoinery {
                 new Corner(f.at(b,y,s*(wb+seat)),u,seat),new Corner(f.at(a,y,s*(wa+seat)),a,seat));
     }
 
+    // Paint a single fastening on each exposed terminal flange. All patches
+    // lie in the original top plane, replacing it rather than overlaying it.
+    private static void endSeat(Part p,Axial f,double a,double b,double wa,double wb,int s,double y,
+                                double outer,double inner){
+        double m=(a+b)*.5,half=min(.043,(b-a)*.24);
+        double l=m-half,r=m+half;
+        double wl=wa+(wb-wa)*(l-a)/(b-a),wr=wa+(wb-wa)*(r-a)/(b-a);
+        double cut=(outer+inner)*.5,w=min(.039,(outer-inner)*.32);
+        edge(p,f,a,l,wa,wl,s,y,outer,inner,SHOULDER,true);
+        edge(p,f,r,b,wr,wb,s,y,outer,inner,SHOULDER,true);
+        edge(p,f,l,r,wl,wr,s,y,outer,cut+w,SHOULDER,true);
+        edge(p,f,l,r,wl,wr,s,y,cut+w,cut-w*.40,STUD,true);
+        edge(p,f,l,r,wl,wr,s,y,cut-w*.40,cut-w,FLANK,true);
+        edge(p,f,l,r,wl,wr,s,y,cut-w,inner,SHOULDER,true);
+    }
+
+    // A web is part of the casting, not a separate dark strip. Sample the
+    // same iron as its tread or riser; light the exposed ridge and shade only
+    // the termination at the split. No additional geometry or geometry scan.
+    private static int castLight(int base,int delta){
+        return 0xff000000|((base>>16&255)+delta)<<16|((base>>8&255)+delta)<<8|(base&255)+delta;
+    }
+
+    // These one-texel returns are the rolled edges of a cast web. A hard
+    // 90-degree face normal made them black even after matching the paint.
+    // Blend the light direction around that edge, retaining a hard shadow
+    // at the little turning corners and at the foot where it meets the split.
+    private static Point fillet(Point sectionNormal,Point axial,double amount){
+        Point m=sectionNormal.times(amount/sqrt(sectionNormal.lengthSquared())).plus(axial.times(1-amount));
+        return m.times(1/sqrt(m.lengthSquared()));
+    }
+
     private static void rib(Builder b,Axial f,List<Span> spans,double x,double half,DoubleFunction<Section> limits){
         var left=profile(spans,x-half);var right=profile(spans,x+half);
         var leftLimit=limits.apply(x-half);var rightLimit=limits.apply(x+half);
@@ -148,13 +181,22 @@ final class HorizontalTurbineJoinery {
             // Vertices depend on ordered contour edges, not height lookup:
             // real horizontal ledges retain their own outward-facing strips.
             Point n=f.side().times(la.rise()-lb.rise()).plus(UP.times(lb.across()-la.across()));
-            face(p,n.y()>.16?RIB_CAST:SHOULDER,n,new Corner(al,x-half,v0),
+            double up=n.y()/max(1e-6,sqrt(n.lengthSquared()));
+            double rise=(la.rise()+lb.rise()+ra.rise()+rb.rise())*.25;
+            var iron=pressureInk(rise,(left.cap()+right.cap())*.5,up);
+            boolean foot=min(min(la.rise(),lb.rise()),min(ra.rise(),rb.rise()))<=SPLIT+.008;
+            int crest=castLight(iron,up>.85?9:up>.32?13:6);
+            // The short axial cheeks inherit their own shoulder tone. They
+            // used to be pocket-black from the crown all the way to the foot.
+            int cheek=castLight(iron,foot?-2:up>.32?5:2);
+            double softened=foot?.38:up>.85?.91:up>.32?.45:.80;
+            face(p,crest,n,new Corner(al,x-half,v0),
                     new Corner(ar,x+half,v1),new Corner(br,x+half,r1),new Corner(bl,x-half,l1));
             Point el=f.at(x-half,la.rise(),la.across()),fl=f.at(x-half,lb.rise(),lb.across());
             Point er=f.at(x+half,ra.rise(),ra.across()),fr=f.at(x+half,rb.rise(),rb.across());
             double lDepth=span(al,el),rDepth=span(ar,er);
-            face(p,POCKET,f.line().times(-1),new Corner(el,0,v0),new Corner(al,lDepth,v0),new Corner(bl,span(bl,fl),l1),new Corner(fl,0,l1));
-            face(p,FLANK,f.line(),new Corner(er,0,v1),new Corner(ar,rDepth,v1),new Corner(br,span(br,fr),r1),new Corner(fr,0,r1));
+            face(p,cheek,f.line().times(-1),new Corner(el,0,v0),new Corner(al,lDepth,v0),new Corner(bl,span(bl,fl),l1),new Corner(fl,0,l1),fillet(n,f.line().times(-1),softened));
+            face(p,cheek,f.line(),new Corner(er,0,v1),new Corner(ar,rDepth,v1),new Corner(br,span(br,fr),r1),new Corner(fr,0,r1),fillet(n,f.line(),softened));
         }
         p.finish();
 
@@ -229,10 +271,16 @@ final class HorizontalTurbineJoinery {
         box.finish();
         var panel=b.part("one-recessed-dressed-inspection-cover",COVER,SHEET);
         double y=top+.039,h=top+.012,trim=min(.046,(right-left)*.19);
-        top(panel,f,DRESSED,start,start+trim,left,right,y);
-        top(panel,f,SHOULDER,end-trim,end,left,right,y);
-        top(panel,f,DRESSED,start+trim,end-trim,left,left+trim,y);
-        top(panel,f,SHOULDER,start+trim,end-trim,right-trim,right,y);
+        // The gasket is a closed contour at this actual lid, never a stripe
+        // repeated on the casing sheet. Pick out only short dressed lands.
+        double shortEdge=min((right-left)*.24,.125);
+        top(panel,f,SPLIT_LIP,start,start+trim,left,right-shortEdge,y);
+        top(panel,f,DRESSED,start,start+trim,right-shortEdge,right,y);
+        top(panel,f,FLANK,end-trim,end,left,right,y);
+        double l=start+trim,r=end-trim,glint=min((r-l)*.29,.18);
+        top(panel,f,DRESSED,l,l+glint,left,left+trim,y);
+        top(panel,f,SPLIT_LIP,l+glint,r,left,left+trim,y);
+        top(panel,f,SHOULDER,l,r,right-trim,right,y);
         top(panel,f,LID_CAST,start+trim,end-trim,left+trim,right-trim,y);
         for(int s:new int[]{-1,1}){
             double e=s<0?start:end,t=s<0?left:right;
