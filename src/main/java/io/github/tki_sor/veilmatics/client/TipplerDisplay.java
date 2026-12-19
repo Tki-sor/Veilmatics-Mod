@@ -146,12 +146,17 @@ public final class TipplerDisplay {
             box(p,mesh,light,-8.95f,-.52f,z-.33f,8.95f,1.15f,z+.33f,SHADOW);
             box(p,mesh,light,-8.95f,1.12f,z-.32f,8.95f,1.39f,z+.32f,MACHINED);
         }
+        // Only the receiving edge is polished. The middle stays dark enough to see falling ore.
+        box(p,mesh,light,-sign*4.5f-.24f,-.05f,-4.21f,-sign*4.5f+.24f,.09f,4.21f,MACHINED);
         box(p,mesh,light,-2.4f,-1.42f,-4.4f,-1.67f,-.5f,4.4f,INNER);
         box(p,mesh,light,3.1f,-1.42f,-4.4f,3.83f,-.5f,4.4f,INNER);
         p.popPose();
         if(near && (stock>0||count>0)){
             float rim=-8.16f-16*depth+.26f,cx=sign*16;
-            float lag=spillAge>=0?1-RotaryTippler.ease((spillAge-(8+depth))/5):0,settled=Math.max(0,stock-pulse*lag);
+            // Render arrivals at the times the visible packet actually reaches the pit.
+            float flight=6.4f+3+1.3f*depth;
+            float settledParts=spillAge<0?1:RotaryTippler.ease((spillAge-flight+.20f)/Math.max(1.0f,(count-1)*.64f+.35f));
+            float settled=Math.max(0,stock-pulse*(1-settledParts));
             box(p,mesh,light,cx-4.75f,rim,-4.6f,cx+4.75f,rim+.14f,4.6f,INNER);
             for(int side:new int[]{-1,1}){float z=side*4.55f;
                 box(p,mesh,light,cx-4.75f,rim,z-.24f,cx+4.75f,rim+.64f,z+.24f,STEEL);}
@@ -204,14 +209,27 @@ public final class TipplerDisplay {
         // contact, and a second free fall into the physical receiving bay.
         out.submitCustomGeometry(frame,RenderTypes.entitySolid(LiquidMesh.SPRITE),(base,mesh)->{
             PoseStack p=new PoseStack();p.last().set(base);
-            float endY=-8.16f-16*depth+.25f,endX=sign*14.3f,startX=Math.clamp(rx,-6f,6f);
-            float catchY=-12.8f-(sign*startX-5.8f)*.325f+.8f,lipY=-14.76f;
+            float floor=-8.16f-16*depth+.25f, exit=sign*14.18f;
             for(int i=0;i<count;i++){
                 float t=age-i*.64f;if(t<0)continue;
-                float x,y,z=rz+(i%5-2)*.56f,weight=.56f+(i%3)*.19f;
-                if(t<2){float f=t*.5f;x=rx;y=ry+(catchY-ry)*f*f;}
-                else if(t<6){float f=(t-2)/4;f*=f;x=startX+(endX-startX)*f;y=catchY+(lipY-catchY)*f;}
-                else {float f=(t-6)/(3+1.3f*depth);if(f>=1)continue;x=endX+sign*1.7f*f;y=lipY+(endY-lipY)*f*f;}
+                float weight=.56f+(i%3)*.19f;
+                // Follow one piece from the transformed mouth to the actual plate and pit.
+                // Previously the fall ended at rx and the slide started at clamp(rx,-6,6):
+                // on the mirrored wagon that could jump visibly across the impact on one frame.
+                float fz=rz+(i%5-2)*.40f, inlet=Math.clamp(sign*rx+.42f+(i%3)*.11f,-2.5f,12.5f)*sign;
+                float iz=Math.clamp(fz,-3.54f,3.54f), ez=iz*.65f;
+                float impact=-12.8f-(sign*inlet-5.8f)*.325f+weight*.78f;
+                float lip=-12.8f-(sign*exit-5.8f)*.325f+weight*.78f;
+                float x,y,z;
+                if(t<2.5f){
+                    float k=t/2.5f;x=rx+(inlet-rx)*k;z=fz+(iz-fz)*k;y=ry+(impact-ry)*k*k;
+                }else if(t<6.4f){
+                    float k=(t-2.5f)/3.9f;k*=.48f+.52f*k;
+                    x=inlet+(exit-inlet)*k;z=iz+(ez-iz)*k;y=impact+(lip-impact)*k;
+                }else{
+                    float k=(t-6.4f)/(3+1.3f*depth);if(k>=1)continue;
+                    x=exit+(sign*16f-exit)*k;z=ez*(1-.18f*k);y=lip+(floor-lip)*k*k;
+                }
                 p.pushPose();p.translate(x,y,z);p.rotateDegrees(Axis.ZP,sign*(29*i+15*t));
                 int tint=TipplerCargoChest.ore(material);
                 box(p,mesh,light,-weight,-weight*.74f,-weight*.82f,weight,weight*.74f,weight*.82f,tint);

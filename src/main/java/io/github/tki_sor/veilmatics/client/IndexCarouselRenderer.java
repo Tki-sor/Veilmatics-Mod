@@ -15,6 +15,9 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,11 +28,17 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// the products clamped to its four locating pins follow the index movement.
 @EventBusSubscriber(modid=Veilmatics.MOD_ID,value=Dist.CLIENT)
 public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCarrier,IndexCarouselRenderer.State> {
+    private static DeckIcons exhibitIcons; // replaced on renderer/resource reload
+    private final DeckIcons icons;
+    private IndexCarouselRenderer(BlockEntityRendererProvider.Context context){icons=new DeckIcons(context.itemModelResolver());exhibitIcons=icons;}
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.ASSEMBLY_INDEX_CARRIER.getId(),
-            () -> (BlockEntityRendererProvider<IndexCarrier,State>) c -> new IndexCarouselRenderer());
+            () -> (BlockEntityRendererProvider<IndexCarrier,State>) IndexCarouselRenderer::new);
     }
     public static final class State extends BlockEntityRenderState {
+        // At most three resolved item models per recipe, never one resolver per tray.
+        ItemStackRenderState stockIcon,insertIcon,productIcon;
+        Item stockKind,insertKind,productKind;
         int[] nest=new int[4];float[] arms=new float[4], work=new float[4];int route,feed,sense;float turn,ram,fraction;boolean formed,unlock;SolidView eye;
     }
     @Override public State createRenderState(){return new State();}
@@ -44,6 +53,7 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
         s.fraction=s.turn-(float)Math.floor(s.turn);
         s.unlock=c.turning()||s.fraction>0;
         s.route=c.job();
+        resolveMaterials(s,icons,l);
         for(int i=0;i<4;i++){
             s.nest[i]=c.nest(i);
             float paid=c.visualWork(i,l.getGameTime(),partial)/IndexCarousel.STAGE_J;
@@ -52,6 +62,15 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
         }
         float t=s.work[2];
         s.ram=s.unlock?0:press(t);
+    }
+    private static void resolveMaterials(State s,DeckIcons icons,net.minecraft.world.level.Level l){
+        if(s.route!=IndexCarousel.NO_JOB){
+            boolean cells=s.route==IndexCarousel.CELLS;
+            s.stockKind=cells?ContentRegistry.STEEL_PLATE.get():Items.COPPER_INGOT;
+            s.insertKind=cells?ContentRegistry.ETCHED_CRYSTAL.get():ContentRegistry.IRON_PLATE.get();
+            s.productKind=cells?ContentRegistry.MOON_CELL.get():ContentRegistry.POWER_CABLE_ITEM.get();
+            s.stockIcon=icons.icon(s.stockKind,l);s.insertIcon=icons.icon(s.insertKind,l);s.productIcon=icons.icon(s.productKind,l);
+        }else{s.stockIcon=null;s.insertIcon=null;s.productIcon=null;}
     }
     private static float rise(float a,float lo,float hi){
         float x=Math.clamp((a-lo)/(hi-lo),0,1);return x*x*(3-2*x);
@@ -92,6 +111,8 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
         c.block(ContentRegistry.STOCK_GRIP.get().defaultBlockState(),-2,0,0,1);
         c.block(ContentRegistry.TRANSFER_TRAY.get().defaultBlockState(),2,0,0,1);
         var s=new State();s.lightCoords=net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;s.formed=true;s.feed=2;s.sense=1;s.route=IndexCarousel.CELLS;
+        var sceneLevel=net.minecraft.client.Minecraft.getInstance().level;
+        if(sceneLevel!=null && exhibitIcons!=null)resolveMaterials(s,exhibitIcons,sceneLevel);
         float q=(tick%40)/10f;int step=(int)q;float dwell=q-step;float t=Math.clamp((dwell-.8f)*5,0,1);s.turn=step+t*t*(3-2*t);
         s.fraction=t;s.unlock=t>0;for(int i=0;i<4;i++){s.work[i]=Math.min(1,dwell/.8f);s.arms[i]=dwell>.8f?0:Math.min(1,Math.min(dwell/.32f,(.8f-dwell)/.25f));}
         s.ram=s.unlock?0:press(s.work[2]);
@@ -99,6 +120,44 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
         // The workbench rotates displayed world coordinates by 180 degrees.
         double a=Math.toRadians(c.yaw()+180),b=Math.toRadians(c.pitch());s.eye=new SolidView(800*Math.sin(a)*Math.cos(b),800*Math.sin(b),800*Math.cos(a)*Math.cos(b));
         var st=c.pose();st.pushPose();st.rotateDegrees(Axis.YP,180);st.translate(-.5,-.5,-.5);draw(s,st,c.out());st.popPose();
+    }
+    private static float cargo(State s,PoseStack poses,SubmitNodeCollector out,ItemStackRenderState icon, Item kind,
+                              float x,float y,float z,float span,float height){
+        if(icon==null)return 0;
+        poses.pushPose();poses.translate(x,y,z);
+        float actual=CarriedPart.bed(icon,poses,out,s.lightCoords,span,height,CarriedPart.upright(kind,icon.getModelBoundingBox()));
+        poses.popPose();return actual;
+    }
+    // The same palette/shape the player just loaded or will receive on the belt.
+    // Put the loose insert in the two fingers until release; never draw a duplicate on the pallet.
+    private static void payloads(State s,PoseStack poses,SubmitNodeCollector out){
+        for(int i=0;i<4;i++){
+            int stop=(i+Math.round(s.turn))&3,piece=s.nest[i];float w=s.work[1];
+            if(piece!=IndexCarousel.PLATES && piece!=IndexCarousel.INSERT && piece!=IndexCarousel.PRODUCT)continue;
+            float feed=stop==0&&!s.unlock&&piece==IndexCarousel.PLATES?1-feedStroke(s.work[0]):0;
+            float eject=stop==3&&!s.unlock&&piece==IndexCarousel.PRODUCT?releaseStroke(s.work[3]):0;
+            poses.pushPose();poses.rotateDegrees(Axis.YP,-90*(s.feed+s.sense*(i+s.turn)));
+            float z=-14.34f-9.65f*feed-11.2f*eject;
+            if(piece==IndexCarousel.PRODUCT){
+                int count=s.route==IndexCarousel.CELLS?2:8;
+                for(int k=0;k<count;k++){
+                    float x=s.route==IndexCarousel.CELLS?(k-.5f)*2.18f:((k%4)-1.5f)*1.06f;
+                    float dz=s.route==IndexCarousel.CELLS?0:((k/4)-.5f)*1.62f;
+                    cargo(s,poses,out,s.productIcon,s.productKind,x,8.095f,z+dz,count==2?2.30f:1.47f,count==2?1.84f:.91f);
+                }
+            }else{
+                float stackY=8.08f;
+                for(int k=0;k<2;k++)stackY+=cargo(s,poses,out,s.stockIcon,s.stockKind,0,stackY,z,4.47f,.54f);
+                if(piece==IndexCarousel.INSERT){
+                    boolean inGripper=stop==1&&!s.unlock&&w<.64f;
+                    float slide=rise(w,.15f,.45f)*(1-rise(w,.76f,.99f));
+                    float grab=rise(w,.43f,.6f)*(1-rise(w,.64f,.76f));
+                    float y=12.75f-2.90f*(1-rise(w,0,.15f))-3.49f*grab;
+                    cargo(s,poses,out,s.insertIcon,s.insertKind,0,inGripper?y-.16f:stackY,inGripper?-22.2f+7.96f*slide:z,3.05f,.52f);
+                }
+            }
+            poses.popPose();
+        }
     }
     private static void draw(State s,PoseStack stack,SubmitNodeCollector out){
         stack.pushPose();stack.translate(.5,0,.5);stack.scale(1/16f,1/16f,1/16f);
@@ -120,12 +179,12 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
             for(int i=0;i<4;i++){
                 float phi=-90*(s.feed+s.sense*(i+s.turn));var t=p.copy();t.rotateDegrees(Axis.YP,phi);var e=eye(s.eye,phi);
                 // Radial webs, bolted to the hub, rotate with the occupied nest.
-                b(e,t,v,l,-1.84f,5.33f,-14.02f,1.84f,6.63f,-3.94f,BASE,DARK);
+                b(e,t,v,l,-.87f,5.33f,-14.02f,.87f,6.53f,-3.94f,BASE,DARK);
                 for(int sign=-1;sign<=1;sign+=2){
-                    b(e,t,v,l,sign*1.47f-.29f,6.64f,-12.83f,sign*1.47f+.29f,7.17f,-4.48f,EDGE,BASE);
-                    b(e,t,v,l,sign*2.36f-.48f,7.72f,-7.72f,sign*2.36f+.48f,8.14f,-6.77f,BRONZE,DARK);
+                    b(e,t,v,l,sign*.95f-.24f,6.32f,-12.83f,sign*.95f+.24f,6.89f,-4.48f,EDGE,BASE);
+                    b(e,t,v,l,sign*1.31f-.32f,7.20f,-7.72f,sign*1.31f+.32f,7.51f,-6.97f,BRONZE,DARK);
                 }
-                b(e,t,v,l,-3.57f,6.66f,-9.64f,3.57f,7.73f,-6.75f,BASE,DARK);
+                b(e,t,v,l,-1.94f,6.46f,-9.64f,1.94f,7.21f,-6.75f,BASE,DARK);
                 b(e,t,v,l,-IndexSweptSpace.PALLET_HALF,7.46f,-IndexSweptSpace.PALLET_TIP,IndexSweptSpace.PALLET_HALF,8.0f,-IndexSweptSpace.PALLET_IN,BASE,DARK);
                 b(e,t,v,l,-1.03f,5.82f,-18.85f,1.03f,6.30f,-17.38f,BASE,DARK);
                 // A single mark on pallet zero, deliberately absent from the
@@ -158,11 +217,11 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                 var cargo=t.copy();float dz=-9.65f*feed-11.2f*exit;
                 cargo.translate(0,0,dz);var ce=e.relativeTo(0,0,dz);
 
-                if(piece==IndexCarousel.PLATES || piece==IndexCarousel.INSERT){
+                if(s.stockIcon==null && (piece==IndexCarousel.PLATES || piece==IndexCarousel.INSERT)){
                     int metal=s.route==IndexCarousel.CABLE?BRASS:IRON;
                     for(int layer=0;layer<2;layer++)b(ce,cargo,v,l,-2.45f,8.01f+.55f*layer,-16.5f,2.45f,8.49f+.55f*layer,-12.1f,metal,EDGE);
                     if(piece==IndexCarousel.INSERT && (!placing||insert>=.64f))b(e,t,v,l,-1.45f,9.07f,-15.7f,1.45f,9.55f,-13.05f,s.route==IndexCarousel.CELLS?CYAN:IRON,BASE);
-                }else if(piece==IndexCarousel.PRODUCT){
+                }else if(s.productIcon==null && piece==IndexCarousel.PRODUCT){
                     if(s.route==IndexCarousel.CELLS){for(int j=-1;j<=1;j+=2){
                         b(ce,cargo,v,l,j*1.5f-1.05f,8,-16.3f,j*1.5f+1.05f,10.25f,-12f,BRONZE,BASE);
                         b(ce,cargo,v,l,j*1.5f-.62f,10.26f,-15f,j*1.5f+.62f,10.5f,-13.1f,CYAN,EDGE);
@@ -173,7 +232,19 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                 // Fixed radial mechanisms: a slide for sheet stock, opposing
                 // inserter jaws, a press saddle, and a genuinely forked exit.
                 phi=-90*(s.feed+s.sense*i);t=p.copy();t.rotateDegrees(Axis.YP,phi);e=eye(s.eye,phi);
-                b(e,t,v,l,-2.35f,5.0f,-27.5f,2.35f,6.35f,-19.1f,BASE,DARK);
+                // Fixed bogie offset between stations, distinct from the traveling web.
+                // Its stub axle and dark roller sit below the copper rim, not atop the pallet.
+                var bogie=p.copy();float az=phi+45;bogie.rotateDegrees(Axis.YP,az);var be=eye(s.eye,az);
+                b(be,bogie,v,l,-1.48f,.8f,-18.04f,1.48f,2.86f,-13.93f,BASE,INK);
+                for(int k=-1;k<=1;k+=2){
+                    float rz=-16.02f+k*1.12f;
+                    b(be,bogie,v,l,-1.04f,2.7f,rz-.31f,1.04f,4.71f,rz+.31f,EDGE,DARK);
+                }
+                var wheel=bogie.copy();wheel.translate(0,4.38f,-15.97f);wheel.rotateDegrees(Axis.XP,90);
+                annulus(wheel,v,l,.18f,1.43f,-.66f,.66f,EDGE,INK);
+                // Distinct dock shapes; the load slide and discharge chute do not
+                // share the high, heavy cantilever of the press station.
+                if(i==0||i==3)b(e,t,v,l,-1.71f,4.87f,-26.5f,1.71f,5.87f,-19.1f,BASE,DARK);
                 float arm=s.arms[i];
                 if(i==0){
                     b(e,t,v,l,-3.6f,5.82f,-29.5f,3.6f,7.1f,-21.4f,BASE,INK);
@@ -209,10 +280,11 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                     for(int dir=-1;dir<=1;dir+=2){
                         float x=dir*.81f, tip=dir*gap;
                         b(e,t,v,l,x-.21f,y+.16f,z-.55f,x+.21f,13.11f,z+.53f,IRON,EDGE);
+                        b(e,t,v,l,Math.min(x,tip)-.20f,y+.23f,z-.56f,Math.max(x,tip)+.20f,y+.60f,z+.54f,EDGE,BASE);
                         b(e,t,v,l,tip-.25f,y-.12f,z-1,tip+.25f,y+.68f,z+1,BRASS,BRONZE);
                     }
                     b(e,t,v,l,-1.7f,y+.35f,z-.64f,1.7f,y+.76f,z+.64f,EDGE,BASE);
-                    if(!s.unlock&&w<.64f && s.nest[(1-Math.round(s.turn))&3]==IndexCarousel.INSERT)
+                    if(s.insertIcon==null&&!s.unlock&&w<.64f && s.nest[(1-Math.round(s.turn))&3]==IndexCarousel.INSERT)
                         b(e,t,v,l,-1.45f,y-.14f,z-1.34f,1.45f,y+.34f,z+1.31f,s.route==IndexCarousel.CELLS?CYAN:IRON,BASE);
                 }
                 if(i==2){
@@ -222,12 +294,14 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                     // is exposed from above rather than covered by a long box.
                     b(e,t,v,l,-3.5f,1.97f,-27.04f,3.5f,3.33f,-18.2f,BASE,DARK);
                     b(e,t,v,l,-2.86f,3.34f,-20f,2.86f,5.29f,-17.86f,EDGE,BASE);
-                    b(e,t,v,l,-3.03f,15.8f,-31.25f,-1.42f,18.73f,-12.48f,EDGE,BASE);
-                    b(e,t,v,l,1.42f,15.8f,-31.25f,3.03f,18.73f,-12.48f,EDGE,BASE);
+                    // A compact head suspended from a single offset knee; there is
+                    // now daylight between its die guides instead of a cross-shaped lid.
+                    b(e,t,v,l,-2.74f,15.88f,-30.71f,-.92f,18.41f,-14.24f,BASE,DARK);
+                    b(e,t,v,l,-2.92f,17.80f,-30.49f,-.78f,18.64f,-13.56f,EDGE,BASE);
                     b(e,t,v,l,-2.83f,16.32f,-16.18f,2.83f,18.53f,-12.71f,BASE,DARK);
                     for(int dir=-1;dir<=1;dir+=2){
                         float x=dir*2.47f;
-                        b(e,t,v,l,x-.25f,14.98f,-31,x+.25f,17.3f,-12.65f,IRON,EDGE);
+                        b(e,t,v,l,x-.25f,14.98f,-18.82f,x+.25f,17.3f,-12.65f,IRON,EDGE);
                         b(e,t,v,l,x-.34f,11.08f,-15.45f,x+.34f,16.1f,-13.72f,IRON,EDGE);
                     }
                     b(e,t,v,l,-1.36f,16.86f,-16.28f,1.36f,20.21f,-12.96f,BRONZE,BASE);
@@ -252,8 +326,16 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                     b(fe,fork,v,l,0,8.22f,-.36f,2.57f,8.65f,.45f,BRONZE,DARK);
                     b(fe,fork,v,l,2.03f,8.22f,-.08f,4.92f,8.65f,.67f,BRASS,BRONZE);
                     b(e,t,v,l,-2.66f,7.32f,-28.44f,2.66f,7.9f,-19.01f,BASE,EDGE);
+                    // The discharge bell flares OUTWARD. The empty carrier remains on the race.
+                    for(int k=-1;k<=1;k+=2){
+                        var cheek=t.copy();cheek.translate(k*2.80f,7.27f,-26.78f);cheek.rotateDegrees(Axis.YP,-k*12);
+                        var ee=eye(e.relativeTo(k*2.80f,7.27f,-26.78f),-k*12);
+                        b(ee,cheek,v,l,-.26f,0,-5.38f,.26f,.98f,0,EDGE,BASE);
+                    }
                 }
             }
-        });stack.popPose();
+        });
+        if(s.stockIcon!=null)payloads(s,stack,out);
+        stack.popPose();
     }
 }

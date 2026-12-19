@@ -56,7 +56,7 @@ public final class SteamTrainPreview {
         float phase=turns-(float)Math.floor(turns); // illustrative steam admission
         float lift=reduced?0:(float)(.5-.5*Math.cos(phase*2*Math.PI));
         CompoundTurbineModel.submit(scene,mode,true,Double.POSITIVE_INFINITY,
-                net.minecraft.util.LightCoordsUtil.FULL_BRIGHT,reduced?0:turns,lift,pose,c.out());
+                net.minecraft.util.LightCoordsUtil.FULL_BRIGHT,reduced?0:turns,lift,reduced?0:.72f,pose,c.out());
         pose.popPose();
     }
 }

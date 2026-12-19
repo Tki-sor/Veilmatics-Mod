@@ -420,7 +420,7 @@ final class ResearchScene {
             case "surplus_coil" -> new Layout(-25, 35, 3, 1, 2, .04f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "forming_die" -> new Layout(-34, 33, 2, 1, 2);
-            case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
+            case "roll_stand" -> new Layout(66, 27, 1.4f, 1.85f, 5.25f);
             case "crystal_bed" -> new Layout(151, 46, 2, 1, 2, .08f);
             case "hoist_frame" -> new Layout(35, 14, 3, 2, 1);
             case "return_tray", "hoist_balance" -> new Layout(-157, 39, 3, 2, 1);
@@ -515,7 +515,7 @@ final class ResearchScene {
             case "assembly_outfeed" -> new BenchStand(2, 2, -1.45);
             case "recovery_sluice" -> new BenchStand(2, 2, -1.5);
             case "assembly_gantry" -> new BenchStand(3, 2, -.85);
-            case "roll_stand" -> new BenchStand(1, 3, -.84);
+            case "roll_stand" -> new BenchStand(1, 5, -.84);
             case "precision_bearing", "control_circuit" -> new BenchStand(1.13, .81, -.37);
             case "picker_arm", "rotary_gripper" -> new BenchStand(3, 1, -.5);
             case "splitter", "freight_hub" -> new BenchStand(3, 3, -.5);
@@ -1315,6 +1315,8 @@ final class ResearchScene {
             case "winding_head" -> {
                 var toward=state.getValue(BlockStateProperties.FACING);
                 var v=new WindingSpoolRenderer.View();v.lightCoords=s.lightCoords;v.blockPos=BlockPos.ZERO;
+                v.feeding=tick>=0&&tick<5;
+                v.shortRail=state.getValue(io.github.tki_sor.veilmatics.server.WindingHeadBlock.SHORT_RAIL);
                 v.phase=tick<0?-1:Math.min(1,tick/8.4f);v.eject=tick<0?0:Math.clamp((tick-8.4f)/1.6f,0,1);
                 poses.pushPose();poses.translate(.5,.5,.5);
                 switch(toward){case WEST->poses.rotateDegrees(Axis.YP,90);case EAST->poses.rotateDegrees(Axis.YP,-90);

@@ -56,11 +56,29 @@ final class RollLineFrame {
             }
             for(int dz=-6;dz<=6;dz+=4){
                 float at=z+dz;
-                // Flush, zoned metal tread across the original belt. The item retains its real height.
-                box(pose,sink,s,-5.85f,-17.50f,at-.48f,5.85f,-16.89f,at+.48f,steel,cheek);
+                // Only real conveyor spans get pass-line rolls. Their round crowns
+                // stop just below the stock; the bearing blocks sit in the channels.
+                float r=.84f,cy=RollWorks.BED-r-.025f;
+                if(s.far){
+                    box(pose,sink,s,-5.75f,cy,at-.57f,5.75f,cy+r,at+.57f,steel,cheek);
+                }else{
+                    float[] dy=ROLL_Y,crossZ=ROLL_Z;
+                    for(int j=0;j<8;j++){
+                        float ny=(dy[j]+dy[j+1])*.5f,nz=(crossZ[j]+crossZ[j+1])*.5f;
+                        if(ny*(s.eye.y()-cy)+nz*(s.eye.z()-at)<=r*.84f)continue;
+                        RollWorks.strip(pose,sink,s,-5.75f,5.75f,cy+r*dy[j],at+r*crossZ[j],
+                                cy+r*dy[j+1],at+r*crossZ[j+1],ny,nz,ny>.6f?steel:ny>0?0xff708890:cheek);
+                    }
+                    for(int side=-1;side<=1;side+=2){
+                        float x=side*6.12f;
+                        box(pose,sink,s,x-.38f,cy-.54f,at-.72f,x+.38f,cy+.33f,at+.72f,cheek,base);
+                    }
+                }
             }
         }
     }
+    private static final float[] ROLL_Y={1,.7071f,0,-.7071f,-1,-.7071f,0,.7071f,1};
+    private static final float[] ROLL_Z={0,.7071f,1,.7071f,0,-.7071f,-1,-.7071f,0};
     private static void box(PoseStack.Pose pose,VertexConsumer sink,HydroKinetics.State s,float x0,float y0,float z0,float x1,float y1,float z1,int top,int side){
         LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,x0,y0,z0,x1,y1,z1,top,side,0xff22353d);
     }

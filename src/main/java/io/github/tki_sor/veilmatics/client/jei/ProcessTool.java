@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.client.processscene.ProcessSceneScreen;
+import io.github.tki_sor.veilmatics.client.processscene.MetalworkBench;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.buttons.IButtonState;
@@ -31,7 +32,7 @@ enum ProcessTool implements IRecipeButtonControllerFactory, IDrawable {
         if (plate == null) return null;
         if (this == PLAN) ProcessJournal.revisit(plate);
         var id = plate.recipe.id();
-        boolean allowed = this == PLAN ? ProductionPlanner.supports(id) : ProcessSceneScreen.supports(id);
+        boolean allowed = this == PLAN ? ProductionPlanner.supports(id) : ProcessSceneScreen.supports(id) || MetalworkBench.supports(id);
         return allowed ? new Instrument(this, plate) : null;
     }
 
@@ -45,7 +46,8 @@ enum ProcessTool implements IRecipeButtonControllerFactory, IDrawable {
             if (parent == null || mc.level == null) return false;
             if (input.isSimulate()) return true;
             var id = plate.recipe.id();
-            if (tool == SCENE) ProcessSceneScreen.open(parent, id, plate.upgraded(), plate.loadPercent(),
+            if (tool == SCENE && MetalworkBench.supports(id)) mc.gui.setScreen(MetalworkBench.create(parent,id));
+            else if (tool == SCENE) ProcessSceneScreen.open(parent, id, plate.upgraded(), plate.loadPercent(),
                     plate.supplies(), plate.focusStep());
             else if (plate instanceof CoolingPlate jacket)
                 ProductionPlanner.openCooling(parent, jacket.duty());

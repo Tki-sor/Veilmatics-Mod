@@ -39,6 +39,7 @@ import org.joml.Vector3fc;
 public final class ConnectedBeltModel implements BlockStateModel {
     private final BlockStateModel source;
     private final Part inspection;
+    private final Part millSeat;
     private final List<Part> variants = new ArrayList<>(8);
     private final List<Part> liftHeads = new ArrayList<>(8);
 
@@ -97,6 +98,38 @@ public final class ConnectedBeltModel implements BlockStateModel {
             variants.add(shell.skin(deck, rim, mask, row, null));
             if (head != null) liftHeads.add(shell.skin(deck, rim, mask, row, head));
         }
+        // The transport block remains the real carrier. Beneath an aligned
+        // four-high stand its two short belt tables terminate at the working
+        // rolls: a solid 16x7x16 belt body would bury the lower roll pair.
+        var millFaces = new ArrayList<BakedQuad>();
+        if (high==null && !raised) for (var face:variants.getFirst().faces()) {
+            millFaces.add(shortDeck(face,facing,0f));
+            millFaces.add(shortDeck(face,facing,.80f));
+        }
+        millSeat = new Part(List.copyOf(millFaces),flat.particleMaterial(),flat.materialFlags(),
+                BeltSkin.bake(List.of(),rail.tread(),rail.tread(),false,facing.getClockWise(),0));
+    }
+
+    /// Clip the belt texture to each deck's length instead of squeezing all
+    /// sixteen texels into three. End faces retain their original face UVs.
+    private static BakedQuad shortDeck(BakedQuad q,Direction travel,float start) {
+        boolean x=travel.getAxis()==Direction.Axis.X;
+        Vector3fc[] v=new Vector3fc[4]; long[] uv=new long[4];
+        for(int i=0;i<4;i++){
+            var a=q.position(i);float t=x?a.x():a.z(),at=start+.20f*t;
+            v[i]=x?new Vector3f(at,a.y(),a.z()):new Vector3f(a.x(),a.y(),at);
+            uv[i]=q.packedUV(i);
+            for(int step:new int[]{1,3}){
+                int j=(i+step)&3;var b=q.position(j);
+                float dt=(x?b.x():b.z())-t;
+                if(Math.abs(dt)<.99f)continue; // Short upgrade fittings keep their own UV island.
+                float f=(at-t)/dt;
+                long w=q.packedUV(j);float u=UVPair.unpackU(uv[i]), vv=UVPair.unpackV(uv[i]);
+                uv[i]=UVPair.pack(u+(UVPair.unpackU(w)-u)*f,vv+(UVPair.unpackV(w)-vv)*f);
+                break;
+            }
+        }
+        return new BakedQuad(v[0],v[1],v[2],v[3],uv[0],uv[1],uv[2],uv[3],q.direction(),q.materialInfo());
     }
 
     /// Stationary metal is part of the chunk. Transparent animated faces are
@@ -274,6 +307,11 @@ public final class ConnectedBeltModel implements BlockStateModel {
         int mask = 0;
         if (variants.size() > 1 && world != null && pos != null) {
             Direction exit = state.getValue(TransportBlock.FACING);
+            if(!millSeat.faces().isEmpty()){
+                var tool=world.getBlockState(pos.above());
+                if(tool.is(ContentRegistry.ROLL_STAND.get()) && tool.getValue(
+                        io.github.tki_sor.veilmatics.server.RollStandBlock.FACING)==exit) return millSeat;
+            }
             if (feeds(world, pos, exit.getCounterClockWise(), false)) mask |= 1;
             if (feeds(world, pos, exit.getClockWise(), false)) mask |= 2;
             if (mask != 0 && feeds(world, pos, exit.getOpposite(), true)) mask |= 4;

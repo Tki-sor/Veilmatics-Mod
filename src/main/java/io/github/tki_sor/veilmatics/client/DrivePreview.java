@@ -216,24 +216,31 @@ final class DrivePreview {
             case "moon_resonator", "moon_cell_generator", "moon_carousel", "surplus_coil" ->
                     exchange(c, tick, s, model.equals("surplus_coil"));
             case "roll_stand" -> {
-                var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH);
-                for (int z = -1; z <= 1; z++) c.belt(belt, Direction.NORTH, Direction.SOUTH, 0, -.34, -z);
-                c.block(ROLL_STAND.get().defaultBlockState(), 0, .66, 0, 1);
-                float t = tick % 48 / 16;
-                var world = Minecraft.getInstance().level;
-                var stock = icons.icon(Items.COPPER_INGOT, world);
-                var icon = t < 1.52f ? stock : icons.icon(COPPER_STRIP.get(), world);
-                if (icon != null && (t<1 || t>=2)) {
-                    c.pose().pushPose();
-                    c.pose().rotateDegrees(Axis.YP, 180);
-                    c.pose().translate(0, ConveyorMotion.DECK - .836f, 1.5f - t);
-                    CarriedPart.rest(icon, c.pose(), c.out(), LIGHT, .5f, .1f);
-                    c.pose().popPose();
+                var belt=BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.NORTH);
+                var frame=ROLL_STAND.get().defaultBlockState();
+                for(int z=-2;z<=2;z++)c.belt(belt,Direction.NORTH,Direction.SOUTH,0,-.34,-z);
+                float t=(tick%80)/16f;
+                for(int pass=0;pass<2;pass++){
+                    // Every submitted roll retains its own state until the geometry collector flushes.
+                    var stand=new HydroKinetics.State();
+                    stand.blockPos=s.blockPos;stand.lightCoords=s.lightCoords;stand.show=stand.close=stand.rolls=true;
+                    stand.live=true;stand.filingAge=-1;stand.eye=s.eye;stand.rollBearing=s.rollBearing;stand.turns=s.turns;
+                    float start=1+pass*2;int gridZ=1-pass*2;
+                    stand.rollGap=pass==0?2:0;stand.gear=pass;stand.rollStock=t>=start&&t<start+1?1:0;
+                    stand.rollPass=Math.clamp(t-start,0,1);
+                    c.block(frame.setValue(io.github.tki_sor.veilmatics.server.RollStandBlock.FINISH,pass==1),0,.66,-gridZ,1);
+                    moving(c,stand,0,.66f,gridZ);
                 }
-                s.rolls = true;
-                s.rollStock=t>=1 && t<2?2:0;
-                s.rollPass=Math.clamp(t-1,0,1);
-                moving(c, s, 0, .66f, 0);
+                // Mirrors the real two-pass iron route; copper strips leave before the finishing stand.
+                if(t<1 || t>=2&&t<3 || t>=4){
+                    var item=t<1?Items.IRON_INGOT:t<3?IRON_BLANK.get():IRON_PLATE.get();
+                    var icon=icons.icon(item,Minecraft.getInstance().level);
+                    if(icon!=null){
+                        c.pose().pushPose();c.pose().rotateDegrees(Axis.YP,180);
+                        c.pose().translate(0,ConveyorMotion.DECK-.836f,2.5f-t);
+                        CarriedPart.rest(icon,c.pose(),c.out(),LIGHT,.5f,.1f);c.pose().popPose();
+                    }
+                }
             }
         }
     }

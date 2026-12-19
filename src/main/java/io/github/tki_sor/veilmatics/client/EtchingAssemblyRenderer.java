@@ -40,7 +40,7 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
                           @Nullable ItemStackRenderState sample){}
     private static final int METAL=0xff4d686c, DARK=0xff21363e, PIN=0xffb98b5b, LIP=0xff819598;
     private static final Plan EMPTY=clamp(false,false),CLOSE=clamp(true,false),TOW=clamp(false,true),HOLD=clamp(true,true);
-    private static final Plan DIP_JAWS=dipJaws(), TRUCK=truck(), FALLS=falls(), BEAD=bead(), MENISCUS=meniscus();
+    private static final Plan DIP_JAWS=dipJaws(), TRUCK=truck(), WINDOW=driveWindow(), SUBSTRATE=substrate(), FALLS=falls(), BEAD=bead(), MENISCUS=meniscus();
     private final WeakHashMap<EtchingGallery,Body> formed=new WeakHashMap<>();
     private final DeckIcons icons;
 
@@ -179,6 +179,7 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             float lift=b.bridgeY-b.y;
             pose.pushPose();pose.translate(0,lift,0);
             MachineAssemblyView.world(pose,out,TRUCK,Mode.FORMED,detail,cut-b.bridgeY,light);
+            if(b.moving||b.boil>=0)MachineAssemblyView.world(pose,out,WINDOW,Mode.FORMED,detail,cut-b.bridgeY,light);
             pose.popPose();
             float free=lift-.060f;
             if(free>.006f){
@@ -219,7 +220,9 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             pose.translate(0,low,0);
             // A shallow tilt puts the actual chip's face toward the usual
             // isometric view. It still clears the guide's .17-deep seat.
-            CarriedPart.hold(b.sample,pose,out,light,.222f,.025f,17);
+            pose.rotateDegrees(Axis.XP,17);
+            MachineAssemblyView.world(pose,out,SUBSTRATE,Mode.FORMED,detail,cut-b.y-low,light);
+            CarriedPart.hold(b.sample,pose,out,light,.220f,.024f,0);
         }
         pose.popPose();
     }
@@ -243,24 +246,41 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
         var b=new AssemblyGeometry.Builder();var a=b.part("wet_hoist_truck",Layer.WORKING);
         for(int sign:new int[]{-1,1}){
             double x=EtchGantryBody.RUNWAY_GAUGE*sign;
-            a.box(METAL,x-.024,.027,-.112,x+.024,.063,.112);
-            for(double z:new double[]{-.081,.081}){
-                a.tube(DARK,new AssemblyGeometry.Point(x-.037,.009,z),new AssemblyGeometry.Point(x+.037,.009,z),.043,0,12,true,true);
-                // Outside wheel flange and axle journal define the track gauge;
-                // the trolley never duplicates a second bridge above the wafer.
-                double out=x+.034*sign;
-                a.tube(METAL,new AssemblyGeometry.Point(out,.009,z),new AssemblyGeometry.Point(out+.011*sign,.009,z),.052,0,12,true,true)
-                 .tube(PIN,new AssemblyGeometry.Point(out+.010*sign,.009,z),new AssemblyGeometry.Point(out+.021*sign,.009,z),.019,0,8,true,true);
+            a.box(METAL,x-.028,.025,-.096,x+.028,.073,.096);
+            for(double z:new double[]{-.073,.073}){
+                double face=x+.036*sign;
+                a.tube(DARK,new AssemblyGeometry.Point(x-.033,.009,z),new AssemblyGeometry.Point(x+.033,.009,z),.044,0,12,true,true)
+                 .tube(0xffbb7950,new AssemblyGeometry.Point(face-.006*sign,.009,z),new AssemblyGeometry.Point(face+.010*sign,.009,z),.044,0,12,true,true)
+                 .tube(LIP,new AssemblyGeometry.Point(face+.010*sign,.009,z),new AssemblyGeometry.Point(face+.020*sign,.009,z),.019,0,8,true,true);
             }
         }
-        a.box(DARK,-.189,.048,-.044,.189,.085,.044)
-         .box(LIP,-.198,.084,-.045,.198,.101,-.018)
-         .tube(PIN,new AssemblyGeometry.Point(-.087,.026,0),new AssemblyGeometry.Point(.087,.026,0),.042,0,10,true,true);
-        for(double x:new double[]{-.088,.088})
-            a.box(METAL,x-.013,.001,-.045,x+.013,.067,.045);
-        for(double x:new double[]{-.070,.070})
-            a.tube(DARK,new AssemblyGeometry.Point(x,-.042,0),new AssemblyGeometry.Point(x,.020,0),.019,0,8,true,true)
-             .tube(PIN,new AssemblyGeometry.Point(x,-.044,0),new AssemblyGeometry.Point(x,-.031,0),.022,.010,8,true,true);
+        // One little cast bridge, broad across the travel direction. Only one
+        // side carries the winding motor; the open front edge reveals its drum.
+        a.box(0xff364c52,-.212,.057,-.074,.212,.090,.073)
+         .box(0xff879a9b,-.215,.090,-.062,.215,.133,.057)
+         .box(0xffb1c1bd,-.185,.132,-.058,.165,.143,-.031)
+         .box(0xff657e81,-.211,.131,-.044,-.118,.162,.052)
+         .box(0xff273c41,.046,.133,-.040,.139,.142,-.016)
+         .tube(PIN,new AssemblyGeometry.Point(-.099,.037,.045),new AssemblyGeometry.Point(.099,.037,.045),.043,0,12,true,true);
+        for(double x:new double[]{-.095,.095}){
+            a.box(METAL,x-.015,.004,-.028,x+.015,.077,.062)
+             .tube(DARK,new AssemblyGeometry.Point(x,-.042,.037),new AssemblyGeometry.Point(x,.024,.037),.024,0,8,true,true)
+             .tube(PIN,new AssemblyGeometry.Point(x,-.044,.037),new AssemblyGeometry.Point(x,-.031,.037),.026,.010,8,true,true);
+        }
+        a.finish();return b.build();
+    }
+    private static Plan substrate(){
+        var b=new AssemblyGeometry.Builder();var a=b.part("wafer_backing",Layer.WORKING);
+        // The real chip sprite remains the face. Its beveled substrate gives the
+        // presented piece a readable rim edge-on; no chip means no substrate.
+        a.box(0xff52616a,-.108,-.020,-.100,.108,-.009,.100)
+         .box(0xffbbbbb0,-.108,-.015,-.101,.108,-.008,-.093)
+         .box(0xff839599,-.108,-.016,-.094,-.102,-.009,.098);
+        a.finish();return b.build();
+    }
+    private static Plan driveWindow(){
+        var b=new AssemblyGeometry.Builder();var a=b.part("powered_hoist_window",Layer.WORKING);
+        a.box(0xff73c4bc,.055,.142,-.035,.129,.146,-.021);
         a.finish();return b.build();
     }
     private static Plan bead(){
@@ -281,8 +301,8 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
     }
     private static Plan falls(){
         var b=new AssemblyGeometry.Builder();var a=b.part("twin_hoist_falls",Layer.WORKING);
-        for(double x:new double[]{-.070,.070})
-            a.box(LIP,x-.009,0,-.009,x+.009,1,.009);
+        for(double x:new double[]{-.095,.095})
+            a.box(0xffa2aaa3,x-.010,0,.026,x+.010,1,.047);
         a.finish();return b.build();
     }
 
@@ -290,8 +310,8 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
         var b=new AssemblyGeometry.Builder();var a=b.part("dipping_fingers",Layer.WORKING);
         for(int sign:new int[]{-1,1}){
             double x=sign*.082;
-            a.box(LIP,x-.013,-.076,-.048,x+.013,0,.048)
-             .box(METAL,x-.021,-.075,-.040,x+.021,-.061,.040);
+            a.box(LIP,x-.010,-.053,-.027,x+.010,0,.029)
+             .box(METAL,x-.015,-.053,-.031,x+.015,-.045,.033);
         }
         a.finish();return b.build();
     }
@@ -302,21 +322,17 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
         var b=new AssemblyGeometry.Builder();var a=b.part("shuttle",Layer.WORKING);
         // Hands stay open above the part: a slim tie on the rear edge
         // holds both jaw blocks, never a full plate over the wafer.
-        a.box(DARK,-.141,.030,-.111,.141,.062,-.069)
-         .box(LIP,-.119,.063,-.106,.119,.075,-.083);
+        a.box(DARK,-.141,.033,.069,.141,.059,.104)
+         .box(LIP,-.120,.059,.077,.120,.071,.102);
         for(int sign:new int[]{-1,1}){
             double x=sign*(cargo?.109:.122);
-            a.box(METAL,x-.019,-.021,-.083,x+.019,.070,.039)
-             .box(LIP,x-.012,-.124,-.078,x+.012,-.009,.073)
-             .box(METAL,x-.025,-.127,-.066,x+.025,-.105,.069)
-             .tube(active?PIN:LIP,new AssemblyGeometry.Point(x,.015,-.083),
-                     new AssemblyGeometry.Point(x,.015,.080),.017,0,8,true,true);
+            a.box(METAL,x-.019,-.018,.015,x+.019,.069,.084)
+             .box(LIP,x-.012,-.106,-.035,x+.012,-.016,.061)
+             .box(0xff394b50,x-.021,-.110,-.049,x+.021,-.088,.057)
+             .tube(active?PIN:LIP,new AssemblyGeometry.Point(x,.015,.016),
+                     new AssemblyGeometry.Point(x,.015,.083),.017,0,8,true,true);
         }
-        if(cargo){
-            a.box(DARK,-.108,-.115,-.106,.108,-.099,-.084)
-             .box(LIP,-.117,-.115,-.102,-.103,-.090,.090)
-             .box(LIP,.103,-.115,-.102,.117,-.090,.090);
-        }
+        // Two small stepped edge shoes only. The middle is negative space even at rest.
         a.finish();return b.build();
     }
 }

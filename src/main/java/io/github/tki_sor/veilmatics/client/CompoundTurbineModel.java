@@ -24,7 +24,7 @@ public final class CompoundTurbineModel {
     private static final int OXIDE=0xff677b73, WARM=0xff7e5843;
     private CompoundTurbineModel(){}
 
-    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Plan operatingLamp,Direction axis,double pressureHullTop) {
+    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Plan operatingLamp,Direction axis,double pressureHullTop,double meterPivotY) {
         /// An elevated service pipe is not the top of the pressure vessel itself.
         Mode view(double layer,boolean inspect) {
             return inspect?Mode.SECTION:Mode.FORMED;
@@ -119,9 +119,21 @@ public final class CompoundTurbineModel {
         var edge=basis.times(.165);
         coupling.beam(PIN,at(axis,.391).plus(edge),at(axis,.515).plus(edge),.054,.021);
         if(foundry){
-            coupling.tube(EDGE,at(axis,.282),at(axis,.655),.107,0,12,true,true);
-            coupling.tube(IRON,at(axis,.369),at(axis,.535),.215,.108,12,true,true);
-            coupling.tube(PIN,at(axis,.420),at(axis,.468),.216,.11,12,true,true);
+            // A half-block sightline with two distinct hubs and one dark
+            // elastomer web. One eccentric witness key makes phase observable.
+            coupling.tube(IRON,at(axis,.145),at(axis,.305),.184,.077,14,true,true);
+            coupling.tube(EDGE,at(axis,.246),at(axis,.345),.263,.076,14,true,true);
+            coupling.tube(DARK,at(axis,.339),at(axis,.503),.218,.076,14,true,true);
+            coupling.tube(IRON,at(axis,.500),at(axis,.555),.263,.078,14,true,true);
+            coupling.tube(EDGE,at(axis,.554),at(axis,.745),.136,.081,12,true,true);
+            coupling.tube(HorizontalTurbineFoundry.FIN,at(axis,.245),at(axis,.287),.281,.166,14,true,true);
+            var key=basis.times(.275);
+            coupling.beam(PIN,at(axis,.256).plus(key),at(axis,.54).plus(key),.101,.089);
+            for(int k=0;k<4;k++){
+                double a=k*TAU/4+.29;
+                var p=basis.times(cos(a)*.194).plus(cross.times(sin(a)*.194));
+                coupling.tube(EDGE,at(axis,.242).plus(p),at(axis,.561).plus(p),.032,0,6,true,true);
+            }
         }
         coupling.finish();
         for(int i=1;i<=bands;i++){
@@ -145,7 +157,9 @@ public final class CompoundTurbineModel {
         var skin=build.build();
         double top=skin.fragments().stream().filter(part->part.layer()==COVER)
                 .mapToDouble(part->part.bounds().max().y()).max().orElse(Double.NEGATIVE_INFINITY);
-        return new Scene(skin,turn.build(),spin.build(),motion.build(),activeLamp.build(),direction,top);
+        var light=activeLamp.build();
+        var meterY=light.fragments().stream().mapToDouble(q->q.bounds().min().y()).min().orElse(.5);
+        return new Scene(skin,turn.build(),spin.build(),motion.build(),light,direction,top,meterY);
     }
     /// A blade is a twisted foil with a broad root and a swept tip, rather than
     /// a rectangular wire spoke. The two pressure stages still use six quads
@@ -399,11 +413,14 @@ public final class CompoundTurbineModel {
         }
     }
 
-    public static void submit(Scene shape,Mode mode,boolean detail,double ceiling,int light,double turns,float valveLift,
+    public static void submit(Scene shape,Mode mode,boolean detail,double ceiling,int light,double turns,float valveLift,float output,
                               PoseStack pose,SubmitNodeCollector out){
         TurbineAlloyView.world(pose,out,shape.skin,mode,detail,ceiling,light);
         if(mode==Mode.RAW)return;
-        if(valveLift>.02f)TurbineAlloyView.world(pose,out,shape.operatingLamp,mode,detail,ceiling,light);
+        if(output>.01f){
+            pose.pushPose();pose.translate(0,shape.meterPivotY,0);pose.scale(1,Math.clamp(output,0,1),1);pose.translate(0,-shape.meterPivotY,0);
+            TurbineAlloyView.world(pose,out,shape.operatingLamp,mode,detail,ceiling,light);pose.popPose();
+        }
         pose.pushPose();pose.translate(0,.108*Math.clamp(valveLift,0,1),0);
         TurbineAlloyView.world(pose,out,shape.valve,mode,detail,ceiling,light);pose.popPose();
         pose.pushPose();

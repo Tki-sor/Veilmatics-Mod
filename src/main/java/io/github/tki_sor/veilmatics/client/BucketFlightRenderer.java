@@ -75,15 +75,15 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
     /// lumps, whereas loose sand forms a continuous bed whose depth follows the count.
     private static void cargo(PoseStack.Pose m,VertexConsumer b,int light,int mark,boolean near){
         int n=mark&7,rgb=fill(mark);
-        if(!near){box(m,b,light,-.07f,-.056f,-.14f,.07f,-.011f+.021f*n,.14f,rgb);return;}
+        if(!near){float span=.042f*n;box(m,b,light,-.039f,-.101f,-span,.031f,-.092f+.037f*n,span,rgb);return;}
         if(BuiltInRegistries.ITEM.byId(mark>>>3)==Items.SAND){
             float y=-.045f+.024f*n;
             box(m,b,light,-.065f,-.06f,-.13f,.065f,y,.13f,rgb);
             box(m,b,light,-.046f,y,-.076f,.046f,y+.025f,.09f,rgb);return;
         }
         for(int j=0;j<n;j++){
-            float x=(j==0||j==3?-.016f:.008f),z=(j-1.5f)*.081f;
-            float floor=-.060f,top=.006f+(j%3)*.019f;int col=(j&1)==0?rgb:shade(rgb,.88f);
+            float x=(j==0||j==3?-.010f:.008f),z=n==1?0:(j-(n-1)*.5f)*.083f;
+            float floor=-.102f,top=n==1?-.060f:-.052f+n*.019f+(j%3)*.012f;int col=(j&1)==0?rgb:shade(rgb,.88f);
             box(m,b,light,x-.041f,floor,z-.032f,x+.042f,top,z+.032f,col);
             box(m,b,light,x-.028f,top,z-.020f,x+.023f,top+.022f,z+.024f,col);
         }
@@ -98,25 +98,48 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
             box(m,out,light,.849f,y+.062f,.744f,.916f,y+.178f,.829f,DARK);
         }
     }
-    private static void spindle(PoseStack pose,SubmitNodeCollector out,int light,int level,float phase){
-        final var layer=RenderTypes.entityCutoutCull(LiquidMesh.SPRITE);
-        pose.pushPose();pose.translate(.5,level+.5,.5);pose.rotateDegrees(Axis.ZP,phase*18);
-        out.submitCustomGeometry(pose,layer,(m,b)->{
-            box(m,b,light,-.067f,-.067f,-.202f,.067f,.067f,.198f,HUB);
-            box(m,b,light,-.096f,-.096f,-.17f,.096f,.096f,-.10f,DARK);
-            box(m,b,light,-.095f,-.095f,.113f,.095f,.095f,.165f,METAL);
-            box(m,b,light,-.055f,-.055f,-.229f,.055f,.055f,-.202f,LIP);
-        });
-        for(int tooth=0;tooth<8;tooth++){
-            int number=tooth;
-            pose.rotateDegrees(Axis.ZP,45);
-            out.submitCustomGeometry(pose,layer,(m,b)->{
-                box(m,b,light,-.032f,.061f,-.080f,.032f,.275f,.080f,METAL);
-                box(m,b,light,-.115f,.248f,-.091f,.115f,.292f,.091f,DARK);
-                box(m,b,light,-.036f,.285f,-.093f,.036f,(float)BucketCircuit.WHEEL_RADIUS,.093f,number==0?HUB:LIP);
-            });
+    private static final AssemblyGeometry.Plan WHEEL=wheel(), SHOE=shoe();
+    private static AssemblyGeometry.Plan wheel(){
+        var b=new AssemblyGeometry.Builder();var rim=b.part("sprocket_and_keyed_shaft",AssemblyGeometry.Layer.WORKING);
+        rim.tube(DARK,at(0,0,-.175),at(0,0,.176),.080,0,10,true,true)
+           .tube(HUB,at(0,0,-.221),at(0,0,.214),.044,0,10,true,true);
+        // One pitch per four travel steps, five pitches around the two half turns.
+        // The paired rims actually meet the two chains instead of floating between them.
+        for(int side:new int[]{-1,1}){
+            double z=side*.104;
+            rim.tube(METAL,at(0,0,z-.012),at(0,0,z+.012),.293,.247,20,true,true);
+            for(int i=0;i<5;i++){
+                double a=2*Math.PI*i/5,x=Math.cos(a),y=Math.sin(a);
+                rim.beam(METAL,at(.058*x,.058*y,z),at(.258*x,.258*y,z),.043,.023)
+                   .beam(i==0?HUB:LIP,at(.282*x,.282*y,z),at(BucketCircuit.WHEEL_RADIUS*x,BucketCircuit.WHEEL_RADIUS*y,z),.043,.030);
+            }
         }
-        pose.popPose();
+        rim.finish();return b.build();
+    }
+    private static AssemblyGeometry.Plan shoe(){
+        var b=new AssemblyGeometry.Builder();var cast=b.part("curved_boot_liner",AssemblyGeometry.Layer.FRAME);
+        // Set the wear surface just outside the swept leading corner; leave
+        // both lateral faces open so the material pickup can be inspected.
+        for(int i=0;i<8;i++){
+            double a=Math.toRadians(201+i*17.25),t=Math.toRadians(201+(i+1)*17.25),r=.458;
+            var l=at(.5+r*Math.cos(a),.5+r*Math.sin(a),.287);var rr=at(l.x(),l.y(),.713);
+            var q=at(.5+r*Math.cos(t),.5+r*Math.sin(t),.287);var qr=at(q.x(),q.y(),.713);
+            cast.quad(i%2==0?0xff465c63:0xff51666a,l,rr,qr,q).quad(DARK,q,qr,rr,l)
+                .beam(i==0||i==7?HUB:METAL,l,q,.018,.018);
+        }
+        for(double z:new double[]{.252,.748}){
+            cast.box(DARK,.413,.390,z-.025,.590,.462,z+.025)
+                .tube(METAL,at(.5,.5,z-.029),at(.5,.5,z+.029),.071,.045,10,true,true)
+                .beam(METAL,at(.425,.322,z),at(.425,.512,z),.023,.028)
+                .beam(METAL,at(.575,.322,z),at(.575,.512,z),.023,.028);
+            cast.box(HUB,.485,.318,z-.019,.516,.395,z+.019);
+        }
+        cast.finish();return b.build();
+    }
+    private static void spindle(PoseStack p,SubmitNodeCollector o,int light,int level,float phase,boolean near){
+        p.pushPose();p.translate(.5,level+.5,.5);p.rotateDegrees(Axis.ZP,phase*18);
+        MachineAssemblyView.world(p,o,WHEEL,AssemblyGeometry.Mode.FORMED,near,2,light);
+        p.popPose();
     }
     private static final AssemblyGeometry.Plan SCOOP = scoop();
 
@@ -172,7 +195,8 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
                 if(a.y()<=v.cut&&e.y()<=v.cut)plate(m,b,light,a,e,t/4);
             }
         });
-        for(int d:new int[]{0,v.h})if(d+.5f<=v.cut)spindle(pose,out,light,d,v.phase);
+        if(v.cut>=.7f)MachineAssemblyView.world(pose,out,SHOE,AssemblyGeometry.Mode.FORMED,v.near,2,light);
+        for(int d:new int[]{0,v.h})if(d+.5f<=v.cut)spindle(pose,out,light,d,v.phase,v.near);
         for(int i=0;i<path.buckets();i++){
             float angle=v.phase+i*BucketCircuit.PITCH;var at=path.pose(angle);
             if(at.y()>.18f+v.cut)continue;int mark=i<v.marks.length?v.marks[i]:0;

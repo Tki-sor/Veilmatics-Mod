@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.*;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.*;
@@ -58,19 +59,40 @@ final class HeavyCrusherWorks {
             for(int side=0;side<2;side++){
                 float x=side==0?CrusherThroat.LEFT_AXIS:CrusherThroat.RIGHT_AXIS;
                 float spin=(side==0?-1:1)*pass*360;
+                // A continuous roll is visible between the tooth seats, even at medium range.
+                // Its rotationally symmetric surface can remain stationary; seated teeth and
+                // the witness mark on the exposed bearing end carry the real shaft angle.
+                barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,2.08f,13.76f,2.28f,false);
+                if(near) {
+                    barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,1.58f,2.20f,2.53f,true);
+                    barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,13.55f,14.12f,2.48f,true);
+                    barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,.46f,1.60f,1.22f,true);
+                    // The low inspection cheek is at +Z. Keep two clean turning steel ends
+                    // here, and tuck the mating drive wheels behind the rear bearing bridge.
+                    barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,14.04f,15.42f,1.92f,false);
+                    barrel(p,v,eye,s.lightCoords,x,CrusherThroat.AXIS_Y,15.39f,15.67f,1.57f,true);
+                    var end=p.copy();end.translate(x,CrusherThroat.AXIS_Y,15.68f);end.rotateDegrees(Axis.ZP,spin);
+                    var front=roll(eye.relativeTo(x,CrusherThroat.AXIS_Y,15.68f),spin);
+                    solid(front,end,v,s.lightCoords,-.17f,.18f,-.03f,.17f,1.27f,.10f,IRON,STEEL,SH);
+                }
                 if(near) for(int row=0;row<CrusherThroat.ROWS;row++){
                     float z=CrusherThroat.FIRST_ROW+CrusherThroat.PITCH*row+side*CrusherThroat.STAGGER;
-                    for(int k=0;k<6;k++){
-                        float a=spin+k*60+(row%2)*17+side*30;
+                    for(int k=0;k<4;k++){
+                        float a=spin+k*90+(row%2)*44+side*38;
                         // At the top, the left drum goes east and the right goes west.
                         var q=p.copy();q.translate(x,CrusherThroat.AXIS_Y,z);q.rotateDegrees(Axis.ZP,a);var e=roll(eye.relativeTo(x,CrusherThroat.AXIS_Y,z),a);
-                        solid(e,q,v,s.lightCoords,-.36f,1.57f,-CrusherThroat.TOOTH_HALF_WIDTH,.47f,CrusherThroat.TOOTH_RADIUS,CrusherThroat.TOOTH_HALF_WIDTH,IRON,STEEL,SH);
+                        solid(e,q,v,s.lightCoords,-.83f,2.08f,-CrusherThroat.TOOTH_HALF_WIDTH,.77f,2.84f,CrusherThroat.TOOTH_HALF_WIDTH,0xff667b80,0xff42545b,SH);
+                        solid(e,q,v,s.lightCoords,-.56f,2.80f,-.32f,.33f,CrusherThroat.TOOTH_RADIUS,.32f,0xffc2c7c1,STEEL,SH);
                     }
                 } else {
-                    solid(eye,p,v,s.lightCoords,x-.64f,9.38f,2.3f,x+.64f,10.26f,13.05f,IRON,STEEL,SH);
+                    // Preserve the dark nip instead of replacing the face with a single bright stripe.
+                    for(int i=0;i<3;i++){
+                        float z=3.25f+i*3.64f+side*.63f;
+                        solid(eye,p,v,s.lightCoords,x-.52f,9.81f,z,x+.48f,10.44f,z+.71f,IRON,STEEL,SH);
+                    }
                 }
                 if(near){
-                    var q=p.copy();q.translate(x,7.61f,14.12f);q.rotateDegrees(Axis.ZP,spin+side*30);var e=roll(eye.relativeTo(x,7.61f,14.12f),spin+side*30);
+                    var q=p.copy();q.translate(x,7.61f,.08f);q.rotateDegrees(Axis.ZP,spin+side*30);var e=roll(eye.relativeTo(x,7.61f,.08f),spin+side*30);
                     // Mating twelve-tooth wheels share the paid roll angle; tooth tips
                     // enter the opposing root instead of presenting two independent fans.
                     for(int j=0;j<6;j++){
@@ -88,6 +110,16 @@ final class HeavyCrusherWorks {
             chute(s,p,v,eye,Port.residue(s.outlets),true);
             if(feed==null||s.mode==ProcessBuffer.NO_STOCK)return;
             int stone=switch(feed){case COPPER->0xffb98062;case IRON->0xffbfaa9b;case STONE->0xff819396;case GRAVEL->0xffadaa97;};
+            if(near&&s.active&&pass>.53f&&pass<NIP){
+                // Two finite local chips emerge on tooth contact, not on empty/stalled rolls.
+                for(int k=0;k<2;k++){
+                    float d=t(pass,.53f+.036f*k,NIP);
+                    if(d<=0f||d>=1f)continue;
+                    float a=(k==0?-1:1),cx=8+a*(.20f+1.15f*d),cz=8+(k-.5f)*1.2f+d*.73f;
+                    float cy=10.10f+1.43f*(4*d*(1-d))-.66f*d,r=.17f*(1-d*.57f);
+                    solid(eye,p,v,s.lightCoords,cx-r,cy-r,cz-r,cx+r,cy+r,cz+r,stone,STEEL,SH);
+                }
+            }
             if(!s.ejecting || pass<NIP){
                 if(s.retired!=null)return;
                 var at=bite(s.crusherFeed,pass);float r=at.span*.33f;
@@ -110,6 +142,43 @@ final class HeavyCrusherWorks {
     }
     private static void part(net.minecraft.world.item.Item item,net.minecraft.client.renderer.item.ItemStackRenderState model,PoseStack ps,SubmitNodeCollector out,int light,float x,float y,float z,float span){
         ps.pushPose();ps.translate(x,y,z);CarriedPart.bed(model,ps,out,light,span,span,CarriedPart.upright(item,model));ps.popPose();
+    }
+    private static final int SIDES=12;
+    private static final float[] RX=new float[SIDES+1],RY=new float[SIDES+1];
+    static {
+        for(int i=0;i<=SIDES;i++){double a=Math.TAU*i/SIDES;RX[i]=(float)Math.cos(a);RY[i]=(float)Math.sin(a);}
+    }
+    private static void vertex(PoseStack.Pose m,VertexConsumer v,int light,float x,float y,float z,int c,float nx,float ny,float nz){
+        v.addVertex(m,x,y,z).setColor(c).setUv(LiquidMesh.WHITE,LiquidMesh.WHITE).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,nx,ny,nz);
+    }
+    // Face rings are not cuboids stacked at right angles. Both radii are constant:
+    // every tooth clears the opposite drum and alternating axial rows pass in the nip.
+    private static void barrel(PoseStack.Pose p,VertexConsumer v,SolidView eye,int l,float x,float y,float z0,float z1,float r,boolean machined){
+        for(int i=0;i<SIDES;i++){
+            int j=i+1;
+            float nx=(RX[i]+RX[j])*.5176381f,ny=(RY[i]+RY[j])*.5176381f;
+            float ax=x+RX[i]*r,ay=y+RY[i]*r,bx=x+RX[j]*r,by=y+RY[j]*r;
+            if(eye.barrel(x,y,nx,ny,r*.9659258f)){
+                // One longitudinal wear-light and a dark flank describe the whole casting.
+                // Lighting is fixed to the housing, so the highlight never spins or flashes.
+                float lit=-.43f*nx+.90f*ny;
+                int col=machined?(lit>.86f?0xffadb8b7:lit>.32f?0xff809394:lit>-.18f?0xff566b71:0xff35474c):
+                    (lit>.99f?0xff839397:lit>.88f?0xff667a80:lit>.64f?0xff50636a:
+                     lit>.29f?0xff3c5058:lit>-.15f?0xff30424a:0xff202f38);
+                vertex(p,v,l,ax,ay,z0,col,nx,ny,0);vertex(p,v,l,bx,by,z0,col,nx,ny,0);
+                vertex(p,v,l,bx,by,z1,col,nx,ny,0);vertex(p,v,l,ax,ay,z1,col,nx,ny,0);
+            }
+            // A quad whose centre edge has zero length is a single triangle in MC's QUADS pass.
+            if(eye.z()<z0){
+                int c=machined?0xff72878a:SH;
+                vertex(p,v,l,x,y,z0,c,0,0,-1);vertex(p,v,l,bx,by,z0,c,0,0,-1);
+                vertex(p,v,l,ax,ay,z0,c,0,0,-1);vertex(p,v,l,x,y,z0,c,0,0,-1);
+            }else if(eye.z()>z1){
+                int c=machined?0xff60777b:SH;
+                vertex(p,v,l,x,y,z1,c,0,0,1);vertex(p,v,l,ax,ay,z1,c,0,0,1);
+                vertex(p,v,l,bx,by,z1,c,0,0,1);vertex(p,v,l,x,y,z1,c,0,0,1);
+            }
+        }
     }
     private static final float NIP=.77f;
     private record Track(float x,float y,float z,float span){}

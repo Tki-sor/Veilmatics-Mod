@@ -82,15 +82,17 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
         // Cold quartz sits below the copper ram and is dry even when
         // the neighboring basin is full. The two seats leave the entry open.
         a.box(0xff5c7375,-.271,.499,-.257,.271,.544,.257)
-         .box(0xffb9c1bc,-.252,.542,-.248,.252,.582,.248);
-        for(double x:new double[]{-.236,.236})
-            a.box(0xff788c8c,x-.014,.582,-.212,x+.014,.610,.182);
+         .box(0xffd2c9af,-.252,.542,-.248,.252,.582,.248);
+        // Two ground locating dowels stand out against the warm quartz. The
+        // approaches remain open: no raised rail across the infeed path.
+        for(double x:new double[]{-.207,.207})
+            a.tube(0xff61747a,new AssemblyGeometry.Point(x,.582,-.184),new AssemblyGeometry.Point(x,.634,-.184),.024,0,10,true,true);
         for(double sign:new double[]{-1,1}){
             double x=sign*.318;
             a.box(SEAL,x-.049,.495,-.27,x+.049,.605,-.15)
              .box(ENAMEL,x-.033,.604,-.255,x+.033,.928,-.168)
              .beam(ENAMEL,new AssemblyGeometry.Point(x,.828,-.221),new AssemblyGeometry.Point(x,.909,.063),.059,.073)
-             .box(0xffaa8b65,x*.68-.015,.581,-.22,x*.68+.015,.615,-.186);
+             ;
         }
         a.box(ENAMEL,-.368,.901,-.27,.368,.994,-.151)
          .box(EDGE,-.208,.927,-.178,.208,.952,.145)
@@ -102,7 +104,7 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
         var b=new AssemblyGeometry.Builder();var a=b.part("lamination_pressure_shoe",AssemblyGeometry.Layer.WORKING);
         a.tube(EDGE,new AssemblyGeometry.Point(0,.843,.02),new AssemblyGeometry.Point(0,.913,.02),.046,0,12,false,false)
          .box(ENAMEL,-.2,.826,-.164,.2,.861,.164)
-         .box(0xffab9693,-.192,.820,-.157,.192,.826,.157);
+         .box(0xffbbc3c0,-.192,.820,-.157,.192,.826,.157);
         a.finish();return b.build();
     }
 }

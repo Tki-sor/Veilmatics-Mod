@@ -16,7 +16,7 @@ import net.minecraft.world.phys.AABB;
 /// Whole gantry from the proved support graph. A straight run is swept once
 /// without a cap per slot. Real bends, branches and stops alone own join plates.
 public final class EtchGantryBody {
-    private static final int BEAM=0xff3e585e, BASE=0xff263c43, RAIL=0xff728b8b,
+    private static final int BEAM=0xff30494f, BASE=0xff22363c, RAIL=0xff536d70,
             SPUR=0xff557070, INNER=0xff172d33, COPPER=0xffad825b, DARK_COPPER=0xff775139;
     static final double RUNWAY_GAUGE=.176;
     private static final double RAIL_CROWN=.790;
@@ -105,11 +105,7 @@ public final class EtchGantryBody {
         }else{
             var cross=new Point(first.getX()+.5,first.getY(),first.getZ()+.5);
             runway(support,axis,cross,a,b);
-            if(b-a>.42){
-                var bus=draft.detail("feed_"+first.asLong()+"_"+axis,Layer.SERVICES);
-                section(bus,axis,cross,a+.09,b-.09,.204,.222,.659,.677,DARK_COPPER);
-                bus.finish();
-            }
+
         }
         support.finish();
     }
@@ -131,9 +127,9 @@ public final class EtchGantryBody {
     private static void runway(Part destination,Direction.Axis axis,Point hub,double a,double b){
         for(int sign:new int[]{-1,1}){
             double p=sign*RUNWAY_GAUGE;
-            section(destination,axis,hub,a,b,p-.035,p+.035,.667,.684,BASE);
-            section(destination,axis,hub,a,b,p-.019,p+.019,.684,.767,BEAM);
-            section(destination,axis,hub,a,b,p-.030,p+.030,.767,RAIL_CROWN,RAIL);
+            section(destination,axis,hub,a,b,p-.025,p+.025,.684,.698,BASE);
+            section(destination,axis,hub,a,b,p-.012,p+.012,.698,.769,BEAM);
+            section(destination,axis,hub,a,b,p-.021,p+.021,.769,RAIL_CROWN,RAIL);
         }
     }
 

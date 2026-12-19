@@ -73,9 +73,11 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     }
     private static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near,boolean feeding,boolean shortRail){
         double end=MillTooling.guideEnd(shortRail);
-        double travel=phase<0?0:phase<.5?2*phase:2-2*phase;
+        double travel=traverse(phase<0?0:phase<.5?2*phase:2-2*phase);
+        double unwrap=smoothStroke(Math.clamp((eject-.30)/.70,0,1));
+        double jawRelease=smoothStroke(Math.clamp(eject/.30,0,1));
         if(near){
-            double open=Math.min(1,eject*4);
+            double open=jawRelease;
             for(int i=0;i<3;i++){
                 p.pushPose();p.rotateDegrees(Axis.ZP,30+120*i);
                 p.translate(.086,0,.198);p.rotateDegrees(Axis.YP,(float)(open*-82));
@@ -87,13 +89,26 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
             p.pushPose();p.translate(0,0,LO+(end-LO)*travel);part(p,out,GUIDE,light);
             if(phase>=0 && eject==0)part(p,out,phase<=.5?INNER_LEAD:OUTER_LEAD,light);
             p.popPose();
-            p.pushPose();p.translate(0,0,eject*MillTooling.PUSH);part(p,out,PUSHER,light);p.popPose();
+            p.pushPose();p.translate(0,0,unwrap*MillTooling.PUSH);part(p,out,PUSHER,light);p.popPose();
         }
         if(phase<=0)return;
-        p.pushPose();p.translate(0,0,eject*MillTooling.OUTER_TRAVEL);
-        p.rotateDegrees(Axis.ZP,phase*2*360);
-        int k=Math.clamp(Math.round(phase*STEPS),1,STEPS);
+        p.pushPose();p.translate(0,0,unwrap*MillTooling.OUTER_TRAVEL);
+        // Equal delivered length per tick: the larger outer course runs
+        // slower. Its winding window is 3.4 ticks versus 5 on the first course.
+        double ratio=MillTooling.CORE_R/(MillTooling.CORE_R+MillTooling.COURSE_RISE);
+        double turns=phase<=.5 ? phase*2 : 1+(phase-.5)*2*(3.4/5)*ratio;
+        p.rotateDegrees(Axis.ZP,(float)(turns*360));
+        int k=Math.clamp(Math.round((float)((phase<=.5?travel:2-travel)*STEPS/2)),1,STEPS);
         part(p,out,(near?PACK:SILHOUETTE)[k],light);p.popPose();
+    }
+    private static double smoothStroke(double x){return x*x*(3-2*x);}
+    /// Short cam dwells at each end of the lead screw. Most of the working
+    /// width is traversed at constant pitch instead of easing the entire span.
+    private static double traverse(double x){
+        double d=.125, k=1/(1-d);
+        if(x<d)return k*x*x/(2*d);
+        if(x>1-d){double v=1-x;return 1-k*v*v/(2*d);}
+        return k*(x-d*.5);
     }
     private static void part(PoseStack p,SubmitNodeCollector o,AssemblyGeometry.Plan plan,int light){
         MachineAssemblyView.world(p,o,plan,AssemblyGeometry.Mode.FORMED,true,1,light);
@@ -108,9 +123,10 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     }
     private static AssemblyGeometry.Plan guide(){
         var b=new AssemblyGeometry.Builder();var a=b.part("traverse_eye",AssemblyGeometry.Layer.WORKING);
-        a.box(RAIL,.281,.138,-.036,.337,.201,.036)
+        a.box(0xff9c7451,.266,.132,-.040,.344,.201,.040)
+         .box(LIP,.273,.201,-.033,.335,.215,.033)
          .beam(STEEL,pt(.3,.182,0),pt(.232,.232,0),.034,.034)
-         .tube(LIP,pt(.225,.188,0),pt(.225,.233,0),.038,.014,8,true,true);
+         .tube(LIP,pt(.225,.213,-.023),pt(.225,.213,.023),.038,.015,8,true,true);
         a.finish();return b.build();
     }
     private static AssemblyGeometry.Plan finger(){

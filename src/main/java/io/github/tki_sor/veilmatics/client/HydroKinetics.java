@@ -72,7 +72,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     public static final class State extends BlockEntityRenderState {
         CompoundTurbineModel.@Nullable Scene train;
-        double trainCut,trainTurns;float trainValve;boolean inspectTrain;
+        double trainCut,trainTurns;float trainValve,trainLoad;boolean inspectTrain;
         boolean hotCarriage; int carriageStock; float carriageX,carriageZ;
         double plateFlow; int plateGauge,plateSheets; long heatClock; boolean rotary,tailClaws; Direction dynamoOut=Direction.WEST; int dynamoLength; boolean reheating,quenching,forging,bending,directHead,gearing,pneumatic,reciprocating,overshot; Direction.Axis engineAxis=Direction.Axis.X; int[] gearWheels=new int[0],rigging=new int[0],ropePath=new int[0]; double gearTurns;
         boolean alternator, rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
@@ -170,6 +170,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.inspectTrain=mc.player!=null&&mc.player.isShiftKeyDown()&&LoomDraft.probe(mc)
                     &&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                     &&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
+            state.trainLoad=turbine.loadReading(now,partial);
             state.trainValve=turbine.lift(now,partial);
             state.trainTurns=WorkshopMotion.reduced()?0:turbine.turns(now,partial);
             return;
@@ -489,7 +490,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (!state.show) return;
         if(state.train!=null){
             var mode=state.train.view(state.trainCut,state.inspectTrain);
-            CompoundTurbineModel.submit(state.train,mode,!state.far,state.trainCut,state.lightCoords,state.trainTurns,state.trainValve,poses,out);
+            CompoundTurbineModel.submit(state.train,mode,!state.far,state.trainCut,state.lightCoords,state.trainTurns,state.trainValve,state.trainLoad,poses,out);
             return;
         }
         poses.pushPose();

@@ -202,15 +202,23 @@ final class RollPlate extends ProcessPlate {
         float move = phase * 3;
         int center = held ? 120 : Math.round(move < 1 ? 32 + move * 54
                 : move < 2 ? 86 + (move - 1) * 16 : 102 + (move - 2) * 68);
-        g.item(paid < RollPass.WORK_J ? billet : product, center - 8, 49);
+
 
         g.fill(79, 28, 83, 64, STEEL);
         g.fill(121, 28, 125, 64, STEEL);
         g.fill(77, 23, 127, 27, accent);
         g.fill(77, 27, 127, 29, SEAT);
         g.fill(80, 30, 124, 59, 0x90354a54);
-        wheel(g, 102, 35, angle, GOLD, accent);
-        wheel(g, 102, 52, -angle, SILVER, accent);
+        if (center >= 86 && center <= 117) {
+            // Feedstock is edge-on here. A full inventory sprite would hide the nip.
+            g.fill(center-7,54,center+8,56,SEAT);
+            g.fill(center-7,54,center+8,55,finish?SILVER:GOLD);
+        } else g.item(paid < RollPass.WORK_J ? billet : product, center - 8, 49);
+        // Backup rolls carry the load; the smaller working pair touches the strip.
+        wheel(g, 102, 39, 6, -angle, STEEL);
+        wheel(g, 102, 49, 4, angle, SILVER);
+        wheel(g, 102, 59, 4, -angle, SILVER);
+        wheel(g, 102, 69, 6, angle, STEEL);
         for (int x : new int[]{77, 119}) {
             g.fill(x, 31, x + 8, 38, INK);
             g.fill(x + 1, 32, x + 7, 37, STEEL);
@@ -247,19 +255,15 @@ final class RollPlate extends ProcessPlate {
         text(g, name, (x + right) / 2 + 1, 96, right - x - 6, hot ? PAPER : rim);
     }
 
-    private static void wheel(GuiGraphicsExtractor g, int x, int y, float spin, int tint, int key) {
-        g.fill(x - 7, y - 9, x + 7, y + 9, INK);
-        g.fill(x - 9, y - 6, x + 9, y + 6, INK);
-        g.fill(x - 6, y - 8, x + 6, y + 8, tint);
-        g.fill(x - 8, y - 5, x + 8, y + 5, tint);
-        g.fill(x - 5, y - 5, x + 5, y + 5, SEAT);
-        g.fill(x - 2, y - 2, x + 2, y + 2, PAPER);
-        int dx = Math.round(6 * (float) Math.cos(spin));
-        int dy = Math.round(6 * (float) Math.sin(spin));
-        for (int dir = -1; dir <= 1; dir += 2) {
-            int px = x + dir * dx, py = y + dir * dy;
-            g.fill(px - 2, py - 2, px + 2, py + 2, INK);
-            g.fill(px - 1, py - 1, px + 1, py + 1, key);
-        }
+    private static void wheel(GuiGraphicsExtractor g,int x,int y,int r,float turn,int metal) {
+        // Octagonal journals stay distinct even at GUI scale one.
+        int cut=Math.max(1,r/3);
+        g.fill(x-r+cut,y-r,x+r-cut+1,y+r+1,INK);
+        g.fill(x-r,y-r+cut,x+r+1,y+r-cut+1,INK);
+        g.fill(x-r+cut,y-r+1,x+r-cut+1,y+r,metal);
+        g.fill(x-r+1,y-r+cut,x+r,y+r-cut+1,metal);
+        g.fill(x-1,y-1,x+1,y+1,SEAT);
+        int dx=Math.round((r-2)*(float)Math.cos(turn)),dy=Math.round((r-2)*(float)Math.sin(turn));
+        g.fill(x+dx,y+dy,x+dx+2,y+dy+1,PAPER);
     }
 }

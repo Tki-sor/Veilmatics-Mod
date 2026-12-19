@@ -26,7 +26,7 @@ final class TurbineAlloyView {
     }
     private record Paint(Knot a,Knot b,Knot c,Knot d,float nx,float ny,float nz,int tint,Swatch uv) {}
     private enum Swatch {
-        CAST(8,0), DEEP(4,0), CHAR(0,8), EDGE(12,0), STEEL(8,8), BRASS(8,4), COPPER(4,4), PATINA(8,12), GLAZE(12,12);
+        CROWN(12,8), MACHINED(12,12), CAST(8,0), DEEP(4,0), CHAR(0,8), EDGE(12,0), STEEL(8,8), BRASS(8,4), COPPER(4,4), PATINA(8,12), GLAZE(12,12);
         final float u0,v0,u1,v1;
         Swatch(int u,int v){u0=(u+.06f)/16;v0=(v+.06f)/16;u1=(u+3.94f)/16;v1=(v+3.94f)/16;}
     }
@@ -78,7 +78,7 @@ final class TurbineAlloyView {
                 var up=d.between(c,(float)x/cols);var across=d.between(c,(float)(x+1)/cols);
                 for(int g=0;g<rows;g++){
                     float t=(float)g/rows,s=(float)(g+1)/rows;
-                    int tint=color==TurbineFoundry.LIVE?0xff8df7e2:color==TurbineFoundry.PORCELAIN?0xffffecc4:ny<-.65?0xffcdd9d7:0xffffffff;
+                    int tint=color==HorizontalTurbineFoundry.BONNET_TOP?0xffd0eced:color==HorizontalTurbineFoundry.FIN?0xffd8e7e5:color==TurbineFoundry.LIVE?0xff8df7e2:color==TurbineFoundry.PORCELAIN?0xffffecc4:ny<-.65?0xffcdd9d7:0xffffffff;
                     list.add(new Paint(lo.between(up,t),hi.between(across,t),hi.between(across,s),lo.between(up,s),
                             nx,ny,nz,tint,material));
                 }
@@ -87,6 +87,10 @@ final class TurbineAlloyView {
         return List.copyOf(list);
     }
     private static Swatch ink(int c,float ny){
+        if(c==HorizontalTurbineFoundry.BONNET_TOP)return Swatch.CROWN;
+        if(c==HorizontalTurbineFoundry.FIN)return Swatch.MACHINED;
+        if(c==HorizontalTurbineFoundry.BONNET_FLANK)return Swatch.EDGE;
+        if(c==HorizontalTurbineFoundry.BONNET_LOW)return Swatch.STEEL;
         if(c==TurbineFoundry.PORCELAIN||c==TurbineFoundry.LIVE)return Swatch.GLAZE;
         if(c==TurbineFoundry.PAINT)return Swatch.CAST;
         if(c==TurbineFoundry.DOME)return Swatch.STEEL;

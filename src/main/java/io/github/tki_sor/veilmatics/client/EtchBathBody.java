@@ -89,18 +89,19 @@ public final class EtchBathBody {
         // The metal is a continuous folded profile: skirt, slanted shoulder,
         // rolled ceramic rim and the sloping lining. It does not repeat extrusions
         // or connector rings at the original construction cell boundary.
-        strip(skin,y,rim,from,to,INSET,.029f,.188f,.226f,COPPER,COPPER_SIDE,COPPER_DARK);
+        strip(skin,y,rim,from,to,INSET,.029f,.180f,.213f,STEEL,STEEL_SIDE,STEEL_DARK);
         fold(folds,rim,from,to,y,.011f,.078f,.011f,.392f,STEEL_SIDE);
         fold(folds,rim,from,to,y,.011f,.392f,.055f,.459f,STEEL);
         fold(folds,rim,from,to,y,.055f,.459f,.067f,.513f,ENAMEL_SIDE);
         fold(folds,rim,from,to,y,.067f,.513f,.087f,EtchBathLayout.LIP,ENAMEL);
         fold(folds,rim,from,to,y,.087f,EtchBathLayout.LIP,.116f,EtchBathLayout.LIP,ENAMEL);
-        fold(folds,rim,from,to,y,.116f,EtchBathLayout.LIP,.135f,.52f,ENAMEL_SIDE);
-        fold(folds,rim,from,to,y,.135f,.52f,.150f,.205f,ENAMEL_DARK);
+        fold(folds,rim,from,to,y,.116f,EtchBathLayout.LIP,.130f,.530f,ENAMEL_SIDE);
+        fold(folds,rim,from,to,y,.130f,.530f,.135f,.508f,STEEL_DARK);
+        fold(folds,rim,from,to,y,.135f,.508f,.150f,.205f,ENAMEL_DARK);
         for(int at=from;at<to;at+=2){
             float begin=at+.31f;
             strip(fine,y,rim,begin,begin+.055f,.013f,.05f,.265f,.32f,COPPER,COPPER_SIDE,COPPER_DARK);
-            strip(fine,y,rim,begin+.275f,begin+.33f,.013f,.05f,.265f,.32f,COPPER,COPPER_SIDE,COPPER_DARK);
+
         }
     }
 
