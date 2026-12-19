@@ -11,6 +11,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /// The continuous roll passline lives in the actual conveyor block below.
 final class MillToolingShapes {
     private MillToolingShapes(){}
+    static final Map<Direction,VoxelShape> PASS_DECK=Shapes.rotateHorizontal(
+            Shapes.or(box(0,0,0,16,7,3.2),box(0,0,12.8,16,7,16)));
     static final Map<Direction,VoxelShape> MILL=roll(false), LIFTED=roll(true);
     static final Map<Direction,VoxelShape> REEL=spool(false), SHORT=spool(true);
     private static Map<Direction,VoxelShape> roll(boolean raised){

@@ -13,8 +13,8 @@ import net.minecraft.core.Direction;
 final class HorizontalTurbineFoundry {
     private static final Point HUB=new Point(.5,.5,.5), Y=new Point(0,1,0);
     private static final int COPPER=0xffad7345, RIM=0xffc28e57;
-    private static final double[] SIDE={0,.49,.74,.94,1,1,.82,.58,-.58,-.82,-1,-1,-.94,-.74,-.49};
-    private static final double[] HIGH={1,.965,.79,.50,.21,-.24,-.58,-.73,-.73,-.58,-.24,.21,.50,.79,.965};
+    private static final double[] SIDE={0,.27,.49,.64,.77,.875,.951,.989,1,1,.82,.58,-.58,-.82,-1,-1,-.989,-.951,-.875,-.77,-.64,-.49,-.27};
+    private static final double[] HIGH={1,.990,.950,.873,.756,.605,.448,.310,.210,-.24,-.58,-.73,-.73,-.58,-.24,.210,.310,.448,.605,.756,.873,.950,.990};
     private record Axial(Point line,Point side) {
         Point at(double x,double y,double z){return HUB.plus(line.times(x)).plus(Y.times(y)).plus(side.times(z));}
         void box(Part p,int tint,double a,double b,double low,double high,double left,double right){
@@ -32,7 +32,9 @@ final class HorizontalTurbineFoundry {
         int n=data.length;
         stand(b,f,toward,data,fields);
         alternator(b,lamp,f,fields);
-        var casework=b.part("high-and-low-pressure-split-casings",COVER);
+        var casework=b.part("high-and-low-pressure-split-casings",COVER,TurbineCastSurface.SHEET);
+        var sectionEnds=b.part("cast-steel-pressure-end-faces",COVER);
+        double[] railDistance=new double[SIDE.length];
         var seals=b.part("machined-horizontal-split-flanges",COVER);
         for(int i=1;i<=n;i++){
             var d=section(data,toward,i);var prev=i>1?section(data,toward,i-1):d;var next=i<n?section(data,toward,i+1):d;
@@ -40,32 +42,50 @@ final class HorizontalTurbineFoundry {
             // The two end rings converge, so a wider support meeting a
             // narrower casting carries one stepped flange, not a floating seam.
             var a=combine(d,prev,i==1?.73:1.0);var e=combine(d,next,i==n?.80:1.0);
-            shell(f,casework,x,a,x+.15,d);shell(f,casework,x+.15,d,z-.15,d);shell(f,casework,z-.15,d,z,e);
-            if(i==1)cap(f,casework,x,a,false);
-            if(i==n)cap(f,casework,z,e,true);
+            shell(f,casework,railDistance,x,a,x+.15,d);shell(f,casework,railDistance,x+.15,d,z-.15,d);shell(f,casework,railDistance,z-.15,d,z,e);
+            if(i==1)cap(f,sectionEnds,x,a,false);
+            if(i==n)cap(f,sectionEnds,z,e,true);
             double seam=.13;
             for(int k:new int[]{-1,1}){
                 double q=k<0?d.b():d.a(),qa=k<0?a.b():a.a(),qe=k<0?e.b():e.a();
                 flange(f,seals,x,x+.15,qa,q,k,seam);flange(f,seals,x+.15,z-.15,q,q,k,seam);flange(f,seals,z-.15,z,q,qe,k,seam);
-                var stop=f.at(i+.27,seam+.05,k*(q-.03));
-                seals.tube(STEEL,stop,stop.plus(Y.times(.066)),.047,0,6,true,true);
-                if(i==1||i==n||hp(i,n)!=hp(i-1,n)){
-                    var bolt=f.at(i-.18,seam+.05,k*(q-.034));
-                    seals.tube(STEEL,bolt,bolt.plus(Y.times(.066)),.047,0,6,true,true);
+                // Clamp the joint at transitions, rather than ringing every
+                // pressure stage in identical bright fasteners.
+                if(i==1||i==n||hp(i,n)!=hp(i-1,n)||abs(d.a()-prev.a())>.15||abs(d.b()-prev.b())>.15){
+                    double mid=(x+z)*.5;
+                    for(double boltAt:new double[]{mid-.115,mid+.115}){
+                        var base=f.at(boltAt,seam+.080,k*(.932*q+.036));
+                        seals.tube(BONNET_LOW,base,base.plus(Y.times(.027)),.076,0,10,true,true);
+                        seals.tube(STEEL,base.plus(Y.times(.026)),base.plus(Y.times(.096)),.053,0,6,true,true);
+                    }
                 }
             }
             boolean boundary=i==1||i==n||hp(i,n)!=hp(i-1,n);
             boolean panel=boundary||i==(n+1)/2||(n>=6&&(i&3)==0);
             if(panel) inspectionCover(b,f,i,d, i!=1&&i!=n);
-            if(i==1||hp(i,n)!=hp(i+1,n)||d.cap()>prev.cap()+.18||d.cap()>next.cap()+.18)
+            if(i==1||i==n||hp(i,n)!=hp(i+1,n)||d.cap()>prev.cap()+.18||d.cap()>next.cap()+.18||abs(d.a()-next.a())>.16||abs(d.b()-next.b())>.16)
                 buttress(b,f,i,d,x,z);
         }
-        casework.finish();seals.finish();
+        casework.finish();sectionEnds.finish();seals.finish();
         var nose=b.part("split-thrust-bearing-plinth",FRAME);
         f.box(nose,SOLE,n+.58,n+1.43,-1.47,-.94,-.63,.63);
         f.box(nose,WEB,n+.72,n+1.35,-.99,-.19,-.37,.37);
         nose.tube(WEB,f.at(n+.66,0,0),f.at(n+1.31,0,0),.387,.104,12,true,true);
         nose.tube(STEEL,f.at(n+1.29,0,0),f.at(n+1.38,0,0),.32,.102,12,true,true);
+        // Feed a real bearing journal from the small oil cup on its
+        // plinth. The pipe stays inside the end bearing's occupied seat.
+        double bx=n+1.07;
+        f.box(nose,WEB,bx-.096,bx+.096,-.57,-.43,.28,.53);
+        var cup=f.at(bx,-.415,.48);
+        nose.tube(WEB,cup.minus(Y.times(.051)),cup,.102,.042,10,true,true);
+        nose.tube(RUST,cup,cup.plus(Y.times(.13)),.090,.031,10,true,true);
+        nose.tube(BONNET_TOP,cup.plus(Y.times(.125)),cup.plus(Y.times(.159)),.10,0,10,true,true);
+        var neck=f.at(bx,-.43,.48);var knee=f.at(bx+.14,-.34,.48);
+        var elbow=f.at(bx+.14,.037,.48);var journal=f.at(bx+.14,.037,.363);
+        nose.tube(COPPER,neck,knee,.035,0,8,true,true);
+        nose.tube(COPPER,knee,elbow,.035,0,8,true,true);
+        nose.tube(COPPER,elbow,journal,.035,0,8,true,true);
+        nose.tube(WEB,f.at(bx+.14,-.205,.48),f.at(bx+.14,-.157,.48),.055,0,8,true,true);
         // Short recess. No spanning roof across the rotating coupling.
         nose.tube(PAINT,f.at(.11,0,0),f.at(.17,0,0),.327,.133,12,true,true);
         nose.tube(PAINT,f.at(.73,0,0),f.at(.79,0,0),.312,.133,12,true,true);
@@ -91,12 +111,32 @@ final class HorizontalTurbineFoundry {
         return new Section(min(d.a(),mate.a())*shrink,min(d.b(),mate.b())*shrink,
                 min(d.cap(),mate.cap())*(shrink<1?.87:1),min(d.underside(),mate.underside()),d.shoulders());
     }
-    private static void shell(Axial f,Part p,double x,Section a,double z,Section b){
-        for(int i=0;i<SIDE.length;i++){
-            int j=(i+1)%SIDE.length;double sy=(HIGH[i]+HIGH[j])*.5,sz=(SIDE[i]+SIDE[j])*.5;
-            int c=sy>.76?BONNET_TOP:sy>.30?BONNET_FLANK:sy>.06?BONNET_LOW:sy>-.35?WEB:SOLE;
-            face(p,c,f.sample(x,a,i),f.sample(x,a,j),f.sample(z,b,j),f.sample(z,b,i),Y.times(sy).plus(f.side.times(sz)));
+    private static void shell(Axial f,Part p,double[] traveled,double x,Section a,double z,Section b){
+        int n=SIDE.length;
+        var left=new Point[n];var right=new Point[n];var next=new double[n];
+        for(int i=0;i<n;i++){
+            left[i]=f.sample(x,a,i);right[i]=f.sample(z,b,i);
+            next[i]=traveled[i]+TurbineCastSurface.span(left[i],right[i]);
         }
+        var va=TurbineCastSurface.shoulder(left);var vb=TurbineCastSurface.shoulder(right);
+        for(int i=0;i<n;i++){
+            int j=(i+1)%n;double sy=(HIGH[i]+HIGH[j])*.5,sz=(SIDE[i]+SIDE[j])*.5;
+            int c=castShade(sy,abs(left[i].y()-right[i].y())>.060||abs(a.a()-b.a())>.12?.974:1.);
+            double vj=i==n/2?va[i]+TurbineCastSurface.span(left[i],left[j]):va[j];
+            double wj=i==n/2?vb[i]+TurbineCastSurface.span(right[i],right[j]):vb[j];
+            TurbineCastSurface.face(p,c,Y.times(sy).plus(f.side.times(sz)),
+                    new TurbineCastSurface.Corner(left[i],traveled[i],va[i]),new TurbineCastSurface.Corner(left[j],traveled[j],vj),
+                    new TurbineCastSurface.Corner(right[j],next[j],wj),new TurbineCastSurface.Corner(right[i],next[i],vb[i]));
+        }
+        System.arraycopy(next,0,traveled,0,n);
+    }
+    private static int castShade(double rise,double gain){
+        // Successive planes carry a graded cool-steel value rather than
+        // changing from a white roof to a single dark side at a height cutoff.
+        double v=Math.clamp((rise+.12)/1.12,0,1),t=v*v*(3-2*v);
+        double under=Math.clamp((-rise-.18)*1.3,0,.62);
+        double r=(65+77*t)*(1-under*.58),g=(84+74*t)*(1-under*.55),b=(90+70*t)*(1-under*.54);
+        return 0xff000000|((int)round(r*gain)<<16)|((int)round(g*gain)<<8)|(int)round(b*gain);
     }
     // Material IDs also select authored texels from the machinery palette.
     static final int BONNET_TOP=0xff88989b,BONNET_FLANK=0xff788d90,BONNET_LOW=0xff60767a,FIN=0xffa8b5af;
@@ -106,35 +146,62 @@ final class HorizontalTurbineFoundry {
         double reach=shortPlate?.316:.24;
         // Cast, narrow inspection boss sits into the pressure dome; its step is
         // visible against the dome from above, without wrapping it in hoops.
-        f.box(p,BONNET_LOW,x-reach-.055,x+reach+.055,hi-.064,hi+.022,-w-.06,w+.06);
+        f.box(p,WEB,x-reach-.064,x+reach+.064,hi-.079,hi+.010,-w-.071,w+.071);
+        f.box(p,BONNET_LOW,x-reach-.055,x+reach+.055,hi+.008,hi+.024,-w-.06,w+.06);
         f.box(p,BONNET_TOP,x-reach,x+reach,hi+.018,hi+.066,-w,w);
         for(int s:new int[]{-1,1}){
             f.box(p,WEB,x-reach*.54,x+reach*.54,hi-.001,hi+.042,s*(w-.055),s*(w+.076));
-            var ear=f.at(x-.033,hi+.070,s*(w-.078));
+            f.box(p,BONNET_FLANK,x-.135,x+.063,hi+.063,hi+.12,s*(w-.160),s*(w+.005));
+            var ear=f.at(x-.033,hi+.17,s*(w-.078));
             p.tube(WEB,ear.minus(f.line.times(.044)),ear.plus(f.line.times(.044)),.112,.064,12,true,true);
         }
         p.finish();
     }
     private static void buttress(Builder b,Axial f,int i,Section d,double x,double end){
-        var p=b.part("waisted-casting-webs-"+i,COVER);
-        // Two tapered cast-in ribs: broad and flush at the load-bearing
-        // joint, thinning before the crown. No top bands or repeated end caps.
-        double at=min(end-.16,max(x+.16,i+.05));
-        for(int s:new int[]{-1,1}){
-            double q=s<0?d.b():d.a(),h=d.cap()*.923;
-            double[] yy={.16,h*.48,h*.765,h*.89};
-            double[] zz={q*.976,q*.912,q*.737,q*.525};
-            double[] half={.158,.120,.078,.035};
-            for(int k=1;k<yy.length;k++){
-                var a=f.at(at-half[k-1],yy[k-1],s*zz[k-1]);var e=f.at(at+half[k-1],yy[k-1],s*zz[k-1]);
-                var g=f.at(at+half[k],yy[k],s*zz[k]);var j=f.at(at-half[k],yy[k],s*zz[k]);
-                face(p,BONNET_FLANK,a,e,g,j,f.side.times(s).plus(Y));
-                var inset=f.side.times(-s*.08);
-                face(p,WEB,a,a.plus(inset),j.plus(inset),j,f.line.times(-1));
-                face(p,BONNET_LOW,e,g,g.plus(inset),e.plus(inset),f.line);
+        var p=b.part("waisted-casting-webs-"+i,COVER,TurbineCastSurface.SHEET);
+        // Follow the very same polygon as the shell. Interpolating a rough
+        // round approximation used to bury the top of each web *inside* the
+        // bonnet, leaving a bare expanse of gray at ordinary camera distance.
+        double at=(x+end)*.5;
+        for(int sign:new int[]{-1,1}){
+            double width=sign<0?d.b():d.a(),h=d.cap()*.923;
+            double[] yn={.125,.30*h,.48*h,.627*h,.742*h,.798*h};
+            double[] widthAt={.232,.214,.177,.143,.110,.071};
+            double[] crown={.063,.092,.100,.084,.052,.006};
+            double arc=.0;
+            for(int k=1;k<yn.length;k++){
+                Point[] low=rib(f,at,sign,width,h,yn[k-1],widthAt[k-1],crown[k-1]);
+                Point[] high=rib(f,at,sign,width,h,yn[k],widthAt[k],crown[k]);
+                double nextArc=arc+TurbineCastSurface.span(low[2],high[2]);
+                double rise=(yn[k-1]+yn[k])/(2*h);
+                for(int j=0;j<4;j++){
+                    Point dir=f.side.times(sign).plus(Y.times(.42)).plus(f.line.times((j-1.5)*.30));
+                    int c=castShade(rise,j==0?.88:j==1?.98:j==2?1.04:.91);
+                    TurbineCastSurface.face(p,c,dir,castCorner(f,low[j],arc),castCorner(f,low[j+1],arc),
+                            castCorner(f,high[j+1],nextArc),castCorner(f,high[j],nextArc));
+                }
+                arc=nextArc;
             }
         }
         p.finish();
+    }
+    private static TurbineCastSurface.Corner castCorner(Axial f,Point p,double v){
+        return new TurbineCastSurface.Corner(p,p.x()*f.line.x()+p.z()*f.line.z(),v);
+    }
+    private static Point[] rib(Axial f,double x,int sign,double width,double height,double y,double half,double raise){
+        double yy=y/height;
+        double side=1;
+        for(int k=0;k+1<HIGH.length&&HIGH[k+1]>0;k++) if(yy<=HIGH[k]&&yy>=HIGH[k+1]){
+            double t=(HIGH[k]-yy)/(HIGH[k]-HIGH[k+1]);
+            side=SIDE[k]+t*(SIDE[k+1]-SIDE[k]);
+            break;
+        }
+        double skin=side*width*.932;
+        // Toes sink a few hundredths into the foundry skin. Chamfered edges
+        // catch grazing light; the middle remains a broad cast-metal surface.
+        return new Point[]{f.at(x-half,y,sign*(skin-.025)),f.at(x-half*.72,y,sign*(skin+raise*.71)),
+            f.at(x-half*.31,y,sign*(skin+raise)),f.at(x+half*.53,y,sign*(skin+raise*.91)),
+            f.at(x+half,y,sign*(skin-.025))};
     }
     private static void cap(Axial f,Part p,double x,Section d,boolean front){
         var hub=f.at(x,0,0);
@@ -145,16 +212,19 @@ final class HorizontalTurbineFoundry {
         }
     }
     private static void flange(Axial f,Part p,double a,double b,double w,double z,int s,double y){
+        // Two genuine overhanging cast lips with an inset dark gasket. Width
+        // is measured off the sidewall, not the centreline of each section:
+        // the split remains equally legible across expanding pressure stages.
         for(int i=0;i<3;i++){
-            double low=i==0?y-.112:i==1?y-.037:y-.015;
-            double high=i==0?y-.037:i==1?y-.015:y+.070;
-            double over=i==1?.018:.047;
-            var p0=f.at(a,low,s*(w+over));var p1=f.at(b,low,s*(z+over));
-            var p2=f.at(b,high,s*(z+over));var p3=f.at(a,high,s*(w+over));
+            double low=i==0?y-.164:i==1?y-.035:y+.010;
+            double high=i==0?y-.035:i==1?y+.010:y+.082;
+            double over=i==1?.061:i==0?.119:.138;
+            var p0=f.at(a,low,s*(w*.932+over));var p1=f.at(b,low,s*(z*.932+over));
+            var p2=f.at(b,high,s*(z*.932+over));var p3=f.at(a,high,s*(w*.932+over));
             int paint=i==0?WEB:i==1?CHAR:BONNET_FLANK;
             face(p,paint,p0,p1,p2,p3,f.side.times(s));
-            face(p,i==2?FIN:paint,p3,p2,f.at(b,high,s*z*.91),f.at(a,high,s*w*.91),Y);
-            face(p,WEB,p1,p0,f.at(a,low,s*w*.91),f.at(b,low,s*z*.91),Y.times(-1));
+            face(p,i==2?BONNET_TOP:paint,p3,p2,f.at(b,high,s*z*.88),f.at(a,high,s*w*.88),Y);
+            face(p,WEB,p1,p0,f.at(a,low,s*w*.88),f.at(b,low,s*z*.88),Y.times(-1));
         }
     }
     private static void face(Part p,int color,Point a,Point b,Point c,Point d,Point outward){
@@ -181,6 +251,8 @@ final class HorizontalTurbineFoundry {
                 f.box(p,WEB,i-.30,i+.31,-1.19,-.94,k*.53,k*across);
                 p.beam(WEB,f.at(i,-1.15,k*(across-.08)),f.at(i,-.27,k*(across*.77)),.30,.37);
                 p.beam(PAINT,f.at(i+.18,-1.12,k*(across-.12)),f.at(i+.18,-.22,k*(across*.78)),.11,.26);
+                p.beam(BONNET_LOW,f.at(i-.06,-.43,k*(across*.755)),f.at(i-.06,-.68,k*(across*.56)),.32,.157);
+                f.box(p,WEB,i-.286,i+.265,-1.27,-1.13,k*(across-.12),k*(across+.058));
                 var stud=f.at(i+.28,-1.18,k*across);
                 p.tube(STEEL,stud,stud.plus(Y.times(.084)),.051,0,8,true,true);
             }
@@ -228,7 +300,13 @@ final class HorizontalTurbineFoundry {
                 }
                 // Inside the two face planes, so this grille has actual depth.
                 f.box(p,CHAR,x,z,-.27,.26,s*.963*w,s*.981*w);
-                for(int k=0;k<3;k++)f.box(p,WEB,x+.02,z-.02,-.235+k*.155,-.174+k*.155,s*.973*w,s*w);
+                for(int k=0;k<3;k++){
+                    // Short copper end-turns behind the three teeth, never a
+                    // painted stripe pretending to be an open winding window.
+                    double u=x+.105+(z-x-.21)*k/2;
+                    p.beam(RUST,f.at(u-.044,-.195,s*.986*w),f.at(u+.036,.192,s*.986*w),.040,.045);
+                    f.box(p,WEB,x+.02,z-.02,-.235+k*.155,-.173+k*.155,s*.991*w,s*1.012*w);
+                }
             }
         }
         p.tube(WEB,f.at(end+.12,0,0),f.at(end+.039,0,0),.66,0,12,true,true);
@@ -275,20 +353,49 @@ final class HorizontalTurbineFoundry {
         var shoulder=spindle.plus(radial.times(.49));var elbow=port.plus(Y.times(1.87));
         var neck=shoulder.plus(Y.times(1.87));var l=port.plus(Y.times(1.11));
         valve.tube(WEB,port.plus(facing.times(.18)),port.plus(facing.times(.455)),.277,.141,12,true,true);
-        valve.tube(COPPER,port.plus(Y.times(.08)),elbow,.237,.167,16,true,true);
-        valve.tube(COPPER,elbow,neck,.237,.167,16,true,true);
-        valve.tube(COPPER,neck,shoulder.plus(Y.times(1.20)),.237,.167,16,true,true);
+        // Bought-in elbows turn over two mitres. Centres meet; an end cap
+        // is never stacked inside the neighbouring bend.
+        var cross=neck.minus(elbow);
+        double reach=sqrt(cross.lengthSquared());
+        if(reach>.05){
+            var run=cross.times(1.0/reach);double r=min(.226,reach*.4);
+            var a=elbow.minus(Y.times(r));var m=elbow.plus(run.times(r*.29)).minus(Y.times(r*.29));
+            var c=elbow.plus(run.times(r));var e=neck.minus(run.times(r));
+            var h=neck.minus(run.times(r*.29)).minus(Y.times(r*.29));var j=neck.minus(Y.times(r));
+            // Shared rings at the elbow's mitres prevent pinholes and the
+            // dark intersecting circles seen when cylinders merely overlap.
+            formedElbow(valve,new Point[]{port.plus(Y.times(.08)),a,m,c,e,h,j,shoulder.plus(Y.times(1.14))},radial);
+        }else valve.tube(COPPER,port.plus(Y.times(.08)),elbow,.228,.149,16,true,true);
+        valve.tube(WEB,shoulder.plus(Y.times(1.12)),shoulder.plus(Y.times(1.28)),.307,.134,14,true,true);
+        valve.tube(RIM,shoulder.plus(Y.times(1.27)),shoulder.plus(Y.times(1.34)),.286,.159,14,true,true);
         valve.tube(RIM,l.minus(Y.times(.087)),l.plus(Y.times(.074)),.281,.183,16,true,true);
         valve.tube(RIM,neck.minus(Y.times(.308)),neck.minus(Y.times(.191)),.28,.182,12,true,true);
         var o=port.plus(Y.times(.74));
-        valve.box(WEB,o.x()-.36,o.y()-.27,o.z()-.35,o.x()+.36,o.y()+.22,o.z()+.35);
-        valve.box(SOLE,o.x()-.40,o.y()-.29,o.z()-.40,o.x()+.40,o.y()-.216,o.z()+.4);
         var side=new Point(radial.z(),0,-radial.x());
+        // Short straight valve chest, its bonnets and the guide bridge are
+        // separately cast pieces. The octagonal shoulder seats against the
+        // elbow instead of leaving an isolated U-bend above the machine.
+        var dn=o.minus(radial.times(.248)); var up=o.plus(radial.times(.259));
+        valve.tube(WEB,dn,up,.369,0,8,true,true);
+        valve.tube(BONNET_LOW,dn.minus(radial.times(.071)),dn,.386,0,8,true,true);
+        valve.tube(WEB,up,up.plus(radial.times(.086)),.311,0,10,true,true);
+        valve.tube(BONNET_FLANK,up.plus(radial.times(.082)),up.plus(radial.times(.131)),.264,0,10,true,true);
+        var stemSeat=o.plus(radial.times(.20));
+        valve.tube(WEB,stemSeat.plus(Y.times(.168)),stemSeat.plus(Y.times(.26)),.225,.057,12,true,true);
+        valve.tube(RUST,stemSeat.plus(Y.times(.261)),stemSeat.plus(Y.times(.316)),.187,.060,12,true,true);
+        for(int s:new int[]{-1,1}){
+            var lug=stemSeat.plus(side.times(s*.17));
+            valve.beam(WEB,lug.plus(Y.times(.178)),lug.plus(Y.times(.348)),.068,.079);
+            valve.beam(BONNET_LOW,lug.plus(Y.times(.343)),stemSeat.plus(Y.times(.343)),.067,.078);
+        }
+        valve.tube(STEEL,stemSeat.plus(Y.times(.309)),stemSeat.plus(Y.times(.385)),.092,.054,10,true,true);
         for(int s:new int[]{-1,1}){
             var lower=o.plus(side.times(s*.28)).minus(Y.times(.20));
             valve.beam(WEB,lower,lower.minus(radial.times(.26)).minus(Y.times(.27)),.12,.15);
         }
-        var gauge=o.plus(radial.times(.352)).plus(Y.times(.07));
+        var takeoff=o.plus(radial.times(.215)).plus(side.times(.136));
+        var gauge=o.plus(radial.times(.359)).plus(side.times(.125)).plus(Y.times(.106));
+        valve.tube(RUST,takeoff,gauge,.070,0,8,true,true);
         var normal=radial.times(.84).plus(Y.times(.54));
         valve.tube(RUST,gauge,gauge.plus(normal.times(.145)),.165,0,12,true,true);
         var dial=gauge.plus(normal.times(.16));
@@ -303,13 +410,34 @@ final class HorizontalTurbineFoundry {
         valve.finish();
         var v=motion.part("sliding-raised-valve-stem",SERVICES);
         var handle=o.plus(radial.times(.20));
-        v.tube(RIM,handle.plus(Y.times(.14)),handle.plus(Y.times(.46)),.051,0,8,true,true);
+        v.tube(STEEL,handle.plus(Y.times(.26)),handle.plus(Y.times(.46)),.048,0,8,true,true);
         v.tube(COPPER,handle.plus(Y.times(.421)),handle.plus(Y.times(.476)),.168,.131,12,true,true);
         v.beam(RIM,handle.plus(Y.times(.452)).minus(radial.times(.14)),handle.plus(Y.times(.452)).plus(radial.times(.14)),.038,.04);
         var index=dial.plus(normal.times(.017)).minus(Y.times(.062));
         v.beam(CHAR,index.minus(side.times(.069)),index.plus(side.times(.062)),.022,.020);
         v.finish();
     }
+
+    private static void formedElbow(Part p,Point[] path,Point radial){
+        Point across=new Point(radial.z(),0,-radial.x());Point[] last=null;
+        for(int i=0;i<path.length;i++){
+            var ray=i==0?path[1].minus(path[0]):i+1==path.length?path[i].minus(path[i-1]):
+                    unit(path[i].minus(path[i-1])).plus(unit(path[i+1].minus(path[i])));
+            var t=unit(ray);
+            var up=unit(new Point(t.y()*across.z()-t.z()*across.y(),t.z()*across.x()-t.x()*across.z(),t.x()*across.y()-t.y()*across.x()));
+            var ring=new Point[16];
+            for(int k=0;k<16;k++){
+                double theta=k*PI/8;
+                ring[k]=path[i].plus(across.times(.227*cos(theta))).plus(up.times(.227*sin(theta)));
+            }
+            if(last!=null)for(int k=0;k<16;k++){
+                int j=(k+1)&15;
+                face(p,COPPER,last[k],last[j],ring[j],ring[k],ring[k].minus(path[i]).plus(ring[j].minus(path[i])));
+            }
+            last=ring;
+        }
+    }
+    private static Point unit(Point a){return a.times(1.0/max(1e-9,sqrt(a.lengthSquared())));}
 
     private HorizontalTurbineFoundry(){}
 }

@@ -144,6 +144,13 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         if (state.getValueOrElse(UNDER, false))
             return level.getBlockEntity(pos) instanceof TransportBlockEntity belt
                     ? belt.underDeckShape() : BeltLoom.BRIDGE;
+        if(state.hasProperty(FACING)){
+            var h=level.getBlockState(pos.above());
+            if(h.getBlock() instanceof RollStandBlock && h.getValue(RollStandBlock.FITTED)){
+                var f=h.getValue(RollStandBlock.FACING);
+                return Shapes.or(MillToolingShapes.PASS_DECK.get(f),RollCastingShapes.get(12,f,h.getValue(RollStandBlock.LIFTED),h.getValue(RollStandBlock.DRIVE_LEFT),h.getValue(RollStandBlock.FINISH)));
+            }
+        }
         return state.hasProperty(FACING) ? TRACK : PIPE;
     }
 

@@ -50,12 +50,12 @@ public final class MillToolingFitTest {
                 new BlockHitResult(Vec3.atCenterOf(p),UP,p,false));
     }
     private static void roll(GameTestHelper t){
-        var l=t.getLevel();var b=t.absolutePos(new BlockPos(12,1,3));var h=b.above();var power=h.north();
+        var l=t.getLevel();var b=t.absolutePos(new BlockPos(12,2,3));var h=b.above();var power=h.north(2);
         var bed=BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST);
         for(int n=0;n<=10;n++)l.setBlockAndUpdate(b.west(n),bed);
         var input=barrel(l,b.west(11));var output=barrel(l,b.east());
-        var stand=ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING,EAST);
-        l.setBlockAndUpdate(h,stand);adjust(l,h);
+        var stand=RollStandBlock.align(l,h,ROLL_STAND.get().defaultBlockState());
+        t.assertTrue(stand!=null,"Recessed rolling bed is clear");l.setBlockAndUpdate(h,stand);adjust(l,h);
         t.assertTrue(l.getBlockState(h).getValue(RollStandBlock.LIFTED),"Upper backup cassette visibly lifted off its work roll");
         var accumulator=POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,SOUTH);
         l.setBlockAndUpdate(power,accumulator);EnergyBuffer.storeJ(l,power,accumulator,10000);
@@ -72,12 +72,16 @@ public final class MillToolingFitTest {
             .thenExecute(()->{t.assertValueEqual(energy(l,power),9000,"one real pass only");System.out.println("MILL_FIT_04 ten feeder cells, raised backup: 0 J, no production; bad nip located; seated: 1 blank, 1000 J");}).thenSucceed();
     }
     private static void elbow(GameTestHelper t){
-        var l=t.getLevel();var a=t.absolutePos(new BlockPos(4,2,4)); var elbow=a.east();var b=elbow.south();
+        var l=t.getLevel();var a=t.absolutePos(new BlockPos(4,2,4)); var elbow=a.east(2);var b=elbow.south(2);
         var east=BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST);var south=east.setValue(TransportBlock.FACING,SOUTH);
-        l.setBlockAndUpdate(a,east);l.setBlockAndUpdate(elbow,south);l.setBlockAndUpdate(b,south);
-        l.setBlockAndUpdate(a.above(),ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING,EAST));
-        l.setBlockAndUpdate(b.above(),ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING,SOUTH).setValue(RollStandBlock.FINISH,true));
-        var ia=a.above().north();var ib=b.above().east();
+        l.setBlockAndUpdate(a,east);l.setBlockAndUpdate(a.east(),east);l.setBlockAndUpdate(elbow,south);
+        l.setBlockAndUpdate(elbow.south(),south);l.setBlockAndUpdate(b,south);
+        var rough=RollStandBlock.align(l,a.above(),ROLL_STAND.get().defaultBlockState());
+        var finish=RollStandBlock.align(l,b.above(),ROLL_STAND.get().defaultBlockState());
+        t.assertTrue(rough!=null&&finish!=null,"Each stand has a separate recessed frame without claiming the elbow");
+        l.setBlockAndUpdate(a.above(),rough);
+        l.setBlockAndUpdate(b.above(),finish.setValue(RollStandBlock.FINISH,true));
+        var ia=a.above().north(2);var ib=b.above().east(2);
         for(var x:new BlockPos[]{ia,ib}){
             var acc=POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,x.equals(ia)?SOUTH:WEST);
             l.setBlockAndUpdate(x,acc);EnergyBuffer.storeJ(l,x,acc,10000);

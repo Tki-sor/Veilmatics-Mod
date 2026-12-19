@@ -62,8 +62,8 @@ public final class SteamMetalworksYardTest {
         // A low service bridge north of the machine hall. The furnace and the hobbing
         // mezzanine tap one riser, the mill the west branch; no accumulator injection.
         wire(l,root.offset(-1,1,0),check);
-        for(int z=0;z>=-8;z--)wire(l,root.offset(-2,1,z),check);
-        for(int x=0;x>=-4;x--)wire(l,root.offset(x,1,-8),check);
+        for(int z=0;z>=-9;z--)wire(l,root.offset(-2,1,z),check);
+        for(int x=0;x>=-4;x--)wire(l,root.offset(x,1,-9),check);
         for(int x=-2;x>=-4;x--)wire(l,root.offset(x,1,-2),check);
         wire(l,bed.north().below(),check);wire(l,bed.north(),check);
         check.test(l.getBlockState(y.draw().west()).is(POWER_CABLE.get())&&l.getBlockState(y.roughPower()).is(POWER_CABLE.get())&&l.getBlockState(y.finishPower()).is(POWER_CABLE.get()),"all rolling, drawing and hobbing lines take the turbine feed");

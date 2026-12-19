@@ -82,6 +82,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float stopLift, advance;
         float bearing;
         int pressStock;
+        io.github.tki_sor.veilmatics.simulation.RolledSection millSection;
+        boolean millCopper;
         boolean fine;
         @org.jspecify.annotations.Nullable BeltSkin rollers;
         RunLight.@org.jspecify.annotations.Nullable Lens shoe;
@@ -117,6 +119,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.stopLift = 0;
         state.bearing = 0;
         state.pressStock = 0;
+        state.millSection=null;state.millCopper=false;
         state.waiting = null;
         state.shoe = null;
         state.rollers = null;
@@ -164,10 +167,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         // Only the four-high crown draws a captured workpiece. Items still
         // travelling on the bed, bypass cargo and completed stock remain here.
         if (plain != null && entity.getBlockState().is(ContentRegistry.BELT.get())
-                && entity.waitingForOutput(level.getGameTime())
                 && entity.getBlockPos().getY() < WorkshopCutaway.ceiling()
                 && level.getBlockEntity(entity.getBlockPos().above()) instanceof io.github.tki_sor.veilmatics.server.RollStandBlock.Spindle stand
-                && stand.stock(level.getGameTime()) != null) return;
+                && stand.shownPiece(level.getGameTime()) != null) return;
+        if(plain!=null && entity.millProduct() && entity.getBlockState().is(ContentRegistry.BELT.get())){
+            state.millCopper=plain==ContentRegistry.COPPER_STRIP.get();
+            state.millSection=state.millCopper?io.github.tki_sor.veilmatics.simulation.RolledSection.COPPER_STRIP:
+                    plain==ContentRegistry.IRON_BLANK.get()?io.github.tki_sor.veilmatics.simulation.RolledSection.BLANK:
+                    plain==ContentRegistry.IRON_PLATE.get()?io.github.tki_sor.veilmatics.simulation.RolledSection.PLATE:null;
+        }
         state.item = plain != null ? icons.icon(plain, level) : icons.parcel(custom, level);
         if (state.item == null) return;
         var kind = plain != null ? plain : custom.getItem();
@@ -608,6 +616,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             return;
         }
         if (state.bearing != 0) poses.rotateDegrees(Axis.YP, state.bearing);
+        if(state.millSection!=null){
+            var sec=state.millSection;
+            poses.scale(1F/16,1F/16,1F/16);
+            collector.submitCustomGeometry(poses,net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p,o)->RollWorks.carried(p,o,state.lightCoords,sec,state.millCopper));
+            poses.popPose();return;
+        }
         if (state.shoe != null && state.waiting == null) BeltContact.tread(state, poses, collector);
         poses.translate(0, state.shoe == null ? .004F : .008F, 0);
         CarriedPart.bed(state.item, poses, collector, state.lightCoords, state.span, state.height, state.upright);

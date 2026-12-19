@@ -84,7 +84,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
         float extension, filingAge;
-        boolean raisedBackup; float rollPass; int rollStock, rollGap;
+        boolean raisedBackup, millDriveLeft; float rollPass,rollApproach=1; int rollStock, rollGap;
         RunLight.Lens rollBearing = RunLight.OFF.still();
         RunLight.@Nullable Lens rollStop;
         float contactA, contactB;
@@ -126,7 +126,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if(entity instanceof RidgeDrive b&&entity.getBlockState().getBlock() instanceof io.github.tki_sor.veilmatics.server.SailBearingBlock)return cell.inflate(b.radius()+1);
         if (entity instanceof RollStandBlock.Spindle) {
             var heading=entity.getBlockState().getValue(RollStandBlock.FACING);
-            return cell.expandTowards(heading.getStepX()*6,-1,heading.getStepZ()*6);
+            return cell.inflate(1.15,1,1.15).expandTowards(heading.getStepX()*6,-1,heading.getStepZ()*6);
         }
         return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
     }
@@ -273,14 +273,18 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (entity instanceof RollStandBlock.Spindle drives) {
             state.yaw = yaw(block.getValue(RollStandBlock.FACING));
             state.raisedBackup = block.getValue(RollStandBlock.LIFTED);
+            if(!block.getValue(RollStandBlock.FITTED)){state.show=false;return;}
+            state.millDriveLeft=block.getValue(RollStandBlock.DRIVE_LEFT);
             state.gear = block.getValue(RollStandBlock.FINISH) ? 1 : 0;
             state.turns = drives.turns(now, partial);
             state.filingAge = distance < 12 * 12 && WorkDust.enabled() ? drives.contactAge(now, partial) : -1;
             state.live = drives.moving(now);
             var throat = drives.throat(now);
-            var incoming=drives.stock(now);
-            state.rollStock=incoming==null?0:incoming==net.minecraft.world.item.Items.COPPER_INGOT?2:1;
-            state.rollPass=drives.passProgress(now,partial);
+            var incoming=drives.shownPiece(now);
+            state.rollStock=incoming==null?0:(incoming==net.minecraft.world.item.Items.COPPER_INGOT
+                    ||incoming==io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.COPPER_STRIP.get())?2:1;
+            state.rollApproach=drives.approach(now,partial);
+            state.rollPass=drives.onOutlet(now)?1:drives.passProgress(now,partial);
             state.rollGap=RollLineFrame.ahead(drives,now);
             state.rollBearing = state.live ? RunLight.WORK.still() : switch (throat) {
                 case STOCK, UNAVAILABLE -> RunLight.OFF.still();

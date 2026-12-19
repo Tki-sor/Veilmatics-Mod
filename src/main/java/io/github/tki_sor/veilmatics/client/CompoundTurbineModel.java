@@ -92,7 +92,7 @@ public final class CompoundTurbineModel {
             // The outlet is a broad casting at the final pressure wheel, not
             // another inlet-sized hose. Follow its first real chest/port toward
             // wherever the player put the return; do not invent a second outlet.
-            exhaustHood(build,lastDisc,axis,exhaust);
+            if(!foundry||!rolledExhaust(build,lastDisc,axis,exhaust))exhaustHood(build,lastDisc,axis,exhaust);
             service(build,"return-steam",lastDisc,exhaust,OXIDE);
         }
         condenserTail(build,coolers,coilPipes);
@@ -104,21 +104,22 @@ public final class CompoundTurbineModel {
         // vessel occludes every stage, so thousands of foil faces need not be
         // submitted just to show that the shaft is working in the normal view.
         var coupling=spin.part("visible-drive-coupling",WORKING);
-        coupling.tube(EDGE,at(axis,.23),at(axis,.70),.075,0,12,true,true);
-        // Two hubs joined by a single bolted disk; only this spindle and
-        // its one copper timing key rotate. Both bearing caps stay fixed.
-        coupling.tube(IRON,at(axis,.292),at(axis,.39),.132,.067,12,true,true);
-        coupling.tube(EDGE,at(axis,.379),at(axis,.432),.163,.066,12,true,true);
-        coupling.tube(DARK,at(axis,.429),at(axis,.493),.168,.069,12,true,true);
-        coupling.tube(EDGE,at(axis,.487),at(axis,.525),.162,.066,12,true,true);
-        coupling.tube(IRON,at(axis,.518),at(axis,.614),.122,.065,12,true,true);
-        for(int i=0;i<4;i++){
-            double t=TAU*i/4;var off=cross.times(cos(t)*.121).plus(basis.times(sin(t)*.121));
-            coupling.tube(EDGE,at(axis,.363).plus(off),at(axis,.535).plus(off),.020,0,6,true,true);
-        }
-        var edge=basis.times(.165);
-        coupling.beam(PIN,at(axis,.391).plus(edge),at(axis,.515).plus(edge),.054,.021);
-        if(foundry){
+        if(!foundry){
+            coupling.tube(EDGE,at(axis,.23),at(axis,.70),.075,0,12,true,true);
+            // Two hubs joined by a single bolted disk; only this spindle and
+            // its one copper timing key rotate. Both bearing caps stay fixed.
+            coupling.tube(IRON,at(axis,.292),at(axis,.39),.132,.067,12,true,true);
+            coupling.tube(EDGE,at(axis,.379),at(axis,.432),.163,.066,12,true,true);
+            coupling.tube(DARK,at(axis,.429),at(axis,.493),.168,.069,12,true,true);
+            coupling.tube(EDGE,at(axis,.487),at(axis,.525),.162,.066,12,true,true);
+            coupling.tube(IRON,at(axis,.518),at(axis,.614),.122,.065,12,true,true);
+            for(int i=0;i<4;i++){
+                double t=TAU*i/4;var off=cross.times(cos(t)*.121).plus(basis.times(sin(t)*.121));
+                coupling.tube(EDGE,at(axis,.363).plus(off),at(axis,.535).plus(off),.020,0,6,true,true);
+            }
+            var edge=basis.times(.165);
+            coupling.beam(PIN,at(axis,.391).plus(edge),at(axis,.515).plus(edge),.054,.021);
+        }else{
             // A half-block sightline with two distinct hubs and one dark
             // elastomer web. One eccentric witness key makes phase observable.
             coupling.tube(IRON,at(axis,.145),at(axis,.305),.184,.077,14,true,true);
@@ -353,6 +354,52 @@ public final class CompoundTurbineModel {
                 headers.tube(COPPER,p.minus(axis.times(.06)),p.plus(axis.times(.06)),.329,.229,12,true,true);
             headers.finish();
         }
+    }
+
+    /// The casting pivots with the real LP outlet. Its broad, high shoulder
+    /// sweeps down onto the pipe centreline; the lip ends on the port face,
+    /// so the opening stays hollow even when there is no condenser attached.
+    private static boolean rolledExhaust(Builder build,Point wheel,Point shaft,Terminal outlet) {
+        var mouth=outlet.tube.isEmpty()?outlet.p:outlet.tube.getFirst();
+        var f=mouth.minus(wheel);
+        if(abs(f.lengthSquared()-1)>.001||f.y()!=0||abs(f.x()*shaft.x()+f.z()*shaft.z())>.001)return false;
+        var up=new Point(0,1,0);
+        var hood=build.part("flared-exhaust-scroll-and-return-mouth",COVER);
+        // Symmetrical, rounded-square casting flats flatten into a turned
+        // circular takeoff. End metal stays within the installed outlet cell.
+        double[] outward={.53,.84,1.035,1.19},rise={.43,.39,.19,0};
+        double[] widths={.44,.40,.306,.183},heights={.26,.315,.245,.183};
+        int n=12;
+        Point[][] ring=new Point[rise.length][n];
+        for(int k=0;k<ring.length;k++){
+            var o=wheel.plus(f.times(outward[k])).plus(up.times(rise[k]));
+            for(int j=0;j<n;j++){
+                double a=TAU*j/n, x=cos(a), y=sin(a);
+                double power=k<2?.63:k==2?.84:1.;
+                ring[k][j]=o.plus(shaft.times(copySign(pow(abs(x),power)*widths[k],x)))
+                        .plus(up.times(copySign(pow(abs(y),power)*heights[k],y)));
+            }
+        }
+        // AssemblyGeometry stores oriented faces; flip mirrored layouts.
+        boolean reverse=right(shaft,up).x()*f.x()+right(shaft,up).z()*f.z()<0;
+        for(int k=0;k+1<ring.length;k++)for(int j=0;j<n;j++){
+            int a=j,b=(j+1)%n; if(reverse){a=b;b=j;}
+            double lit=sin(TAU*(j+.5)/n);
+            int paint=lit>.40?HorizontalTurbineFoundry.BONNET_FLANK:lit>-.26?COVER_BELT:IRON;
+            hood.quad(paint,ring[k][a],ring[k][b],ring[k+1][b],ring[k+1][a]);
+        }
+        hood.finish();
+        var stem=build.part("exhaust-port-collar-and-stay",SERVICES);
+        var outside=vector(outlet.outside);
+        var seal=outlet.p.plus(outside.times(.48));
+        stem.tube(COVER_BELT,outlet.p.plus(outside.times(.05)),seal,.177,.127,12,false,false);
+        stem.tube(IRON,seal.minus(outside.times(.104)),seal,.224,.129,12,true,true);
+        // The actual manifold, if fitted, already owns its pipework. Only the
+        // local web beneath the elbow belongs to this cast outlet.
+        var seat=wheel.plus(f.times(.94));
+        stem.beam(IRON,seat.minus(up.times(.07)),seat.minus(up.times(.63)),.125,.15);
+        stem.finish();
+        return true;
     }
 
     private static void exhaustHood(Builder build,Point disc,Point shaft,Terminal outlet) {

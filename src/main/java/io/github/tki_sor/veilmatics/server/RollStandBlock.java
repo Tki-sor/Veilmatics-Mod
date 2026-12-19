@@ -41,16 +41,17 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FINISH = BooleanProperty.create("finish");
     public static final BooleanProperty LIFTED = BooleanProperty.create("lifted");
+    public static final BooleanProperty FITTED=BooleanProperty.create("fitted"), DRIVE_LEFT=BooleanProperty.create("drive_left");
     private static final String KEY = "status.veilmatics.roll_stand.";
     private static final int INDEX = 1, BITE = 2, CLEAR = 3;
 
     public RollStandBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FINISH, false).setValue(LIFTED, false));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FINISH, false).setValue(LIFTED, false).setValue(FITTED,false).setValue(DRIVE_LEFT,false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, FINISH, LIFTED);
+        builder.add(FACING, FINISH, LIFTED, FITTED, DRIVE_LEFT);
     }
 
     @Override public Spindle newBlockEntity(BlockPos pos, BlockState state) {
@@ -58,6 +59,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if(state.getValue(FITTED))return RollCastingShapes.get(0,state.getValue(FACING),state.getValue(LIFTED),state.getValue(DRIVE_LEFT),state.getValue(FINISH));
         return (state.getValue(LIFTED)?MillToolingShapes.LIFTED:MillToolingShapes.MILL).get(state.getValue(FACING));
     }
 
@@ -74,13 +76,31 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         var previous = PowerCableBlock.loaded(level, pos.relative(exit.getOpposite()));
         boolean finish = previous != null && previous.getBlock() instanceof RollStandBlock
                 && previous.getValue(FACING) == exit && !previous.getValue(FINISH);
-        return state.setValue(FACING, exit).setValue(FINISH, finish);
+        var aligned=state.setValue(FACING,exit).setValue(FINISH,finish);
+        return RollCastingBlock.obstruction(level,pos,aligned)==null?aligned.setValue(FITTED,true):null;
     }
 
     @Override public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        return align(context.getLevel(), context.getClickedPos(), defaultBlockState());
+        var result=align(context.getLevel(),context.getClickedPos(),defaultBlockState());
+        if(result==null&&context.getPlayer()!=null&&!context.getLevel().isClientSide()){
+            var bed=PowerCableBlock.loaded(context.getLevel(),context.getClickedPos().below());
+            if(BeltCrown.goodBed(bed)){
+                var hit=RollCastingBlock.obstruction(context.getLevel(),context.getClickedPos(),defaultBlockState().setValue(FACING,TransportBlock.output(bed)));
+                if(hit!=null)context.getPlayer().sendOverlayMessage(Component.translatable(KEY+"cast_space",hit.toShortString()));
+            }
+        }
+        return result;
     }
 
+    @Override protected void onPlace(BlockState s,Level w,BlockPos p,BlockState old,boolean moved){
+        if(w instanceof ServerLevel server&&!old.is(this)){
+            if(s.getValue(FITTED))RollCastingBlock.form(server,p,s);
+            else server.scheduleTick(p,this,1);
+        }
+    }
+    @Override protected void affectNeighborsAfterRemoval(BlockState s,ServerLevel w,BlockPos p,boolean moved){
+        RollCastingBlock.strip(w,p,s);
+    }
     @Override protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         return BeltCrown.goodBed(level.getBlockState(pos.below()));
     }
@@ -97,7 +117,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
-        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+        return mirror==Mirror.NONE?state:state.setValue(FACING,mirror.mirror(state.getValue(FACING))).cycle(DRIVE_LEFT);
     }
 
     @Override protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos pos,
@@ -128,14 +148,14 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     static @Nullable Spindle index(ServerLevel level, BlockPos pos, BlockState head, BlockState bed) {
-        if (!fits(head, bed) || !MillTooling.fitsRolls(head.getValue(LIFTED),head.getValue(FINISH)) || !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)
+        if (!head.getValue(FITTED) || !fits(head, bed) || !MillTooling.fitsRolls(head.getValue(LIFTED),head.getValue(FINISH)) || !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)
                 || !(TransportBlockEntity.present(level, pos) instanceof Spindle spindle) || spindle.isRemoved()
                 || spindle.getBlockState() != head) return null;
         int paid = Math.clamp(spindle.joules(), 0, RollPass.WORK_J);
         int ask = RollPass.request(paid);
         if (ask > 0) {
             boolean fast = bed.getValue(TransportBlock.UPGRADED);
-            int received = PowerCableBlock.transfer(level, pos, null, ask, RollPass.windowJ(fast), true);
+            int received = RollCastingBlock.draw(level, pos, head, ask, RollPass.windowJ(fast));
             if (received <= 0 || spindle.isRemoved()) return null;
             paid += received;
             spindle.store(paid);
@@ -160,6 +180,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     /// an unrelated parcel or take a second item if an adjacent belt beat us.
     @Override protected void tick(BlockState head, ServerLevel level, BlockPos pos, RandomSource random) {
         var bed = pos.below();
+        if(!head.getValue(FITTED)){
+            if(BeltCrown.goodBed(PowerCableBlock.loaded(level,bed)))RollCastingBlock.form(level,pos,head);
+            return;
+        }
         if (level.getBlockEntity(pos) instanceof Spindle spindle && spindle.joules() == RollPass.WORK_J
                 && level.getGameTime() >= spindle.releaseAt && level.getBlockEntity(bed) instanceof TransportBlockEntity line
                 && fits(head, line.getBlockState()) && line.rollingStock(head) != null
@@ -176,6 +200,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         private long sampled = Long.MIN_VALUE;
         private Throat throat = Throat.EMPTY;
         private @Nullable Item stock;
+        private @Nullable Item visiblePiece;
+        private long travelStart;
+        private int travelLength=1;
+        private boolean approaching, atExit;
 
         public enum Throat { EMPTY, STOCK, HELD, UNAVAILABLE }
 
@@ -197,7 +225,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             float before = next < delivered ? 0 : delivered;
             entered = before;
             delivered = next;
-            from = turns(now, 0) % 1F;
+            from = turns(now, 0) % 5F;
             to = from + .5F * (next - before);
             boolean fast = (data & 128) != 0;
             duration = next >= 1 ? tailTicks(fast) : RollPass.ticks(fast) / 2;
@@ -216,7 +244,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
 
         private void exit(long now) {
             entered = delivered = 0;
-            from = to = turns(now, 0) % 1F;
+            from = to = turns(now, 0) % 5F;
             started = Long.MIN_VALUE;
             biting = false;
             sampled = Long.MIN_VALUE;
@@ -255,17 +283,30 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         }
 
         private Throat sample(long now) {
+            visiblePiece=null;approaching=atExit=false;
             var world = getLevel();
             var head = getBlockState();
-            if (world == null || !(world.getBlockEntity(worldPosition.below()) instanceof TransportBlockEntity bed)
+            if (!head.getValue(FITTED) || world == null || !(world.getBlockEntity(worldPosition.below()) instanceof TransportBlockEntity bed)
                     || !fits(head, bed.getBlockState())) return Throat.UNAVAILABLE;
+            stock=bed.rollingStock(head);
+            if(bed.millOutlet()){
+                visiblePiece=bed.plainCargo();atExit=true;
+            } else if(stock!=null && (bed.waitingForOutput(now)||bed.entrySide()==head.getValue(FACING).getOpposite())){
+                visiblePiece=stock;
+                travelStart=bed.receivedAt();travelLength=Math.max(1,bed.travelTicks());approaching=true;
+            }
             if (!bed.waitingForOutput(now)) return Throat.EMPTY;
-            stock = bed.rollingStock(head);
             if (stock != null) return Throat.STOCK;
             if (!bed.waitingForOutput(now - bed.travelTicks())) return Throat.EMPTY;
             var exit = worldPosition.relative(head.getValue(FACING));
             return world.getChunkSource().hasChunk(exit.getX() >> 4, exit.getZ() >> 4)
                     ? Throat.HELD : Throat.UNAVAILABLE;
+        }
+
+        public @Nullable Item shownPiece(long now){ throat(now);return visiblePiece; }
+        public boolean onOutlet(long now){ throat(now);return atExit; }
+        public float approach(long now,float partial){
+            throat(now);return approaching?Math.clamp((now-travelStart+partial)/travelLength,0F,1F):1F;
         }
 
         public @Nullable Item stock(long now) {
@@ -311,6 +352,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             if (player.isSecondaryUseActive()) {
                 var next = state.cycle(LIFTED);
                 if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
+                if(next.getValue(FITTED))RollCastingBlock.sync(server,pos,next);
                 server.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.35F,.72F);
                 player.sendOverlayMessage(readStatus(server,pos,next));
                 return InteractionResult.CONSUME;
@@ -321,6 +363,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             }
             var next = state.cycle(FINISH);
             if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
+                if(next.getValue(FITTED))RollCastingBlock.sync(server,pos,next);
             spindle.output = null;
             server.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .36F,
                     next.getValue(FINISH) ? 1.12F : .78F);
@@ -343,6 +386,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var profile = Component.translatable(KEY + (state.getValue(FINISH) ? "finish" : "rough"));
+        if(!state.getValue(FITTED)){
+            var hit=RollCastingBlock.obstruction(level,pos,state);
+            if(hit!=null)return Component.translatable(KEY+"cast_space",hit.toShortString());
+        }
         var bed = PowerCableBlock.loaded(level, pos.below());
         if (BeltCrown.goodBed(bed) && (!fits(state,bed) || sideFeedOnly(level,pos.below(),state.getValue(FACING)))) return Component.translatable(KEY+"align_nip",
                 pos.below().toShortString(), nipDirection(state.getValue(FACING)));

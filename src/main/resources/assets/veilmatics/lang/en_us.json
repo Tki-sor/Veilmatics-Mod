@@ -1,4 +1,6 @@
 {
+  "block.veilmatics.roll_stand_casting": "Four-High Mill Housing",
+  "status.veilmatics.roll_stand.cast_space": "Leave room for the mill casting at %s. The bed extends one block below the belt.",
   "jei.veilmatics.etching_hall.dry_layout": "Pair the laminator with a platen and connect a board outlet. This dry stage uses no rinse water.",
   "item.veilmatics.signal_wire": "Signal Wire",
   "loom.veilmatics.flow.signal": "Control Signal: On",

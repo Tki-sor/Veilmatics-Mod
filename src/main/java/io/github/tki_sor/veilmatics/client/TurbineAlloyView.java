@@ -35,8 +35,14 @@ final class TurbineAlloyView {
     static void world(PoseStack pose,SubmitNodeCollector out,AssemblyGeometry.Plan plan,
                       AssemblyGeometry.Mode mode,boolean detail,double y,int light){
         if(mode==AssemblyGeometry.Mode.RAW||plan.isEmpty())return;
-        var slices=plan.below(y).visible(mode,false);
-        if(slices.isEmpty())return;
+        var sheets=plan.below(y).batches(mode,false);
+        for(var batch:sheets){
+            if(batch.sheet()!=null){MachineAssemblyView.worldBatch(pose,out,batch,detail,false,light);continue;}
+            legacyBatch(pose,out,batch.pieces(),detail,light);
+        }
+    }
+    private static void legacyBatch(PoseStack pose,SubmitNodeCollector out,List<AssemblyGeometry.Visible> slices,
+                                    boolean detail,int light){
         out.submitCustomGeometry(pose,RenderTypes.entitySolid(ALLOY),(frame,vertices)->{
             for(var part:slices){
                 var shape=part.shape();

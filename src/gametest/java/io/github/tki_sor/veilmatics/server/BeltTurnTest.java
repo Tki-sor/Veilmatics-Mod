@@ -132,9 +132,11 @@ public final class BeltTurnTest {
         level.setBlockAndUpdate(b.above(), Blocks.GLASS.defaultBlockState());
         t.assertTrue(BeltTurn.survey(level, d).fault() == Fault.GRADE, "Roof above ramp");
         level.removeBlock(b.above(), false);
-        level.setBlockAndUpdate(c.above(), ROLL_STAND.get().defaultBlockState());
-        t.assertTrue(BeltTurn.survey(level, c).fault() == Fault.TOOL, "Stand still attached");
-        level.removeBlock(c.above(), false);
+        var stand=RollStandBlock.align(level,a.above(),ROLL_STAND.get().defaultBlockState());
+        t.assertTrue(stand!=null,"The low straight section has a clear recessed bed");
+        level.setBlockAndUpdate(a.above(),stand);
+        t.assertTrue(BeltTurn.survey(level, c).fault() == Fault.TOOL, "Fitted stand still attached");
+        level.removeBlock(a.above(), false);
         var expiry = send(worker, run, 0);
         worker.tickCount += BeltTurnPermit.LIFETIME;
         t.assertTrue(expiry.token() != 0 && send(worker, run, expiry.token()).fault() == Fault.STALE,

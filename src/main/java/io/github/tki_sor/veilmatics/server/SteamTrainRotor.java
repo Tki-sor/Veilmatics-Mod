@@ -133,6 +133,12 @@ public final class SteamTrainRotor extends EnergyBuffer {
                 outletJ=saturated(outletJ,delivery);
                 var tick=l.getGameTime();
                 double t=elapsed(tick,0),fade=decay(t);
+                // Filter delivered work over the recent bus interval.  Two
+                // loads can draw at opposite ends of a metering window: the
+                // needle must not fall to zero just because the counter reset.
+                double interval=runningAt==Long.MIN_VALUE?1000:Math.max(0,tick-runningAt);
+                dialPrevious=(float)dial(interval);
+                dialImpulse=(float)(dialImpulse*Math.exp(-interval/DIAL_PERIOD)+delivery/(Math.max(1,work.watts()/20.)*DIAL_PERIOD));
                 rolling=(float)((rolling+driving*t)*fade);
                 driving=(float)(driving*fade+delivery);
                 runningAt=tick;sync(l);
@@ -146,12 +152,20 @@ public final class SteamTrainRotor extends EnergyBuffer {
         return inside+(outlet!=null&&!SignalLanes.held(l,outlet.pos())
             ?CondenserBody.collect(l,outlet.pos(),outlet.outside(),Expansion.FEED_MB-inside,false):0);
     }
-    private float dialSample;
-    /// The gauge reads the power actually dispatched in the half-second
-    /// power window, not valve travel, accumulated joules or shaft inertia.
+    private static final double DIAL_PERIOD=10.0;
+    private float dialPrevious,dialImpulse;
+    private double dial(double age){
+        double slow=Math.exp(-age/DIAL_PERIOD),fast=Math.exp(-age/1.8);
+        return dialPrevious*fast+dialImpulse*(slow-fast)*(DIAL_PERIOD/(DIAL_PERIOD-1.8));
+    }
+    /// A lightly damped ammeter, not boiler pressure. One step of deflection
+    /// is added for actually paid joules, including simultaneous consumers;
+    /// between receipts it relaxes analytically with no additional packets.
     public float loadReading(long tick,float partial) {
         if(runningAt==Long.MIN_VALUE||tick<runningAt)return 0;
-        return dialSample*(float)ease(Math.clamp((15-(tick-runningAt+partial))/5.,0,1));
+        double age=tick-runningAt+partial;
+        if(age>70)return 0;
+        return (float)Math.clamp(dial(age),0,1);
     }
     public long admittedJ(){return inletJ;}
     public long deliveredJ(){return outletJ;}
@@ -194,7 +208,8 @@ public final class SteamTrainRotor extends EnergyBuffer {
     }
     private void read(ValueInput i){
         outletJ=Math.max(0,i.getLongOr("train_work_j",outletJ));
-        dialSample=Math.clamp(i.getFloatOr("train_output_fraction",0),0,1);
+        dialPrevious=Math.clamp(i.getFloatOr("train_dial_before",0),0,4);
+        dialImpulse=Math.clamp(i.getFloatOr("train_dial_after",0),0,4);
         runningAt=i.getLongOr("train_running_at",Long.MIN_VALUE);
         gateTick=i.getLongOr("train_valve_tick",Long.MIN_VALUE);
         valveOpened=i.getLongOr("train_valve_opened",gateTick);
@@ -204,7 +219,7 @@ public final class SteamTrainRotor extends EnergyBuffer {
     }
     private CompoundTag tag(boolean shape){
         var n=new CompoundTag();n.putLong("train_valve_tick",gateTick);n.putLong("train_work_j",outletJ);n.putLong("train_running_at",runningAt);n.putLong("train_valve_opened",valveOpened);n.putFloat("train_angular_drive",driving);n.putFloat("train_angular_roll",rolling);
-        n.putFloat("train_output_fraction",plan==null?0:Math.clamp(windowDrawn/(float)Math.max(1,plan.watts()/2),0,1));
+        n.putFloat("train_dial_before",dialPrevious);n.putFloat("train_dial_after",dialImpulse);
         if(shape)n.putIntArray("train_form",geometry);
         return n;
     }

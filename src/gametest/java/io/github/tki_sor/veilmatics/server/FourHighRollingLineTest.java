@@ -51,7 +51,7 @@ public final class FourHighRollingLineTest {
         });
         t.startSequence().thenWaitUntil(()->t.assertTrue(a.output.countItem(IRON_BLANK.get())==1,"One real rough stand produces an iron blank"))
             .thenExecute(()->{
-                t.assertTrue(tail[0] && a.credit(a.first.above().north())==9000,"Tail leaves at full payment before the real blank changes form");
+                t.assertTrue(tail[0] && a.credit(a.first.above().north(2))==9000,"Tail leaves at full payment before the real blank changes form");
                 a.output.clearContent();
                 a.finish(false);b.rough();b.finish(true);
                 a.intake.setItem(0,new ItemStack(Items.IRON_INGOT,4));b.intake.setItem(0,new ItemStack(Items.IRON_INGOT,4));
@@ -64,7 +64,7 @@ public final class FourHighRollingLineTest {
                 a.intake.setItem(0,new ItemStack(Items.COPPER_INGOT));
             }).thenWaitUntil(()->t.assertTrue(a.output.countItem(COPPER_STRIP.get())==1,"Copper strip passes the finishing stand without another operation"))
             .thenExecute(()->{
-                t.assertTrue(a.drawn()==10000 && a.credit(a.last().above().north())==6000,"A copper strip paid only the roughing pass");
+                t.assertTrue(a.drawn()==10000 && a.credit(a.last().above().north(2))==6000,"A copper strip paid only the roughing pass");
                 System.out.println("FOUR_HIGH_LINE single=1 blank; 4 iron -> 4 plates per layout; 8000J; first tight="+firstSmall[0]+"t, gap="+firstLong[0]+"t; copper=1000J");
             }).thenSucceed();
     }
@@ -72,16 +72,16 @@ public final class FourHighRollingLineTest {
     private static final class Line {
         final GameTestHelper t; final BlockPos first; final int gap;
         BarrelBlockEntity intake,output;
-        Line(GameTestHelper t,int z,int gap){this.t=t;first=new BlockPos(3,1,z);this.gap=gap;}
+        Line(GameTestHelper t,int z,int gap){this.t=t;first=new BlockPos(3,2,z);this.gap=gap;}
         BlockPos last(){return first.east(1+gap);}
         BarrelBlockEntity box(BlockPos p){t.setBlock(p,Blocks.BARREL);return t.getBlockEntity(p,BarrelBlockEntity.class);}
         void bed(BlockPos p){t.setBlock(p,BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.EAST));}
         int credit(BlockPos p){var abs=t.absolutePos(p);return EnergyBuffer.storedJ(t.getLevel(),abs,t.getLevel().getBlockState(abs));}
         void drive(BlockPos p){
-            var pos=p.above().north();t.setBlock(pos,POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,Direction.SOUTH));
+            var pos=p.above().north(2);t.setBlock(pos,POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,Direction.SOUTH));
             var at=t.absolutePos(pos);t.assertTrue(EnergyBuffer.storeJ(t.getLevel(),at,t.getLevel().getBlockState(at),10000),"Fuelled a real accumulator");
         }
-        int drawn(){return 20000-credit(first.above().north())-credit(last().above().north());}
+        int drawn(){return 20000-credit(first.above().north(2))-credit(last().above().north(2));}
         void rough(){
             intake=box(first.west());bed(first);var cap=first.above();
             var head=RollStandBlock.align(t.getLevel(),t.absolutePos(cap),ROLL_STAND.get().defaultBlockState());

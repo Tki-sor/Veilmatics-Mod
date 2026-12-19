@@ -392,6 +392,8 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState place(Site site) {
         var state = site.state();
+        if(state.getBlock() instanceof RollStandBlock)
+            return state.setValue(RollStandBlock.FITTED,true);
         // A plan buys a bare rope. The destination, never the blueprint,
         // supplies the actual water the installed rope may contain.
         if(state.getBlock() instanceof KelpFarm.Line)

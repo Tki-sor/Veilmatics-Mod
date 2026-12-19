@@ -150,7 +150,10 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
             return model;
         }
 
-        public void belt(BlockState state, Direction exit, Direction inlet, double x, double y, double z) {
+        public void rollingBed(BlockState state,Direction exit,double x,double y,double z){
+            belt(state,exit,null,x,y,z);
+        }
+        public void belt(BlockState state, Direction exit, @org.jspecify.annotations.Nullable Direction inlet, double x, double y, double z) {
             var model = models == null ? belt(state, exit, inlet)
                     : models.lines.computeIfAbsent(new Models.Belt(state, exit, inlet),
                     key -> belt(key.state(), key.exit(), key.inlet()));
@@ -161,7 +164,7 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
             var baked = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
             if (!(baked instanceof ConnectedBeltModel line)) return bake(state);
             var model = new BlockModelRenderState();
-            model.setupModel(new Matrix4f(), false).add(line.singleInlet(exit, inlet));
+            model.setupModel(new Matrix4f(), false).add(inlet==null?line.rollingSeat():line.singleInlet(exit, inlet));
             return model;
         }
 

@@ -32,7 +32,7 @@ public final class MachineAssemblyView {
                 if(batch.sheet()!=null)worldBatch(pose,out,batch,detail,liquid,LightCoordsUtil.FULL_BRIGHT);
     }
 
-    private static void worldBatch(PoseStack pose,SubmitNodeCollector out,AssemblyGeometry.Batch batch,
+    static void worldBatch(PoseStack pose,SubmitNodeCollector out,AssemblyGeometry.Batch batch,
                                    boolean detail,boolean wet,int light){
         var sheet=batch.sheet()==null?LiquidMesh.SPRITE:batch.sheet();
         var renderer=wet?RenderTypes.entityTranslucentCull(sheet):RenderTypes.entitySolid(sheet);

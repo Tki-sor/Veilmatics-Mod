@@ -50,15 +50,15 @@ public final class RollStandTest {
 
     private static void check(GameTestHelper t) {
         var level = t.getLevel();
-        var bed = new BlockPos(3, 1, 3);
+        var bed = new BlockPos(3, 2, 5);
         var west = bed.west();
         var east = bed.east(2);
         BlockPos cap = bed.above(), die = cap.east();
         var hold = cap.above();
-        BlockPos cellA = cap.north(), cellB = die.north();
-        var spur = bed.south(2);
+        BlockPos cellA = cap.north(2), cellB = die.north(2);
+        var spur = bed.south(3);
         var copper = spur.above();
-        var cellC = copper.south();
+        var cellC = copper.south(2);
 
         var input = bin(t, west);
         var stock = bin(t, east);
@@ -132,12 +132,12 @@ public final class RollStandTest {
     private static void tooling(GameTestHelper t, BlockPos bed) {
         var level = t.getLevel();
         var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "millwright"));
-        actor.setPos(Vec3.atBottomCenterOf(bed.south()));
+        actor.setPos(Vec3.atBottomCenterOf(bed.north()));
         var reach = actor.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
         WorkshopReach.update(reach, true);
         try {
             var lane = level.getBlockState(bed);
-            var row = bed.north(2);
+            var row = bed.north(3);
             level.setBlockAndUpdate(row.west(), Blocks.BARREL.defaultBlockState());
             for (int step = 0; step < 3; step++) level.setBlockAndUpdate(row.east(step), lane);
             var bag = actor.getInventory();
@@ -176,9 +176,17 @@ public final class RollStandTest {
             t.assertTrue(level.getBlockEntity(row.above().east()) == kept && bag.countItem(item) == 3,
                     "No replacement or duplicate charge for A");
             quote = fit(actor, compact, 0);
+            var floor=bed.east().below();
+            level.setBlockAndUpdate(floor,Blocks.STONE.defaultBlockState());
+            t.assertValueEqual(fit(actor, compact, quote.ticket()).issue(),ModuleIssue.CHANGED,"A filled roll well invalidates the reviewed pair");
+            t.assertTrue(level.isEmptyBlock(bed.above())&&bag.countItem(item)==3,"The rejected well doesn't leave a partial stand or spend parts");
+            level.setBlockAndUpdate(floor,Blocks.AIR.defaultBlockState());
+            quote = fit(actor, compact, 0);
             t.assertValueEqual(fit(actor, compact, quote.ticket()).issue(), ModuleIssue.CLEAR, "Mount at intake");
             t.assertTrue(bag.countItem(item) == 1 && level.getBlockState(bed.above()) == compact.stand(0)
                     && level.getBlockState(bed.above().east()) == compact.stand(1), "The order matches both dies");
+            level.removeBlock(row.above().east(),false);
+            level.removeBlock(row.above().east(2),false);
         } finally {
             WorkshopReach.update(reach, false);
         }
@@ -187,7 +195,7 @@ public final class RollStandTest {
     private static void forecast(GameTestHelper t, BlockPos iron, BlockPos copper) {
         var level = t.getLevel();
         var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "drawbench"));
-        actor.setPos(Vec3.atBottomCenterOf(iron.south()));
+        actor.setPos(Vec3.atBottomCenterOf(iron.west(2)));
         WorkshopReach.update(actor.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
         var first = iron.west();
         var last = copper.east(2).above();

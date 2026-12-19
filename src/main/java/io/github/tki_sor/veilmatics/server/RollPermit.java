@@ -56,7 +56,7 @@ public final class RollPermit {
         public int cost() { return (rough.fit == Fit.FREE ? 1 : 0) + (finish.fit == Fit.FREE ? 1 : 0); }
         public BlockState stand(int stage) {
             return ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING, forward)
-                    .setValue(RollStandBlock.FINISH, stage == 1);
+                    .setValue(RollStandBlock.FINISH, stage == 1).setValue(RollStandBlock.FITTED,true);
         }
         public int watts() { return RollPass.ratedW(rough.fast) + RollPass.ratedW(finish.fast); }
 
@@ -96,12 +96,14 @@ public final class RollPermit {
         var state = level.getBlockState(bed);
         if (!bed(state)) return new Seat(pos, false, Fit.NO_BED);
         var head = level.getBlockState(pos);
+        var casting=ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING,forward);
         Fit fit = TransportBlock.output(state) != forward ? Fit.TURN
                 : BeltLayout.inHoistWay(level, pos) ? Fit.HOIST
+                : RollCastingBlock.obstruction(level,pos,casting)!=null ? Fit.OCCUPIED
                 : head.is(ROLL_STAND.get()) && head.getValue(RollStandBlock.LIFTED) ? Fit.LIFTED
                 : head.isAir() ? Fit.FREE
                 : head.is(ROLL_STAND.get()) && head.getValue(RollStandBlock.FACING) == forward
-                && head.getValue(RollStandBlock.FINISH) == finish ? Fit.KEEP : Fit.OCCUPIED;
+                && head.getValue(RollStandBlock.FINISH) == finish && head.getValue(RollStandBlock.FITTED) ? Fit.KEEP : Fit.OCCUPIED;
         return new Seat(pos, state.getValue(TransportBlock.UPGRADED), fit);
     }
 
@@ -176,6 +178,7 @@ public final class RollPermit {
         for (int i = 0; i < 2; i++) {
             var pos = pair.seat(i).at;
             if (!floor.permitted(pos.below()) || !floor.permitted(pos)) throw new Refused(PROTECTED, pos);
+            if(pair.seat(i).fit==Fit.FREE)checkCastingAccess(worker,pos,pair.forward);
         }
         if (pair.cost() == 0) return new Reply(ask.id, EMPTY, 0, 0, 0);
         var price = ask.ticket != 0 ? old : new Quote(++sequence, worker.tickCount, slot,
@@ -204,6 +207,16 @@ public final class RollPermit {
         return new Reply(ask.id, CLEAR, 0, price.ticket, 0);
     }
 
+    private static void checkCastingAccess(ServerPlayer worker,BlockPos pos,Direction forward){
+        for(int slot=1;slot<=RollCastingBlock.COUNT;slot++){
+            var at=pos.offset(RollCastingBlock.offset(forward,slot));
+            if(!worker.level().isInWorldBounds(at))continue;
+            var block=PowerCableBlock.loaded(worker.level(),at);
+            if(block!=null&&(block.isAir()||block.getBlock() instanceof RollCastingBlock)
+                    && !ModuleDrawing.accessible(worker,at)) throw new Refused(PROTECTED,at);
+        }
+    }
+
     private static WeakReference<BlockEntity> weak(ServerLevel level, BlockPos p) {
         return new WeakReference<>(level.getBlockEntity(p));
     }
@@ -220,6 +233,7 @@ public final class RollPermit {
                     || worker.hasInfiniteMaterials() != quote.creative
                     || worker.getInventory().getSelectedSlot() != quote.slot || !holds(worker.getMainHandItem())
                     || !quote.current(level, pair)) return false;
+            checkCastingAccess(worker,site.pos(),pair.forward);
             var actual = survey(level, pair.inlet, pair.reserve);
             return actual != null && actual.fits() && actual.cost() == 0 && actual.forward == pair.forward
                     && actual.dock == pair.dock && actual.fast == pair.fast

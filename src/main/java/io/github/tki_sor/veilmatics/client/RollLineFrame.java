@@ -17,7 +17,7 @@ final class RollLineFrame {
 
     static int ahead(RollStandBlock.Spindle drive,long now) {
         var s=drive.getBlockState();var world=drive.getLevel();
-        if(world==null||!s.is(ROLL_STAND.get())||s.getValue(RollStandBlock.FINISH))return 0;
+        if(world==null||!s.is(ROLL_STAND.get())||!s.getValue(RollStandBlock.FITTED)||s.getValue(RollStandBlock.FINISH))return 0;
         var old=LINKS.get(drive);if(old!=null&&now>=old.at()&&now-old.at()<12)return old.distance();
         int result=0;var p=drive.getBlockPos();var out=s.getValue(RollStandBlock.FACING);
         for(int n=1;n<=6;n++){
@@ -25,7 +25,7 @@ final class RollLineFrame {
             var b=world.getBlockState(q.below());if(!b.is(BELT.get())||b.getValue(TransportBlock.SLOPE)!=TransportBlock.Slope.FLAT||TransportBlock.output(b)!=out)break;
             var arch=world.getBlockState(q);
             if(arch.is(ROLL_STAND.get())){
-                if(arch.getValue(RollStandBlock.FACING)==out&&arch.getValue(RollStandBlock.FINISH))result=n;
+                if(arch.getValue(RollStandBlock.FITTED)&&arch.getValue(RollStandBlock.FACING)==out&&arch.getValue(RollStandBlock.FINISH))result=n;
                 break;
             }
             if(!arch.isAir())break;

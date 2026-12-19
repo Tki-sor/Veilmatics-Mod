@@ -1,4 +1,6 @@
 {
+  "block.veilmatics.roll_stand_casting": "冷轧机铸架",
+  "status.veilmatics.roll_stand.cast_space": "轧机在%s处需要净空。床身要沉入传送带下方一格。",
   "jei.veilmatics.etching_hall.dry_layout": "让干压头贴着覆铜台，接好电路板出料口。这一步不耗水。",
   "item.veilmatics.signal_wire": "控制线",
   "loom.veilmatics.flow.signal": "控制信号：开",

@@ -52,9 +52,11 @@ public class CopperStripLineTest {
             if(!((TransportBlockEntity)l.getBlockEntity(turn)).indexOutlets(l,SplitIndex.FRONT|SplitIndex.LEFT))
                 throw new IllegalStateException("unable to index copper allotments");
         }
-        var a=p.above();var b=fine.above();var rs=ROLL_STAND.get().defaultBlockState().setValue(RollStandBlock.FACING,EAST);
-        l.setBlockAndUpdate(a,rs.setValue(RollStandBlock.FINISH,false));l.setBlockAndUpdate(b,rs.setValue(RollStandBlock.FINISH,true));
-        var pa=a.north();var pb=b.north();var pc=w.west(2);if(localAccumulators){battery(l,pa,SOUTH);battery(l,pb,SOUTH);battery(l,pc,EAST);}
+        var a=p.above();var b=fine.above();var rs=ROLL_STAND.get().defaultBlockState();
+        var rough=RollStandBlock.align(l,a,rs);var finish=RollStandBlock.align(l,b,rs);
+        if(rough==null||finish==null)throw new IllegalStateException("The copper yard requires both recessed mill beds");
+        l.setBlockAndUpdate(a,rough);l.setBlockAndUpdate(b,finish.setValue(RollStandBlock.FINISH,true));
+        var pa=a.north(2);var pb=b.north(2);var pc=w.west(2);if(localAccumulators){battery(l,pa,SOUTH);battery(l,pb,SOUTH);battery(l,pc,EAST);}
         var mill=WIRE_MILL.get().defaultBlockState();l.setBlockAndUpdate(w,mill);
         MachinePorts.resolve(l,w,mill).with(FEED,EAST).with(PRODUCT,SOUTH).with(POWER,WEST).write(l,w,mill);
         l.setBlockAndUpdate(w.west(),POWER_CABLE.get().defaultBlockState());

@@ -253,6 +253,7 @@ import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.RollStandBlock;
+import io.github.tki_sor.veilmatics.server.RollCastingBlock;
 import io.github.tki_sor.veilmatics.server.CasingPressBlock;
 import io.github.tki_sor.veilmatics.server.CasingDie;
 import io.github.tki_sor.veilmatics.server.MergeGateBlock;
@@ -1424,6 +1425,8 @@ public final class ContentRegistry {
 
     public static final DeferredBlock<RollStandBlock> ROLL_STAND = BLOCKS.registerBlock(
             "roll_stand", RollStandBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredBlock<RollCastingBlock> ROLL_STAND_CASTING = BLOCKS.registerBlock(
+            "roll_stand_casting", RollCastingBlock::new, p -> machine(p).noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE));
     public static final DeferredItem<BlockItem> ROLL_STAND_ITEM = ITEMS.registerSimpleBlockItem(ROLL_STAND);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =

@@ -328,6 +328,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
         return variants.get(mask);
     }
 
+    public BlockStateModelPart rollingSeat(){return millSeat;}
+
     public BlockStateModelPart singleInlet(Direction exit, Direction inlet) {
         if (variants.size() > 1) {
             if (inlet == exit.getCounterClockWise()) return variants.get(1);

@@ -133,6 +133,8 @@ final class ModulePlacement implements ModuleRule.Draft {
         if (pressFault != null) { issue = pressFault.issue; problem = pressFault.where; }
         var wetFault=wetFault();
         if(wetFault!=null&&wetFault.issue.ordinal()>=issue.ordinal()){issue=wetFault.issue;problem=wetFault.where;}
+        var rollFault=rollFault();
+        if(rollFault!=null&&rollFault.issue.ordinal()>=issue.ordinal()){issue=rollFault.issue;problem=rollFault.where;}
         marks = List.copyOf(checked);
     }
 
@@ -400,6 +402,38 @@ final class ModulePlacement implements ModuleRule.Draft {
         return null;
     }
 
+    /// The derived castings neither cost stock nor get packed into the blueprint.
+    /// Quote and commit must agree that every mandatory cell can actually form.
+    private @Nullable Refused rollFault(){
+        var claimed=new java.util.HashSet<BlockPos>();
+        for(var m:members.values()){
+            var site=m.site;
+            var state=site.state();
+            if(!(state.getBlock() instanceof RollStandBlock))continue;
+            var p=site.pos();
+            var facing=state.getValue(RollStandBlock.FACING);
+            var bed=planned(p.below());
+            if(bed==null)bed=PowerCableBlock.loaded(level,p.below());
+            if(!BeltCrown.goodBed(bed)||!RollStandBlock.fits(state,bed))return new Refused(SUPPORT,p.below());
+            var failed=RollCastingBlock.obstruction(level,p,state);
+            if(failed!=null)return new Refused(OBSTRUCTED,failed);
+            for(int i=1;i<=RollCastingBlock.COUNT;i++){
+                var at=p.offset(RollCastingBlock.offset(facing,i));
+                var existing=PowerCableBlock.loaded(level,at);
+                if(i<=RollCastingBlock.MANDATORY){
+                    if(!claimed.add(at)||members.containsKey(at))return new Refused(OBSTRUCTED,at);
+                    if(!ModuleDrawing.accessible(worker,at))return new Refused(PROTECTED,at);
+                }else if(!members.containsKey(at)&&existing!=null&&existing.isAir()&&!ModuleDrawing.accessible(worker,at))
+                    return new Refused(PROTECTED,at);
+            }
+        }
+        return null;
+    }
+
+    private void verifyRollClearance(){
+        var problem=rollFault();if(problem!=null)throw problem;
+    }
+
     private void verifyWetTravel(){
         var bad=wetFault();if(bad!=null)throw bad;
     }
@@ -491,6 +525,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         verifyFreightTravel();
         verifyPressTravel();
         verifyWetTravel();
+        verifyRollClearance();
         var before = new ArrayList<BlockSnapshot>(members.size());
         boolean paid = false;
         var datum = new ModuleDatum(worker);
@@ -540,6 +575,7 @@ final class ModulePlacement implements ModuleRule.Draft {
             }
             verifyPressTravel();
             verifyWetTravel();
+            verifyRollClearance();
             if (!authorised() || !stock.pay(worker)) throw new Refused(CHANGED, pin);
             paid = true;
         } finally {

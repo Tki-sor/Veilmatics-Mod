@@ -217,8 +217,11 @@ final class DrivePreview {
                     exchange(c, tick, s, model.equals("surplus_coil"));
             case "roll_stand" -> {
                 var belt=BELT.get().defaultBlockState().setValue(TransportBlock.FACING,Direction.NORTH);
-                var frame=ROLL_STAND.get().defaultBlockState();
-                for(int z=-2;z<=2;z++)c.belt(belt,Direction.NORTH,Direction.SOUTH,0,-.34,-z);
+                var frame=ROLL_STAND.get().defaultBlockState().setValue(io.github.tki_sor.veilmatics.server.RollStandBlock.FITTED,true);
+                for(int z=-2;z<=2;z++){
+                    if(Math.abs(z)==1)c.rollingBed(belt,Direction.NORTH,0,-.34,-z);
+                    else c.belt(belt,Direction.NORTH,Direction.SOUTH,0,-.34,-z);
+                }
                 float t=(tick%80)/16f;
                 for(int pass=0;pass<2;pass++){
                     // Every submitted roll retains its own state until the geometry collector flushes.
@@ -228,7 +231,15 @@ final class DrivePreview {
                     float start=1+pass*2;int gridZ=1-pass*2;
                     stand.rollGap=pass==0?2:0;stand.gear=pass;stand.rollStock=t>=start&&t<start+1?1:0;
                     stand.rollPass=Math.clamp(t-start,0,1);
-                    c.block(frame.setValue(io.github.tki_sor.veilmatics.server.RollStandBlock.FINISH,pass==1),0,.66,-gridZ,1);
+                    var head=frame.setValue(io.github.tki_sor.veilmatics.server.RollStandBlock.FINISH,pass==1);
+                    c.block(head,0,.66,-gridZ,1);
+                    for(int slot=1;slot<=io.github.tki_sor.veilmatics.server.RollCastingBlock.COUNT;slot++){
+                        var at=io.github.tki_sor.veilmatics.server.RollCastingBlock.offset(Direction.NORTH,slot);
+                        // The first stand owns the overlapping anchor toes between two close castings.
+                        if(pass==1&&slot>=8&&at.getZ()==1)continue;
+                        c.block(io.github.tki_sor.veilmatics.server.RollCastingBlock.part(head,slot),
+                                -at.getX(),.66+at.getY(),-gridZ-at.getZ(),1);
+                    }
                     moving(c,stand,0,.66f,gridZ);
                 }
                 // Mirrors the real two-pass iron route; copper strips leave before the finishing stand.

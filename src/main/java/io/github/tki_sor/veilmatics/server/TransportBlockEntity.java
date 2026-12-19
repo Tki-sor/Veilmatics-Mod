@@ -86,6 +86,12 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
     private static final String STATUS = "status.veilmatics.transport.";
     private static final int CHECK_CHUTE_FIRST = -1;
     private ItemStack cargo = ItemStack.EMPTY;
+    // Presentation follows the very stack handed to the next carrier. No timer
+    // can hand off a sheet, and an equivalent item from a chest has no history.
+    private @Nullable ItemStack millParcel;
+    private boolean leftMill;
+    public boolean millProduct(){return millParcel!=null && millParcel==cargo;}
+    public boolean millOutlet(){return millProduct() && !leftMill;}
     private SampleDispatch.@Nullable Trip sampleTrip;
     private @Nullable AssemblyTransit stockOrder;
     private DispatchSlip slip = DispatchSlip.NONE;
@@ -1193,6 +1199,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
             if (spindle == null || cargo != before || isRemoved() || getBlockState() != bed
                     || RollStandBlock.product(crown, cargo) != formed) return;
             cargo = formed.getDefaultInstance();
+            millParcel=cargo;leftMill=false;
             server.blockEntityChanged(worldPosition);
             spindle.worked(server, formed);
         } else if (crown != null && crown.getBlock() instanceof CasingPressBlock) {
@@ -1820,6 +1827,8 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
                     || turn == MergeGateBlock.Turn.NORMAL && next.prefersOtherInlet(server, this, output))
                 return Handoff.REJECTED;
             next.cargo = cargo;
+            next.millParcel=millProduct()?cargo:null;
+            next.leftMill=next.millParcel!=null;
             next.sampleTrip = sampleTrip != null && next.getBlockState().getBlock() instanceof TransportBlock.Lift
                     ? sampleTrip.intoLift(server) : sampleTrip;
             sampleTrip = null;
@@ -2048,6 +2057,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
 
     private void publish(ServerLevel server) {
         if (isRemoved()) return;
+        if(millParcel!=cargo){millParcel=null;leftMill=false;}
         if(pressRollerParcel!=cargo)pressRollerParcel=null;
         if (stockOrder != null && !stockOrder.carries(cargo)) {
             stockOrder.release(server);
@@ -2118,6 +2128,9 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        int millFlag=input.getIntOr("rolling_surface",0);
+        millParcel=!cargo.isEmpty() && (millFlag==1||millFlag==2)?cargo:null;
+        leftMill=millFlag==2;
         pressRollerParcel=!cargo.isEmpty()&&input.getBooleanOr("shown_press_roller_arrival",false)?cargo:null;
         slip = DispatchSlip.read(input);
         sampleTrip = SampleDispatch.Trip.read(input, cargo);
@@ -2159,6 +2172,7 @@ public final class TransportBlockEntity extends BlockEntity implements ConduitHo
         super.saveAdditional(output);
         if (chase != null && !chase.parts().isEmpty()) chase.save(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
+        if(millProduct())output.putInt("rolling_surface",leftMill?2:1);
         if (sampleTrip != null && sampleTrip.cargo() == cargo) sampleTrip.save(output);
         if (stockOrder != null) stockOrder.save(output, cargo);
         if (getBlockState().getBlock() instanceof LotGateBlock) output.putInt("lot_ticket", ticket().packed());

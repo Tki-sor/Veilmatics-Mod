@@ -135,6 +135,10 @@ def check_sprite(path):
         require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong optical cadence: {path}")
+    elif path == ASSETS / "textures/block/roll_casting_iron.png":
+        # A 4x4 atlas of 16px casting swatches, not a 64px repeating block face.
+        require((width, height) == (64, 64) and not path.with_suffix(".png.mcmeta").exists(),
+                "The cold mill uses sixteen static 16px swatches")
     else:
         require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
@@ -244,6 +248,22 @@ def check_model_assets(client=None):
             continue
         models += 1
         textures, elements = materials(path.relative_to(ROOT).as_posix())
+        if "veilmatics:block/roll_casting_iron" in textures.values():
+            require(path.parent == ASSETS / "models/block/rolling_cast",
+                    f"Unexpected reuse of the mill swatch atlas: {path}")
+            planes = {"west": (2, 1), "east": (2, 1), "up": (0, 2),
+                      "down": (0, 2), "north": (0, 1), "south": (0, 1)}
+            for element in elements:
+                for face, data in element["faces"].items():
+                    axes = planes[face]
+                    uv = data["uv"]
+                    for i, axis in enumerate(axes):
+                        lo, hi = sorted((uv[i], uv[i+2]))
+                        require(0 <= lo < hi <= 16 and int(lo / 4) == int((hi - 1e-6) / 4),
+                                f"Mill UV crosses a 16px atlas swatch: {path}")
+                        width = element["to"][axis] - element["from"][axis]
+                        require(abs(4 * (hi - lo) - width) < .001,
+                                f"Mill casting must maintain one texel per model pixel: {path}")
         references = set(textures.values())
         for element in elements:
             references.update(face["texture"] for face in element["faces"].values())
@@ -2570,9 +2590,21 @@ def check_blockstates():
                 lamp.append({0: "clear", 15: "full", 16: "blind"}[gauge])
         return [rotation("heron_" + part, 0, yaw) for part in lamp]
 
-    compare("roll_stand", lambda facing, finish: [
-        rotation("roll_finish" if finish else "roll_stand", y=DIRECTIONS.index(facing) * 90)],
-            facing=DIRECTIONS, finish=boolean)
+    def roll_casting(part, finish, lifted, drive_left, fitted=True):
+        if not fitted:
+            return ["roll_stand"]
+        # Only the shoulder casting contains the articulated upper cassette.
+        # Unchanged center and toe sections share one baked mesh.
+        suffix = "fine" if finish and part in (0, 2, 4, 5, 7) else "rough"
+        if lifted and part in (4, 7):
+            suffix += "_raised"
+        if drive_left and part in (2, 3, 4, 5, 6, 7):
+            suffix += "_left"
+        return [f"rolling_cast/s{part}_{suffix}"]
+    horizontal("roll_stand", lambda fitted, **s: roll_casting(0, fitted=fitted, **s),
+               fitted=boolean, finish=boolean, lifted=boolean, drive_left=boolean)
+    horizontal("roll_stand_casting", roll_casting,
+               part=range(1, 12), finish=boolean, lifted=boolean, drive_left=boolean)
     def merger(facing, mode):
         yaw = DIRECTIONS.index(facing) * 90
         dial = "merge_share" if mode == "fair" else "merge_priority"

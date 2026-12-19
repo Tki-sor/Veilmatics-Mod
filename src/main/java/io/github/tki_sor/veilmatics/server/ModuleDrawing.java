@@ -184,7 +184,9 @@ final class ModuleDrawing {
         for (var p : BlockPos.betweenClosed(pin, corner)) {
             if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) throw new Refused(ModuleIssue.UNLOADED, p);
             var live = level.getBlockState(p);
-            if (live.isAir()) continue;
+            // A cast stand reproduces these attached solids from its single paid
+            // head. Neither a protruding shoe nor a clipped shoulder is stock.
+            if (live.isAir() || live.getBlock() instanceof RollCastingBlock) continue;
             var rule = rule(live);
             if (rule == null) {
                 if (BuiltInRegistries.BLOCK.getKey(live.getBlock()).getNamespace().equals(Veilmatics.MOD_ID))
