@@ -71,32 +71,39 @@ final class HeavyCrusherWorks {
                 }
                 if(near){
                     var q=p.copy();q.translate(x,7.61f,14.12f);q.rotateDegrees(Axis.ZP,spin+side*30);var e=roll(eye.relativeTo(x,7.61f,14.12f),spin+side*30);
-                    for(int j=0;j<3;j++){var tooth=q.copy();tooth.rotateDegrees(Axis.ZP,j*60);var ge=roll(e,j*60);
-                        solid(ge,tooth,v,s.lightCoords,-.37f,-2.35f,.1f,.37f,2.35f,.62f,COPPER,BRONZE,SH);}
-                    solid(e,q,v,s.lightCoords,-.68f,-.68f,.62f,.68f,.68f,.93f,IRON,STEEL,SH);
+                    // Mating twelve-tooth wheels share the paid roll angle; tooth tips
+                    // enter the opposing root instead of presenting two independent fans.
+                    for(int j=0;j<6;j++){
+                        float a=j*30+side*15;
+                        var tooth=q.copy();tooth.rotateDegrees(Axis.ZP,a);var ge=roll(e,a);
+                        solid(ge,tooth,v,s.lightCoords,-.59f,-2.55f,.10f,.59f,2.55f,.63f,STEEL,SH,SH);
+                        solid(ge,tooth,v,s.lightCoords,-.36f,2.42f,.10f,.36f,3.02f,.64f,IRON,STEEL,SH);
+                        solid(ge,tooth,v,s.lightCoords,-.36f,-3.02f,.10f,.36f,-2.42f,.64f,IRON,STEEL,SH);
+                    }
+                    solid(e,q,v,s.lightCoords,-.85f,-.85f,.64f,.85f,.85f,.85f,COPPER,BRONZE,SH);
+                    solid(e,q,v,s.lightCoords,-.51f,-.51f,.85f,.51f,.51f,1.04f,IRON,STEEL,SH);
                 }
             }
             chute(s,p,v,eye,Port.product(s.outlets),false);
             chute(s,p,v,eye,Port.residue(s.outlets),true);
             if(feed==null||s.mode==ProcessBuffer.NO_STOCK)return;
             int stone=switch(feed){case COPPER->0xffb98062;case IRON->0xffbfaa9b;case STONE->0xff819396;case GRAVEL->0xffadaa97;};
-            if(!s.ejecting || pass<.72f){
+            if(!s.ejecting || pass<NIP){
                 if(s.retired!=null)return;
-                float drop=Math.clamp((pass-.18f)/.54f,0,1),r=1.03f-.49f*drop;
-                float y=11.8f-3.47f*drop;
-                solid(eye,p,v,s.lightCoords,8-r,y,7.4f-r,8+r,y+r*1.4f,7.4f+r,stone,STEEL,SH);
-            } else if(near && s.reclaimed==null){
-                fragment(s,p,v,eye,Port.product(s.outlets),Math.clamp((pass-.68f)/.32f,0,1),stone);
-                if(feed.ore())fragment(s,p,v,eye,Port.residue(s.outlets),Math.clamp((pass-.74f)/.26f,0,1),0xffd0b68d);
+                var at=bite(s.crusherFeed,pass);float r=at.span*.33f;
+                solid(eye,p,v,s.lightCoords,at.x-r,at.y,at.z-r,at.x+r,at.y+r*1.50f,at.z+r,stone,STEEL,SH);
+            } else if(s.reclaimed==null){
+                fragment(s,p,v,eye,Port.product(s.outlets),pass,false,stone);
+                if(feed.ore())fragment(s,p,v,eye,Port.residue(s.outlets),pass,true,0xffd0b68d);
             }
         });
         if(feed!=null && s.mode!=ProcessBuffer.NO_STOCK){
-            if((!s.ejecting||pass<.72f)&&s.retired!=null){
-                float d=Math.clamp((pass-.18f)/.54f,0,1);
-                part(feed.input,s.retired,ps,out,s.lightCoords,8,11.05f-3.73f*d,7.4f,3.6f-1.52f*d);
-            } else if(s.ejecting&&pass>=.72f){
-                if(s.reclaimed!=null)runout(feed.product(),s.reclaimed,Port.product(s.outlets),Math.clamp((pass-.68f)/.32f,0,1),ps,out,s.lightCoords,2.13f,-.55f);
-                if(s.spare!=null)runout(net.minecraft.world.item.Items.SAND,s.spare,Port.residue(s.outlets),Math.clamp((pass-.74f)/.26f,0,1),ps,out,s.lightCoords,1.76f,1.15f);
+            if((!s.ejecting||pass<NIP)&&s.retired!=null){
+                var at=bite(s.crusherFeed,pass);
+                part(feed.input,s.retired,ps,out,s.lightCoords,at.x,at.y,at.z,at.span);
+            } else if(s.ejecting&&pass>=NIP){
+                if(s.reclaimed!=null)runout(feed.product(),s.reclaimed,Port.product(s.outlets),pass,ps,out,s.lightCoords,false);
+                if(s.spare!=null)runout(net.minecraft.world.item.Items.SAND,s.spare,Port.residue(s.outlets),pass,ps,out,s.lightCoords,true);
             }
         }
         ps.popPose();
@@ -104,9 +111,32 @@ final class HeavyCrusherWorks {
     private static void part(net.minecraft.world.item.Item item,net.minecraft.client.renderer.item.ItemStackRenderState model,PoseStack ps,SubmitNodeCollector out,int light,float x,float y,float z,float span){
         ps.pushPose();ps.translate(x,y,z);CarriedPart.bed(model,ps,out,light,span,span,CarriedPart.upright(item,model));ps.popPose();
     }
-    private static void runout(net.minecraft.world.item.Item item,net.minecraft.client.renderer.item.ItemStackRenderState model,Port o,float t,PoseStack ps,SubmitNodeCollector out,int light,float span,float lane){
-        float x=8+o.x*7.5f*t-o.z*lane,y=4.12f+o.y*3.65f*t-1.60f*t,z=8+o.z*7.5f*t+o.x*lane;
-        part(item,model,ps,out,light,x,y,z,span);
+    private static final float NIP=.77f;
+    private record Track(float x,float y,float z,float span){}
+    private static float lerp(float a,float b,float t){return a+(b-a)*t;}
+    private static float t(float v,float a,float b){return Math.clamp((v-a)/(b-a),0f,1f);}
+    // Coordinates in the formed station's orientation. The real feed face
+    // chooses the hopper entry; the two break products share its final point.
+    private static Track bite(Port feed,float pass){
+        float in=t(pass,0,.28f),grip=t(pass,.28f,.60f),pull=t(pass,.60f,NIP);
+        float shoulder=feed.x>0?10.40f:5.60f;
+        float x=lerp(lerp(lerp(8+feed.x*6.9f,shoulder,in),lerp(shoulder,8,.67f),grip),8,pull);
+        float z=lerp(lerp(8+feed.z*6.9f,8+feed.z*2.0f,in),8,grip);
+        float startY=feed==Port.DOWN?4f:feed==Port.UP?15f:12.5f;
+        float y=lerp(lerp(lerp(startY,10.65f,in),9.28f,grip),7.18f,pull);
+        return new Track(x,y,z,3.48f-grip*.47f-pull*1.12f);
+    }
+    private static Track discharge(Port o,float pass,boolean fines){
+        float drop=t(pass,NIP,.875f),slide=t(pass,.875f,1);
+        float lane=fines?1.15f:-.55f;
+        float x=8+(o.y==0?-o.z*lane:(fines?3.15f:-2.05f))*drop+o.x*7.5f*slide;
+        float z=8+o.x*lane*drop+o.z*7.5f*slide;
+        float y=lerp(7.18f,4.37f,drop*drop)+(o.y==0?-2.25f:o.y>0?5.2f:-4.0f)*slide;
+        return new Track(x,y,z,fines?1.46f:1.90f);
+    }
+    private static void runout(net.minecraft.world.item.Item item,net.minecraft.client.renderer.item.ItemStackRenderState model,Port o,float pass,PoseStack ps,SubmitNodeCollector out,int light,boolean fines){
+        var at=discharge(o,pass,fines);
+        part(item,model,ps,out,light,at.x,at.y,at.z,at.span);
     }
     private static void chute(VesselRenderer.State s,PoseStack.Pose p,VertexConsumer v,SolidView eye,Port o,boolean fines){
         float w=fines?1.17f:2.03f;int col=fines?BRONZE:STEEL,l=s.lightCoords;
@@ -121,8 +151,8 @@ final class HeavyCrusherWorks {
         solid(e,q,v,l,side-w,-.28f,-8.0f,side+w,0,-.89f,col,SH,SH);
         for(int i=-1;i<=1;i+=2)solid(e,q,v,l,side+i*w-.18f,0,-8.0f,side+i*w+.18f,.82f,-.9f,IRON,col,SH);
     }
-    private static void fragment(VesselRenderer.State s,PoseStack.Pose p,VertexConsumer v,SolidView eye,Port o,float t,int color){
-        float x=8+o.x*7.6f*t,y=4.05f+o.y*3.65f*t-1.4f*t,z=8+o.z*7.6f*t;
-        solid(eye,p,v,s.lightCoords,x-.45f,y,z-.38f,x+.46f,y+.48f,z+.43f,color,STEEL,SH);
+    private static void fragment(VesselRenderer.State s,PoseStack.Pose p,VertexConsumer v,SolidView eye,Port o,float pass,boolean fines,int color){
+        var a=discharge(o,pass,fines);float h=a.span*.28f;
+        solid(eye,p,v,s.lightCoords,a.x-h,a.y,a.z-h,a.x+h,a.y+h,a.z+h,color,STEEL,SH);
     }
 }

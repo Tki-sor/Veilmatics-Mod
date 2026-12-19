@@ -6,7 +6,8 @@
   "mixins": [
     "WorkbenchResearchMixin",
     "CrafterResearchMixin",
-    "HopperTipplerMixin"
+    "HopperTipplerMixin",
+    "ClampedCartMenuMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

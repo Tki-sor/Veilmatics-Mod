@@ -17,7 +17,8 @@ public final class SteamTrainDrawings {
     private SteamTrainDrawings(){}
 
     public static Drawing build(Arrangement a) { return build(a,false); }
-    public static Drawing build(Arrangement a,boolean sideVanes) {
+    public static Drawing build(Arrangement a,boolean sideVanes) {return build(a,sideVanes,false);}
+    public static Drawing build(Arrangement a,boolean sideVanes,boolean castFeet) {
         var choices=new LinkedHashMap<BlockPos,BlockState>();
         var head=BlockPos.ZERO;
         var toward=a==Arrangement.TOWER?UP:EAST;
@@ -32,6 +33,11 @@ public final class SteamTrainDrawings {
             var middle=head.relative(toward,2);
             axial(choices,middle.relative(vane),TRAIN_DIFFUSER.get(),toward);
             axial(choices,middle.relative(vane.getOpposite()),TRAIN_DIFFUSER.get(),toward);
+        }
+        if(a==Arrangement.FLOOR&&castFeet){
+            var middle=head.relative(toward,2);
+            axial(choices,middle.north(),TRAIN_THRUST_BEARING.get(),NORTH);
+            axial(choices,middle.south(),TRAIN_THRUST_BEARING.get(),SOUTH);
         }
         var first=head.relative(toward,n);
         var last=head.relative(toward);

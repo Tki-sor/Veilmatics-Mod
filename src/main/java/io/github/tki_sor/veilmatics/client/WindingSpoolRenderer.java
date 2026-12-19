@@ -27,11 +27,11 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     private static final int STEPS=24, COPPER=0xffac6947, WIRE=0xffd78d59, LIP=0xffe7b57c,
             STEEL=0xff72858a, RAIL=0xff344e57, GRAPHITE=0xff26363a;
     private static final double LO=-.184, HI=.156;
-    private static final AssemblyGeometry.Plan GUIDE=guide(), PUSHER=pusher(), FRAME=rail(), FINGER=finger(), TAIL=tail(), JAW=jaw();
+    private static final AssemblyGeometry.Plan GUIDE=guide(), PUSHER=pusher(), FRAME=rail(), FINGER=finger(), TAIL=tail(), JAW=jaw(), INNER_LEAD=lead(.169),OUTER_LEAD=lead(.216);
     private static final AssemblyGeometry.Plan[] PACK=new AssemblyGeometry.Plan[STEPS+1], SILHOUETTE=new AssemblyGeometry.Plan[STEPS+1];
     static {for(int i=0;i<=STEPS;i++){PACK[i]=coil(i,true);SILHOUETTE[i]=coil(i,false);}}
     public static final class View extends BlockEntityRenderState{
-        Direction toward=Direction.NORTH;float phase=-1,eject;boolean latched;
+        Direction toward=Direction.NORTH;float phase=-1,eject;boolean latched,feeding;
     }
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.WINDING_CHARGE.getId(),
@@ -43,9 +43,10 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     }
     @Override public void extractRenderState(WindingCharge e,View s,float partial,Vec3 cam,ModelFeatureRenderer.CrumblingOverlay overlay){
         BlockEntityRenderer.super.extractRenderState(e,s,partial,cam,overlay);
-        s.toward=e.getBlockState().getValue(WindingHeadBlock.FACING);s.latched=e.loaded();s.phase=-1;s.eject=0;
+        s.toward=e.getBlockState().getValue(WindingHeadBlock.FACING);s.latched=e.loaded();s.phase=-1;s.eject=0;s.feeding=false;
         if(e.getLevel()==null)return;
         float age=e.getLevel().getGameTime()-e.changedAt()+partial;
+        s.feeding=age>=0 && age<5;
         s.phase=e.course(e.getLevel().getGameTime(),partial);
         if(!e.loaded()&&age>=0&&age<5)s.eject=Math.clamp((age-3.4f)/1.6f,0,1);
         if(WorkshopMotion.reduced()){s.eject=0;s.phase=e.loaded()?.5f:-1;}
@@ -63,9 +64,12 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     /// instead feeds the same geometry only the paid spool's receipt above.
     static void show(PoseStack p,SubmitNodeCollector out,View s,boolean near){
         if(near)part(p,out,FRAME,s.lightCoords);
-        drawWorks(p,out,s.phase,s.eject,s.lightCoords,near);
+        drawWorks(p,out,s.phase,s.eject,s.lightCoords,near,s.feeding);
     }
     static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near){
+        drawWorks(p,out,phase,eject,light,near,true);
+    }
+    private static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near,boolean feeding){
         double travel=phase<0?0:phase<.5?2*phase:2-2*phase;
         if(near){
             double open=Math.min(1,eject*4);
@@ -75,13 +79,15 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
                 part(p,out,FINGER,light);p.popPose();
             }
             p.pushPose();p.translate(.225,.215,LO+.006);p.rotateDegrees(Axis.ZP,(float)(eject>0?-26*(1-eject):0));part(p,out,JAW,light);p.popPose();
-            if(phase>=0 && eject==0){p.pushPose();p.translate(0,0,-.465);
+            if(feeding && phase>=0 && eject==0){p.pushPose();p.translate(0,0,-.465);
                 p.scale(1,1,(float)(LO+(HI-LO)*travel+.465));part(p,out,TAIL,light);p.popPose();}
-            p.pushPose();p.translate(0,0,LO+(HI-LO)*travel);part(p,out,GUIDE,light);p.popPose();
-            p.pushPose();p.translate(0,0,eject*.12);part(p,out,PUSHER,light);p.popPose();
+            p.pushPose();p.translate(0,0,LO+(HI-LO)*travel);part(p,out,GUIDE,light);
+            if(phase>=0 && eject==0)part(p,out,phase<=.5?INNER_LEAD:OUTER_LEAD,light);
+            p.popPose();
+            p.pushPose();p.translate(0,0,eject*.245);part(p,out,PUSHER,light);p.popPose();
         }
         if(phase<=0)return;
-        p.pushPose();p.translate(0,0,eject*.13);
+        p.pushPose();p.translate(0,0,eject*.252);
         p.rotateDegrees(Axis.ZP,phase*2*360);
         int k=Math.clamp(Math.round(phase*STEPS),1,STEPS);
         part(p,out,(near?PACK:SILHOUETTE)[k],light);p.popPose();
@@ -118,6 +124,13 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     private static AssemblyGeometry.Plan tail(){
         var b=new AssemblyGeometry.Builder();var a=b.part("running_copper_strand",AssemblyGeometry.Layer.WORKING);
         a.tube(WIRE,pt(.225,.213,0),pt(.225,.213,1),.009,0,6,false,false);
+        a.finish();return b.build();
+    }
+    private static AssemblyGeometry.Plan lead(double radius){
+        var b=new AssemblyGeometry.Builder();var a=b.part("wire_from_eye_to_live_turn",AssemblyGeometry.Layer.WORKING);
+        double x=.225,y=.213;
+        double t=Math.atan2(y,x)+Math.acos(radius/Math.hypot(x,y));
+        a.tube(WIRE,pt(x,y,0),pt(radius*Math.cos(t),radius*Math.sin(t),0),.009,0,6,false,false);
         a.finish();return b.build();
     }
     private static AssemblyGeometry.Plan pusher(){

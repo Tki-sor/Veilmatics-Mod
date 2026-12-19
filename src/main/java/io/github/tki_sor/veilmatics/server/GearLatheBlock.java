@@ -20,6 +20,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import java.util.Map;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
@@ -31,7 +33,12 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 public final class GearLatheBlock extends MineralMillBlock {
     public static final int WORK_J = 8000, CYCLE = 80, PAIR = 2;
     static final String KEY = "status.veilmatics.gear_lathe.";
-    private static final VoxelShape BED = Block.box(0, 0, 0, 16, 13, 16);
+    // Only the two real cast beds are occupied. The lifted tool envelope
+    // belongs to the rear half; no part seals the empty quadrant at an elbow.
+    static final VoxelShape COLUMN=Block.box(4.4,7,.44,11.6,15.58,3.25);
+    static final VoxelShape SPINDLE=Block.box(2.5,5,.8,13.5,12.8,7.3);
+    private static final Map<Direction,VoxelShape> BED=Shapes.rotateHorizontal(Shapes.or(
+            Block.box(0,0,0,16,7.8,16),Block.box(.12,4,4.5,4.05,12.36,13.5),COLUMN,SPINDLE));
 
     public GearLatheBlock(BlockBehaviour.Properties properties) {
         super(properties, WORK_J, CYCLE, 0);
@@ -43,7 +50,7 @@ public final class GearLatheBlock extends MineralMillBlock {
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return BED;
+        return BED.get(state.getValue(FACING));
     }
 
     @Override public int tankCapacity() { return 0; }

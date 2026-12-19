@@ -19,7 +19,7 @@ final class TipplerClearance {
     private static List<Edge> edges(boolean x) {
         var result=new ArrayList<Edge>();
         for(int end:new int[]{-1,1})for(int side=-1;side<=1;side++)for(int h=0;h<=1;h++){
-            double axial=.5+end*8.3/16-end,depth=1.42/16;
+            double axial=.5+end*RotaryTippler.RING_STATION/16-end,depth=1.42/16;
             double lo=Math.max(0,axial-depth),hi=Math.min(1,axial+depth);
             VoxelShape combined=Shapes.empty();
             for(int k=0;k<32;k++){

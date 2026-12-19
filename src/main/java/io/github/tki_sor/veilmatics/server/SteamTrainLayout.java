@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /// turn around real neighbours; the turbine shaft itself must remain coaxial.
 public final class SteamTrainLayout {
     public record Terminal(BlockPos pos, Direction outside) { }
-    public record Stage(BlockPos pos, Blade blade, Direction.@Nullable Axis diffusionAxis) { }
+    public record Stage(BlockPos pos, Blade blade, Direction.@Nullable Axis diffusionAxis,int housingSeats) { }
     private static final Direction.Axis[] ORIENTATIONS=Direction.Axis.values();
     public record Plan(Direction toInlet, BlockPos farBearing, List<Stage> stages,
                        List<Blade> blades, int stators, Terminal inlet, @Nullable Terminal exhaust,
@@ -50,7 +50,12 @@ public final class SteamTrainLayout {
             if(a.blade()==Blade.EXPANSION)for(var span:ORIENTATIONS) {
                 if(span!=dir.getAxis()&&twin(parts,walk,dir.getAxis(),span)){transverse=span;break;}
             }
-            stages.add(new Stage(walk,a.blade(),transverse));
+            int feet=0;
+            for(var d:SIDES)if(d.getAxis()!=dir.getAxis()){
+                var p=parts.get(walk.relative(d));if(role(p,SteamTrainBlock.BEARING)&&p.state().getValue(SteamTrainBlock.Axial.AXIS)==d.getAxis())
+                    feet|=1<<d.get3DDataValue();
+            }
+            stages.add(new Stage(walk,a.blade(),transverse,feet));
             walk=walk.relative(dir);
         }
         if(stages.isEmpty())return null;
@@ -71,6 +76,7 @@ public final class SteamTrainLayout {
         int fixedVanes=0;
         for(int i=0;i<stages.size();i++){
             var stage=stages.get(i);assembled.add(stage.pos);
+            for(var d:SIDES)if((stage.housingSeats & 1<<d.get3DDataValue())!=0)assembled.add(stage.pos.relative(d));
             if(stage.diffusionAxis!=null){
                 fixedVanes|=1<<i;
                 var side=Direction.fromAxisAndDirection(stage.diffusionAxis,Direction.AxisDirection.POSITIVE);
@@ -150,7 +156,7 @@ public final class SteamTrainLayout {
         var t=new ArrayList<Integer>();
         t.add(p.toInlet.ordinal());
         t.add(p.stages.size());
-        for (var s:p.stages) t.add(s.blade.ordinal()+(s.diffusionAxis==null?0:(s.diffusionAxis.ordinal()+1)*2));
+        for (var s:p.stages) t.add(s.blade.ordinal()+(s.diffusionAxis==null?0:(s.diffusionAxis.ordinal()+1)*2)+(s.housingSeats<<3));
         write(t,p.farBearing.subtract(origin));write(t,p.inlet.pos.subtract(origin));
         t.add(p.inlet.outside.ordinal());
         t.add(p.steamChest.size());
@@ -173,7 +179,9 @@ public final class SteamTrainLayout {
         try {
             int n=encoded[1];var toward=Direction.from3DDataValue(encoded[0]);
             for(int q=0;q<n;q++){
-                int stator=(encoded[2+q]>>1)-1;if(stator<0||stator>=ORIENTATIONS.length)continue;
+                var fitted=origin.relative(toward,n-q);int code=encoded[2+q];
+                for(var d:SIDES)if(((code>>>3)&1<<d.get3DDataValue())!=0)out=out.minmax(new AABB(fitted.relative(d)));
+                int stator=((code>>1)&3)-1;if(stator<0||stator>=ORIENTATIONS.length)continue;
                 var spread=Direction.fromAxisAndDirection(ORIENTATIONS[stator],Direction.AxisDirection.POSITIVE);
                 var at=origin.relative(toward,n-q);
                 out=out.minmax(new AABB(at.relative(spread))).minmax(new AABB(at.relative(spread.getOpposite())));

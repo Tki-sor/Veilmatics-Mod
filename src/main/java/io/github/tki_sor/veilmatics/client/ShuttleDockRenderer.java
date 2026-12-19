@@ -44,7 +44,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
-        int rotary,spillMaterial,spillSize,spillDepth;float rotaryTick,spillAge;boolean detailed;
+        int rotary,spillMaterial,spillSize,spillDepth,pitStock,pulse;float rotaryTick,spillAge;boolean detailed;
         float yaw, distance, height, size, latch;
         double cx, cy, cz;
         boolean active, loading, stroke, wayside, paired, flexible, tank;
@@ -80,7 +80,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         if(s.rotary!=0)TipplerRailRender.claim(station);
         s.rotaryTick=station.tippler.visualStep(level.getGameTime(),sub);
         s.spillAge=station.tippler.spillAge(level.getGameTime(),sub);
-        s.spillMaterial=station.tippler.spillMaterial();s.spillSize=station.tippler.spillSize();s.spillDepth=station.tippler.spillDepth();
+        s.pitStock=station.tippler.pitStock();s.pulse=station.tippler.lastBatch();s.spillMaterial=station.tippler.spillMaterial();s.spillSize=station.tippler.spillSize();s.spillDepth=station.tippler.spillDepth();
         s.signal = station.signal();
         s.flexible = station.flexible();
         s.tank = station.tankView();
@@ -138,7 +138,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         s.height = 7 * ease(Math.min(1, 5 * Math.min(u, 1 - u))) + ease(u);
     }
 
-    static void wagon(PoseStack.Pose p, VertexConsumer mesh, int light, float x) {
+    static void wagonTub(PoseStack.Pose p, VertexConsumer mesh, int light, float x) {
         int steel = 0xFF677581, dark = 0xFF273843, trim = 0xFF94A0AC;
         // Rolling tub, four flanges and the cargo box ride as one.
         for (int i = -1; i <= 1; i += 2) {
@@ -147,6 +147,10 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         }
         box(p,mesh,light,x-7,2.4F,10,x+7,7.5F,22,steel,dark);
         box(p,mesh,light,x-7.5F,7,9.5F,x+7.5F,8,22.5F,trim,steel);
+    }
+
+    static void wagon(PoseStack.Pose p, VertexConsumer mesh, int light, float x) {
+        wagonTub(p,mesh,light,x);
         box(p,mesh,light,x-5,8,11,x+5,12.8F,21,0xFFBE8756,0xFF824C34);
         box(p,mesh,light,x-1,9,20.8F,x+1,12,21.4F,0xFFEDD9BE,0xFFC1BAB1);
     }
@@ -188,7 +192,7 @@ public final class ShuttleDockRenderer implements BlockEntityRenderer<ShuttleDoc
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, s.yaw);
         poses.scale(1/16F, 1/16F, 1/16F);
-        if(s.rotary!=0){TipplerDisplay.draw(poses,out,s.lightCoords,s.rotary,s.rotaryTick,s.detailed,s.spillAge,s.spillMaterial,s.spillSize,s.spillDepth);poses.popPose();return;}
+        if(s.rotary!=0){TipplerDisplay.draw(poses,out,s.lightCoords,s.rotary,s.rotaryTick,s.detailed,s.spillAge,s.spillMaterial,s.spillSize,s.spillDepth,s.pitStock,s.pulse);poses.popPose();return;}
         // Local +X points to the other side for the opposing dock. Keep
         // the two sliding claws on separate lanes underneath the crossbeam.
         if (s.span > 0) mast(poses, out, s);

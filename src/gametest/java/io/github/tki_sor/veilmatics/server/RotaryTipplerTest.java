@@ -66,15 +66,23 @@ public final class RotaryTipplerTest {
             t.setBlock(rail.east().above(),Blocks.AIR);
         }).thenWaitUntil(()->t.assertTrue(station[0].tippler.step()==1,"TIPPLER startup: "+station[0].readout().getString()))
           .thenExecute(()->ratedAt[0]=l.getGameTime())
-          .thenWaitUntil(()->t.assertTrue(station[0].tippler.step()>=19,"Nominal clamp and turn"))
+          .thenWaitUntil(()->t.assertTrue(station[0].tippler.step()>=11,"The clamp lifts the upright chest lid"))
           .thenExecute(()->{
-              t.assertTrue(l.getGameTime()-ratedAt[0]==18,"The first 19 strokes share the rated cadence");
-              ratedAt[0]=l.getGameTime();
-          })
-          .thenWaitUntil(()->t.assertTrue(station[0].tippler.step()>=29,"Ten steps at rated power"))
-          .thenExecute(()->{
-             long elapsed=l.getGameTime()-ratedAt[0];
-             t.assertTrue(elapsed>=9&&elapsed<=11,"Rated motor advances ten 100 J steps in ten ticks, got "+elapsed);
+             var machine=station[0].tippler;long elapsed=l.getGameTime()-ratedAt[0];
+             t.assertTrue(elapsed>=9&&elapsed<=11 && RotaryTippler.lid(machine.step())>0
+                     && RotaryTippler.lid(machine.step())<62 && RotaryTippler.angle(machine.step())==0
+                     && machine.visibleCargo()==16,"Paid half-open travel, lid before roll; got "+elapsed);
+             t.assertTrue(.75*(7+5*Math.sin(Math.toRadians(62)))<RotaryTippler.RING_STATION-1.42,
+                     "The rear lid corner clears both ring faces through its entire sweep");
+             // Simulate a remote tracking client: its actual update packet has no
+             // authoritative wagon lock, but must still select the same visible cart.
+             var tag=station[0].getUpdateTag(l.registryAccess());
+             t.assertTrue(!tag.contains("rotary_wagon") && tag.contains("rotary_view_key"),
+                     "Publish only the egress render discriminator, not the server lock");
+             tag.putString("id",station[0].saveWithFullMetadata(l.registryAccess()).getStringOr("id",""));
+             var mirror=(ShuttleDockEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                     t.absolutePos(dock),t.getBlockState(dock),tag,l.registryAccess());
+             t.assertTrue(mirror!=null && mirror.tippler.holdsClient(car),"Remote packet selects the clamped original wagon");
              t.setBlock(cable,Blocks.AIR);freeze[0]=station[0].tippler.step();
           })
           .thenIdle(20).thenExecute(()->{
@@ -83,10 +91,12 @@ public final class RotaryTipplerTest {
             var pos=t.absolutePos(dock);
             var nbt=station[0].saveWithFullMetadata(l.registryAccess());
             var saved=(ShuttleDockEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos,l.getBlockState(pos),nbt,l.registryAccess());
-            t.assertTrue(saved!=null && saved!=station[0]&&saved.tippler.step()==freeze[0],"Paused travel survives save");
+            t.assertTrue(saved!=null && saved!=station[0]&&saved.tippler.step()==freeze[0] && saved.tippler.visibleCargo()==16 && RotaryTippler.lid(freeze[0])>0,"Paused travel survives save");
             l.setBlockEntity(saved);station[0]=saved;
             t.setBlock(cable,POWER_CABLE.get());
           }).thenWaitUntil(()->t.assertTrue(bin.countItem(Items.RAW_IRON)==16&&car.isEmpty(),"Deliver 16 at full angle"))
+          .thenExecute(()->t.assertTrue(station[0].tippler.visibleCargo()==0 && station[0].tippler.lastBatch()==16,
+                  "Only an actual 16-item receipt empties the visible load"))
           .thenWaitUntil(()->t.assertTrue(station[0].state()==ShuttleDockEntity.State.DEPART,"The original empty cart is dispatched"))
           .thenExecute(()->{int after=EnergyBuffer.storedJ(l,t.absolutePos(cable.south()),t.getBlockState(cable.south()));
             t.assertTrue(car.getUUID().equals(id) && l.getEntity(id)==car && before-after==9000,"Same cart and 9000 J on drive; paid "+(before-after));

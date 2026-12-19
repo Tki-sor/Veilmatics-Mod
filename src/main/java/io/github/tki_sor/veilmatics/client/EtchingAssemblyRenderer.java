@@ -36,11 +36,11 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid=Veilmatics.MOD_ID,value=Dist.CLIENT)
 public final class EtchingAssemblyRenderer implements BlockEntityRenderer<EtchingGallery,EtchingAssemblyRenderer.View> {
     private record Body(int revision,EtchBathLayout layout,EtchBathBody vessel,EtchGantryBody gantry,AABB hull){}
-    private record Basket(float x,float y,float z,float immersion,boolean turn,float bridgeY,boolean moving,boolean loaded,float boil,float drain,float surface,
+    private record Basket(float x,float y,float z,float immersion,boolean turn,float bridgeY,boolean moving,boolean loaded,float boil,float drain,float surface,float ripple,
                           @Nullable ItemStackRenderState sample){}
     private static final int METAL=0xff4d686c, DARK=0xff21363e, PIN=0xffb98b5b, LIP=0xff819598;
     private static final Plan EMPTY=clamp(false,false),CLOSE=clamp(true,false),TOW=clamp(false,true),HOLD=clamp(true,true);
-    private static final Plan DIP_JAWS=dipJaws(), TRUCK=truck(), FALLS=falls(), BEAD=bead();
+    private static final Plan DIP_JAWS=dipJaws(), TRUCK=truck(), FALLS=falls(), BEAD=bead(), MENISCUS=meniscus();
     private final WeakHashMap<EtchingGallery,Body> formed=new WeakHashMap<>();
     private final DeckIcons icons;
 
@@ -142,11 +142,22 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             float boil=reacted&&a.equals(b)&&paid.until()>now&&y+origin.getY()<station.getY()+.54?p:-1;
             float drain=reacted&&a.equals(b)&&paid.until()>now&&y+origin.getY()>station.getY()+.90?p:-1;
             float surface=station.getY()-origin.getY()+EtchBathLayout.FLOOR;
-            if(boil>=0||drain>=0){
+            float ripple=-1;
+            boolean lowering=moving&&overPool&&b.y<a.y&&item!=null;
+            if(boil>=0||drain>=0||lowering){
                 var fluid=out.pools.length>0?shape.layout.levelAt(origin,station,out.pools):shape.layout.levelAt(origin,station,out.water);
-                if(fluid!=null)surface=station.getY()-origin.getY()+fluid.surfaceAboveBath();
+                if(fluid!=null&&fluid.volumeMb()>0){
+                    surface=station.getY()-origin.getY()+fluid.surfaceAboveBath();
+                    // The immersed leading edge displaces this actual basin, not a
+                    // nominally full tank. No clock-based waves on an idle bath.
+                    if(lowering){
+                        float edge=y-.063f-immersion*.038f;
+                        float d=(surface-edge)/.105f;
+                        if(d>=0&&d<1)ripple=d;
+                    }
+                }else boil=-1;
             }
-            baskets.add(new Basket(x,y,z,immersion,turn,rig==null?Float.NaN:rig.headY(),moving,item!=null,boil,drain,surface,sample));
+            baskets.add(new Basket(x,y,z,immersion,turn,rig==null?Float.NaN:rig.headY(),moving,item!=null,boil,drain,surface,ripple,sample));
         }
         out.work=List.copyOf(baskets);
     }
@@ -183,6 +194,12 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             MachineAssemblyView.world(pose,out,DIP_JAWS,Mode.FORMED,detail,(cut-b.y+.087f)/b.immersion,light);
             pose.popPose();
         }
+        if(detail&&b.ripple>=0&&b.surface+.005f<cut){
+            pose.pushPose();pose.translate(0,b.surface-b.y+.004f,0);
+            float radius=.115f+.115f*b.ripple;pose.scale(radius,1,radius);
+            MachineAssemblyView.world(pose,out,MENISCUS,Mode.FORMED,true,Float.POSITIVE_INFINITY,light);
+            pose.popPose();
+        }
         if(detail&&(b.boil>=0||b.drain>=0)){
             // Two resolved droplets per paid event. Stop at the actual
             // liquid surface; an empty, freshly spent bath has only a floor.
@@ -202,7 +219,7 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
             pose.translate(0,low,0);
             // A shallow tilt puts the actual chip's face toward the usual
             // isometric view. It still clears the guide's .17-deep seat.
-            CarriedPart.hold(b.sample,pose,out,light,.209f,.025f,24);
+            CarriedPart.hold(b.sample,pose,out,light,.222f,.025f,17);
         }
         pose.popPose();
     }
@@ -215,7 +232,7 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
         boolean over=Math.abs(at.x-sample.bath.getX()-.5)<.02&&Math.abs(at.z-sample.bath.getZ()-.5)<.02;
         float immersed=over?(float)Math.clamp((sample.bath.getY()+.54-at.y)/.17,0,1):0;
         var b=new Basket((float)(at.x-origin.getX()),(float)(at.y-origin.getY()),(float)(at.z-origin.getZ()),immersed,
-                seat.alongX(),seat.headY(),!step.from().equals(step.to()),item!=null,-1,-1,0,
+                seat.alongX(),seat.headY(),!step.from().equals(step.to()),item!=null,-1,-1,0,-1,
                 item==null?null:deck.icon(item,net.minecraft.client.Minecraft.getInstance().level));
         drawBasket(b,pose,out,light,cut,true);
     }
@@ -227,21 +244,39 @@ public final class EtchingAssemblyRenderer implements BlockEntityRenderer<Etchin
         for(int sign:new int[]{-1,1}){
             double x=EtchGantryBody.RUNWAY_GAUGE*sign;
             a.box(METAL,x-.024,.027,-.112,x+.024,.063,.112);
-            for(double z:new double[]{-.081,.081})
-                a.tube(DARK,new AssemblyGeometry.Point(x-.037,.009,z),new AssemblyGeometry.Point(x+.037,.009,z),
-                        .043,0,10,true,true);
+            for(double z:new double[]{-.081,.081}){
+                a.tube(DARK,new AssemblyGeometry.Point(x-.037,.009,z),new AssemblyGeometry.Point(x+.037,.009,z),.043,0,12,true,true);
+                // Outside wheel flange and axle journal define the track gauge;
+                // the trolley never duplicates a second bridge above the wafer.
+                double out=x+.034*sign;
+                a.tube(METAL,new AssemblyGeometry.Point(out,.009,z),new AssemblyGeometry.Point(out+.011*sign,.009,z),.052,0,12,true,true)
+                 .tube(PIN,new AssemblyGeometry.Point(out+.010*sign,.009,z),new AssemblyGeometry.Point(out+.021*sign,.009,z),.019,0,8,true,true);
+            }
         }
         a.box(DARK,-.189,.048,-.044,.189,.085,.044)
          .box(LIP,-.198,.084,-.045,.198,.101,-.018)
          .tube(PIN,new AssemblyGeometry.Point(-.087,.026,0),new AssemblyGeometry.Point(.087,.026,0),.042,0,10,true,true);
         for(double x:new double[]{-.088,.088})
             a.box(METAL,x-.013,.001,-.045,x+.013,.067,.045);
+        for(double x:new double[]{-.070,.070})
+            a.tube(DARK,new AssemblyGeometry.Point(x,-.042,0),new AssemblyGeometry.Point(x,.020,0),.019,0,8,true,true)
+             .tube(PIN,new AssemblyGeometry.Point(x,-.044,0),new AssemblyGeometry.Point(x,-.031,0),.022,.010,8,true,true);
         a.finish();return b.build();
     }
     private static Plan bead(){
         var b=new AssemblyGeometry.Builder();var a=b.part("rinse_bead",Layer.WORKING);
         a.box(0xff79a3a4,-.013,-.015,-.013,.013,.015,.013)
          .box(0xffb2c9be,-.009,.015,-.007,.006,.019,.006);
+        a.finish();return b.build();
+    }
+    private static Plan meniscus(){
+        var b=new AssemblyGeometry.Builder();var a=b.part("wet_wafer_surface",Layer.WORKING);
+        // Three broken arcs rather than a luminous full ring.
+        for(int start:new int[]{10,138,252})for(int i=start;i<start+48;i+=16){
+            double u=Math.toRadians(i),v=Math.toRadians(i+16);
+            a.beam(0xff88afb0,new AssemblyGeometry.Point(Math.cos(u),0,Math.sin(u)*.77),
+                    new AssemblyGeometry.Point(Math.cos(v),0,Math.sin(v)*.77),.032,.003);
+        }
         a.finish();return b.build();
     }
     private static Plan falls(){

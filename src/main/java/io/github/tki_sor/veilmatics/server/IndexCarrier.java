@@ -50,6 +50,15 @@ public final class IndexCarrier extends BlockEntity {
     public int ram(){return deck.work[deck.at(2)];}
     public int previousRam(){return oldPlaten;}
     public int stationWork(int station){return deck.work[deck.at(station)];}
+    // Interpolate two real paid samples, never project beyond the acknowledged
+    // joules. An offset change moves a new pallet into the station, so snap to it.
+    private final int[] lastWork=new int[4];
+    private long sampledWork=Long.MIN_VALUE;
+    private boolean observedWork;
+    public float visualWork(int station,long tick,float partial){
+        float t=sampledWork==Long.MIN_VALUE?1:Math.clamp(tick-sampledWork+partial,0,1);
+        return lastWork[station]+(stationWork(station)-lastWork[station])*t;
+    }
     public boolean reverse(){return reversed;}
     public boolean formed(){return formed;}
     public Direction main(){return feed;}
@@ -72,6 +81,9 @@ public final class IndexCarrier extends BlockEntity {
         var be=TransportBlockEntity.present(l,p);
         if(be instanceof net.minecraft.world.level.block.entity.BaseContainerBlockEntity b && b.isLocked())return null;
         return TransportBlockEntity.storage(l,be);
+    }
+    private static boolean canDischarge(ServerLevel l,BlockPos fork,ItemStack requested){
+        var store=storage(l,fork);return store!=null && FreightBay.landing(store,requested)>=0;
     }
     private static boolean discharge(ServerLevel l,BlockPos fork,int recipe){
         var box=storage(l,fork);if(box==null)return false;
@@ -104,6 +116,10 @@ public final class IndexCarrier extends BlockEntity {
                             // rail without raising a player-placement notification.
                             if(!f.equals(structure(l,true)))return false;
                             draft.release();return true;
+                        }
+                        public boolean acceptsOutput(int recipe){
+                            var offer=new ItemStack(product(recipe),IndexCarrier.yield(recipe));
+                            return canDischarge(l,f.fork(),offer)||(f.secondFork()!=null && canDischarge(l,f.secondFork(),offer));
                         }
                         public boolean deliver(int recipe){
                             if(!f.equals(structure(l,true)))return false;
@@ -144,12 +160,18 @@ public final class IndexCarrier extends BlockEntity {
         for(int i=0;i<4;i++){o.putInt("nest"+i,deck.pieces[i]);o.putInt("joules"+i,deck.work[i]);}
     }
     @Override protected void loadAdditional(ValueInput v){
+        int oldOffset=deck.offset;
+        for(int i=0;i<4;i++)lastWork[i]=stationWork(i);
         super.loadAdditional(v);deck.recipe=Math.clamp(v.getIntOr("job",0),0,2);deck.offset=v.getIntOr("offset",0)&3;
         deck.turn=Math.clamp(v.getIntOr("index",0),0,TURN_TICKS);feed=Direction.from3DDataValue(v.getIntOr("feed",2));
         if(!feed.getAxis().isHorizontal())feed=Direction.NORTH;
         reversed=v.getBooleanOr("mirror",false);formed=v.getBooleanOr("formed",false);
         sweepStep=Math.clamp(v.getIntOr("sweepStep",0),0,TURN_TICKS);sampledSweep=v.getLongOr("sweepAt",Long.MIN_VALUE);oldPlaten=v.getIntOr("oldRam",0);
         for(int i=0;i<4;i++){deck.pieces[i]=Math.clamp(v.getIntOr("nest"+i,0),0,EJECTED);deck.work[i]=Math.clamp(v.getIntOr("joules"+i,0),0,STAGE_J);}
+        if(level!=null&&level.isClientSide()){
+            sampledWork=observedWork && oldOffset==deck.offset ? level.getGameTime() : Long.MIN_VALUE;
+            observedWork=true;
+        }
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries){

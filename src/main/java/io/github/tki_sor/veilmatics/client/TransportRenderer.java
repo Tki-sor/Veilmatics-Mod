@@ -189,6 +189,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     state.pressStock=1;
             }else if(plain==ContentRegistry.IRON_PLATE.get()&&entity.pressRollerArrival())state.pressStock=2;
         }
+        boolean bucketChute = false;
         boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
         boolean placed = false, fromCellDock = false;
@@ -202,6 +203,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
+            bucketChute = block.is(ContentRegistry.CHUTE.get()) && feeder.is(ContentRegistry.BUCKET_ELEVATOR_HEAD.get())
+                    && feeder.getValue(io.github.tki_sor.veilmatics.server.PalletFrameBlock.FACE) == entry.getOpposite();
             placed = feeder.getBlock() instanceof PickerArmBlock && block.is(ContentRegistry.BELT.get());
             fromCellDock = feeder.is(ContentRegistry.CELL_DOCK.get()) && grade(block, entry) == 0
                     && (kind == ContentRegistry.MOON_CELL.get() || kind == ContentRegistry.CHARGED_MOON_CELL.get());
@@ -358,6 +361,28 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (exit == Direction.DOWN) {
             state.x = state.z = .5F;
             if (entry.getAxis().isHorizontal()) {
+                if(bucketChute){
+                    // bucketMouth has transferred exactly one real item to this chute.
+                    // Start at the tipped scoop, slide down the crown sill and only
+                    // then join the ordinary vertical drop; no second cargo instance.
+                    float t=Math.clamp(age/entity.travelTicks(),0F,1F);
+                    float sill=.44F;
+                    float offset;
+                    if(t<sill){
+                        float f=t/sill;
+                        offset=1F-.5F*f;
+                        state.y=.80F-.22F*f;
+                        float grow=.35F+.65F*f*f;
+                        state.span*=grow;state.height*=grow;
+                    }else{
+                        float f=(t-sill)/(1-sill);
+                        offset=ConveyorMotion.chuteOffset(f);
+                        state.y=.58F*(1-2*ConveyorMotion.chuteOffset(1-f));
+                    }
+                    state.bearing=-entry.getOpposite().toYRot();
+                    state.x+=entry.getStepX()*offset;state.z+=entry.getStepZ()*offset;
+                    return;
+                }
                 float offset = ConveyorMotion.chuteOffset(progress);
                 state.bearing = -entry.getOpposite().toYRot();
                 state.x += entry.getStepX() * offset;

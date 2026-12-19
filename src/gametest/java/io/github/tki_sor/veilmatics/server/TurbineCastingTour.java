@@ -25,6 +25,7 @@ public final class TurbineCastingTour {
     private int phase;
     private long since,isolatedSteam,lastDelivery;
     private boolean done;
+    private long beforeReturn; private int cutoffCount;
     private TurbineCastingTour(ServerLevel world,BlockPos core,Works first){
         this.world=world;head=core;works=first;intake=head.east(3).north();
         discharge=world.getBlockState(head.east().south());
@@ -65,8 +66,20 @@ public final class TurbineCastingTour {
         var r=works.wheel();
         check(r.deliveredJ()+r.joules()+r.exhaustWorkJ()<=r.admittedJ(),"energy balance");
         System.out.println("TURBINE_TOUR_METER "+label+" stages="+layout().stages().size()
+            +" casting_seats="+layout().stages().stream().mapToInt(st->Integer.bitCount(st.housingSeats())).sum()
             +" rating_W="+layout().watts()+" inlet_J="+r.admittedJ()+" delivered_J="+r.deliveredJ()
             +" on_shaft_J="+r.joules()+" condensate_mB="+r.recoveredMb()+" crystals="+count());
+    }
+    private void foot(BlockPos cell, Axis axis){
+        set(world,cell,TRAIN_THRUST_BEARING.get().defaultBlockState().setValue(SteamTrainBlock.Axial.AXIS,axis));
+    }
+    private void widen(){
+        var b=layout();var stage=head.east();
+        foot(stage.south(),Axis.Z);foot(stage.above(),Axis.Y);
+        var a=layout();check(a.stages().size()==1 && Integer.bitCount(a.stages().getFirst().housingSeats())==2
+            && a.watts()==b.watts() && a.blades().equals(b.blades()) && a.stators()==b.stators() && a.inlet().equals(b.inlet()),
+            "same shaft, same inlet, wider bed provides no extra power");
+        add(works.copper(),Items.COPPER_INGOT,1);supplyWater(world,works.cell(),250);
     }
     private void extend(){
         // Only the two former steam galleries are removed. The occupied
@@ -76,11 +89,12 @@ public final class TurbineCastingTour {
         axial(head.east(2),TRAIN_EXPANSION_WHEEL.get().defaultBlockState());
         axial(head.east(3),TRAIN_IMPULSE_WHEEL.get().defaultBlockState());
         axial(head.east(4),TRAIN_THRUST_BEARING.get().defaultBlockState());
+        foot(head.east(2).south(),Axis.Z);foot(head.east(2).north(),Axis.Z);
+        check(layout().assembled().contains(head.east(2).south())&&layout().assembled().contains(head.east(2).north()),"matched middle feet");
         check(layout().stages().size()==3&&layout().inlet().pos().equals(intake)&&layout().watts()==8000,"same inlet and single field");
-        add(works.copper(),Items.COPPER_INGOT,1);
+        add(works.copper(),Items.COPPER_INGOT,1);supplyWater(world,works.cell(),300);
     }
-    private void connectRecirculationAndSecondLoad(){
-        set(world,head.east().south(),discharge);
+    private void connectSecondLoad(){
         var f=head.west();axial(f,TRAIN_FIELD_END.get().defaultBlockState());
         put(world,f.above(),POWER_CABLE.get());put(world,f.west().above(),POWER_CABLE.get());
         // A dedicated second real electrolysis load reaches the outer electrical jack.
@@ -94,26 +108,42 @@ public final class TurbineCastingTour {
         // consumers must actually receive even if a cable gets overdrawn.
         add(works.copper(),Items.COPPER_INGOT,4);add(works.coal(),Items.COAL,3);
         add(works.water(),Items.WATER_BUCKET,3);supplyWater(world,works.cell(),1000);
-        var p=layout();check(p.fields().size()==1&&p.exhaust()!=null&&p.watts()==16000,"fitted peripheral winding and cooling port");
+        var p=layout();check(p.fields().size()==1&&p.exhaust()==null&&p.watts()==16000,"winding independent of cooling");
     }
     public void tick(){
         if(done)return;
         long elapsed=world.getGameTime()-since;
         if(elapsed>650)throw new IllegalStateException("TURBINE_TOUR_TIMEOUT phase="+phase+" items="+count()+" admitted="+works.wheel().admittedJ()+" paid="+works.wheel().deliveredJ());
         if(phase==0&&count()>=1&&elapsed>=75){
-            meter("one_stage_one_load");extend();phase++;since=world.getGameTime();
+            meter("one_stage_one_load");widen();phase++;since=world.getGameTime();
         }else if(phase==1&&count()>=2&&elapsed>=82){
-            meter("extended_same_boiler_same_load");connectRecirculationAndSecondLoad();phase++;since=world.getGameTime();
-        }else if(phase==2&&secondProduct.countItem(ETCHED_CRYSTAL.get())>0&&works.product().countItem(ETCHED_CRYSTAL.get())>2&&elapsed>=65){
+            meter("same_shaft_wider_cast_bed");extend();phase++;since=world.getGameTime();
+        }else if(phase==2&&count()>=3&&elapsed>=65){
+            meter("extended_same_boiler_same_load");connectSecondLoad();phase++;since=world.getGameTime();
+        }else if(phase==3&&secondProduct.countItem(ETCHED_CRYSTAL.get())>0&&works.product().countItem(ETCHED_CRYSTAL.get())>3&&elapsed>=65){
+            beforeReturn=works.wheel().recoveredMb();meter("larger_field_two_live_loads_no_return");
+            set(world,head.east().south(),discharge);
+            check(layout().exhaust()!=null&&layout().watts()==16000,"real side return connected");
+            add(works.copper(),Items.COPPER_INGOT,2);add(box(works.cell().south()),Items.AMETHYST_SHARD,2);
+            supplyWater(world,works.cell(),450);
+            phase++;since=world.getGameTime();
+        }else if(phase==4&&works.wheel().recoveredMb()>beforeReturn&&elapsed>=50){
             meter("two_live_loads_with_recovery");
             var duct=intake.north();check(world.getBlockState(duct).is(STEAM_DUCT.get()),"real live steam line");
             put(world,duct,Blocks.AIR);isolatedSteam=works.wheel().admittedJ();phase++;since=world.getGameTime();
-        }else if(phase==3&&elapsed>=85){
+        }else if(phase==5&&elapsed>=85){
             check(works.wheel().admittedJ()==isolatedSteam&&works.wheel().lift(world.getGameTime(),0)==0,"closed admission");
             meter("inlet_disconnected_buffer_depleted");lastDelivery=works.wheel().deliveredJ();phase++;since=world.getGameTime();
-        }else if(phase==4&&elapsed>=32){
+        }else if(phase==6&&elapsed>=32){
             check(works.wheel().admittedJ()==isolatedSteam&&works.wheel().deliveredJ()==lastDelivery,"isolated shaft supplies no unbounded work");
-            meter("coasted_to_stop");done=true;
+            meter("coasted_to_stop");cutoffCount=count();
+            put(world,intake.north(),STEAM_DUCT.get());SteamDuctBlock.renew(world,intake,world.getBlockState(intake));
+            SteamDuctBlock.renew(world,works.boiler(),world.getBlockState(works.boiler()));
+            add(works.copper(),Items.COPPER_INGOT,2);add(box(works.cell().south()),Items.AMETHYST_SHARD,2);
+            supplyWater(world,works.cell(),350);phase++;since=world.getGameTime();
+        }else if(phase==7&&count()>cutoffCount&&elapsed>=40){
+            check(works.wheel().admittedJ()>isolatedSteam&&works.wheel().deliveredJ()>lastDelivery,"new steam bought for restored production");
+            meter("steam_restored_new_output");done=true;
             System.out.println("TURBINE_TOUR_PASS original_boiler=true original_generator=true real_consumers=2");
         }
     }

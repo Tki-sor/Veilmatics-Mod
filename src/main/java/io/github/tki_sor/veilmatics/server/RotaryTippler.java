@@ -34,8 +34,35 @@ public final class RotaryTippler {
     private String reason = "idle";
     private int publicId = -1;
     private boolean previousMoving;
-    private long receivedAt=-1,spillAt=-100;
+    private long receivedAt=-1,spillAt=-100,nextPitRead;
+    private int pitStock,aboard,deliveredPulse;
+    // The dock deliberately redacts its authoritative lock UUID from the update
+    // tag. Pair the ephemeral entity ID with a read-only render discriminator.
+    private long publicKey;
+    private static long viewKey(UUID id){return id.getMostSignificantBits()^Long.rotateLeft(id.getLeastSignificantBits(),17);}
     private int spillMaterial,spillSize,spillDepth=1;
+    public int pitStock(){return pitStock;}
+    public int visibleCargo(){return aboard;}
+    public int lastBatch(){return deliveredPulse;}
+    public boolean holdsClient(MinecartChest car){return publicId==car.getId() && viewKey(car.getUUID())==publicKey;}
+    public static float ease(float value){float t=Math.clamp(value,0f,1f);return t*t*(3f-2f*t);}
+    public static float lid(float stroke){return 62f*ease((Math.min(stroke,90-stroke)-7)/9f);}
+    public static float hook(float stroke){return ease((Math.min(stroke,90-stroke)-4)/3f);}
+    // Native box: 0.75*(7+5*sin(62deg)) < 8.57 pixels along rail. Keep the
+    // inner face of both moving rings outside the full lid/hinge envelope.
+    public static final float RING_STATION=10.35f;
+    private static int oreKind(Item cargo){
+        if(cargo==net.minecraft.world.item.Items.RAW_COPPER)return 1;
+        if(cargo==net.minecraft.world.item.Items.SAND)return 2;
+        if(cargo==net.minecraft.world.item.Items.GRAVEL)return 3;
+        if(cargo==CRUSHED_IRON.get())return 4;
+        if(cargo==CRUSHED_COPPER.get())return 5;
+        return 0;
+    }
+    private Item spillItem(){return switch(spillMaterial){
+        case 1->net.minecraft.world.item.Items.RAW_COPPER;case 2->net.minecraft.world.item.Items.SAND;
+        case 3->net.minecraft.world.item.Items.GRAVEL;case 4->CRUSHED_IRON.get();case 5->CRUSHED_COPPER.get();
+        default->net.minecraft.world.item.Items.RAW_IRON;};}
     public float spillAge(long now,float partial){return (float)(now-spillAt)+partial;}
     public int spillMaterial(){return spillMaterial;}
     public int spillSize(){return spillSize;}
@@ -168,6 +195,13 @@ public final class RotaryTippler {
         // A wagon already held halfway through travel remains guarded until safely released.
         if(!active()&&!dock.bulkUnloadOrder()){finish(dock,l,"idle",false,false);return false;}
         if(!formed)return stop(dock,l,fault);
+        // Only the actual receiving inventory is sampled. Stop after it drains.
+        if(pitStock>0 && l.getGameTime()>=nextPitRead){
+            nextPitRead=l.getGameTime()+4;
+            var target=bed.relative(sign>0?side.getOpposite():side).below(spillDepth);
+            var dst=FreightBay.find(l,target);int current=dst==null?0:dst.countItem(spillItem());
+            if(current!=pitStock){pitStock=current;dock.setChanged();dock.tipplerPublish(l);}
+        }
         if(car==null&&!crowd&&!active()){released=null;dock.clearTipplerReceipt();}
         if(crowd || car==null || active()&&!car.getUUID().equals(lock))
             return stop(dock,l,crowd?"crowd":active()?"missing":"idle");
@@ -201,6 +235,8 @@ public final class RotaryTippler {
             if(pit==null||space(pit,sample)<count(car))return stop(dock,l,"pit");
             if(PowerCableBlock.transfer(l,drive,null,J,MOTOR_WINDOW_J,false)<1)return stop(dock,l,"power");
             lock=car.getUUID(); publicId=car.getId();retreat=false;step=charge=handed=0;
+            aboard=count(car);spillMaterial=oreKind(sample.getItem());deliveredPulse=spillSize=0;
+            spillAt=-100;spillDepth=foundDepth;pitStock=pit.countItem(sample.getItem());
         }
         hold(car,rail);
         if(!retreat && step==TURN) {
@@ -221,11 +257,10 @@ public final class RotaryTippler {
         // Open the gate only on a paid stroke. If a receiver fills partway,
         // retain both the exact items in this wagon and this one gate stroke.
         if(!retreat && step==TURN && sample!=null && !sample.isEmpty() && pit!=null) {
-            Item cargo=sample.getItem(); int moved=discharge(car,pit);handed+=moved;
+            int moved=discharge(car,pit);handed+=moved;aboard=count(car);
             if(moved>0){
-                spillAt=l.getGameTime();spillSize=Math.min(5,moved);spillDepth=foundDepth;
-                spillMaterial=cargo==net.minecraft.world.item.Items.RAW_COPPER||cargo==CRUSHED_COPPER.get()?1:
-                        cargo==net.minecraft.world.item.Items.SAND?2:cargo==net.minecraft.world.item.Items.GRAVEL?3:0;
+                spillAt=l.getGameTime();spillSize=Math.min(7,moved);deliveredPulse=moved;spillDepth=foundDepth;
+                pitStock=pit.countItem(spillItem());nextPitRead=l.getGameTime()+4;
                 dock.tipplerPublish(l);
             }
             dock.setChanged();WagonLoad.taken(l,car);
@@ -233,7 +268,7 @@ public final class RotaryTippler {
         }
         charge=0;step++;
         dock.setChanged();
-        finish(dock,l,retreat?"return":step<=10?"clamp":step<=TURN?"turn":step<=HOLD?"dump":step<=HOME?"return":"release",true,false);
+        finish(dock,l,retreat?"return":step<=7?"clamp":step<=16?"open":step<=TURN?"turn":step<=HOLD?"dump":step<=71?"return":step<=83?"close":"release",true,false);
         return true;
     }
 
@@ -250,26 +285,22 @@ public final class RotaryTippler {
     }
     boolean recover() {
         if(lock==null){if(released==null)return false;released=null;return true;}
-        // Reverse the running stroke without rewinding a committed discharge.
-        if(step<10)step=END-step;
-        else if(step<TURN)step=HOME-(step-10);
-        else if(step<HOLD)step=HOLD;
+        // A symmetric return starts from exactly the same pose, without refunding a receipt.
+        if(step<TURN)step=END-step;else if(step<HOLD)step=HOLD;
         retreat=true;return true;
     }
-    public static float angle(float tick){
-        float t=Math.clamp(tick<=TURN?(tick-10)/30f:tick<=HOLD?1f:(HOME-tick)/30f,0f,1f);
-        return 150*t*t*(3-2*t);
-    }
+    public static float angle(float tick){return 150f*ease((Math.min(tick,90-tick)-19f)/21f);}
     void write(ValueOutput out) {
         if(formed)out.putBoolean("rotary_formed",true);
         if(footprint)out.putBoolean("rotary_installed",true);
         if(sign!=0)out.putInt("rotary_side",sign);
         if(released!=null)out.putString("rotary_released",released.toString());
         if(lock!=null)out.putString("rotary_wagon",lock.toString());
-        if(publicId>=0)out.putInt("rotary_view",publicId);
+        if(publicId>=0 && lock!=null){out.putInt("rotary_view",publicId);out.putLong("rotary_view_key",viewKey(lock));}
         out.putInt("rotary_tick",step);out.putInt("rotary_charge",charge);
         out.putLong("rotary_spill",spillAt);out.putInt("rotary_spill_kind",spillMaterial);out.putInt("rotary_spill_size",spillSize);
         if(spillDepth!=1)out.putInt("rotary_spill_depth",spillDepth);
+        out.putInt("rotary_pit_stock",pitStock);out.putInt("rotary_aboard",aboard);out.putInt("rotary_pulse",deliveredPulse);
         out.putInt("rotary_delivered",handed);
         out.putString("rotary_reason",reason);out.putBoolean("rotary_return",retreat);
         out.putBoolean("rotary_moving",previousMoving);
@@ -279,9 +310,10 @@ public final class RotaryTippler {
         sign=Integer.signum(in.getIntOr("rotary_side",0));footprint=in.getBooleanOr("rotary_installed",sign!=0);
         try{lock=UUID.fromString(in.getStringOr("rotary_wagon",""));}catch(IllegalArgumentException e){lock=null;}
         try{released=UUID.fromString(in.getStringOr("rotary_released",""));}catch(IllegalArgumentException e){released=null;}
-        publicId=in.getIntOr("rotary_view",-1);step=Math.clamp(in.getIntOr("rotary_tick",0),0,END);
+        publicId=in.getIntOr("rotary_view",-1);publicKey=in.getLongOr("rotary_view_key",0);step=Math.clamp(in.getIntOr("rotary_tick",0),0,END);
         charge=Math.clamp(in.getIntOr("rotary_charge",0),0,J);handed=Math.max(0,in.getIntOr("rotary_delivered",0));
-        spillAt=in.getLongOr("rotary_spill",-100);spillMaterial=in.getIntOr("rotary_spill_kind",0);spillSize=Math.clamp(in.getIntOr("rotary_spill_size",0),0,5);
+        spillAt=in.getLongOr("rotary_spill",-100);spillMaterial=in.getIntOr("rotary_spill_kind",0);spillSize=Math.clamp(in.getIntOr("rotary_spill_size",0),0,7);
+        pitStock=Math.max(0,in.getIntOr("rotary_pit_stock",0));aboard=Math.max(0,in.getIntOr("rotary_aboard",0));deliveredPulse=Math.max(0,in.getIntOr("rotary_pulse",0));
         spillDepth=Math.clamp(in.getIntOr("rotary_spill_depth",1),1,4);
         reason=in.getStringOr("rotary_reason","idle");retreat=in.getBooleanOr("rotary_return",false);
         previousMoving=in.getBooleanOr("rotary_moving",false); previousBand=-1;previousReason="";receivedAt=-1;

@@ -16,6 +16,8 @@ public final class IndexCarousel {
     public enum Status { IDLE, NEEDS_PRIMARY, NEEDS_INSERT, FULL, POWER, WORK, TURN }
     public interface IO {
         boolean feed(int route, boolean insert);
+        /** No reservation is made until delivery; do not move a pallet into a full chute. */
+        default boolean acceptsOutput(int route){return true;}
         boolean deliver(int route);
         int power(int wanted);
     }
@@ -53,14 +55,14 @@ public final class IndexCarousel {
         if(pieces[b]==PLATES && !missing)pieces[b]=INSERT;
         // An already committed item stays with its pallet through a save, and
         // a full receiving tray stops the Geneva wheel rather than losing it.
-        boolean full=false;
-        if(pieces[d]==PRODUCT && work[d]==STAGE_J) {
+        boolean full=pieces[d]==PRODUCT && !io.acceptsOutput(recipe);
+        if(!full && pieces[d]==PRODUCT && work[d]==STAGE_J) {
             if(io.deliver(recipe)) pieces[d]=EJECTED; else full=true;
         }
         int[] max=new int[4];int want=0;
         for(int s=0;s<4;s++) {
             int n=at(s),p=pieces[n];
-            boolean live=s==0?p==PLATES:s==1?p==INSERT:s==2?p==INSERT:p==PRODUCT;
+            boolean live=s==0?p==PLATES:s==1?p==INSERT:s==2?p==INSERT:p==PRODUCT&&!full;
             if(live){max[n]=Math.min(STAGE_J/DWELL_TICKS,STAGE_J-work[n]);want+=max[n];}
         }
         int budget=want==0?0:Math.clamp(io.power(want),0,want);

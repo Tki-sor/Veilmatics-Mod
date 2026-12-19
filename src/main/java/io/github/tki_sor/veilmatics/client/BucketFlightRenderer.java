@@ -82,10 +82,10 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
             box(m,b,light,-.046f,y,-.076f,.046f,y+.025f,.09f,rgb);return;
         }
         for(int j=0;j<n;j++){
-            float x=(j==0||j==3?-.030f:.029f),z=(j<2?-.072f:.061f);
-            float floor=-.055f,top=.012f+(j%3)*.012f;int col=(j&1)==0?rgb:shade(rgb,.88f);
-            box(m,b,light,x-.030f,floor,z-.039f,x+.030f,top,z+.043f,col);
-            box(m,b,light,x-.021f,top,z-.026f,x+.017f,top+.020f,z+.025f,col);
+            float x=(j==0||j==3?-.016f:.008f),z=(j-1.5f)*.081f;
+            float floor=-.060f,top=.006f+(j%3)*.019f;int col=(j&1)==0?rgb:shade(rgb,.88f);
+            box(m,b,light,x-.041f,floor,z-.032f,x+.042f,top,z+.032f,col);
+            box(m,b,light,x-.028f,top,z-.020f,x+.023f,top+.022f,z+.024f,col);
         }
     }
     /// The back ties follow only installed guides, never cross the viewing side,
@@ -118,24 +118,44 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
         }
         pose.popPose();
     }
-    private static void bucket(PoseStack.Pose m,VertexConsumer b,int light,int mark,boolean near){
-        // Wide along the pin, narrow across the running clearance. Draw the low
-        // outward lip and the rising rear against a genuinely open interior.
-        box(m,b,light,-.069f,-.105f,-.181f,.060f,-.066f,.181f,DARK);
-        box(m,b,light,-.087f,-.067f,-.199f,-.062f,.125f,.199f,METAL);
-        box(m,b,light,.050f,-.069f,-.198f,.075f,.039f,.198f,METAL);
-        box(m,b,light,.063f,.036f,-.207f,.087f,.073f,.207f,LIP);
-        for(int side=-1;side<=1;side+=2){
-            float z=side<0?-.203f:.174f;
-            box(m,b,light,-.065f,-.072f,z,.063f,.026f,z+.029f,METAL);
-            box(m,b,light,-.064f,.025f,z,.022f,.081f,z+.027f,DARK);
-        }
-        if(near){
-            box(m,b,light,-.101f,.037f,-.11f,-.078f,.09f,-.066f,HUB);
-            box(m,b,light,-.101f,.037f,.066f,-.078f,.09f,.11f,HUB);
-        }
-        if(mark!=0)cargo(m,b,light,mark,near);
+    private static final AssemblyGeometry.Plan SCOOP = scoop();
+
+    private static AssemblyGeometry.Point at(double x,double y,double z){
+        return new AssemblyGeometry.Point(x,y,z);
     }
+    /// Open pressed profile, fed from the rolled outer lip. Opposed front/rear
+    /// sheets are distinct surfaces; no solid box hides the last real pebble.
+    private static AssemblyGeometry.Plan scoop(){
+        var b=new AssemblyGeometry.Builder();
+        var shell=b.part("folded bucket",AssemblyGeometry.Layer.WORKING);
+        double[][] edge={{-.100,.116},{-.078,-.071},{-.046,-.109},{.025,-.109},{.098,.036}};
+        for(int i=0;i<edge.length-1;i++){
+            var a=edge[i];var c=edge[i+1];
+            var l=at(a[0],a[1],-.188);var r=at(a[0],a[1],.188);
+            var L=at(c[0],c[1],-.188);var R=at(c[0],c[1],.188);
+            shell.quad(i==1||i==2?DARK:METAL,l,r,R,L)
+                 .quad(i==2?0xff4d6568:0xff657e83,L,R,r,l);
+        }
+        for(int side:new int[]{-1,1}){
+            // Low open cheek welded to the folded floor, with the upper corners
+            // cropped away. The single-item bed remains visible from both sides.
+            double z=side*.189;
+            var a=at(-.095,.063,z);var btm=at(-.074,-.066,z);var c=at(-.046,-.108,z);
+            var d=at(.025,-.108,z);var e=at(.092,.032,z);var f=at(.002,.012,z);
+            shell.quad(METAL,a,btm,c,f).quad(METAL,f,c,d,e);
+            shell.quad(CASE_EDGE,f,c,btm,a).quad(CASE_EDGE,e,d,c,f);
+            shell.beam(LIP,a,f,.011,.014).beam(LIP,f,e,.011,.014);
+        }
+        shell.tube(LIP,at(.100,.040,-.201),at(.100,.040,.201),.016,0,8,true,true);
+        shell.finish();
+        var tabs=b.detail("bushed chain attachments",AssemblyGeometry.Layer.WORKING);
+        for(double z:new double[]{-.110,.110}){
+            tabs.beam(DARK,at(-.083,.058,z),at(0,0,z),.024,.035)
+                .tube(HUB,at(0,0,z-.018),at(0,0,z+.018),.023,0,6,true,true);
+        }
+        tabs.finish();return b.build();
+    }
+    private static final int CASE_EDGE=0xff667b80;
     @Override public void submit(View v,PoseStack pose,SubmitNodeCollector out,CameraRenderState camera){
         draw(v,pose,out);
     }
@@ -157,7 +177,8 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
             float angle=v.phase+i*BucketCircuit.PITCH;var at=path.pose(angle);
             if(at.y()>.18f+v.cut)continue;int mark=i<v.marks.length?v.marks[i]:0;
             pose.pushPose();pose.translate(at.x(),at.y(),.5);pose.rotateDegrees(Axis.ZP,at.roll());
-            out.submitCustomGeometry(pose,layer,(m,b)->bucket(m,b,light,mark,v.near));
+            MachineAssemblyView.world(pose,out,SCOOP,AssemblyGeometry.Mode.FORMED,v.near,2,light);
+            if(mark!=0)out.submitCustomGeometry(pose,layer,(m,b)->cargo(m,b,light,mark,v.near));
             pose.popPose();
         }
     }

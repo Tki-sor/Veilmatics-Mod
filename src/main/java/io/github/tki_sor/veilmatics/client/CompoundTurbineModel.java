@@ -23,10 +23,10 @@ public final class CompoundTurbineModel {
     private static final int OXIDE=0xff677b73, WARM=0xff7e5843;
     private CompoundTurbineModel(){}
 
-    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Direction axis,double pressureHullTop) {
+    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Plan operatingLamp,Direction axis,double pressureHullTop) {
         /// An elevated service pipe is not the top of the pressure vessel itself.
         Mode view(double layer,boolean inspect) {
-            return inspect||layer+1.0e-6<pressureHullTop?Mode.SECTION:Mode.FORMED;
+            return inspect?Mode.SECTION:Mode.FORMED;
         }
     }
     private record Terminal(Point p,Direction outside,List<Point> tube){}
@@ -67,11 +67,12 @@ public final class CompoundTurbineModel {
         var cross=right(axis,basis);
         // Cast only the outer ends. A field extends the enclosed winding
         // barrel, never the coupling or the castings on the turbine side.
-        alternator(build,axis,basis,cross,fields);
-        pressureCasing(build,axis,basis,cross,stages);
+        var activeLamp=new Builder();
+        TurbineFoundry.alternator(build,activeLamp,axis,basis,cross,fields);
+        TurbineFoundry.casing(build,axis,basis,cross,stages);
         endJournal(build,counterpart,axis,basis,cross);
         widenDiffusers(build,axis,direction,stages);
-        mount(build,direction,axis,basis,cross,bands,fields);
+        TurbineFoundry.foundation(build,axis,basis,cross,stages,fields);
         inletChest(build,motion,at(axis,bands),inlet,axis);
         if(exhaust!=null){
             var lastDisc=at(axis,1);
@@ -123,7 +124,7 @@ public final class CompoundTurbineModel {
         var skin=build.build();
         double top=skin.fragments().stream().filter(part->part.layer()==COVER)
                 .mapToDouble(part->part.bounds().max().y()).max().orElse(Double.NEGATIVE_INFINITY);
-        return new Scene(skin,turn.build(),spin.build(),motion.build(),direction,top);
+        return new Scene(skin,turn.build(),spin.build(),motion.build(),activeLamp.build(),direction,top);
     }
     /// A blade is a twisted foil with a broad root and a swept tip, rather than
     /// a rectangular wire spoke. The two pressure stages still use six quads
@@ -146,86 +147,6 @@ public final class CompoundTurbineModel {
         p.quad(face,rLead,tLead,tTail,rTail).quad(COVER_BELT,rt,tt,tl,rl)
          .quad(EDGE_BLADE,rl,tl,tLead,rLead).quad(IRON,rTail,tTail,tt,rt)
          .quad(IRON,rLead,rTail,rt,rl).quad(EDGE,tl,tt,tTail,tLead);
-    }
-    private static void alternator(Builder build,Point axis,Point up,Point side,int fields){
-        var p=build.part("alternator-body",COVER);
-        double rear=-fields-.435,nose=.215;
-        // The blunt end bell closes the actual last winding, not each input cell.
-        shell(p,at(axis,rear+.065),at(axis,nose-.08),axis,up,side,.350,.350,12);
-        shell(p,at(axis,rear),at(axis,rear+.066),axis,up,side,.295,.350,12);
-        shell(p,at(axis,nose-.08),at(axis,nose),axis,up,side,.350,.286,12);
-        p.tube(COVER_BELT,at(axis,rear-.015),at(axis,rear+.014),.302,.096,12,true,true);
-        p.tube(IRON,at(axis,nose-.015),at(axis,nose+.022),.288,.104,12,true,true);
-        // Long, deep longitudinal fins. Do not draw alternating ring bands.
-        for(int i=0;i<12;i++){
-            double a=i*TAU/12;var normal=up.times(cos(a)).plus(side.times(sin(a)));
-            if(normal.y()<-.55)continue;
-            var root=normal.times(.368);
-            p.beam(DARK,at(axis,rear+.105).plus(root),at(axis,nose-.095).plus(root),.064,.085);
-            var crest=normal.times(.401);
-            p.beam(i%3==0?EDGE:COVER_TOP,at(axis,rear+.117).plus(crest),at(axis,nose-.105).plus(crest),.039,.031);
-        }
-        var last=at(axis,-fields);
-        var cap=last.minus(axis.times(.410));var end=last.minus(axis.times(.499));
-        p.tube(DARK,cap,end,.148,.085,8,true,true);
-        p.tube(COPPER,end.plus(axis.times(.039)),end,.092,.052,8,true,true);
-        // A stepped terminal box and short enclosed conduit sit on the
-        // actual electrical end; neither claims cells beside the generator.
-        var top=last.minus(axis.times(.16)).plus(up.times(.348)).plus(side.times(.095));
-        oriented(p,IRON,top,axis,up,side,.156,.073,.135);
-        oriented(p,EDGE,top.plus(up.times(.075)),axis,up,side,.165,.023,.142);
-        if(fields>0){
-            var radial=axis.y()!=0?new Point(1,0,0):new Point(0,1,0);
-            p.tube(IRON,last.plus(radial.times(.358)),last.plus(radial.times(.461)),.103,.055,8,true,true);
-            p.tube(COPPER,last.plus(radial.times(.46)),last.plus(radial.times(.498)),.086,.045,8,true,true);
-        }
-        p.finish();
-    }
-    private static void pressureCasing(Builder build,Point axis,Point up,Point side,int[] stages){
-        final int n=stages.length;
-        var p=build.part("steam-vessel",COVER);
-        // These are cast pressure banks, not one collar per placed rotor.
-        // Looking from the admission chest towards the coupling: a compact
-        // inlet, a rising waist, then a single broad low-pressure shoulder.
-        double start=.655,end=n+.435,length=end-start;
-        double[] x={start,start+length*.065,start+length*.30,start+length*.40,
-            start+length*.57,start+length*.68,start+length*.88,end};
-        int first=stages[0]&1,last=stages[n-1]&1;
-        double inlet=first==0?.289:.356;
-        double exhaust=last==1?.460:.442;
-        double[] r={exhaust*.93,exhaust,exhaust,exhaust*.862,exhaust*.846,
-            max(inlet+.032,exhaust*.736),inlet+.012,inlet};
-        for(int k=0;k+1<x.length;k++){
-            shell(p,at(axis,x[k]),at(axis,x[k+1]),axis,up,side,r[k],r[k+1],16);
-            for(int sign:new int[]{-1,1}){
-                // The flange actually follows the split casting profile.
-                var a=at(axis,x[k]).plus(side.times(sign*(r[k]-.004)));
-                var b=at(axis,x[k+1]).plus(side.times(sign*(r[k+1]-.004)));
-                var low=up.times(-.029);
-                p.beam(IRON,a.plus(low),b.plus(low),.064,.035);
-                p.beam(COVER_TOP,a,b,.071,.036);
-            }
-        }
-        p.tube(IRON,at(axis,start),at(axis,start+.03),r[0],.128,16,true,true);
-        p.tube(COVER_BELT,at(axis,end-.038),at(axis,end),inlet,.109,16,true,true);
-        // Small service covers on the broad shoulder and inlet, not another
-        // bright hoop around every blade. The narrow crown stays visible.
-        for(double d:new double[]{.19,.83}){
-            double t=start+length*d,rad=profileAt(x,r,t);
-            var seat=at(axis,t).plus(up.times(rad-.014));
-            oriented(p,IRON,seat,axis,up,side,min(length*.083,.145),.027,.106);
-            oriented(p,COVER_TOP,seat.plus(up.times(.027)),axis,up,side,min(length*.074,.131),.016,.09);
-        }
-        for(double d:new double[]{.09,.28,.58,.86})for(int sign:new int[]{-1,1}){
-            double t=start+length*d,rad=profileAt(x,r,t);
-            var foot=at(axis,t).plus(side.times(sign*(rad-.003)));
-            p.tube(EDGE,foot.plus(up.times(.017)),foot.plus(up.times(.048)),.026,.006,6,true,true);
-        }
-        p.finish();
-    }
-    private static double profileAt(double[] x,double[] r,double t){
-        for(int i=0;i+1<x.length;i++)if(t<=x[i+1])return r[i]+(r[i+1]-r[i])*(t-x[i])/(x[i+1]-x[i]);
-        return r[r.length-1];
     }
     /// All three basis vectors are signed Minecraft axes, including upright builds.
     private static void oriented(Part p,int color,Point c,Point axis,Point up,Point side,double halfA,double halfU,double halfS){
@@ -265,6 +186,10 @@ public final class CompoundTurbineModel {
             chest.tube(IRON,at.plus(normal.times(.121)),at.plus(normal.times(.173)),.200,.106,12,true,true);
         }
         chest.box(COVER_BELT,at.x()-.173,at.y()-.119,at.z()-.164,at.x()+.173,at.y()+.168,at.z()+.164);
+        chest.box(IRON,at.x()-.226,at.y()-.151,at.z()-.209,at.x()+.226,at.y()-.095,at.z()+.209);
+        var gauge=at.plus(new Point(.176,.037,0));
+        chest.tube(IRON,gauge,gauge.plus(new Point(.046,0,0)),.088,0,10,true,true);
+        chest.tube(TurbineFoundry.PORCELAIN,gauge.plus(new Point(.046,0,0)),gauge.plus(new Point(.059,0,0)),.070,0,10,true,true);
         var stop=at.plus(y.times(.214));
         chest.tube(IRON,at.plus(y.times(.143)),stop,.129,.043,10,true,true);
         // Open yoke: its two standing legs remain still while the copper
@@ -276,12 +201,14 @@ public final class CompoundTurbineModel {
         chest.beam(EDGE,at.plus(new Point(-.125,.359,0)),at.plus(new Point(.125,.359,0)),.052,.048).finish();
         var gate=motion.part("live-admission-valve",SERVICES);
         gate.tube(PIN,at.plus(y.times(.17)),at.plus(y.times(.322)),.035,0,8,true,true);
-        gate.tube(COPPER,at.plus(y.times(.30)),at.plus(y.times(.341)),.093,.023,10,true,true).finish();
+        gate.tube(COPPER,at.plus(y.times(.30)),at.plus(y.times(.338)),.113,.089,10,true,true);
+        for(int i=0;i<3;i++){double a=Math.TAU*i/3;var c=at.plus(y.times(.316));gate.beam(PIN,c,c.plus(new Point(Math.cos(a)*.098,0,Math.sin(a)*.098)),.018,.026);}
+        gate.finish();
         // In the three-part starter the external admission nozzle is coaxial
         // with the journal. The live manifold must bend into the upper chest,
         // not appear to pressurise the rotating shaft itself. Only offset the
         // pipe within the cells actually traversed by the service branch.
-        var rise=(abs(shaft.y())<.5?y:new Point(1,0,0)).times(.179);
+        var radial=abs(shaft.y())<.5?y:new Point(1,0,0);var rise=radial.times(.289).plus(right(shaft,radial).times(.137));
         var route=build.part("pressurized-steam",SERVICES);
         var points=new ArrayList<Point>();
         points.add(wheel.plus(rise));for(var node:term.tube)points.add(node.plus(rise));
@@ -289,7 +216,8 @@ public final class CompoundTurbineModel {
         for(int i=0;i+1<points.size();i++){
             var from=points.get(i);var to=points.get(i+1);
             if(from.minus(to).lengthSquared()<.000001)continue;
-            route.tube(COPPER,from,to,.135,.089,12,false,false);
+            route.tube(COVER_TOP,from,to,.111,.077,10,false,false);
+            if(i==0||i+1==points.size()-1){var d=to.minus(from);var m=from.plus(d.times(.67));route.tube(COPPER,m,m.plus(d.times(.054)),.133,.078,10,true,true);}
             if(i==0){var outward=to.minus(from);var rim=from.plus(outward.times(.33));
                 route.tube(IRON,rim,rim.plus(outward.times(.039)),.162,.094,12,true,true);}
         }
@@ -300,28 +228,17 @@ public final class CompoundTurbineModel {
     private static Point perpendicular(Direction side){return side.getAxis().isVertical()?new Point(1,0,0):new Point(0,1,0);}
     private static Point right(Point a,Point b){return new Point(a.y()*b.z()-a.z()*b.y(),a.z()*b.x()-a.x()*b.z(),a.x()*b.y()-a.y()*b.x());}
 
-    private static void shell(Part part,Point a,Point b,Point axis,Point u,Point v,double r1,double r2,int sides){
-        // Continuous shell, with faceted alloy panels and no checkered voxel seams.
-        for(int i=0;i<sides;i++){
-            double low=i*TAU/sides,high=(i+1)*TAU/sides;
-            var start=u.times(cos(low)).plus(v.times(sin(low)));
-            var end=u.times(cos(high)).plus(v.times(sin(high)));
-            double up=(start.y()+end.y())*.5;
-            int color=axis.y()!=0?(i%6==2?COVER_TOP:COVER_BELT):up>.38?COVER_TOP:up<-.38?IRON:COVER_BELT;
-            part.quad(color,a.plus(start.times(r1)),a.plus(end.times(r1)),b.plus(end.times(r2)),b.plus(start.times(r2)));
-        }
-    }
     /// Adjacent fitted stators make one widened expansion gallery. The broad
     /// contour only exists on an axis that actually has two paid cells.
     private static void widenDiffusers(Builder b,Point shaft,Direction axis,int[] pressureOrder) {
         int n=pressureOrder.length;
         for(int i=1;i<=n;i++){
-            int radial=(pressureOrder[n-i]>>1)-1;
+            int radial=((pressureOrder[n-i]>>1)&3)-1;
             if(radial<0||radial>=Direction.Axis.values().length)continue;
             var transverse=Direction.Axis.values()[radial];
             if(transverse==axis.getAxis())continue;
             int end=i;
-            while(end<n&&(pressureOrder[n-end-1]>>1)-1==radial)end++;
+            while(end<n&&((pressureOrder[n-end-1]>>1)&3)-1==radial)end++;
             var wide=vector(Direction.fromAxisAndDirection(transverse,Direction.AxisDirection.POSITIVE));
             var thin=right(shaft,wide);
             var space=b.part("diffuser-gallery-"+i,COVER);
@@ -355,46 +272,6 @@ public final class CompoundTurbineModel {
                 a.plus(p.times(x1)).plus(j),a.plus(r.times(x1)).plus(k),
                 b.plus(r.times(x2)).plus(k),b.plus(p.times(x2)).plus(j));
         }
-    }
-
-    private static void mount(Builder build,Direction toward,Point axis,Point up,Point side,int span,int fields){
-        var base=build.part("steel-cradle",FRAME);
-        if(toward.getAxis().isHorizontal()){
-            for(int sign:new int[]{-1,1}){
-                var pad=side.times(sign*.297).plus(new Point(0,-.407,0));
-                var left=at(axis,-fields-.477).plus(pad);var right=at(axis,span+1.465).plus(pad);
-                base.beam(IRON,left,right,.075,.125);
-                base.beam(DARK,left.plus(up.times(-.048)),right.plus(up.times(-.048)),.148,.034);
-                base.beam(COVER_TOP,left.plus(up.times(.059)),right.plus(up.times(.059)),.136,.032);
-                // Broad saddles transfer the LP drum and small HP chest
-                // into the runner; a split journal supports the coupling.
-                for(double station:new double[]{.78,span+.20, -.115}){
-                    var from=at(axis,station).plus(pad).plus(up.times(.042));
-                    var to=at(axis,station).plus(side.times(sign*.195)).minus(up.times(.218));
-                    base.beam(IRON,from,to,.14,.157);
-                }
-                for(double step:new double[]{-fields,span+1}){
-                    var from=at(axis,step).plus(pad);
-                    var to=at(axis,step).plus(side.times(sign*.15)).plus(new Point(0,-.22,0));
-                    base.beam(IRON,from,to,.113,.14);
-                }
-            }
-            for(double step:new double[]{-fields,span+1}){
-                var point=at(axis,step);
-                base.box(IRON,point.x()-.43,.012,point.z()-.43,point.x()+.43,.074,point.z()+.43);
-                var caps=build.detail("anchor-bolts-"+step,FRAME);
-                for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
-                    double x=point.x()+sx*.347,z=point.z()+sz*.347;
-                    caps.box(PIN,x-.033,.072,z-.034,x+.033,.103,z+.034);
-                }
-                caps.finish();
-            }
-        } else {
-            var p=at(axis,toward.getStepY()>0?0:span+1);
-            base.box(IRON,.06,p.y()-.488,.06,.94,p.y()-.353,.94);
-            base.tube(EDGE,p.plus(new Point(0,-.36,0)),p.plus(new Point(0,-.06,0)),.328,.132,12,true,true);
-        }
-        base.finish();
     }
 
     private record RisingPath(Point from,Point to,boolean wet){}
@@ -505,6 +382,7 @@ public final class CompoundTurbineModel {
                               PoseStack pose,SubmitNodeCollector out){
         TurbineAlloyView.world(pose,out,shape.skin,mode,detail,ceiling,light);
         if(mode==Mode.RAW)return;
+        if(valveLift>.02f)TurbineAlloyView.world(pose,out,shape.operatingLamp,mode,detail,ceiling,light);
         pose.pushPose();pose.translate(0,.108*Math.clamp(valveLift,0,1),0);
         TurbineAlloyView.world(pose,out,shape.valve,mode,detail,ceiling,light);pose.popPose();
         pose.pushPose();
@@ -514,7 +392,7 @@ public final class CompoundTurbineModel {
                 (float)(Math.IEEEremainder(turns,1.0)*360*axis.getAxisDirection().getStep()));
         pose.translate(-.5,-.5,-.5);
         TurbineAlloyView.world(pose,out,shape.coupling,mode,detail,ceiling,light);
-        if(mode!=Mode.FORMED)TurbineAlloyView.world(pose,out,shape.rotor,mode,detail,ceiling,light);
+        if(mode!=Mode.FORMED||ceiling+1e-6<shape.pressureHullTop)TurbineAlloyView.world(pose,out,shape.rotor,mode,detail,ceiling,light);
         pose.popPose();
     }
 }

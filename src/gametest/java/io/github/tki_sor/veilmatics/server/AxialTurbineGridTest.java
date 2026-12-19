@@ -55,6 +55,15 @@ public final class AxialTurbineGridTest {
             var rawCore=SteamTrainRotor.at(l,VoxelPlant.read(l,small));
             t.assertTrue(rawWatts==1000&&rawCore.strokes()==1&&rawCore.recoveredMb()==0,"starter drives a live cable and vents without a connected condenser: "+rawWatts+" J, admissions="+rawCore.strokes()+", returned="+rawCore.recoveredMb()+" mB; inlet="+SteamMain.select(l,small.east(2),EAST).phase()+" gen="+l.getBlockState(small)+" cable="+l.getBlockState(small.west())+" directPreview="+rawCore.draw(l,1000,false,false));
             w[0]=build(l,p,SteamTrainDrawings.Arrangement.FLOOR,t::assertTrue);
+            var rotorCell=p.east(2);var shoe=rotorCell.south();var roof=rotorCell.above();var alley=shoe.south();
+            var oldAlley=l.getBlockState(alley);
+            set(l,shoe,TRAIN_THRUST_BEARING.get().defaultBlockState().setValue(SteamTrainBlock.Axial.AXIS,Axis.Z));
+            set(l,roof,TRAIN_THRUST_BEARING.get().defaultBlockState().setValue(SteamTrainBlock.Axial.AXIS,Axis.Y));
+            var width=SteamTrainLayout.read(VoxelPlant.refresh(l,p));
+            t.assertTrue(width!=null&&width.assembled().contains(shoe)&&width.assembled().contains(roof)
+                &&width.watts()==8000&&l.getBlockState(alley)==oldAlley,"paid side casting does not occupy alley or increase shaft rating");
+            t.assertTrue(l.getBlockState(shoe).getCollisionShape(l,shoe).bounds().maxZ<.61&&l.getBlockState(roof).getCollisionShape(l,roof).bounds().maxY<.27,
+                "walkable area behind the shoe and headroom above the bonnet");
             // Existing crystal works remains idle with no stock. Remove its two cables to fit a second field.
             put(l,p.west(),Blocks.AIR);put(l,p.west(2),Blocks.AIR);
             var s=VoxelPlant.refresh(l,p);t.assertValueEqual(SteamTrainLayout.read(s).watts(),8000,"one field limits even a three-cylinder train");

@@ -220,12 +220,20 @@ public final class RollDraft {
         };
         var style = GizmoStyle.strokeAndFill(0xe8000000 | rgb, 1.45f, 0x28000000 | rgb);
         var hub = Vec3.atCenterOf(p);
-        for (int sign = -1; sign <= 1; sign += 2) {
-            var end = hub.relative(cross, sign * .423);
-            Gizmos.cuboid(box(end, cross, .067, .295, .42), style);
+        var bed=hub.add(0,RollWorks.BED/16.0,0);
+        for (int sign : new int[]{-1,1}) {
+            var end=hub.relative(cross,sign*.394);
+            for(int edge : new int[]{-1,1})
+                Gizmos.cuboid(box(end.relative(forward,edge*.287).add(0,-.72,0),cross,.07,.085,.66),style);
+            Gizmos.cuboid(box(end.add(0,-.1,0),cross,.083,.35,.082),style);
         }
-        var roller = GizmoStyle.strokeAndFill(0xf0000000 | ink, 1.5f, 0x72000000 | ink);
-        Gizmos.cuboid(box(hub.add(0, .04, 0), cross, .35, .225, .215), roller);
+        var roller=GizmoStyle.strokeAndFill(0xf0000000|ink,1.2f,0x60000000|ink);
+        double work=RollWorks.WORK/16d,back=RollWorks.BACK/16d,gap=(finish?.78:1.37)/16;
+        double[] ys={-2*work-back,-work,gap+work,gap+2*work+back};
+        for(int i=0;i<4;i++){
+            double r=i==0||i==3?back:work;
+            Gizmos.cuboid(box(bed.add(0,ys[i],0),cross,.34,r*.82,r*.82),roller);
+        }
         for (int i = 0; i < (finish ? 2 : 1); i++) {
             var mark = hub.add(0, .425, 0).relative(forward, finish ? .08 * (2*i-1) : 0);
             Gizmos.line(mark.relative(cross, -.32), mark.relative(cross, .32), 0xff000000 | ink, 3).setAlwaysOnTop();

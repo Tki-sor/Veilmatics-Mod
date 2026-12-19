@@ -125,7 +125,9 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
             // The actual input and outlet both affect the nearby C-frame preview.
             level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
-        if (refreshOutlet(level, pos, state, old))
+        if (refreshOutlet(level, pos, state, old) ||
+                state.getBlock() instanceof OreCrusherBlock && state.getValue(OreCrusherBlock.TRAINED)
+                        && old.side(Role.FEED)!=side(Role.FEED))
             level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
             level.scheduleTick(pos, state.getBlock(), 1);

@@ -1286,6 +1286,7 @@ final class ResearchScene {
             // The same L-shaped legal train as the elbow drawing above.
             s.band=head?2:middle?9:1;
             s.recipe=head?8:middle?2:1;
+            s.crusherFeed=head?CellMotion.Port.REAR:CellMotion.Port.UP;
             s.outlets=head?CellMotion.Port.FRONT.pack(CellMotion.Port.REAR,false):
                     CellMotion.Port.RIGHT.pack(CellMotion.Port.REAR,false);
             float pos=(tick%20)/20;
@@ -1447,7 +1448,9 @@ final class ResearchScene {
             case "gear_lathe" -> {
                 int cycle = io.github.tki_sor.veilmatics.server.GearLatheBlock.CYCLE;
                 // North and east from the drive; one turn east from the northern saddle.
-                s.recipe = (0x621 << 4) | 4;
+                // Mirror the actual server programme: three loaded spindles,
+                // one empty saddle. A count alone does not occupy any chuck.
+                s.recipe = (0b0111 << 23) | (0x621 << 4) | 3;
                 s.band = 15;
                 s.phase = tick % cycle / cycle;
                 s.ejecting = s.phase >= .875f;

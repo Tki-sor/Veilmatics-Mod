@@ -5,7 +5,7 @@
     "metal": "veilmatics:block/lunar_condenser_slate"
   },
   "elements":[
-    {"name":"Moon charge","from":[3.4,1.78,2.35],"to":[12.55,7.88,3.11],"faces":{"north":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"east":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"west":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}},
-    {"name":"Surface reflection","from":[3.68,7.69,2.21],"to":[12.21,7.88,2.35],"faces":{"north":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}}
+    {"name":"Moon charge","from":[3.4,0,3.46],"to":[12.55,8,4.22],"faces":{"north":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"east":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"west":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}},
+    {"name":"Surface reflection","from":[3.68,7.77,3.3200000000000003],"to":[12.21,8,3.46],"faces":{"north":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}}
   ]
 }

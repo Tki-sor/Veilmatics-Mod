@@ -70,9 +70,20 @@ public class SteamTrainBlock extends VoxelPlantBlock {
         box(0,1,1,16,15,15),box(1,0,1,15,16,15),box(1,1,0,15,15,16)
     };
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
-        return sealedShape(s);
+        return fittedShape(s,l,p);
     }
     @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
+        return fittedShape(s,l,p);
+    }
+    private static VoxelShape fittedShape(BlockState s,BlockGetter l,BlockPos p){
+        if(s.getValue(IN_MODEL)&&s.getBlock() instanceof Axial own&&BEARING.equals(own.role())){
+            var across=s.getValue(Axial.AXIS);
+            for(var d:Direction.values())if(d.getAxis()==across&&joined(s,d)){
+                var n=l.getBlockState(p.relative(d));
+                if(n.getBlock() instanceof Axial a&&a.blade()!=null&&n.getValue(Axial.AXIS)!=across)
+                    return SteamTrainClearance.foot(n.getValue(Axial.AXIS),d);
+            }
+        }
         return sealedShape(s);
     }
     private static VoxelShape sealedShape(BlockState s){
@@ -93,7 +104,7 @@ public class SteamTrainBlock extends VoxelPlantBlock {
         private Axial(Properties p,String role,@Nullable Blade blade) {
             super(p,role,false);this.blade=blade; registerDefaultState(defaultBlockState().setValue(AXIS,Direction.Axis.X));
         }
-        public static Axial bearing(Properties p){return new Axial(p,BEARING,null);}
+        public static Axial bearing(Properties p){return new Axial(p.dynamicShape(),BEARING,null);}
         public static Axial impulse(Properties p){return new Axial(p,"impulse_stage",Blade.IMPULSE);}
         public static Axial reaction(Properties p){return new Axial(p,"expansion_stage",Blade.EXPANSION);}
         public static Diffuser diffuser(Properties p){return new Diffuser(p);}

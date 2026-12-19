@@ -255,6 +255,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     private static final Role[] PORTS = Role.values();
     private @Nullable Role faultPort;
     private int outlets = CellMotion.Port.DEFAULT;
+    private CellMotion.Port crusherFeed = CellMotion.Port.REAR;
+    public CellMotion.Port crusherFeed() { return crusherFeed; }
     private int assemblyTicks;
     private boolean boosted;
     private long sampleTick, shaftTick = Long.MIN_VALUE;
@@ -1061,6 +1063,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             program=pressure.packed();
         }
         outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
+        crusherFeed=CellMotion.Port.product(input.getByteOr("roll_feed",(byte)CellMotion.Port.REAR.ordinal()));
         assemblyTicks = input.getByteOr("assembly_t", (byte) 0);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
@@ -1191,6 +1194,11 @@ public final class ProcessBuffer extends EnergyBuffer {
         else {
             int current = outlets();
             if (current != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) current);
+        }
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof OreCrusherBlock && getBlockState().getValue(OreCrusherBlock.TRAINED)) {
+            var ports=MachinePorts.resolve(server,worldPosition,getBlockState());
+            var side=CellEnvelope.port(ports.front(),ports.side(MachinePorts.Role.FEED));
+            if(side!=CellMotion.Port.REAR) tag.putByte("roll_feed",(byte)side.ordinal());
         }
         if (boosted) tag.putBoolean("boost", true);
         if (assemblyTicks > 0 && (visible == RUNNING || visible == JAMMED))

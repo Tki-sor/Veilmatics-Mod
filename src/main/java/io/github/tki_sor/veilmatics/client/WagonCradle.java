@@ -72,6 +72,7 @@ public final class WagonCradle {
     /// Reuse the chest's own transform, including the exact curve tangent,
     /// banking and display offset. Never infer a second world-space pose.
     public static boolean draw(MinecartRenderState state, PoseStack stack, SubmitNodeCollector out, int light) {
+        if(TipplerDisplay.drawCartChest(state,stack,out,light))return true;
         var parts = state.getRenderData(CUTS);
         if (parts == null || state.isInvisible) return false;
         stack.pushPose();

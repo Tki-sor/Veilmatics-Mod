@@ -165,34 +165,47 @@ final class LatheWorks {
     private static void cutter(VesselRenderer.State s, PoseStack.Pose p, VertexConsumer v, SolidView view,
                                boolean loaded, boolean near) {
         int light = s.lightCoords;
-        float t=loaded?s.phase:0, ramp=Math.clamp((t-.08f)/.12f,0,1);
-        float pass=Math.clamp((t-.20f)/.60f,0,1), retract=Math.clamp((t-.80f)/.14f,0,1);
-        float bite=ramp*(1-retract),x=7.6f+.85f*pass,z=3.4f+1.72f*bite;
-        // Fixed guide rails and an independently advancing slide make the
-        // angled helical cutter readable above the occupied chuck.
-        solid(view,p,v,light,4.5f,6.2f,1.02f,11.15f,7.56f,2.42f,0xff738586,0xff526969,0xff33494f);
-        for(float a:new float[]{5.12f,10.8f}){
-            solid(view,p,v,light,a-.19f,7.52f,1.1f,a+.19f,8.03f,4.85f,0xffaab6b5,0xff566f72,0xff324b54);
+        float t=loaded?s.phase:0;
+        float runup=ease(t,.16f,.29f), contact=ease(t,.25f,.37f)*(1-ease(t,.78f,.90f));
+        float pass=Math.clamp((t-.36f)/.43f,0,1);
+        float x=7.35f+1.30f*pass, y=11.28f-3.51f*contact, z=3.64f+2.18f*contact;
+        // The dovetail saddle travels on two baked vertical ways. The trunnion
+        // swivels as a whole; both bearings stay coaxial with the helical hob.
+        solid(view,p,v,light,4.83f,y-.83f,2.84f,11.17f,y+1.03f,3.58f,0xff7e9192,0xff415961,0xff283e48);
+        solid(view,p,v,light,x-1.88f,y-.28f,3.15f,x+1.88f,y+.77f,z+.14f,0xff647b82,0xff354954,0xff243740);
+        var head=p.copy();head.translate(x,y,z);head.rotateDegrees(Axis.YP,25);
+        var h=yaw(view.relativeTo(x,y,z),25);
+        solid(h,head,v,light,-4.65f,.7f,-1.67f,4.65f,1.48f,-.51f,0xff708481,0xff425861,0xff263d48);
+        for(int sign=-1;sign<=1;sign+=2){
+            float cx=sign*4.03f;
+            solid(h,head,v,light,cx-.57f,-.82f,-1.05f,cx+.57f,1.22f,.94f,0xff9d8468,0xff675344,0xff393d3c);
         }
-        solid(view,p,v,light,x-2.1f,7.6f,z-2.15f,x+2.1f,8.52f,z-.67f,0xff5e7275,0xff3a4c53,0xff25373d);
-        solid(view,p,v,light,x-1.66f,8.11f,z-1.48f,x+1.66f,9.63f,z-.48f,0xffb08d6c,0xff6f5540,0xff493d33);
-        var tool=p.copy();
-        tool.translate(x,8.65f,z);tool.rotate(Axis.YP,(float)Math.toRadians(21));
-        var eye=yaw(view.relativeTo(x,8.65f,z),21);
-        float degrees=-(ramp*.6f+pass*4+retract*.4f)*360;
-        tool.rotate(Axis.XP,(float)Math.toRadians(degrees));eye=eye.pitched(degrees);
-        solid(eye,tool,v,light,-3.85f,-.65f,-.65f,3.85f,.65f,.65f,0xff9ca6a1,0xff59666a,0xff33434a);
-        solid(eye,tool,v,light,-2.99f,-1.05f,-1.05f,2.99f,1.05f,1.05f,0xffa6704e,0xff8a553d,0xff593b2d);
+        var tool=head.copy();
+        float degrees=-(runup*.6f+pass*4+ease(t,.79f,.9f)*.4f)*360;
+        tool.rotateDegrees(Axis.XP,degrees);var eye=h.pitched(degrees);
+        solid(eye,tool,v,light,-4.42f,-.48f,-.48f,4.42f,.48f,.48f,0xffaebabb,0xff66777a,0xff3b4f56);
+        solid(eye,tool,v,light,-3.27f,-.95f,-.95f,3.27f,.95f,.95f,0xff6f8588,0xff4a5d64,0xff283e47);
         // Offset flutes wrap progressively around the barrel, not five
         // identical rings. Every tooth is kept at its physical pitch and width.
+        if(near && s.active && !WorkshopMotion.reduced() && contact>.97f && pass>0 && pass<1){
+            // Tiny curls shed from the actual contact edge. No entities, packets or idle sparks.
+            float q=pass*9%1;
+            if(q<.72f){
+                float k=q/.72f,cx=x+.82f*k,cy=7.44f+.39f*k-.92f*k*k,cz=z+.78f+.93f*k;
+                solid(view,p,v,light,cx-.15f,cy,cz-.07f,cx+.17f,cy+.09f,cz+.07f,0xffa5b3b2,0xff687d80,0xff425863);
+            }
+        }
         int sections=near?8:4;
         for (int i=0;i<sections;i++){
             float dx=-2.65f+i*(5.3f/(sections-1));
             float a=i*27f, w=near?.37f:.66f;
             var flute=tool.copy();flute.rotate(Axis.XP,(float)Math.toRadians(a));var e=eye.pitched(a);
-            solid(e,flute,v,light,dx-w,-.48f,-1.67f,dx+w,.48f,1.67f,0xffd4a076,0xffab754f,0xff704a33);
-            solid(e,flute,v,light,dx-w,-1.67f,-.48f,dx+w,1.67f,.48f,0xffd4a076,0xffa47253,0xff684334);
+            solid(e,flute,v,light,dx-w,-.48f,-1.67f,dx+w,.48f,1.67f,0xffc8d4d2,0xff6d858a,0xff324953);
+            solid(e,flute,v,light,dx-w,-1.67f,-.48f,dx+w,1.67f,.48f,0xffb5c6c6,0xff738990,0xff384e56);
         }
+    }
+    private static float ease(float phase,float lo,float hi){
+        float u=Math.clamp((phase-lo)/(hi-lo),0,1);return u*u*(3-2*u);
     }
     private static SolidView yaw(SolidView e,float a){
         double c=Math.cos(Math.toRadians(a)),s=Math.sin(Math.toRadians(a));
@@ -214,23 +227,25 @@ final class LatheWorks {
         }
     }
     private static void chuck(VesselRenderer.State s,PoseStack.Pose p,VertexConsumer v,SolidView view,boolean loaded,boolean near){
-        float t=s.phase,turn=loaded?Math.clamp((t-.2f)/.61f,0,1):0;
+        float t=s.phase,turn=loaded?Math.clamp((t-.36f)/.43f,0,1):0;
         float unseat=loaded&&s.ejecting?Math.clamp((t-.875f)*8,0,1):0;
-        float closed=loaded?Math.clamp(t/.085f,0,1)*(1-unseat):0;
+        float closed=loaded?ease(t,.18f,.27f)*(1-unseat):0;
         float z=9, y=6.25f, angle=turn*360;
         var spindle=p.copy();spindle.translate(8,y,z);spindle.rotate(Axis.YP,(float)Math.toRadians(angle));
         var eye=yaw(view.relativeTo(8,y,z),angle);int light=s.lightCoords;
         disc(spindle,v,light,-.50f,.12f,.28f,3.91f,0,near?3:6,0xff556b70,0xff324752);
+        disc(spindle,v,light,.12f,1.43f,.08f,.66f,0,6,0xffc1ad8a,0xff786b59);
         if(loaded){
             // Both blanks remain on their own arbor at a stop or while full.
             int teeth=(int)(turn*12);int density=near?1:3;
-            float separation=unseat*.68f;
-            disc(spindle,v,light,.17f,.59f,.68f,2.98f,teeth,density,0xffa2b8b7,0xff52707a);
-            disc(spindle,v,light,.68f+separation,1.10f+separation,.68f,2.98f,teeth,density,0xffc0ceca,0xff627f89);
+            float separation=unseat*.78f;
+            disc(spindle,v,light,.17f,.67f,.68f,3.12f,teeth,density,0xffa2b8b7,0xff52707a);
+            disc(spindle,v,light,.80f+separation,1.30f+separation,.68f,3.12f,teeth,density,0xffc0ceca,0xff627f89);
         }
         for(int j=0;j<3;j++){
             var jaw=spindle.copy();float a=j*120; jaw.rotate(Axis.YP,(float)Math.toRadians(a));var e=yaw(eye,a);
-            float depth=3.88f-.96f*closed;
+            float depth=3.98f-.76f*closed;
+            solid(e,jaw,v,light,-.70f,.08f,3.08f,.70f,.32f,4.59f,0xff768b8d,0xff495e68,0xff293e48);
             solid(e,jaw,v,light,-.58f,.12f,depth-.12f,.58f,.89f,depth+.7f,0xffbd9572,0xff765341,0xff493e36);
         }
     }

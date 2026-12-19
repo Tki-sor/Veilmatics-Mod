@@ -11,6 +11,7 @@ public final class IndexCarouselTest {
             if(insert){if(chips==0)return false;chips--;return true;}
             if(base<2)return false;base-=2;return true;
         }
+        public boolean acceptsOutput(int route){return !blocked;}
         public boolean deliver(int route){if(blocked)return false;output+=route==CELLS?2:8;return true;}
         public int power(int wanted){int j=Math.min(wanted,budget);energy+=j;return j;}
     }
@@ -31,6 +32,7 @@ public final class IndexCarouselTest {
             for(int t=0;t<1000;t++)q.step(rig);
             int e=rig.energy;for(int t=0;t<200;t++)q.step(rig);
             check(rig.output==0&&rig.energy==e&&q.pieces[q.at(3)]==PRODUCT);
+            check(q.work[q.at(3)]==0); // blocked before the first paid fork stroke
             // Simulate rehydration from the same fields that the machine saves.
             var next=new IndexCarousel();next.recipe=q.recipe;next.offset=q.offset;next.turn=q.turn;
             System.arraycopy(q.pieces,0,next.pieces,0,4);System.arraycopy(q.work,0,next.work,0,4);

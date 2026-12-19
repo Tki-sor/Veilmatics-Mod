@@ -23,8 +23,6 @@ import static io.github.tki_sor.veilmatics.client.LiquidMesh.solid;
 /// The static shoes, jaws, return reels and their bearings stay baked.
 final class WireWorks {
     private static final Direction[] FACES = Direction.values();
-    private static final RunLight.Lens COPPER = new RunLight.Lens(0xfff2a65e, 0xffc97442, 0xff835039, 1);
-    private static final RunLight.Lens LIP = new RunLight.Lens(0xfff3c790, 0xffd4894d, 0xff9e5b38, 2);
     private static final RunLight.Lens SHOE = new RunLight.Lens(0xffa2babc, 0xff557481, 0xff314754, 0);
 
     private WireWorks() {}
@@ -92,34 +90,6 @@ final class WireWorks {
             reel(eye, p, scratch, v, light, 4.7f, 11.35f, angle, sn, c);
             reel(eye, p, scratch, v, light, 11.3f, 4.65f, -angle, -sn, c);
         }
-        for (int mask = s.band; mask != 0; mask &= mask - 1) {
-            var side = CellEnvelope.port(s.facing, FACES[Integer.numberOfTrailingZeros(mask)]);
-            // Spool and traverse are rendered from the head's own paid receipt.
-            if ((s.payoff & Integer.lowestOneBit(mask)) != 0)
-                payoff(side, eye, p, scratch, v, light, angle, sn, c);
-        }
-    }
-
-private static void payoff(Port f, SolidView eye, PoseStack.Pose base, PoseStack.Pose scratch,
-                               VertexConsumer v, int light, float angle, float sn, float c) {
-        int x = 8 + 32 * f.x, y = 8 + 32 * f.y, z = 8 + 32 * f.z;
-        double a = eye.x() - x, b = eye.y() - y, d = eye.z() - z;
-        double depth = f.x * a + f.y * b + f.z * d;
-        double u = f.y != 0 ? a : a * f.z - d * f.x, height = f.y != 0 ? -d * f.y : b;
-        scratch.set(base);
-        scratch.translate(x, y, z);
-        if (f.y != 0) scratch.rotateDegrees(Axis.XP, -90 * f.y);
-        else if (f.x != 0) scratch.rotateDegrees(Axis.YP, 90 * f.x);
-        else if (f.z < 0) scratch.rotateDegrees(Axis.YP, 180);
-        var local = new SolidView(u, height, depth);
-        solid(local, scratch, v, light, -1.46f, -2.2f, -6.8f, 1.46f, -1.96f, .66f, COPPER);
-        scratch.translate(0, .70f, .70f);
-        scratch.rotate(Axis.XP, angle);
-        height -= .70; depth -= .70;
-        var roll = new SolidView(u, c * height + sn * depth, -sn * height + c * depth);
-        solid(roll, scratch, v, light, -2.70f, -2.90f, -1.40f, 2.70f, 2.90f, 1.40f, COPPER);
-        solid(roll, scratch, v, light, -2.70f, -1.40f, -2.90f, 2.70f, 1.40f, 2.90f, COPPER);
-        solid(roll, scratch, v, light, -2.69f, 2.9f, -.62f, 2.69f, 3.06f, .25f, LIP);
     }
 
     private static void reel(SolidView eye, PoseStack.Pose base, PoseStack.Pose scratch, VertexConsumer v,

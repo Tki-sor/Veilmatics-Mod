@@ -9,7 +9,7 @@ import net.minecraft.core.Direction;
 /// Four-high stand plotted around the real conveyor deck. Angular velocities
 /// are obtained from one strip velocity; adjacent contacting rolls never scrub.
 final class RollWorks {
-    static final float BED=16*ConveyorMotion.DECK-24+.045F, WORK=1.18F, BACK=2.12F;
+    static final float BED=16*ConveyorMotion.DECK-24+.045F, WORK=1.28F, BACK=2.13F;
     private RollWorks(){}
     static void draw(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s){
         boolean copper=s.rollStock==2, finish=s.gear!=0;
@@ -34,6 +34,14 @@ final class RollWorks {
     private static void barrel(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float cy,float r,float angle,boolean backup,int mark){
         int n=s.far?8:12;
         float x=backup?5.34F:5.12F;
+        // Sliding bearing chocks fill the mill windows around the four necks,
+        // not across the strip. Their centers follow the same nip adjustment.
+        if (!s.far) for (int side=-1;side<=1;side+=2){
+            float h=backup?1.47F:.96F, w=backup?2.00F:1.39F;
+            float a=side<0?-7.46F:5.94F, b=side<0?-5.94F:7.46F;
+            LiquidMesh.solid(s.eye,p,o,s.lightCoords,a,cy-h,-w,b,cy+h,w,
+                    backup?0xff6f8083:0xff657c82,backup?0xff435a61:0xff435662,0xff34474e);
+        }
         float ca=(float)Math.cos(angle),sa=(float)Math.sin(angle);
         final float stepC=s.far?.70710678F:.86602540F,stepS=s.far?.70710678F:.5F;
         for(int i=0;i<n;i++){
@@ -54,13 +62,18 @@ final class RollWorks {
             if(!s.far){
                 int side=s.eye.x()<0?-1:1;
                 float face=side*(x+(s.close?.39F:0));
-                float tube=backup?.68F:.50F,neck=side*6.5F;
+                float tube=backup?.68F:.50F,neck=side*7.77F;
                 int end=tint(56,72,78,22,i==0?.9F:.2F);
                 // A true annulus on the roll end; the round neck emerges through its bearing.
                 ring(p,o,s,side,face,cy,r,tube,ca,sa,cb,sb,end);
                 if(s.close&&ny*(s.eye.y()-cy)+nz*s.eye.z()>tube*.9F)
                     strip(p,o,s,Math.min(neck,face),Math.max(neck,face),cy+tube*ca,tube*sa,cy+tube*cb,tube*sb,ny,nz,0xff536973);
-                if(s.close)ring(p,o,s,side,neck,cy,tube,0,ca,sa,cb,sb,i<=1?mark:0xff708185);
+                if(s.close){
+                    // The projecting cover reads as a real journal from the
+                    // open side; one inked witness rides on its rotating boss.
+                    ring(p,o,s,side,side*7.49F,cy,backup?1.17F:.84F,tube,ca,sa,cb,sb,backup?0xff617279:0xff78878a);
+                    ring(p,o,s,side,neck,cy,tube,0,ca,sa,cb,sb,i<=1?mark:0xff788b8c);
+                }
             }
             ca=cb;sa=sb;
         }

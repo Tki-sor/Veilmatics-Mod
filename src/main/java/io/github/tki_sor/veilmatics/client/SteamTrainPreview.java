@@ -19,7 +19,7 @@ public final class SteamTrainPreview {
     private BenchRenderer.Models baked=new BenchRenderer.Models();
     public SteamTrainPreview(SteamTrainDrawings.Arrangement arrangement){this(arrangement,false);}
     public SteamTrainPreview(SteamTrainDrawings.Arrangement arrangement,boolean pairedStators) {
-        drawing=SteamTrainDrawings.build(arrangement,pairedStators);
+        drawing=SteamTrainDrawings.build(arrangement,pairedStators,!pairedStators);
         scene=java.util.Objects.requireNonNull(CompoundTurbineModel.read(SteamTrainLayout.encode(drawing.plan(),BlockPos.ZERO)));
         var p=drawing.raw().keySet().stream().mapToInt(BlockPos::getX).summaryStatistics();
         var h=drawing.raw().keySet().stream().mapToInt(BlockPos::getY).summaryStatistics();

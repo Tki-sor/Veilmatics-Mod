@@ -114,6 +114,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         boolean vent;
         RunLight.Lens pilot = RunLight.OFF.still();
         public int mode, recipe, outlets;
+        public io.github.tki_sor.veilmatics.simulation.CellMotion.Port crusherFeed=io.github.tki_sor.veilmatics.simulation.CellMotion.Port.REAR;
         net.minecraft.client.renderer.item.@Nullable ItemStackRenderState retired, reclaimed, spare;
         CellMotion.@Nullable Port intake;
         boolean directValve;
@@ -418,6 +419,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.recipe=entity.recipe();state.ejecting=state.active && (state.recipe&OreCrusherBlock.PAID)!=0;
             if(!state.active && (state.recipe&OreCrusherBlock.PAID)!=0)state.recipe=0;
             state.phase=Math.clamp(entity.assemblyTicks()*.01f,0,1);
+            state.crusherFeed=entity.crusherFeed();
             state.band=HeavyCrusherWorks.joints(world,state.blockPos,state.facing);
             HeavyCrusherWorks.load(state,icons,world,state.blockPos.distToCenterSqr(camera)<25*25);return;
         }
