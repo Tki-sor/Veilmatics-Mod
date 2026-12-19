@@ -85,36 +85,40 @@ public final class SteamTrainProductionTest {
         SteamDuctBlock.renew(l,nozzle,l.getBlockState(nozzle));
         check.test(SteamMain.select(l,nozzle,supply).take(l,false)>0,"real steam duct has both seats and a finite available boiler");
 
-        var con=root.offset(plan.exhaust().pos()).south(2);
-        var roofRotation=Rotation.CLOCKWISE_90;
-        for(var pair:CondenserLayouts.cells(false).entrySet()){
-            var p=pair.getKey();
-            set(l,con.offset(-p.getZ(),p.getY(),p.getX()),pair.getValue().rotate(roofRotation));
-        }
+        var exhaust=plan.exhaust();
+        var con=root.offset(exhaust.pos()).relative(exhaust.outside(),2);
+        var roofRotation=switch(exhaust.outside().getOpposite()){
+            case WEST -> Rotation.NONE;
+            case NORTH -> Rotation.CLOCKWISE_90;
+            case EAST -> Rotation.CLOCKWISE_180;
+            case SOUTH -> Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalStateException("horizontal exhaust fitting required");
+        };
+        for(var pair:CondenserLayouts.cells(false).entrySet())
+            set(l,con.offset(pair.getKey().rotate(roofRotation)),pair.getValue().rotate(roofRotation));
         VoxelPlant.refresh(l,con);
-        var drain=con.west();
-        var returned=drain.west(2);
+        var spur=roofRotation.rotate(SOUTH);
+        var drain=con.relative(spur);
+        var returned=drain.relative(spur,2);
         set(l,returned,SURGE_TANK.get().defaultBlockState());
-        MachinePorts.resolve(l,returned,l.getBlockState(returned)).with(WATER,EAST).write(l,returned,l.getBlockState(returned));
-        var returnPipe=drain.west();
+        MachinePorts.resolve(l,returned,l.getBlockState(returned)).with(WATER,spur.getOpposite()).write(l,returned,l.getBlockState(returned));
+        var returnPipe=drain.relative(spur);
         set(l,returnPipe,FluidPipeBlock.connections(l,returnPipe,FLUID_PIPE.get().defaultBlockState(),java.util.Set.of()));
 
         var out=plan.toInlet().getOpposite();
-        var cell=root.relative(out,3);
-        for(int i=1;i<=2;i++)put(l,root.relative(out,i),POWER_CABLE.get());
+        var tip=plan.fields().isEmpty()?root:root.offset(plan.fields().getLast());
+        var cell=tip.relative(out,3);
+        for(int i=1;i<=2;i++)put(l,tip.relative(out,i),POWER_CABLE.get());
         put(l,cell,ELECTROLYSIS_CELL.get());
         var cs=l.getBlockState(cell);
         var end=out.getOpposite();
-        // Both turbine orientations have distinct power, product and reagent faces.
-        var resultFace=end.getAxis()==Direction.Axis.Y?WEST:DOWN;
-        var filingsFace=end.getAxis()==Direction.Axis.Y?EAST:WEST;
-        var med=end.getAxis()==Direction.Axis.Y?DOWN:UP;
-        var slots=MachinePorts.resolve(l,cell,cs).with(POWER,end).with(MEDIUM,med)
-                .with(FEED,NORTH).with(REAGENT,SOUTH).with(PRODUCT,resultFace).with(BYPRODUCT,filingsFace);
+        var feedFace=end.getCounterClockWise();var reagentFace=end.getClockWise();
+        var slots=MachinePorts.resolve(l,cell,cs).with(POWER,end).with(MEDIUM,UP)
+                .with(FEED,feedFace).with(REAGENT,reagentFace).with(PRODUCT,DOWN).with(BYPRODUCT,out);
         check.test(slots.write(l,cell,cs),"cell's six physical port bindings");
-        var copper=cargo(l,cell.north());var chip=cargo(l,cell.south());
+        var copper=cargo(l,cell.relative(feedFace));var chip=cargo(l,cell.relative(reagentFace));
         feed(chip,Items.AMETHYST_SHARD,1);
-        var output=cargo(l,cell.relative(resultFace));var filings=cargo(l,cell.relative(filingsFace));
+        var output=cargo(l,cell.below());var filings=cargo(l,cell.relative(out));
         supplyWater(l,cell,600);
         return new Works(a,root,cell,con,drain,burner,(SteamTrainRotor)l.getBlockEntity(root),copper,coal,water,output,filings,ProcessBuffer.get(l,returned,false));
     }

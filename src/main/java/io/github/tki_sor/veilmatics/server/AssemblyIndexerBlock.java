@@ -41,7 +41,7 @@ public final class AssemblyIndexerBlock extends Block implements EntityBlock, Po
         return InteractionResult.SUCCESS;
     }
     @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player player,BlockHitResult hit){
-        if(player instanceof ServerPlayer sp && sp.level().getBlockEntity(p) instanceof IndexCarrier c)sp.sendOverlayMessage(c.describe());
+        if(player instanceof ServerPlayer sp && sp.level().getBlockEntity(p) instanceof IndexCarrier c)c.inspect(sp);
         return InteractionResult.SUCCESS;
     }
 }

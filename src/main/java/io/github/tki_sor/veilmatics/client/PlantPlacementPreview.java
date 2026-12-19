@@ -1,6 +1,11 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.PlantEnvelope;
+import io.github.tki_sor.veilmatics.server.BucketAssembly;
+import io.github.tki_sor.veilmatics.server.BucketPlant;
+import io.github.tki_sor.veilmatics.server.LunarAssembly;
+import io.github.tki_sor.veilmatics.server.LunarCrownFit;
+import io.github.tki_sor.veilmatics.server.LunariumPart;
 import io.github.tki_sor.veilmatics.server.PortalPressArtSample;
 import io.github.tki_sor.veilmatics.server.PortalPressPlan;
 import io.github.tki_sor.veilmatics.server.PressBayEntity;
@@ -35,12 +40,15 @@ final class PlantPlacementPreview {
     private static final int JOIN=0xff79d9ca, PAUSE=0xffefb665, FAULT=0xffff775f;
     private static final GizmoStyle BLOCKER=GizmoStyle.strokeAndFill(0xdff29572,2f,0x20e8795f);
     private static @Nullable Quote seen;
+    private record ElevatorQuote(ClientLevel level,BlockPos pos,BlockState state,long tick,BucketAssembly assembly){}
+    private static @Nullable ElevatorQuote elevator;
     private record Fault(BlockPos where, Component caption){}
     private record PortalPreview(@Nullable BlockState outline,@Nullable Fault fault) {
         private static final PortalPreview NONE=new PortalPreview(null,null);
     }
     private record Quote(ClientLevel level,BlockPos pos,BlockState raw,long time,VoxelPlant.Snapshot shape,
-                         PortalPreview portal,@Nullable EtchPlacementGhost wet,List<PlantEnvelope.Conflict> blocked){}
+                         PortalPreview portal,@Nullable EtchPlacementGhost wet,List<PlantEnvelope.Conflict> blocked,
+                         @Nullable Fault lunar){}
 
     private PlantPlacementPreview(){}
 
@@ -58,7 +66,44 @@ final class PlantPlacementPreview {
         });
         var wet=last!=null&&last.level()==level&&last.shape().equals(estimate)?last.wet():EtchPlacementGhost.make(estimate);
         var blocked=wet==null?List.<PlantEnvelope.Conflict>of():wet.inspect(level,at->at.equals(cell.pos())?cell.state():null);
-        return seen=new Quote(level,cell.pos().immutable(),cell.state(),tick,estimate,portalPreview(level,estimate,cell),wet,blocked);
+        return seen=new Quote(level,cell.pos().immutable(),cell.state(),tick,estimate,portalPreview(level,estimate,cell),wet,blocked,
+                lunarFault(level,estimate,cell));
+    }
+
+    private static @Nullable Fault lunarFault(ClientLevel level,VoxelPlant.Snapshot estimate,WorkshopPlan.Cell cell){
+        if(!"lunarium".equals(estimate.family())||estimate.phase()!=VoxelPlant.Phase.FORMED
+                &&estimate.phase()!=VoxelPlant.Phase.INCOMPLETE)return null;
+        var fit=LunarAssembly.of(estimate);
+        if(fit.unsupported()!=null)return new Fault(fit.unsupported(),LunarAssembly.unsupported(fit.unsupported()));
+        if(cell.state().getBlock() instanceof LunariumPart.Aperture&&fit.roofs().contains(cell.pos())
+                &&LunarCrownFit.low(level,cell.pos())){
+            var top=cell.pos().above();
+            return new Fault(top,Component.translatable("status.veilmatics.lunarium.low_clearance",top.getX(),top.getY(),top.getZ()));
+        }
+        return null;
+    }
+
+    private static @Nullable BucketAssembly elevator(Minecraft mc,WorkshopPlan.Cell cell){
+        var level=mc.level;
+        if(level==null||cell.status()!=WorkshopPlan.Status.READY||WorkshopPlan.confirmed()
+                ||!(cell.state().getBlock() instanceof BucketPlant.Boot||cell.state().getBlock() instanceof BucketPlant.Guide))
+            return null;
+        long tick=level.getGameTime();
+        var previous=elevator;
+        if(previous!=null&&previous.level()==level&&previous.pos().equals(cell.pos())&&previous.state()==cell.state()
+                &&tick>=previous.tick()&&tick-previous.tick()<RESCAN_TICKS)return previous.assembly();
+        var fit=BucketAssembly.fromPart(cell.pos(),at->{
+            if(at.equals(cell.pos()))return cell.state();
+            if(level.isOutsideBuildHeight(at))return Blocks.AIR.defaultBlockState();
+            return level.hasChunkAt(at)?level.getBlockState(at):null;
+        });
+        if(fit.complete()){
+            var boot=fit.boot();
+            var below=boot.below();
+            fit=BucketAssembly.withClearance(fit,level,boot,level.hasChunkAt(below)?level.getBlockState(below):null);
+        }
+        elevator=new ElevatorQuote(level,cell.pos().immutable(),cell.state(),tick,fit);
+        return fit;
     }
 
     /// Only for proposals that actually contain the new crosshead. The world
@@ -136,15 +181,19 @@ final class PlantPlacementPreview {
         return new Fault(p,Component.translatable("hud.veilmatics.portal_press."+key,p.getX(),p.getY(),p.getZ()));
     }
 
-    static void clear(){seen=null;}
+    static void clear(){seen=null;elevator=null;}
 
     static @Nullable Component caption(){
         var mc=Minecraft.getInstance();var cells=WorkshopPlan.preview();
         if(cells.size()!=1)return null;
+        var hoist=elevator(mc,cells.getFirst());
+        if(hoist!=null)return hoist.hint();
         var quote=look(mc,cells.getFirst());
         if(quote==null)return null;
         if(quote.portal().fault()!=null)return quote.portal().fault().caption();
+        if(quote.lunar()!=null)return quote.lunar().caption();
         var shape=quote.shape();
+        if(shape.obstruction()!=null)return shape.obstruction().message();
         if(!quote.blocked().isEmpty())return EtchPlacementGhost.issue(quote.blocked().getFirst());
         String name="hud.veilmatics.assembly.";
         return shape.formed()?Component.translatable(name+"formed",shape.parts().size(),shape.bounds().x(),shape.bounds().y(),shape.bounds().z())
@@ -154,11 +203,18 @@ final class PlantPlacementPreview {
     /// Draw actual joined edges only around the new part. Existing machine
     /// blocks stay put; a large layout never creates hundreds of extra ghosts.
     static boolean draw(Minecraft mc,WorkshopPlan.Cell cell){
+        var hoist=elevator(mc,cell);
+        if(hoist!=null){
+            if(!hoist.complete())Gizmos.cuboid(new AABB(hoist.marker()).inflate(.01),BLOCKER).setAlwaysOnTop();
+            WorkshopOverlay.ghost(cell.pos(),cell.state(),(hoist.complete()?JOIN:PAUSE)&0xffffff,true,false);
+            return true;
+        }
         var quote=look(mc,cell);
         if(quote==null)return false;
         var shape=quote.shape();var part=shape.parts().get(cell.pos());
         if(part==null)return false;
-        var obstruction=quote.portal().fault();
+        var obstruction=quote.portal().fault()!=null?quote.portal().fault():quote.lunar();
+        if(shape.obstruction()!=null)Gizmos.cuboid(new AABB(shape.obstruction().pos()).inflate(.01),BLOCKER).setAlwaysOnTop();
         if(obstruction!=null) Gizmos.cuboid(new AABB(obstruction.where()).inflate(.01),BLOCKER).setAlwaysOnTop();
         int ink=switch(shape.phase()){
             case FORMED->JOIN;case NO_CORE,INCOMPLETE,OFFLINE->PAUSE;

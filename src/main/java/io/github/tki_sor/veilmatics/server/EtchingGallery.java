@@ -60,6 +60,7 @@ public final class EtchingGallery extends BlockEntity {
     private EtchTrackPlan tracks=EtchTrackPlan.NONE;
     private final EtchGantryWork gantry=new EtchGantryWork();
     private EtchGantryPlan guided;
+    private @Nullable BlockPos unreachableDry;
     private int[] vesselGeometry=new int[0],guideGeometry=new int[0];
     private int viewRevision;
     private long topologyUntil;
@@ -223,6 +224,11 @@ public final class EtchingGallery extends BlockEntity {
         boards=exposed(s,CIRCUIT).stream().filter(gate->!usedGates.contains(gate.pos())).toList();
         var layout=routes(s,fitted);
         tracks=layout.transfer();
+        unreachableDry=null;
+        if(fitted.stream().anyMatch(stage->!stage.press()) && fitted.stream().anyMatch(Station::press)){
+            unreachableDry=fitted.stream().filter(Station::press).map(Station::bench)
+                    .filter(bench->!tracks.intoPress().containsKey(bench)).findFirst().orElse(null);
+        }
         externalCrystal=layout.export();
         finished=layout.finished();
         bound=layout.stations();
@@ -576,6 +582,10 @@ public final class EtchingGallery extends BlockEntity {
             if(obstacle.isPresent()){
                 var hit=obstacle.get().pos();
                 return summary.append(" · ").append(Component.translatable(STATUS+"rail_obstruction",hit.getX(),hit.getY(),hit.getZ()));
+            }
+            if(unreachableDry!=null){
+                var p=unreachableDry;
+                return summary.append(" · ").append(Component.translatable(STATUS+"dry_handoff_missing",p.getX(),p.getY(),p.getZ()));
             }
             if(routed()){
                 var dry=gantry.dryBath(this);

@@ -105,7 +105,7 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
 
     static int allowance(Level level, BlockPos pos, Item item) {
         int sockets = WindingHeadBlock.sockets(level, pos);
-        if (sockets != 0) return item == ContentRegistry.COPPER_WIRE.get() ? 2 * Integer.bitCount(sockets) : 0;
+        if (sockets != 0) return item == ContentRegistry.COPPER_WIRE.get() ? 2 * Integer.bitCount(WindingHeadBlock.usable(level,pos,sockets)) : 0;
         return item == Items.COPPER_INGOT || item == ContentRegistry.COPPER_STRIP.get() ? 1 : 0;
     }
 
@@ -185,7 +185,9 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
     }
 
     private static void stroke(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit, MachinePorts ports) {
-        int heads = WindingHeadBlock.sockets(level, pos);
+        int mounted = WindingHeadBlock.sockets(level, pos);
+        int heads=WindingHeadBlock.usable(level,pos,mounted);
+        if (mounted!=0 && heads==0) { rest(level,pos,ports,mounted,PAUSED,null); return; }
         if (SignalLanes.held(level, pos)) {
             rest(level, pos, ports, heads, PAUSED, null);
             return;
@@ -209,7 +211,7 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         if (electric > 0&&afterShaft<price*electric) GridWork.advance(level, pos, state, price * electric, CYCLE);
         boolean drewGrid=unit.joules()>afterShaft;
         if (unit.isRemoved() || !ports.holds(level, pos, state) || SignalLanes.held(level, pos)
-                || WindingHeadBlock.sockets(level, pos) != heads) return;
+                || WindingHeadBlock.sockets(level,pos)!=mounted || WindingHeadBlock.usable(level,pos,mounted)!=heads) return;
         if (water && electric > 0)
             water = MechanicalPressBlock.waterShaft(level, pos, shaft) == MechanicalPressBlock.Drive.RUNNING;
         int paid = Math.min(demand.lanes, unit.joules() / price + (water ? 1 : 0));
@@ -248,6 +250,8 @@ public final class WireMillBlock extends Block implements PowerInlet, ProcessBuf
         var unit = ProcessBuffer.get(level, pos, false);
         int heads = WindingHeadBlock.sockets(level, pos);
         if (heads == 0) return Component.translatable(KEY + "draw");
+        int invalid=heads & ~WindingHeadBlock.usable(level,pos,heads);
+        if(invalid!=0) return WindingHeadBlock.shortfall(pos.relative(StripPayoffBlock.side(Integer.lowestOneBit(invalid))));
         int spinning = unit != null && unit.mode() == RUNNING ? WireRun.active(unit.recipe()) & heads : 0;
         if (spinning != 0 && WireRun.payingOff(unit.recipe()))
             return Component.translatable(KEY + "payoff", Integer.bitCount(spinning));

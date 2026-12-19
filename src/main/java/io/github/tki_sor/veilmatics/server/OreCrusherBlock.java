@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,6 +86,20 @@ public non-sealed class OreCrusherBlock extends MineralMillBlock {
         boolean formed=CrusherRollBlock.TRAIN.read(level,pos).active();
         if(formed!=current.getValue(TRAINED))level.setBlock(pos,current.setValue(TRAINED,formed),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
     }
+    private static boolean installed(ServerLevel l,BlockPos p){return CrusherRollBlock.TRAIN.read(l,p).active();}
+    @Override void stroke(ServerLevel l,BlockPos p,BlockState state,ProcessBuffer tank,MachinePorts ports){
+        if(installed(l,p)){
+            for(var side:new MachinePorts.Role[]{MachinePorts.Role.FEED,MachinePorts.Role.PRODUCT}){
+                var blocked=CrusherThroat.obstruction(l,p,ports,side);
+                if(blocked!=null){report(l,p,ports,ProcessBuffer.PAUSED,tank.recipe(),progress(tank),side);return;}
+            }
+        }
+        super.stroke(l,p,state,tank,ports);
+    }
+    @Override boolean connected(ServerLevel l,BlockPos p,MachinePorts ports,int program){
+        var cut=Feed.read(program);
+        return !installed(l,p)||cut==null||!cut.ore()||CrusherThroat.obstruction(l,p,ports,MachinePorts.Role.BYPRODUCT)==null;
+    }
     @Override public int tankCapacity() { return 0; }
 
     @Override
@@ -107,7 +122,9 @@ public non-sealed class OreCrusherBlock extends MineralMillBlock {
     @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moved){
         super.onPlace(s,l,p,old,moved);
         if (!(l instanceof ServerLevel server)) return;
-        if (!old.is(this) || old.getValue(FACING)!=s.getValue(FACING)) CrusherRollBlock.TRAIN.changed(server,p);
+        if (!old.is(this) || old.getValue(FACING)!=s.getValue(FACING) ||
+                this instanceof CrusherRollBlock && old.getValue(CrusherRollBlock.PULLED)!=s.getValue(CrusherRollBlock.PULLED))
+            CrusherRollBlock.TRAIN.changed(server,p);
     }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState s,ServerLevel l,BlockPos p,boolean moved){
@@ -125,10 +142,39 @@ public non-sealed class OreCrusherBlock extends MineralMillBlock {
         return InteractionResult.SUCCESS;
     }
 
+    // A pulled cylinder is deliberately excluded from productive capacity. Locate it
+    // from the attached drive, too, without adding an idle/every-tick area scan.
+    static @Nullable BlockPos serviceAt(ServerLevel l,BlockPos head){
+        var shape=CrusherRollBlock.TRAIN.read(l,head);
+        var members=new java.util.ArrayList<>(shape.parts());members.add(head);
+        for(var member:members){
+            var mine=l.getBlockState(member);
+            for(var dir:Direction.Plane.HORIZONTAL){
+                var adjacent=member.relative(dir);
+                var other=PowerCableBlock.loaded(l,adjacent);
+                if(other!=null&&other.getBlock() instanceof CrusherRollBlock&&other.getValue(CrusherRollBlock.PULLED)
+                        &&(other.getValue(FACING)==dir.getOpposite()
+                        ||mine.getBlock() instanceof CrusherRollBlock&&mine.getValue(FACING)==dir))return adjacent;
+            }
+        }
+        return null;
+    }
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        if(!(this instanceof CrusherRollBlock)){
+            var service=serviceAt(level,pos);
+            if(service!=null)return Component.translatable("status.veilmatics.crusher_roll.pulled",service.getX(),service.getY(),service.getZ());
+        }
         var drive = ProcessBuffer.get(level, pos, false);
         var feed = drive == null ? null : Feed.read(drive.recipe());
+        if(installed(level,pos)){
+            var ports=MachinePorts.resolve(level,pos,state);
+            for(var side:new MachinePorts.Role[]{MachinePorts.Role.FEED,MachinePorts.Role.PRODUCT,MachinePorts.Role.BYPRODUCT}){
+                if(side==MachinePorts.Role.BYPRODUCT&&(feed==null||!feed.ore()))continue;
+                var stop=CrusherThroat.obstruction(level,pos,ports,side);
+                if(stop!=null)return stop.message();
+            }
+        }
         if (feed == null) return Component.translatable("status.veilmatics.ore_crusher.empty");
         return Component.translatable("status.veilmatics.ore_crusher.read", feed.input.getDefaultInstance().getHoverName(),
                 feed.product().getDefaultInstance().getHoverName(), progress(drive));

@@ -68,8 +68,15 @@ public final class IndexCarrier extends BlockEntity {
     }
     public boolean turning(){return deck.turn>0;}
     boolean select(ServerLevel l,int r){if(!deck.select(r))return false;publish(l);setChanged();return true;}
-    Component describe(){return Component.translatable("status.veilmatics.assembly_indexer."+
+    Component describe(){
+        if("sweep".equals(fault)&&cached!=null&&cached.issueAt()!=null)
+            return Component.translatable("status.veilmatics.assembly_indexer.sweep_at",cached.issueAt().toShortString());
+        return Component.translatable("status.veilmatics.assembly_indexer."+
         (fault.isEmpty()?phase.name().toLowerCase(Locale.ROOT):fault));}
+    void inspect(net.minecraft.server.level.ServerPlayer player){
+        if(cached!=null && cached.issueAt()!=null)WorkshopClearanceMark.show(player,cached.issueAt());
+        player.sendOverlayMessage(describe());
+    }
     static Item stock(int job,boolean insert){return job==CELLS?(insert?ETCHED_CRYSTAL.get():STEEL_PLATE.get()):(insert?IRON_PLATE.get():Items.COPPER_INGOT);}
     static Item product(int job){return job==CELLS?MOON_CELL.get():POWER_CABLE_ITEM.get();}
     static int yield(int job){return job==CELLS?2:8;}
@@ -101,8 +108,11 @@ public final class IndexCarrier extends BlockEntity {
             fault=f.fault();
             if(f.ok() && (!deck.empty() || deck.turn>0) && (feed!=f.main()||reversed!=f.reverse()))
                 fault="restore";
-            formed=fault.isEmpty();
-            if(formed){
+            boolean free=fault.isEmpty();
+            // Keep a formed table and the exact loaded pallet pose when an
+            // obstruction is introduced mid-cycle; no motor pulse is issued.
+            formed=free || "sweep".equals(fault) && (formed || !deck.empty() || deck.turn>0);
+            if(free){
                 feed=f.main();reversed=f.reverse();
                 if(!l.hasNeighborSignal(worldPosition)){
                     var io=new IndexCarousel.IO(){
@@ -140,7 +150,7 @@ public final class IndexCarrier extends BlockEntity {
             }
             int key=Objects.hash(formed,fault,phase,feed,reversed,deck.recipe,deck.offset,deck.turn,Arrays.hashCode(deck.pieces),stationWork(0),stationWork(1),ram(),stationWork(3));
             if(key!=sync){sync=key;publish(l);}
-            return formed && (phase==Status.TURN || phase==Status.WORK || !deck.empty())?1:5;
+            return free && (phase==Status.TURN || phase==Status.WORK || !deck.empty())?1:5;
         } finally {running=false;}
     }
     @Override public void preRemoveSideEffects(BlockPos pos,BlockState s){
@@ -155,7 +165,7 @@ public final class IndexCarrier extends BlockEntity {
         super.preRemoveSideEffects(pos,s);
     }
     @Override protected void saveAdditional(ValueOutput o){
-        super.saveAdditional(o);o.putInt("job",deck.recipe);o.putInt("offset",deck.offset);o.putInt("index",deck.turn);
+        super.saveAdditional(o);o.putBoolean("formed",formed);o.putInt("job",deck.recipe);o.putInt("offset",deck.offset);o.putInt("index",deck.turn);
         o.putInt("feed",feed.get3DDataValue());o.putBoolean("mirror",reversed);
         for(int i=0;i<4;i++){o.putInt("nest"+i,deck.pieces[i]);o.putInt("joules"+i,deck.work[i]);}
     }

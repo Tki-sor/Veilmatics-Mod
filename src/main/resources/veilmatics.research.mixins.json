@@ -7,6 +7,7 @@
     "WorkbenchResearchMixin",
     "CrafterResearchMixin",
     "HopperTipplerMixin",
+    "AssemblySpaceChanges",
     "ClampedCartMenuMixin"
   ],
   "injectors": { "defaultRequire": 1 }

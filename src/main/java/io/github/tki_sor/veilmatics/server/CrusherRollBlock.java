@@ -25,16 +25,20 @@ public final class CrusherRollBlock extends OreCrusherBlock {
     private static final VoxelShape CROSS=Shapes.or(Block.box(1,0,0,15,4,16),Block.box(2,4,1,14,12,15));
     static final PlantShape TRAIN = new PlantShape(8,8,
             s -> s.getBlock() instanceof OreCrusherBlock && !(s.getBlock() instanceof CrusherRollBlock),
-            s -> s.getBlock() instanceof CrusherRollBlock, (a,f,b) ->
+            CrusherRollBlock::engaged, (a,f,b) ->
             f.getAxis().isHorizontal() && (b.getValue(FACING)==f.getOpposite()
                     || a.getBlock() instanceof CrusherRollBlock && a.getValue(FACING)==f));
 
+    // A captive extractor removes the right cylinder from its two working bearings.
+    // It stays in the rack service cradle: breaking/refitting a rack never creates free parts.
+    public static final BooleanProperty PULLED=BooleanProperty.create("roll_pulled");
+    static boolean engaged(BlockState state){return state.getBlock() instanceof CrusherRollBlock&&!state.getValue(PULLED)&&CrusherThroat.meshFits();}
     public CrusherRollBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ACTIVE,false));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ACTIVE,false).setValue(PULLED,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
-        super.createBlockStateDefinition(builder); builder.add(ACTIVE);
+        super.createBlockStateDefinition(builder); builder.add(ACTIVE,PULLED);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c) {
         return s.getValue(FACING).getAxis()==Direction.Axis.Z ? BED : CROSS;
@@ -45,8 +49,23 @@ public final class CrusherRollBlock extends OreCrusherBlock {
             attached=c.getHorizontalDirection();
         return defaultBlockState().setValue(FACING,attached);
     }
+    @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
+            net.minecraft.world.entity.player.Player player,net.minecraft.world.phys.BlockHitResult hit){
+        if(player.isShiftKeyDown()&&player.getMainHandItem().isEmpty()&&hit.getDirection()==Direction.UP){
+            if(level instanceof ServerLevel live&&player instanceof net.minecraft.server.level.ServerPlayer user&&MachinePorts.permitted(user,live,pos)){
+                boolean pulled=!state.getValue(PULLED);
+                level.setBlockAndUpdate(pos,state.setValue(PULLED,pulled).setValue(ACTIVE,false));
+                TRAIN.changed(level,pos);
+                level.scheduleTick(pos,this,1);
+                user.sendOverlayMessage(Component.translatable(pulled?"status.veilmatics.crusher_roll.pulled":"status.veilmatics.crusher_roll.reseated",pos.getX(),pos.getY(),pos.getZ()));
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        return super.useWithoutItem(state,level,pos,player,hit);
+    }
     @Override public boolean acceptsPower(BlockState state,Direction face) {return false;}
     @Override int tooling(Level l,BlockPos p) {
+        if(!engaged(l.getBlockState(p)))return -1;
         var shape=TRAIN.read(l,p);
         return shape.active() && shape.owner()!=null && l instanceof ServerLevel s && MechanicalPressBlock.active(s,shape.owner())
                 && !l.hasNeighborSignal(shape.owner()) ? 0 : -1;
@@ -76,6 +95,7 @@ public final class CrusherRollBlock extends OreCrusherBlock {
         }
     }
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
+        if(!engaged(s))return Component.translatable("status.veilmatics.crusher_roll.pulled",p.getX(),p.getY(),p.getZ());
         var view=TRAIN.read(l,p);
         return !view.active() ? Component.translatable("status.veilmatics.crusher_roll."+ (view.status()==PlantShape.Status.TOO_LARGE?"large":"detached")) : super.readStatus(l,p,s);
     }

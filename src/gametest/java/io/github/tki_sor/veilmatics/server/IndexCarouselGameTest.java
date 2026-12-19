@@ -31,7 +31,13 @@ public final class IndexCarouselGameTest {
         var output=(Container)l.getBlockEntity(p.west(2));var machine=(IndexCarrier)l.getBlockEntity(p);
         l.setBlockAndUpdate(acc,POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,Direction.WEST).setValue(PowerAccumulatorBlock.CHARGE,8));put(l,p.below(),POWER_CABLE.get());
         EnergyBuffer.storeJ(l,acc,l.getBlockState(acc),32000);
-        test.assertTrue(IndexFrame.inspect(l,p).ok(),"Clockwise station routing");
+        // A slim vertical pipe through each outside corner misses both the
+        // bearing ring and the loaded pallet; even a slab above the deck clears.
+        for(Direction dir:Direction.Plane.HORIZONTAL){
+            var tip=p.relative(dir).relative(dir.getClockWise());
+            put(l,tip,FLUID_PIPE.get());put(l,tip.above(),FLUID_PIPE.get());put(l,tip.below(),FLUID_PIPE.get());
+        }
+        test.assertTrue(IndexFrame.inspect(l,p).ok(),"The four outer corner pipes do not lock the swept square");
         test.assertTrue(machine.select(l,CELLS),"Player sample sets cell recipe");
         plates.setItem(0,new ItemStack(STEEL_PLATE.get(),8));
         float[] held=new float[1];
@@ -40,13 +46,16 @@ public final class IndexCarouselGameTest {
             float pose=machine.turnPose(l.getGameTime(),1);
             test.assertTrue(machine.turning()&&pose%1==.5f,"Real index reaches its mechanical midpoint");
         }).thenExecute(()->{
-            put(l,p.above(),Blocks.REDSTONE_BLOCK);
+            var corner=p.north().east();put(l,corner,Blocks.STONE);
+            var blocked=IndexFrame.inspect(l,p);
+            test.assertTrue("sweep".equals(blocked.fault()) && corner.equals(blocked.issueAt()),"Exact physically intercepted cell during quarter turn");
             held[0]=machine.turnPose(l.getGameTime()+1,0);
             for(int i=0;i<4;i++)pallets[i]=machine.nest(i);
         }).thenExecuteAfter(12,()->{
-            test.assertTrue(machine.turning()&&machine.turnPose(l.getGameTime(),1)==held[0],"A redstone stop holds the actual halfway angle");
+            test.assertTrue(machine.turning()&&machine.turnPose(l.getGameTime(),1)==held[0],"An intrusive solid holds the actual halfway angle");
             for(int i=0;i<4;i++)test.assertTrue(machine.nest(i)==pallets[i],"Same workpieces stay on the same pallets during the stop");
-            l.removeBlock(p.above(),false);
+            test.assertTrue(machine.formed(),"A blocked moving machine must keep its formed appearance");
+            put(l,p.north().east(),FLUID_PIPE.get());
         }).thenExecuteAfter(95,()->{
             test.assertTrue(plates.countItem(STEEL_PLATE.get())==4 && output.isEmpty(),"Starving insert arm keeps two loaded pallets: "+machine.describe().getString());
             test.assertTrue(!machine.select(l,CABLE),"Cannot change a loaded recipe");

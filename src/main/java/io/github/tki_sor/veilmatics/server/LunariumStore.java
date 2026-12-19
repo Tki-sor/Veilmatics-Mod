@@ -54,12 +54,13 @@ public final class LunariumStore extends BlockEntity {
     }
     private void refresh(VoxelPlant.Snapshot s) {
         if(last==s)return;
+        var fit=LunarAssembly.of(s);
         var sort=Comparator.comparingLong((VoxelPlant.Part p)->p.pos().asLong());
-        aperture=s.parts().values().stream().filter(p->p.role().equals(LIGHT)).sorted(sort).toList();
-        intake=s.parts().values().stream().filter(p->p.role().equals(IN)).sorted(sort).toList();
-        outlet=s.parts().values().stream().filter(p->p.role().equals(OUT)).sorted(sort).toList();
+        aperture=s.parts().values().stream().filter(p->fit.roofs().contains(p.pos())).sorted(sort).toList();
+        intake=s.parts().values().stream().filter(p->fit.intakes().contains(p.pos())).sorted(sort).toList();
+        outlet=s.parts().values().stream().filter(p->fit.outlets().contains(p.pos())).sorted(sort).toList();
         roofCapacity=(int)aperture.stream().filter(p->p.exposed(Direction.UP)).count()*CELL;
-        banks=s.parts().values().stream().filter(p->p.role().equals(STORAGE)).sorted(Comparator.comparingInt((VoxelPlant.Part p)->p.pos().getY()).thenComparing(sort)).toList();
+        banks=s.parts().values().stream().filter(p->fit.banks().contains(p.pos())).sorted(Comparator.comparingInt((VoxelPlant.Part p)->p.pos().getY()).thenComparing(sort)).toList();
         bays=s.parts().values().stream().filter(LunarTemperBlock::reaches).sorted(sort).toList();
         if(!bays.isEmpty())bayCursor%=bays.size();
         heatports=s.parts().values().stream().filter(p->p.role().equals(LunarHeatReceiverBlock.ROLE)).sorted(sort).toList();
@@ -90,7 +91,7 @@ public final class LunariumStore extends BlockEntity {
             int path=-1;
             if(active && p.exposed(Direction.UP) && !SignalLanes.held(l,p.pos()))
                 path=MoonLensBlock.skyPath(l,p.pos(),paint && open<capacityLeft);
-            if(paint)Aperture.show(l,p.pos(),path>=0);
+            if(paint)Aperture.show(l,p.pos(),path>=0&&open<capacityLeft);
             if(path<0 || open>=capacityLeft)continue;
             open++;
             // Real routed doses reserve the shared collector for this tick.
@@ -247,12 +248,14 @@ public final class LunariumStore extends BlockEntity {
         try{
             var iter=docks.values().iterator();
             while(iter.hasNext()){
-                var job=iter.next();if(l.getGameTime()-job.admitted<8)continue;
+                var job=iter.next();if(l.getGameTime()-job.admitted<8
+                        || !LunarAssembly.of(s).intakes().contains(job.clamp))continue;
                 var port=s.parts().get(job.outlet);
                 // Keep the carrier reserved if its output is unplugged. A
                 // deliberately relocated outlet can take over only once the
                 // original socket is gone, not merely full.
                 boolean gone=port==null || !OUT.equals(port.role());
+                if(!gone&&!LunarAssembly.of(s).outlets().contains(port.pos()))port=null;
                 if(gone)port=outlet.stream().filter(p->p.exposed(p.state().getValue(Socket.FACING))).findFirst().orElse(null);
                 var target=port==null?null:handler(l,port);
                 if(target!=null)try(var tx=Transaction.openRoot()){

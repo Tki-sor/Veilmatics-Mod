@@ -84,7 +84,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
         float extension, filingAge;
-        float rollPass; int rollStock, rollGap;
+        boolean raisedBackup; float rollPass; int rollStock, rollGap;
         RunLight.Lens rollBearing = RunLight.OFF.still();
         RunLight.@Nullable Lens rollStop;
         float contactA, contactB;
@@ -271,6 +271,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.waterLens = RefluxWorks.pilot(still.phase(now)).at(now, partial, pos);
         } else if (entity instanceof RollStandBlock.Spindle drives) {
             state.yaw = yaw(block.getValue(RollStandBlock.FACING));
+            state.raisedBackup = block.getValue(RollStandBlock.LIFTED);
             state.gear = block.getValue(RollStandBlock.FINISH) ? 1 : 0;
             state.turns = drives.turns(now, partial);
             state.filingAge = distance < 12 * 12 && WorkDust.enabled() ? drives.contactAge(now, partial) : -1;

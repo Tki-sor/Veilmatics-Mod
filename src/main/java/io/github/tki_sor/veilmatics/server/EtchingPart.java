@@ -47,6 +47,10 @@ public class EtchingPart extends VoxelPlantBlock {
             boolean dry=stations.stream().anyMatch(EtchingGallery.Station::press);
             if(!wet&&!dry)return "missing_pair";
             if(!fitted(body,STOCK))return "missing_"+STOCK;
+            // A plain tank or a stand-alone laminator keeps its own process. As soon as
+            // overhead guide pieces are fitted, a bridge must reach at least one entire route.
+            if(wet && body.parts().values().stream().anyMatch(p->EtchGantryPlan.GUIDE.equals(p.role()))
+                    && EtchingGallery.formationGuide(body).routes().isEmpty())return "bridge_incomplete";
             if(dry&&fitted(body,CIRCUIT))return "";
             if(wet){
                 for(var wanted:new String[]{WATER,CRYSTAL,GRAINS})if(!fitted(body,wanted))return "missing_"+wanted;
@@ -271,6 +275,8 @@ public class EtchingPart extends VoxelPlantBlock {
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
         var shape=VoxelPlant.read(l,p);
         if(shape.formed()&&TransportBlockEntity.present(l,shape.core()) instanceof EtchingGallery g)return g.status(shape);
+        if((PLATEN.equals(role())||PRESS.equals(role()))&&!shape.formed())
+            return Component.translatable(STATUS+"dry_handoff_missing",p.getX(),p.getY(),p.getZ());
         return shape.message();
     }
 }

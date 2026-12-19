@@ -64,6 +64,28 @@ public final class RotaryTipplerTest {
             t.assertTrue(!station[0].tippler.active() && car.countItem(Items.RAW_IRON)==16,
                     "The outboard rim crown cannot clip an obstruction one cell beyond the central carriage");
             t.setBlock(rail.east().above(),Blocks.AIR);
+            var overhang=Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(
+                    net.minecraft.world.level.block.SlabBlock.TYPE,net.minecraft.world.level.block.state.properties.SlabType.TOP);
+            double underside=24; // half-way up the block over the parked wagon
+            t.assertTrue(TipplerTravel.CHEST_BASE+TipplerTravel.CHEST_SCALE*14<underside
+                    && TipplerTravel.CHEST_BASE+TipplerTravel.CHEST_SCALE*(9+14*Math.sin(Math.toRadians(55))+5*Math.cos(Math.toRadians(55)))>underside,
+                    "Closed lid fits beneath upper slab; opening arc reaches it");
+            t.setBlock(rail.above(),overhang);
+        }).thenIdle(12).thenExecute(()->{
+            var hit=TipplerTravel.blocked(l,origin,t.absolutePos(dock),Direction.EAST,Direction.NORTH,true,0);
+            t.assertTrue(hit!=null && hit.key().equals("lid_clearance") && hit.pos().equals(origin.above())
+                   && !station[0].tippler.attached() && car.countItem(Items.RAW_IRON)==16 && car.getUUID().equals(id),
+                    "Stop before this same wagon opens a closed-fit lid into the ledge; show its real position");
+            t.setBlock(rail.above(),Blocks.AIR);
+            // A service walkway outside the sweep must not be rejected merely for
+            // sharing an adjacent cell. Keep it while the real unload completes.
+            t.setBlock(rail.south().above(),Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(
+                    net.minecraft.world.level.block.SlabBlock.TYPE,net.minecraft.world.level.block.state.properties.SlabType.TOP));
+            var free=TipplerTravel.blocked(l,origin,t.absolutePos(dock),Direction.EAST,Direction.NORTH,true,0);
+            t.assertTrue(free==null,"Keep the drive-side service ledge (opposite the pit) beyond the swept envelope: "+free+
+                    (free==null?"":" offset="+free.pos().subtract(origin)+" block="+l.getBlockState(free.pos())));
+            System.out.println("[Veilmatics tippler] lid-clearance obstruction "+hit.pos()+" removed; original wagon "+id+" keeps all sixteen");
+
         }).thenWaitUntil(()->t.assertTrue(station[0].tippler.step()==1,"TIPPLER startup: "+station[0].readout().getString()))
           .thenExecute(()->ratedAt[0]=l.getGameTime())
           .thenWaitUntil(()->t.assertTrue(station[0].tippler.step()>=11,"The clamp lifts the upright chest lid"))
@@ -72,7 +94,7 @@ public final class RotaryTipplerTest {
              t.assertTrue(elapsed>=9&&elapsed<=11 && RotaryTippler.lid(machine.step())>0
                      && RotaryTippler.lid(machine.step())<62 && RotaryTippler.angle(machine.step())==0
                      && machine.visibleCargo()==16,"Paid half-open travel, lid before roll; got "+elapsed);
-             t.assertTrue(.75*(7+5*Math.sin(Math.toRadians(62)))<RotaryTippler.RING_STATION-1.42,
+             t.assertTrue(Math.max(.75*(7+5*Math.sin(Math.toRadians(62))),RotaryTippler.CART_HALF_LENGTH+.5)<RotaryTippler.RING_STATION-RotaryTippler.RING_LIP,
                      "The rear lid corner clears both ring faces through its entire sweep");
              // Simulate a remote tracking client: its actual update packet has no
              // authoritative wagon lock, but must still select the same visible cart.
@@ -104,12 +126,15 @@ public final class RotaryTipplerTest {
           }).thenIdle(20).thenExecute(()->{
              // Bring the same empty cart back to the stop; do not spawn a substitute.
              car.setPos(Vec3.atBottomCenterOf(origin).add(0,.08,0));car.setDeltaMovement(Vec3.ZERO);
-             t.setBlock(drive,Blocks.AIR);t.setBlock(cable,Blocks.AIR);t.setBlock(cable.south(),Blocks.AIR);t.setBlock(pit,Blocks.AIR);
+             t.setBlock(rail.north().above(),Blocks.AIR);t.setBlock(drive,Blocks.AIR);t.setBlock(cable,Blocks.AIR);t.setBlock(cable.south(),Blocks.AIR);t.setBlock(pit,Blocks.AIR);
              t.setBlock(bed.north(),TIPPLER_DRIVE.get());t.setBlock(bed.south().below(),WORKS_CRATE.get());
              t.setBlock(bed.north(3),STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING,Direction.SOUTH).setValue(SteamGeneratorBlock.CHARGE,7));
              t.setBlock(bed.north(2),POWER_CABLE.get());
           }).thenIdle(25).thenExecute(()->{
              t.assertTrue(station[0].tippler.sign()==-1 && station[0].tippler.step()==0 && !station[0].tippler.active(),"Mirrored unit declines an empty wagon");
+             // This platform was outside the first path, but sits on the
+             // new pit side after physically mirroring the drive and receiver.
+             t.setBlock(rail.south().above(),Blocks.AIR);
              car.setItem(0,new ItemStack(Items.RAW_COPPER,16));
           }).thenWaitUntil(()->t.assertTrue(station[0].tippler.step()==40 && car.countItem(Items.RAW_COPPER)==16,"Opposite twist stops at the gate"))
             .thenExecute(()->t.setBlock(bed.north(2),Blocks.AIR))

@@ -41,25 +41,17 @@ public class LunariumPart extends VoxelPlantBlock {
             return missing(body).isEmpty();
         }
         private static String missing(VoxelPlant.Snapshot s) {
-            boolean sky=false,in=false,out=false,temper=false,grid=false,spring=false;
-            for (var p:s.parts().values()) {
-                if(p.role().equals(LIGHT)) sky|=p.exposed(Direction.UP);
-                else if(LunarTemperBlock.reaches(p))temper=true;
-                else if(LunarSpring.focus(p))spring=true;
-                else if(LunarGridTapBlock.exposed(s,p))grid=true;
-                else if(p.state().getBlock() instanceof Socket port && p.exposed(p.state().getValue(Socket.FACING))){
-                    if(port.inlet) in=true;
-                    else out=true;
-                }
-            }
-            if(!sky)return "no_aperture";
-            if(temper||grid||ResonantEtchBlock.found(s)||spring&&s.count(LunarSpring.CUP)>0||in&&out)return "";
-            return s.count(ResonantEtchBlock.BED)>0?"unpaired_engraver":!in?"no_input":"no_output";
+            var fit=LunarAssembly.of(s);
+            // An intact collector can accumulate light without a charge dock.
+            // A connected bank and dock can also operate on their retained
+            // energy after the roof is removed, without inventing new light.
+            if(!fit.roofs().isEmpty()||!fit.banks().isEmpty()&&!fit.intakes().isEmpty()&&!fit.outlets().isEmpty())return "";
+            return fit.unsupported()!=null?"support":"no_aperture";
         }
         @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot shape) {
             var cause=missing(shape);
-            return cause.isEmpty()?null:Component.translatable(cause.equals("unpaired_engraver")
-                    ?ResonantEtchBlock.TEXT+"unpaired":STATUS+cause);
+            var obstruction=LunarAssembly.of(shape).unsupported();
+            return cause.isEmpty()?null:obstruction==null?Component.translatable(STATUS+cause):LunarAssembly.unsupported(obstruction);
         }
         @Override protected void plantChanged(ServerLevel level,BlockPos pos,VoxelPlant.Snapshot shape) {
             if(shape.formed())wake(level,pos,2);
@@ -154,14 +146,14 @@ public class LunariumPart extends VoxelPlantBlock {
                     || state.getValue(FACING)!=face || SignalLanes.held(l,p))return false;
             var body=VoxelPlant.read(l,p);
             var part=body.formed()?body.parts().get(p):null;
-            return part!=null && part.exposed(face);
+            return part!=null && part.exposed(face) && LunarAssembly.of(body).outlets().contains(p);
         }
         WorkshopHatch.Admission admit(ServerLevel l,ProcessBuffer owner,Direction face,ItemStack stock,boolean commit){
             if(!inlet || owner.getBlockState().getValue(FACING)!=face)return WorkshopHatch.Admission.WRONG_FACE;
             if(!stock.is(ContentRegistry.MOON_CELL.get()))return WorkshopHatch.Admission.WRONG_RECIPE;
             var body=VoxelPlant.read(l,owner.getBlockPos());
             var part=body.formed()?body.parts().get(owner.getBlockPos()):null;
-            if(part==null || !part.exposed(face))return WorkshopHatch.Admission.WRONG_FACE;
+            if(part==null || !part.exposed(face) || !LunarAssembly.of(body).intakes().contains(owner.getBlockPos()))return WorkshopHatch.Admission.WRONG_FACE;
             return WorkshopHatch.collect(owner,MachinePorts.Role.FEED,stock,4,commit);
         }
         static WorkshopHatch.@Nullable Tray pocket(ServerLevel l,BlockPos p,boolean intake,boolean allocate){
@@ -202,9 +194,37 @@ public class LunariumPart extends VoxelPlantBlock {
         }
     }
 
+    @Override protected BlockState projectAssembly(BlockState state,VoxelPlant.Snapshot shape,BlockPos pos){
+        var part=shape.parts().get(pos);
+        if(shape.formed()&&part!=null&&LunarAssembly.of(shape).seated(part))return state;
+        var raw=VoxelPlantBlock.shell(state,false,0);
+        if(this instanceof Aperture)return raw.setValue(Aperture.EXPOSED,false);
+        if(this instanceof Bank)return raw.setValue(Bank.BAND,0);
+        return raw;
+    }
+
     @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s) {
         var shape=VoxelPlant.read(l,p);
-        if(shape.formed() && l.getBlockEntity(shape.core()) instanceof LunariumStore b)return b.status(l,shape);
+        var part=shape.parts().get(p);
+        var fit=LunarAssembly.of(shape);
+        if(shape.formed()&&part!=null&&!fit.seated(part)){
+            if(part.role().equals(LIGHT)&&!part.exposed(Direction.UP))return Component.translatable(STATUS+"no_aperture");
+            if(s.getBlock() instanceof Socket&&!part.exposed(s.getValue(Socket.FACING)))
+                return Component.translatable(STATUS+"mouth_inward",p.getX(),p.getY(),p.getZ());
+            return LunarAssembly.unsupported(p);
+        }
+        if(shape.formed()&&l.getBlockEntity(shape.core()) instanceof LunariumStore b){
+            if(s.getBlock() instanceof Aperture&&LunarCrownFit.low(l,p)){
+                var above=p.above();
+                return Component.translatable(STATUS+(MoonLensBlock.skyPath(l,p,false)<0?"shaded_clearance":"low_clearance"),
+                        above.getX(),above.getY(),above.getZ());
+            }
+            return b.status(l,shape);
+        }
+        if(shape.phase()==VoxelPlant.Phase.INCOMPLETE&&shape.core()!=null){
+            var missing=((Core)shape.parts().get(shape.core()).state().getBlock()).layoutHint(shape);
+            if(missing!=null)return missing;
+        }
         return shape.message();
     }
 }

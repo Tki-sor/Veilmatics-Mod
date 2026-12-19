@@ -8,6 +8,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import io.github.tki_sor.veilmatics.client.AssemblyGeometry.Mode;
 import io.github.tki_sor.veilmatics.client.SteamTrainPreview;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
+import io.github.tki_sor.veilmatics.server.SteamTrainDrawings;
 import io.github.tki_sor.veilmatics.server.SteamTrainDrawings.Arrangement;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,12 +24,19 @@ final class SteamTrainPlate extends ProcessPlate {
     private double oldX,oldY;
     static MachineRecipe cardFor(Arrangement layout) {
         var id=layout.name().toLowerCase(Locale.ROOT);
-        List<MachineRecipe.Stack> tools=new ArrayList<>(List.of(stack(REAR,TRAIN_THRUST_BEARING_ITEM.get(),1),
-                stack(LEFT,TRAIN_IMPULSE_WHEEL_ITEM.get(),1),stack(LEFT,TRAIN_EXPANSION_WHEEL_ITEM.get(),2),
-                stack(FRONT,TRAIN_ALTERNATOR_ITEM.get(),1),stack(RIGHT,TRAIN_INLET_ITEM.get(),1),
-                stack(RIGHT,TRAIN_EXHAUST_ITEM.get(),1)));
-        if(layout==Arrangement.STARTER)tools=new ArrayList<>(List.of(stack(RIGHT,TRAIN_INLET_ITEM.get(),1),stack(LEFT,TRAIN_IMPULSE_WHEEL_ITEM.get(),1),stack(FRONT,TRAIN_ALTERNATOR_ITEM.get(),1)));
-        if(layout==Arrangement.OFFSET)tools.add(stack(TOP,TRAIN_STEAM_CHEST_ITEM.get(),3));
+        var used=new java.util.LinkedHashMap<net.minecraft.world.item.Item,Integer>();
+        var fitted=SteamTrainDrawings.build(layout);
+        for(var state:fitted.raw().values())
+            used.merge(state.getBlock().asItem(),1,Integer::sum);
+        List<MachineRecipe.Stack> tools=new ArrayList<>();
+        var ids=List.of(TRAIN_THRUST_BEARING_ITEM.get(),TRAIN_IMPULSE_WHEEL_ITEM.get(),
+                TRAIN_EXPANSION_WHEEL_ITEM.get(),TRAIN_ALTERNATOR_ITEM.get(),TRAIN_FIELD_END_ITEM.get(),
+                TRAIN_INLET_ITEM.get(),TRAIN_EXHAUST_ITEM.get(),TRAIN_STEAM_CHEST_ITEM.get());
+        var ports=List.of(REAR,LEFT,LEFT,FRONT,FRONT,RIGHT,RIGHT,TOP);
+        for(int i=0;i<ids.size();i++){
+            int n=used.getOrDefault(ids.get(i),0);
+            if(n>0)tools.add(stack(ports.get(i),ids.get(i),n));
+        }
         return card(MachineRecipe.Machine.STEAM_POWER,"compound_"+id,"train."+id,List.of(),tools,List.of(),
                 ProcessStats.unpowered(96),text("train.order"),text("train.recovery"));
     }

@@ -12,10 +12,10 @@ import org.jspecify.annotations.Nullable;
 /// turn around real neighbours; the turbine shaft itself must remain coaxial.
 public final class SteamTrainLayout {
     public record Terminal(BlockPos pos, Direction outside) { }
-    public record Stage(BlockPos pos, Blade blade, Direction.@Nullable Axis diffusionAxis,int housingSeats) { }
+    public record Stage(BlockPos pos, @Nullable Blade blade, Direction.@Nullable Axis diffusionAxis,int housingSeats,int extraSeats) { }
     private static final Direction.Axis[] ORIENTATIONS=Direction.Axis.values();
     public record Plan(Direction toInlet, BlockPos farBearing, List<Stage> stages,
-                       List<Blade> blades, int stators, Terminal inlet, @Nullable Terminal exhaust,
+                       List<Stage> sections,List<Blade> blades, int stators, Terminal inlet, @Nullable Terminal exhaust,
                        List<BlockPos> steamChest, List<BlockPos> exhaustChest, Set<BlockPos> assembled,List<BlockPos> fields) {
         public int watts() { return SteamTrainCycle.shaftRating(stages.size(),1+fields.size()); }
     }
@@ -23,15 +23,47 @@ public final class SteamTrainLayout {
     private static final Direction[] SIDES=Direction.values();
     private SteamTrainLayout(){}
 
-    private record Memo(java.lang.ref.WeakReference<VoxelPlant.Snapshot> shape,@Nullable Plan data){}
+    private record Memo(java.lang.ref.WeakReference<VoxelPlant.Snapshot> shape,@Nullable Plan installed,@Nullable Plan fitted){}
     private static final ThreadLocal<Memo> LAST=new ThreadLocal<>();
-    public static @Nullable Plan read(VoxelPlant.Snapshot layout) {
+    private static Memo memo(VoxelPlant.Snapshot layout){
         var old=LAST.get();
-        if(old!=null&&old.shape.get()==layout)return old.data;
+        if(old!=null&&old.shape.get()==layout)return old;
         var built=inspect(layout);
-        LAST.set(new Memo(new java.lang.ref.WeakReference<>(layout),built));
-        return built;
+        var next=new Memo(new java.lang.ref.WeakReference<>(layout),built,built!=null&&fit(built)==null?built:null);
+        LAST.set(next);return next;
     }
+    public static @Nullable Plan read(VoxelPlant.Snapshot layout){return memo(layout).fitted;}
+
+    private record FitFault(String key,BlockPos pos,int gap){
+        net.minecraft.network.chat.Component label(){
+            if(pos==null)return net.minecraft.network.chat.Component.translatable(SteamTrainBlock.TEXT+key,gap);
+            return net.minecraft.network.chat.Component.translatable(SteamTrainBlock.TEXT+key,pos.getX(),pos.getY(),pos.getZ());
+        }
+    }
+    private static @Nullable FitFault fit(Plan p){
+        if(!p.toInlet.getAxis().isHorizontal())return new FitFault("shaft_horizontal",p.farBearing,0);
+        int length=2+p.sections.size()+p.fields.size();
+        if(length<7)return new FitFault("shaft_missing_length",null,7-length);
+        if(p.sections.size()<3)return new FitFault("shaft_pressure_length",null,3-p.sections.size());
+        if(p.fields.isEmpty())return new FitFault("shaft_field_length",null,1);
+        if(p.exhaust==null)return new FitFault("shaft_exhaust_missing",p.sections.getLast().pos,0);
+        var a=SteamTrainFootprint.side(p.toInlet);var b=a.getOpposite();
+        var planned=p.sections;
+        for(int i=1;i<planned.size();i++){
+            var left=planned.get(i-1);var right=planned.get(i);
+            if(SteamTrainFootprint.full(code(left),p.toInlet)&&SteamTrainFootprint.full(code(right),p.toInlet))return null;
+        }
+        int fewest=Integer.MAX_VALUE;BlockPos put=planned.getFirst().pos;
+        for(int i=1;i<planned.size();i++){
+            var missing=new ArrayList<BlockPos>();
+            for(var here:List.of(planned.get(i-1),planned.get(i)))for(var face:List.of(a,b,Direction.DOWN,Direction.UP))
+                if(!SteamTrainFootprint.seat(code(here),face))missing.add(here.pos.relative(face));
+            if(!missing.isEmpty()&&missing.size()<fewest){fewest=missing.size();put=missing.getFirst();}
+        }
+        return new FitFault("shaft_missing_cross",put,0);
+    }
+    static int code(Stage s){return (s.blade==null?SteamTrainFootprint.PASSIVE:s.blade.ordinal())
+            +(s.diffusionAxis==null?0:(s.diffusionAxis.ordinal()+1)*2)+(s.housingSeats<<3)+s.extraSeats;}
 
     private static @Nullable Plan inspect(VoxelPlant.Snapshot layout) {
         var hub=layout.core();
@@ -41,11 +73,12 @@ public final class SteamTrainLayout {
         if (actual==null || !(actual.state().getBlock() instanceof SteamTrainBlock.Generator)) return null;
         var dir=actual.state().getValue(SteamTrainBlock.Port.FACE).getOpposite();
         var stages=new ArrayList<Stage>();
+        var sections=new ArrayList<Stage>();
         BlockPos walk=hub.relative(dir);
-        while (stages.size()<SteamTrainCycle.MAX_STAGES) {
+        while (sections.size()<SteamTrainCycle.MAX_STAGES) {
             var node=parts.get(walk);
             if (node==null || !(node.state().getBlock() instanceof SteamTrainBlock.Axial a) ||
-                a.blade()==null || node.state().getValue(SteamTrainBlock.Axial.AXIS)!=dir.getAxis()) break;
+                (a.blade()==null&&!role(node,SteamTrainBlock.BEARING)) || node.state().getValue(SteamTrainBlock.Axial.AXIS)!=dir.getAxis()) break;
             Direction.Axis transverse=null;
             if(a.blade()==Blade.EXPANSION)for(var span:ORIENTATIONS) {
                 if(span!=dir.getAxis()&&twin(parts,walk,dir.getAxis(),span)){transverse=span;break;}
@@ -55,7 +88,13 @@ public final class SteamTrainLayout {
                 var p=parts.get(walk.relative(d));if(role(p,SteamTrainBlock.BEARING)&&p.state().getValue(SteamTrainBlock.Axial.AXIS)==d.getAxis())
                     feet|=1<<d.get3DDataValue();
             }
-            stages.add(new Stage(walk,a.blade(),transverse,feet));
+            // An axial end bearing with no surrounding pressure seats ends
+            // the shaft. A separately built, supported bearing inside a
+            // pressure sleeve carries the shaft but contributes no leaf stage.
+            if(a.blade()==null&&Integer.bitCount(feet)<2)break;
+            var block=new Stage(walk,a.blade(),transverse,feet,profileSeats(parts,walk,dir,feet));
+            sections.add(block);
+            if(a.blade()!=null)stages.add(block);
             walk=walk.relative(dir);
         }
         if(stages.isEmpty())return null;
@@ -64,21 +103,22 @@ public final class SteamTrainLayout {
         var end=parts.get(walk);
         boolean inline=role(end,SteamTrainBlock.INLET)&&end.state().getValue(SteamTrainBlock.Port.FACE)==dir;
         if(!inline&&(!role(end,SteamTrainBlock.BEARING)||end.state().getValue(SteamTrainBlock.Axial.AXIS)!=dir.getAxis()))return null;
-        Collections.reverse(stages);
-        var admitted=branch(parts, stages.getFirst().pos, SteamTrainBlock.INLET,Set.of());
+        Collections.reverse(stages);Collections.reverse(sections);
+        var admitted=branch(parts, sections.getFirst().pos, SteamTrainBlock.INLET,Set.of());
         if(admitted==null||inline&&!admitted.terminal.pos.equals(walk))return null;
         var occupied=new HashSet<>(admitted.cells);
         occupied.add(admitted.terminal.pos);
-        var from=stages.getLast().pos;
+        var from=sections.getLast().pos;
         var drained=branch(parts,from,SteamTrainBlock.EXHAUST,occupied);
         var assembled=new HashSet<BlockPos>(occupied);
         assembled.add(hub);assembled.add(walk);
         int fixedVanes=0;
-        for(int i=0;i<stages.size();i++){
-            var stage=stages.get(i);assembled.add(stage.pos);
+        for(int i=0;i<sections.size();i++){
+            var stage=sections.get(i);assembled.add(stage.pos);
+            addProfileSeats(assembled,stage,dir);
             for(var d:SIDES)if((stage.housingSeats & 1<<d.get3DDataValue())!=0)assembled.add(stage.pos.relative(d));
             if(stage.diffusionAxis!=null){
-                fixedVanes|=1<<i;
+                fixedVanes|=1<<stages.indexOf(stage);
                 var side=Direction.fromAxisAndDirection(stage.diffusionAxis,Direction.AxisDirection.POSITIVE);
                 assembled.add(stage.pos.relative(side));assembled.add(stage.pos.relative(side.getOpposite()));
             }
@@ -90,12 +130,64 @@ public final class SteamTrainLayout {
             if(!role(field,SteamTrainBlock.FIELD)||field.state().getValue(SteamTrainBlock.Axial.AXIS)!=dir.getAxis())break;
             fields.add(at);assembled.add(at);
         }
-        return new Plan(dir,walk,List.copyOf(stages),stages.stream().map(Stage::blade).toList(),
+        return new Plan(dir,walk,List.copyOf(stages),List.copyOf(sections),stages.stream().map(Stage::blade).toList(),
                 fixedVanes,admitted.terminal,drained==null?null:drained.terminal,
                 admitted.cells,drained==null?List.of():drained.cells,Set.copyOf(assembled),List.copyOf(fields));
     }
 
+    private static int profileSeats(Map<BlockPos,VoxelPlant.Part> parts,BlockPos p,Direction axis,int seats){
+        if(!axis.getAxis().isHorizontal())return 0;
+        var side=SteamTrainFootprint.side(axis);int code=0;
+        for(var d:List.of(side,side.getOpposite())){
+            if((seats&1<<d.get3DDataValue())==0)continue;
+            boolean a=d==side;
+            if(seat(parts,p.relative(d,2),d))code|=a?SteamTrainFootprint.OUTER_A:SteamTrainFootprint.OUTER_B;
+            if(seat(parts,p.relative(d).below(),Direction.DOWN))code|=a?SteamTrainFootprint.LOWER_A:SteamTrainFootprint.LOWER_B;
+        }
+        if((seats&1<<Direction.UP.get3DDataValue())!=0&&seat(parts,p.above(2),Direction.UP)){
+            code|=SteamTrainFootprint.HIGH_CAP;
+            if(seat(parts,p.above(3),Direction.UP))code|=SteamTrainFootprint.TALL_CAP;
+        }
+        return code;
+    }
+
+    private static boolean seat(Map<BlockPos,VoxelPlant.Part> parts,BlockPos p,Direction face) {
+        var b=parts.get(p);
+        return role(b,SteamTrainBlock.BEARING)&&b.state().getValue(SteamTrainBlock.Axial.AXIS)==face.getAxis();
+    }
+
+    private static void addProfileSeats(Set<BlockPos> placed,Stage source,Direction toInlet){
+        int code=source.extraSeats;var pos=source.pos;var a=SteamTrainFootprint.side(toInlet);var b=a.getOpposite();
+        if((code&SteamTrainFootprint.OUTER_A)!=0)placed.add(pos.relative(a,2));
+        if((code&SteamTrainFootprint.OUTER_B)!=0)placed.add(pos.relative(b,2));
+        if((code&SteamTrainFootprint.LOWER_A)!=0)placed.add(pos.relative(a).below());
+        if((code&SteamTrainFootprint.LOWER_B)!=0)placed.add(pos.relative(b).below());
+        if((code&SteamTrainFootprint.HIGH_CAP)!=0)placed.add(pos.above(2));
+        if((code&SteamTrainFootprint.TALL_CAP)!=0)placed.add(pos.above(3));
+    }
+
+    static VoxelPlant.@Nullable Obstruction clearance(VoxelPlant.Snapshot s,VoxelPlant.Space available){
+        var result=memo(s);
+        if(result.fitted!=null)return SteamTrainCastingSpace.check(s,available,result.fitted);
+        var base=result.installed;
+        if(base==null)return null;
+        var fault=fit(base);
+        if(fault==null)return null;
+        var highlight=fault.pos;
+        if(highlight==null){
+            var core=s.core();if(core==null)return null;
+            highlight=core.relative(base.toInlet.getOpposite(),base.fields.size()+1);
+        }
+        return new VoxelPlant.Obstruction(highlight,fault.label());
+    }
+
     static net.minecraft.network.chat.Component problem(VoxelPlant.Snapshot s){
+        if(s.obstruction()!=null)return s.obstruction().message();
+        var installed=memo(s).installed;
+        if(installed!=null){
+            var fault=fit(installed);
+            if(fault!=null)return fault.label();
+        }
         var h=s.core();var core=h==null?null:s.parts().get(h);
         if(core!=null&&core.state().getBlock() instanceof SteamTrainBlock.Generator){
             Direction d=core.state().getValue(SteamTrainBlock.Port.FACE).getOpposite();
@@ -155,8 +247,8 @@ public final class SteamTrainLayout {
     public static int[] encode(Plan p,BlockPos origin,SteamTrainCondenser.Layout cooling) {
         var t=new ArrayList<Integer>();
         t.add(p.toInlet.ordinal());
-        t.add(p.stages.size());
-        for (var s:p.stages) t.add(s.blade.ordinal()+(s.diffusionAxis==null?0:(s.diffusionAxis.ordinal()+1)*2)+(s.housingSeats<<3));
+        t.add(p.sections.size());
+        for (var s:p.sections) t.add(code(s));
         write(t,p.farBearing.subtract(origin));write(t,p.inlet.pos.subtract(origin));
         t.add(p.inlet.outside.ordinal());
         t.add(p.steamChest.size());
@@ -178,8 +270,20 @@ public final class SteamTrainLayout {
         if(encoded.length<12)return out;
         try {
             int n=encoded[1];var toward=Direction.from3DDataValue(encoded[0]);
+            if(n>0&&n<=SteamTrainCycle.MAX_STAGES&&encoded.length>=n+2&&
+                    SteamTrainFootprint.foundry(Arrays.copyOfRange(encoded,2,n+2),toward)){
+                // The render frustum includes all separate body slices and the
+                // raised valve as well as the actual placed working inventory.
+                out=out.minmax(new AABB(origin.getX()-3,origin.getY()-1,origin.getZ()-3,
+                                  origin.getX()+4,origin.getY()+4,origin.getZ()+4));
+                var tail=origin.relative(toward,n+1);
+                out=out.minmax(new AABB(tail.getX()-3,tail.getY()-1,tail.getZ()-3,
+                                  tail.getX()+4,tail.getY()+4,tail.getZ()+4));
+            }
             for(int q=0;q<n;q++){
                 var fitted=origin.relative(toward,n-q);int code=encoded[2+q];
+                if((code&SteamTrainFootprint.TALL_CAP)!=0)out=out.minmax(new AABB(fitted.above(3)));
+                else if((code&SteamTrainFootprint.HIGH_CAP)!=0)out=out.minmax(new AABB(fitted.above(2)));
                 for(var d:SIDES)if(((code>>>3)&1<<d.get3DDataValue())!=0)out=out.minmax(new AABB(fitted.relative(d)));
                 int stator=((code>>1)&3)-1;if(stator<0||stator>=ORIENTATIONS.length)continue;
                 var spread=Direction.fromAxisAndDirection(ORIENTATIONS[stator],Direction.AxisDirection.POSITIVE);
@@ -212,7 +316,7 @@ public final class SteamTrainLayout {
                 }
             }
             if(i<encoded.length){int fields=encoded[i];if(fields>=0&&fields<=SteamTrainCycle.MAX_STAGES)
-                out=out.minmax(new AABB(origin.relative(toward.getOpposite(),fields)));}
+                out=out.minmax(new AABB(origin.relative(toward.getOpposite(),fields)).inflate(1.55,2,1.55));}
         } catch(IndexOutOfBoundsException bad) { /* unfinished display packet: keep the known bounds */ }
         return out;
     }

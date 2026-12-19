@@ -26,9 +26,10 @@ import org.jspecify.annotations.Nullable;
 /// rails, losing power or reloading a chunk never converts in-flight cargo into a new input.
 public final class BucketFlight extends BlockEntity {
     public static final TagKey<Item> BULK=TagKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("veilmatics","bucket_elevator_bulk"));
-    private static final int FIT=0,READY=1,RUN=2,POWER=3,BLOCKED=4,RESTORE=5,POUR=6;
-    private static final String[] LABEL={"fit","idle","running","power","blocked","restore","pour"};
-    private int installed=-1,flightHeight,travel,credit,state;
+    private static final int FIT=0,READY=1,RUN=2,POWER=3,BLOCKED=4,RESTORE=5,POUR=6,SWEEP=7;
+    private static final String[] LABEL={"fit","idle","running","power","blocked","restore","pour","sweep"};
+    private int flightHeight,travel,credit,state;
+    private BucketAssembly installation;
     private static final int DRIVE_LIMIT=200;
     private int[] view=new int[0];private long time;
     private NonNullList<ItemStack> cells=NonNullList.withSize(BucketCircuit.MAX_HEIGHT+1,ItemStack.EMPTY);
@@ -37,14 +38,11 @@ public final class BucketFlight extends BlockEntity {
     public int[] marks(){return view;}
     public float shownTravel(long t,float partial){return travel+(state==RUN?Math.clamp(t-time+partial,0f,41f):0f);}
     public int carried(){int n=0;for(var cell:cells)n+=cell.getCount();return n;}
-    public Component status(){return Component.translatable("status.veilmatics.bucket_elevator."+LABEL[state],flightHeight,carried());}
-    void invalidate(ServerLevel l){installed=-1;l.scheduleTick(worldPosition,getBlockState().getBlock(),1);}
+    public Component status(){if(state==SWEEP&&installation!=null&&level!=null)
+        return BucketAssembly.withClearance(installation,level,worldPosition,PowerCableBlock.loaded(level,worldPosition.below())).hint();
+        if(state==FIT&&installation!=null)return installation.hint();return Component.translatable("status.veilmatics.bucket_elevator."+LABEL[state],flightHeight,carried());}
+    void invalidate(ServerLevel l){installation=null;l.scheduleTick(worldPosition,getBlockState().getBlock(),1);}
     @Override public void onLoad(){super.onLoad();if(level instanceof ServerLevel l)invalidate(l);}
-    private int measure(ServerLevel l){
-        for(int i=1;i<=BucketCircuit.MAX_HEIGHT;i++){var s=PowerCableBlock.loaded(l,worldPosition.above(i));
-            if(s==null)return 0;if(s.is(BUCKET_ELEVATOR_HEAD.get()))return i>=2?i:0;if(!s.is(BUCKET_CHAIN_SECTION.get()))return 0;}
-        return 0;
-    }
     private @Nullable ResourceHandler<ItemResource> port(ServerLevel l,BlockPos p,Direction f,boolean put){
         var q=p.relative(f);if(!TransportBlockEntity.available(l,q))return null;
         var side=f.getOpposite();var b=BeltPortTransfer.at(l,q,side,put);return b!=null?b:l.getCapability(Capabilities.Item.BLOCK,q,side);
@@ -88,15 +86,18 @@ public final class BucketFlight extends BlockEntity {
     }
     private boolean dirty;
     private int advance(ServerLevel l){
-        if(installed<0)installed=measure(l);
-        if(installed==0)return FIT;
+        if(installation==null||installation.cause()==BucketAssembly.Cause.OFFLINE)
+            installation=BucketAssembly.scan(worldPosition,p->l.isOutsideBuildHeight(p)?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():PowerCableBlock.loaded(l,p));
+        if(!installation.complete())return FIT;
+        int installed=installation.height();
+        if(BucketAssembly.tailBlocked(l,worldPosition,PowerCableBlock.loaded(l,worldPosition.below())))return SWEEP;
         if(installed!=flightHeight){
             if(carried()>0)return RESTORE;
             flightHeight=installed;travel=0;credit=0;dirty=true;setChanged();
         }
         var path=new BucketCircuit(flightHeight);var head=worldPosition.above(flightHeight);
         var st=PowerCableBlock.loaded(l,head);
-        if(st==null||!st.is(BUCKET_ELEVATOR_HEAD.get())){installed=-1;return FIT;}
+        if(st==null||!st.is(BUCKET_ELEVATOR_HEAD.get())){installation=null;return FIT;}
         int unload=path.atStation(travel,path.top());
         if(unload>=0&&!cells.get(unload).isEmpty()){
             // The backstop holds a loaded bucket at the lip. Replacing a full receiver
@@ -138,10 +139,10 @@ public final class BucketFlight extends BlockEntity {
     }
     @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);ContainerHelper.saveAllItems(o,cells);o.putInt("height",flightHeight);o.putInt("travel",travel);o.putInt("credit",credit);}
     @Override protected void loadAdditional(ValueInput i){
-        flightHeight=Math.clamp(i.getIntOr("height",0),0,BucketCircuit.MAX_HEIGHT);if(flightHeight==1)flightHeight=0;
+        flightHeight=Math.clamp(i.getIntOr("height",0),0,BucketCircuit.MAX_HEIGHT);if(flightHeight<BucketCircuit.MIN_HEIGHT)flightHeight=0;
         travel=flightHeight>0?Math.floorMod(i.getIntOr("travel",0),new BucketCircuit(flightHeight).period()):0;
         var visual=i.getIntArray("bucket_marks");
-        if(visual.isPresent()){var a=visual.get();view=a.length==flightHeight+1?a:new int[0];state=Math.clamp(i.getIntOr("state",0),0,POUR);time=i.getLongOr("time",0);return;}
-        super.loadAdditional(i);installed=-1;cells=NonNullList.withSize(BucketCircuit.MAX_HEIGHT+1,ItemStack.EMPTY);ContainerHelper.loadAllItems(i,cells);credit=Math.max(0,i.getIntOr("credit",0));
+        if(visual.isPresent()){var a=visual.get();view=a.length==flightHeight+1?a:new int[0];state=Math.clamp(i.getIntOr("state",0),0,SWEEP);time=i.getLongOr("time",0);return;}
+        super.loadAdditional(i);installation=null;cells=NonNullList.withSize(BucketCircuit.MAX_HEIGHT+1,ItemStack.EMPTY);ContainerHelper.loadAllItems(i,cells);credit=Math.max(0,i.getIntOr("credit",0));
     }
 }

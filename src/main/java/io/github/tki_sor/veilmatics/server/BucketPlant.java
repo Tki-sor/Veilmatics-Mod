@@ -46,7 +46,11 @@ public final class BucketPlant {
         }
         return true;
     }
-    public static final class Boot extends PalletFrameBlock {
+    public static final class Boot extends PalletFrameBlock implements PowerProbeItem.LocalReadout {
+        @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
+            var check=survey(l,p);
+            return !check.complete()?check.hint():l.getBlockEntity(p) instanceof BucketFlight f?f.status():check.hint();
+        }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return BucketShapes.BOOTS.get(s.getValue(FACE));}
         public Boot(Properties p){super(p);}
         @Override public BucketFlight newBlockEntity(BlockPos p,BlockState s){return new BucketFlight(p,s);}
@@ -54,27 +58,38 @@ public final class BucketPlant {
             if(l.getBlockEntity(p) instanceof BucketFlight f)f.step(l);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player who,BlockHitResult hit){
-            if(!swivel(s,l,p,who)&&l instanceof ServerLevel server && server.getBlockEntity(p) instanceof BucketFlight f)who.sendOverlayMessage(f.status());
+            if(!swivel(s,l,p,who)&&l instanceof ServerLevel server)who.sendOverlayMessage(readStatus(server,p,s));
             return InteractionResult.SUCCESS;
         }
     }
-    public static class Guide extends Block {
+    public static class Guide extends Block implements PowerProbeItem.LocalReadout {
+        @Override public Component readStatus(ServerLevel l,BlockPos p,BlockState s){
+            var check=survey(l,p);
+            var f=boot(l,p);
+            return !check.complete()||f==null?check.hint():f.status();
+        }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return this instanceof Head?BucketShapes.HEADS.get(s.getValue(BlockStateProperties.HORIZONTAL_FACING)):BucketShapes.GUIDE;}
         public Guide(Properties p){super(p);registerDefaultState(defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));}
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(BlockStateProperties.HORIZONTAL_FACING);}
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());}
         @Override protected BlockState rotate(BlockState s,Rotation r){return s.setValue(BlockStateProperties.HORIZONTAL_FACING,r.rotate(s.getValue(BlockStateProperties.HORIZONTAL_FACING)));}
         @Override protected BlockState mirror(BlockState s,Mirror m){return rotate(s,m.getRotation(s.getValue(BlockStateProperties.HORIZONTAL_FACING)));}
-        @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState prev,boolean moved){if(l instanceof ServerLevel server){var f=boot(server,p);if(f!=null)f.invalidate(server);}}
+        @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState prev,boolean moved){if(l instanceof ServerLevel server&&(!prev.is(this)||this instanceof Head&&s.getValue(PalletFrameBlock.FACE)!=prev.getValue(PalletFrameBlock.FACE))){var f=boot(server,p);if(f!=null)f.invalidate(server);}}
         @Override protected void affectNeighborsAfterRemoval(BlockState s,ServerLevel l,BlockPos p,boolean moved){var f=boot(l,p);if(f!=null)f.invalidate(l);}
         @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player who,BlockHitResult hit){
-            if((!(this instanceof Head)||!swivel(s,l,p,who))&&l instanceof ServerLevel server){var f=boot(server,p);who.sendOverlayMessage(f!=null?f.status():Component.translatable("status.veilmatics.bucket_elevator.no_boot"));}
+            if((!(this instanceof Head)||!swivel(s,l,p,who))&&l instanceof ServerLevel server){who.sendOverlayMessage(readStatus(server,p,s));}
             return InteractionResult.SUCCESS;
         }
     }
     public static final class Head extends Guide implements PowerInlet {
         public Head(Properties p){super(p);}
         @Override public boolean acceptsPower(BlockState s,Direction f){return f!=Direction.DOWN&&f!=s.getValue(BlockStateProperties.HORIZONTAL_FACING);}
+    }
+    private static BucketAssembly survey(ServerLevel l,BlockPos p){
+        var measured=BucketAssembly.fromPart(p,q->l.isOutsideBuildHeight(q)
+                ?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():PowerCableBlock.loaded(l,q));
+        if(!measured.complete())return measured;
+        return BucketAssembly.withClearance(measured,l,measured.boot(),PowerCableBlock.loaded(l,measured.boot().below()));
     }
     private BucketPlant(){}
 }

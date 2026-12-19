@@ -2,14 +2,14 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+import io.github.tki_sor.veilmatics.simulation.MillTooling;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 
 /// Four-high stand plotted around the real conveyor deck. Angular velocities
 /// are obtained from one strip velocity; adjacent contacting rolls never scrub.
 final class RollWorks {
-    static final float BED=16*ConveyorMotion.DECK-24+.045F, WORK=1.28F, BACK=2.13F;
+    static final float BED=MillTooling.PASSLINE-8, WORK=MillTooling.WORK_R, BACK=MillTooling.BACKUP_R;
     private RollWorks(){}
     static void draw(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s){
         boolean copper=s.rollStock==2, finish=s.gear!=0;
@@ -21,7 +21,7 @@ final class RollWorks {
         int status=finish?0xff79a8a5:0xffb78258;
         barrel(p,o,s,upper,WORK,spin,false,status);
         barrel(p,o,s,bottom,WORK,-spin,false,status);
-        barrel(p,o,s,upper+WORK+BACK,BACK,-drive,true,status);
+        barrel(p,o,s,upper+WORK+BACK+(s.raisedBackup?MillTooling.YOKE_LIFT:0),BACK,-drive,true,status);
         barrel(p,o,s,bottom-WORK-BACK,BACK,drive,true,status);
         if(s.rollStock!=0)stock(p,o,s,pass,copper,stockH,thin);
         if(s.filingAge>=0&&s.rollStock!=0)
@@ -33,7 +33,7 @@ final class RollWorks {
     /// their dark forged finish. Shallow witness marks stay on the outside collars.
     private static void barrel(PoseStack.Pose p,VertexConsumer o,HydroKinetics.State s,float cy,float r,float angle,boolean backup,int mark){
         int n=s.far?8:12;
-        float x=backup?5.34F:5.12F;
+        float x=backup?MillTooling.BACKUP_HALF_WIDTH:MillTooling.WORK_HALF_WIDTH;
         // Sliding bearing chocks fill the mill windows around the four necks,
         // not across the strip. Their centers follow the same nip adjustment.
         if (!s.far) for (int side=-1;side<=1;side+=2){

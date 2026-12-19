@@ -335,6 +335,10 @@ public final class ModuleForecast {
             if (feed == null || feed.index != previous) return;
             var head = at.get(cell.offset().above());
             var headState = head == null ? null : parts.get(head).shape();
+            if (headState != null && headState.getBlock() instanceof RollStandBlock
+                    && RollStandBlock.product(headState,item.getDefaultInstance()) != null
+                    && (!RollStandBlock.fits(headState,state) || !io.github.tki_sor.veilmatics.simulation.MillTooling.fitsRolls(
+                            headState.getValue(RollStandBlock.LIFTED),headState.getValue(RollStandBlock.FINISH)))) return;
             var made = headState != null && headState.getBlock() instanceof RollStandBlock
                     && RollStandBlock.fits(headState, state)
                     ? RollStandBlock.product(headState, item.getDefaultInstance()) : null;

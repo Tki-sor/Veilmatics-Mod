@@ -34,6 +34,7 @@ public final class RotaryTippler {
     private String reason = "idle";
     private int publicId = -1;
     private boolean previousMoving;
+    private @Nullable BlockPos obstacle,previousObstacle;
     private long receivedAt=-1,spillAt=-100,nextPitRead;
     private int pitStock,aboard,deliveredPulse;
     // The dock deliberately redacts its authoritative lock UUID from the update
@@ -46,11 +47,11 @@ public final class RotaryTippler {
     public int lastBatch(){return deliveredPulse;}
     public boolean holdsClient(MinecartChest car){return publicId==car.getId() && viewKey(car.getUUID())==publicKey;}
     public static float ease(float value){float t=Math.clamp(value,0f,1f);return t*t*(3f-2f*t);}
-    public static float lid(float stroke){return 62f*ease((Math.min(stroke,90-stroke)-7)/9f);}
+    public static float lid(float stroke){return TipplerTravel.MAX_LID*ease((Math.min(stroke,90-stroke)-7)/9f);}
     public static float hook(float stroke){return ease((Math.min(stroke,90-stroke)-4)/3f);}
-    // Native box: 0.75*(7+5*sin(62deg)) < 8.57 pixels along rail. Keep the
-    // inner face of both moving rings outside the full lid/hinge envelope.
-    public static final float RING_STATION=10.35f;
+    // The native 26.4 cart's 20 x 16 pixel tub, not just the 14-pixel chest
+    // accessory, must fit between the inside faces. Preserve >0.5px per end.
+    public static final float CART_HALF_LENGTH=10f, RING_LIP=1.42f, RING_STATION=12f;
     private static int oreKind(Item cargo){
         if(cargo==net.minecraft.world.item.Items.RAW_COPPER)return 1;
         if(cargo==net.minecraft.world.item.Items.SAND)return 2;
@@ -84,7 +85,19 @@ public final class RotaryTippler {
     public int cartId() { return publicId; }
     public boolean moving() { return previousMoving; }
     public int step() { return step; }
-    public Component status() { return Component.translatable("status.veilmatics.tippler."+reason,handed); }
+    public Component status() {return obstacle==null?Component.translatable("status.veilmatics.tippler."+reason,handed)
+            :Component.translatable("status.veilmatics.tippler."+reason,obstacle.getX(),obstacle.getY(),obstacle.getZ());}
+    public boolean pointAtObstacle(ServerLevel l,net.minecraft.world.entity.player.Player viewer){
+        if(obstacle==null || !(viewer instanceof net.minecraft.server.level.ServerPlayer to))return false;
+        for(double x:new double[]{-.025,1.025})for(double y:new double[]{-.025,1.025})for(double z:new double[]{-.025,1.025})
+            l.sendParticles(to,net.minecraft.core.particles.ParticleTypes.END_ROD,false,false,
+                    obstacle.getX()+x,obstacle.getY()+y,obstacle.getZ()+z,1,0,0,0,0);
+        return true;
+    }
+    private boolean blocked(ShuttleDockEntity d,ServerLevel l,String cause,BlockPos where){
+        if(!active())formed=false;
+        obstacle=where;return stop(d,l,cause);
+    }
     static boolean installed(ServerLevel l, BlockPos rail) {
         BlockState s=PowerCableBlock.loaded(l,rail.below());
         return s!=null&&s.is(TIPPLER_CRADLE.get());
@@ -178,7 +191,7 @@ public final class RotaryTippler {
                     @Nullable MinecartChest car,boolean crowd) {
         var bed=rail.below(); var side=f.getClockWise();
         if(!installed(l,rail)&&!active()){sign=0;return false;}
-        footprint=true;
+        footprint=true;obstacle=null;
         int hand=handedness(l,bed,f);
         if(!active())sign=hand;
         publicId=car!=null && car.getUUID().equals(lock)?car.getId():-1;
@@ -202,17 +215,12 @@ public final class RotaryTippler {
             var dst=FreightBay.find(l,target);int current=dst==null?0:dst.countItem(spillItem());
             if(current!=pitStock){pitStock=current;dock.setChanged();dock.tipplerPublish(l);}
         }
-        if(car==null&&!crowd&&!active()){released=null;dock.clearTipplerReceipt();}
-        if(crowd || car==null || active()&&!car.getUUID().equals(lock))
-            return stop(dock,l,crowd?"crowd":active()?"missing":"idle");
-        if(!dock.tipplerAligned(car,rail,f) || !dock.tipplerSet(l) )
-            return stop(dock,l,"park");
-        for(var d:new Direction[]{side,side.getOpposite()}) {
-            if(!emptySpace(l,rail.relative(d)) || !emptySpace(l,rail.relative(d).above()))return stop(dock,l,"blocked");
-        }
-        if(!emptySpace(l,rail.above()) || !TipplerClearance.open(l,rail,dock.getBlockPos(),f))return stop(dock,l,"blocked");
         var drive=bed.relative(sign>0?side:side.getOpposite());
         var dischargeSide=sign>0?side.getOpposite():side;
+        var crown=TipplerClearance.ringBlock(l,rail,dock.getBlockPos(),f);
+        if(crown!=null)return blocked(dock,l,"ring_clearance",crown);
+        var travel=TipplerTravel.blocked(l,rail,dock.getBlockPos(),f,dischargeSide,!active(),step);
+        if(travel!=null)return blocked(dock,l,travel.key(),travel.pos());
         // A lower pit is legal; a vertical mouth must be empty through to its box.
         Container pit=null;int foundDepth=1;
         var throat=bed.relative(dischargeSide);
@@ -222,11 +230,17 @@ public final class RotaryTippler {
             return stop(dock,l,"unloaded");
         for(int depth=1;depth<=4;depth++) {
             var p=throat.below(depth);
-            if(depth==1&&!emptySpace(l,throat))break;
+            if(depth==1&&!TipplerTravel.chuteOpen(l,throat,dischargeSide,0))return blocked(dock,l,"fall_clearance",throat);
             pit=FreightBay.find(l,p);
             if(pit!=null){foundDepth=depth;break;}
-            if(!emptySpace(l,p))break;
+            if(!TipplerTravel.chuteOpen(l,p,dischargeSide,depth))return blocked(dock,l,"fall_clearance",p);
         }
+        if(pit==null)return blocked(dock,l,"pit_missing",throat.below());
+        if(car==null&&!crowd&&!active()){released=null;dock.clearTipplerReceipt();}
+        if(crowd || car==null || active()&&!car.getUUID().equals(lock))
+            return stop(dock,l,crowd?"crowd":active()?"missing":"idle");
+        if(!dock.tipplerAligned(car,rail,f) || !dock.tipplerSet(l) )
+            return stop(dock,l,"park");
         ItemStack sample=bulk(car);
         if(!active()){
             if(car.getUUID().equals(released))return stop(dock,l,"manual");
@@ -278,8 +292,8 @@ public final class RotaryTippler {
     }
     private void finish(ShuttleDockEntity dock,ServerLevel l,String why,boolean moving,boolean force) {
         reason=why;
-        if(force||previousHand!=sign||moving!=previousMoving||!previousReason.equals(reason)||step/4!=previousBand) {
-            previousHand=sign;previousMoving=moving;previousReason=reason;previousBand=step/4;
+        if(force||!java.util.Objects.equals(previousObstacle,obstacle)||previousHand!=sign||moving!=previousMoving||!previousReason.equals(reason)||step/4!=previousBand) {
+            previousObstacle=obstacle;previousHand=sign;previousMoving=moving;previousReason=reason;previousBand=step/4;
             dock.tipplerPublish(l);
         }
     }
@@ -291,6 +305,7 @@ public final class RotaryTippler {
     }
     public static float angle(float tick){return 150f*ease((Math.min(tick,90-tick)-19f)/21f);}
     void write(ValueOutput out) {
+        if(obstacle!=null)out.putLong("rotary_obstacle",obstacle.asLong());
         if(formed)out.putBoolean("rotary_formed",true);
         if(footprint)out.putBoolean("rotary_installed",true);
         if(sign!=0)out.putInt("rotary_side",sign);
@@ -306,6 +321,7 @@ public final class RotaryTippler {
         out.putBoolean("rotary_moving",previousMoving);
     }
     void read(ValueInput in) {
+        long spot=in.getLongOr("rotary_obstacle",Long.MIN_VALUE);obstacle=spot==Long.MIN_VALUE?null:BlockPos.of(spot);
         formed=in.getBooleanOr("rotary_formed",false);
         sign=Integer.signum(in.getIntOr("rotary_side",0));footprint=in.getBooleanOr("rotary_installed",sign!=0);
         try{lock=UUID.fromString(in.getStringOr("rotary_wagon",""));}catch(IllegalArgumentException e){lock=null;}

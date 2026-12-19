@@ -19,7 +19,7 @@ final class TipplerClearance {
     private static List<Edge> edges(boolean x) {
         var result=new ArrayList<Edge>();
         for(int end:new int[]{-1,1})for(int side=-1;side<=1;side++)for(int h=0;h<=1;h++){
-            double axial=.5+end*RotaryTippler.RING_STATION/16-end,depth=1.42/16;
+            double axial=.5+end*RotaryTippler.RING_STATION/16-end,depth=RotaryTippler.RING_LIP/16;
             double lo=Math.max(0,axial-depth),hi=Math.min(1,axial+depth);
             VoxelShape combined=Shapes.empty();
             for(int k=0;k<32;k++){
@@ -40,15 +40,19 @@ final class TipplerClearance {
         }
         return List.copyOf(result);
     }
+    /// Kept for existing industrial-yard surveys that only need the end-ring verdict.
     static boolean open(ServerLevel world,BlockPos rail,BlockPos dock,Direction track){
+        return ringBlock(world,rail,dock,track)==null;
+    }
+    static BlockPos ringBlock(ServerLevel world,BlockPos rail,BlockPos dock,Direction track){
         boolean x=track.getAxis()==Direction.Axis.X;
         for(var e:x?X:Z){
             var pos=rail.offset(x?e.along:e.across,e.up,x?e.across:e.along);
             if(pos.equals(dock))continue; // the terminal has two bearing recesses at its rail end
             var state=PowerCableBlock.loaded(world,pos);
-            if(state==null)return false;
-            if(!state.isAir()&&Shapes.joinIsNotEmpty(e.sweep,state.getCollisionShape(world,pos),BooleanOp.AND))return false;
+            if(state==null)return pos;
+            if(!state.isAir()&&Shapes.joinIsNotEmpty(e.sweep,state.getCollisionShape(world,pos),BooleanOp.AND))return pos;
         }
-        return true;
+        return null;
     }
 }

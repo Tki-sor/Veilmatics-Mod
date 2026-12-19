@@ -22,7 +22,7 @@ public final class GearHobGameTest {
     @SubscribeEvent public static void tests(RegisterGameTestsEvent e){e.registerTest(ID,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,ID),new TestData<>(e.registerEnvironment(ID),Identifier.fromNamespaceAndPath("veilmatics","workshop_test"),800,0,true)));}
     private static void head(ServerLevel l,BlockPos p,Direction parent){l.setBlockAndUpdate(p,INDEXING_HEAD.get().defaultBlockState().setValue(ToolRackBlock.FACING,parent));}
     static void run(GameTestHelper t){
-        var l=t.getLevel();var p=t.absolutePos(new BlockPos(4,4,4));var src=p.south();var out=p.north();var g=p.west(2);
+        var l=t.getLevel();var p=t.absolutePos(new BlockPos(4,3,4));var src=p.south();var out=p.north();var g=p.west(2);
         var s=GEAR_LATHE.get().defaultBlockState();l.setBlockAndUpdate(p,s);
         t.assertTrue(MachinePorts.resolve(l,p,s).with(FEED,SOUTH).with(PRODUCT,NORTH).with(POWER,WEST).write(l,p,s),"Ports");
         var supply=POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,EAST).setValue(PowerAccumulatorBlock.CHARGE,8);
@@ -34,11 +34,17 @@ public final class GearHobGameTest {
         l.removeBlock(p.east(3),false);head(l,p.east(2).south(),NORTH);
         t.assertValueEqual(IndexingHeadBlock.size(IndexingHeadBlock.rack(l,p)),4,"The same outer head fitted on the return");
         for(int i=0;i<box.getContainerSize();i++)box.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        // The hub's rear slide is blocked by the lower face, but the other
+        // three seats share a real drive. Assign blanks to seats 1,2,3.
+        l.setBlockAndUpdate(p.above(),Blocks.STONE.defaultBlockState());
+        l.setBlockAndUpdate(p.east().above(),Blocks.STONE_SLAB.defaultBlockState().setValue(
+                net.minecraft.world.level.block.SlabBlock.TYPE,net.minecraft.world.level.block.state.properties.SlabType.TOP));
         feed.setItem(0,new ItemStack(STEEL_PLATE.get(),3));
         t.startSequence().thenWaitUntil(()->{
             var d=ProcessBuffer.get(l,p,false);t.assertTrue(d!=null&&d.hobCut,"Three plates actually finish cutting");
         }).thenExecute(()->{
             var d=ProcessBuffer.get(l,p,false);
+            t.assertValueEqual(d.hobSlots,14,"Three independently legal chucks; no phantom at the obstructed hub");
             t.assertTrue(feed.isEmpty()&&d.latheWidth==3&&box.countItem(STEEL_GEAR.get())==0,"Six finished gears kept in the three arbors");
             t.assertValueEqual(EnergyBuffer.storedJ(l,g,l.getBlockState(g)),8000,"No energy billed for the empty head");
             var tag=d.saveWithoutMetadata(l.registryAccess());
@@ -50,6 +56,10 @@ public final class GearHobGameTest {
         }).thenWaitUntil(()->t.assertTrue(box.countItem(STEEL_GEAR.get())==6,"Unblocked chute dispatches all three pairs once"))
           .thenExecuteAfter(30,()->{
               t.assertTrue(box.countItem(STEEL_GEAR.get())==6 && EnergyBuffer.storedJ(l,g,l.getBlockState(g))==8000,"Saved paid gears do not bill or repeat");
-          }).thenSucceed();
+              l.removeBlock(p.above(),false);
+              feed.setItem(0,new ItemStack(STEEL_PLATE.get(),1));
+          }).thenWaitUntil(()->t.assertTrue(box.countItem(STEEL_GEAR.get())==8,"Removing the end head leaves three working chucks"))
+            .thenExecute(()->t.assertValueEqual(EnergyBuffer.storedJ(l,g,l.getBlockState(g)),0,"Only the fourth, real plate was billed"))
+            .thenSucceed();
     }
 }

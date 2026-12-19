@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.WindingCharge;
 import io.github.tki_sor.veilmatics.server.WindingHeadBlock;
+import io.github.tki_sor.veilmatics.simulation.MillTooling;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -26,12 +27,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCharge,WindingSpoolRenderer.View>{
     private static final int STEPS=24, COPPER=0xffac6947, WIRE=0xffd78d59, LIP=0xffe7b57c,
             STEEL=0xff72858a, RAIL=0xff344e57, GRAPHITE=0xff26363a;
-    private static final double LO=-.184, HI=.156;
-    private static final AssemblyGeometry.Plan GUIDE=guide(), PUSHER=pusher(), FRAME=rail(), FINGER=finger(), TAIL=tail(), JAW=jaw(), INNER_LEAD=lead(.169),OUTER_LEAD=lead(.216);
+    private static final double LO=MillTooling.START, HI=MillTooling.END;
+    private static final AssemblyGeometry.Plan GUIDE=guide(), PUSHER=pusher(), FRAME=rail(false), SHORT_FRAME=rail(true), FINGER=finger(), TAIL=tail(), JAW=jaw(), INNER_LEAD=lead(.169),OUTER_LEAD=lead(.216);
     private static final AssemblyGeometry.Plan[] PACK=new AssemblyGeometry.Plan[STEPS+1], SILHOUETTE=new AssemblyGeometry.Plan[STEPS+1];
     static {for(int i=0;i<=STEPS;i++){PACK[i]=coil(i,true);SILHOUETTE[i]=coil(i,false);}}
     public static final class View extends BlockEntityRenderState{
-        Direction toward=Direction.NORTH;float phase=-1,eject;boolean latched,feeding;
+        Direction toward=Direction.NORTH;float phase=-1,eject;boolean latched,feeding,shortRail;
     }
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.WINDING_CHARGE.getId(),
@@ -43,6 +44,7 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     }
     @Override public void extractRenderState(WindingCharge e,View s,float partial,Vec3 cam,ModelFeatureRenderer.CrumblingOverlay overlay){
         BlockEntityRenderer.super.extractRenderState(e,s,partial,cam,overlay);
+        s.shortRail=e.getBlockState().getValue(WindingHeadBlock.SHORT_RAIL);
         s.toward=e.getBlockState().getValue(WindingHeadBlock.FACING);s.latched=e.loaded();s.phase=-1;s.eject=0;s.feeding=false;
         if(e.getLevel()==null)return;
         float age=e.getLevel().getGameTime()-e.changedAt()+partial;
@@ -63,13 +65,14 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
     /// Used by the handbook with its local demonstration clock; world rendering
     /// instead feeds the same geometry only the paid spool's receipt above.
     static void show(PoseStack p,SubmitNodeCollector out,View s,boolean near){
-        if(near)part(p,out,FRAME,s.lightCoords);
-        drawWorks(p,out,s.phase,s.eject,s.lightCoords,near,s.feeding);
+        if(near)part(p,out,s.shortRail?SHORT_FRAME:FRAME,s.lightCoords);
+        drawWorks(p,out,s.phase,s.eject,s.lightCoords,near,s.feeding&&!s.shortRail,s.shortRail);
     }
     static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near){
-        drawWorks(p,out,phase,eject,light,near,true);
+        drawWorks(p,out,phase,eject,light,near,true,false);
     }
-    private static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near,boolean feeding){
+    private static void drawWorks(PoseStack p,SubmitNodeCollector out,float phase,float eject,int light,boolean near,boolean feeding,boolean shortRail){
+        double end=MillTooling.guideEnd(shortRail);
         double travel=phase<0?0:phase<.5?2*phase:2-2*phase;
         if(near){
             double open=Math.min(1,eject*4);
@@ -80,14 +83,14 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
             }
             p.pushPose();p.translate(.225,.215,LO+.006);p.rotateDegrees(Axis.ZP,(float)(eject>0?-26*(1-eject):0));part(p,out,JAW,light);p.popPose();
             if(feeding && phase>=0 && eject==0){p.pushPose();p.translate(0,0,-.465);
-                p.scale(1,1,(float)(LO+(HI-LO)*travel+.465));part(p,out,TAIL,light);p.popPose();}
-            p.pushPose();p.translate(0,0,LO+(HI-LO)*travel);part(p,out,GUIDE,light);
+                p.scale(1,1,(float)(LO+(end-LO)*travel+.465));part(p,out,TAIL,light);p.popPose();}
+            p.pushPose();p.translate(0,0,LO+(end-LO)*travel);part(p,out,GUIDE,light);
             if(phase>=0 && eject==0)part(p,out,phase<=.5?INNER_LEAD:OUTER_LEAD,light);
             p.popPose();
-            p.pushPose();p.translate(0,0,eject*.245);part(p,out,PUSHER,light);p.popPose();
+            p.pushPose();p.translate(0,0,eject*MillTooling.PUSH);part(p,out,PUSHER,light);p.popPose();
         }
         if(phase<=0)return;
-        p.pushPose();p.translate(0,0,eject*.252);
+        p.pushPose();p.translate(0,0,eject*MillTooling.OUTER_TRAVEL);
         p.rotateDegrees(Axis.ZP,phase*2*360);
         int k=Math.clamp(Math.round(phase*STEPS),1,STEPS);
         part(p,out,(near?PACK:SILHOUETTE)[k],light);p.popPose();
@@ -96,11 +99,12 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
         MachineAssemblyView.world(p,o,plan,AssemblyGeometry.Mode.FORMED,true,1,light);
     }
     private static AssemblyGeometry.Point pt(double x,double y,double z){return new AssemblyGeometry.Point(x,y,z);}
-    private static AssemblyGeometry.Plan rail(){
+    private static AssemblyGeometry.Plan rail(boolean shortRail){
+        double stop=MillTooling.farStop(shortRail);
         var b=new AssemblyGeometry.Builder();var a=b.part("screw_rail",AssemblyGeometry.Layer.FRAME);
-        a.tube(STEEL,pt(.305,.169,-.243),pt(.305,.169,.224),.019,0,8,true,true)
+        a.tube(STEEL,pt(.305,.169,-.243),pt(.305,.169,stop+.021),.019,0,8,true,true)
          .box(RAIL,.278,.141,-.257,.342,.202,-.224)
-         .box(RAIL,.278,.141,.203,.342,.202,.238);a.finish();return b.build();
+         .box(RAIL,.278,.141,stop,.342,.202,stop+.035);a.finish();return b.build();
     }
     private static AssemblyGeometry.Plan guide(){
         var b=new AssemblyGeometry.Builder();var a=b.part("traverse_eye",AssemblyGeometry.Layer.WORKING);
@@ -148,7 +152,7 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
         // real full-width inner course, not a bar of copper or a filled drum.
         for(int layer=0;layer<2;layer++){
             int n=Math.clamp(cuts-12*layer,0,12);if(n==0)break;
-            double r=.164+.047*layer, step=(HI-LO)/12, start=layer==0?LO:HI, sign=layer==0?1:-1;
+            double r=MillTooling.CORE_R+MillTooling.COURSE_RISE*layer, step=(HI-LO)/12, start=layer==0?LO:HI, sign=layer==0?1:-1;
             double z=start+sign*n*step;
             a.tube(COPPER,pt(0,0,Math.min(start,z)),pt(0,0,Math.max(start,z)),r,.088,detailed?14:8,true,true);
             if(!detailed)continue;
@@ -157,7 +161,7 @@ public final class WindingSpoolRenderer implements BlockEntityRenderer<WindingCh
                 // hoops. Broad facets keep the strand readable at 2.5D scale.
                 int color=((j&3)==0)?LIP:WIRE;
                 for(int k=0;k<8;k++){
-                    double u=k/8d, w=(k+1)/8d, t=u*Math.PI*2, v=w*Math.PI*2, radius=r+.005;
+                    double u=k/8d, w=(k+1)/8d, t=u*Math.PI*2, v=w*Math.PI*2, radius=r+MillTooling.WIRE_CREST;
                     a.beam(color,pt(radius*Math.cos(t),radius*Math.sin(t),start+sign*(j+u)*step),
                             pt(radius*Math.cos(v),radius*Math.sin(v),start+sign*(j+w)*step),.014,.015);
                 }

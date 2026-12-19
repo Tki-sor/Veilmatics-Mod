@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.HobTravel;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.item.ItemStack;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import net.minecraft.core.BlockPos;
@@ -73,13 +76,32 @@ public final class GearLatheBlock extends MineralMillBlock {
 
     public static boolean loaded(int program,int slot) { return ((program >>> 23) & (1 << slot)) != 0; }
 
-    private static int occupied(int original, int count, int current) {
+    private static int occupied(int original, int selected, int current) {
         int mask=0;
-        for (int a=0;a<Math.min(count,IndexingHeadBlock.size(original));a++)
+        for (int a=0;a<IndexingHeadBlock.size(original);a++)if ((selected&(1<<a))!=0)
             for (int b=0;b<IndexingHeadBlock.size(current);b++)
                 if (IndexingHeadBlock.x(original,a)==IndexingHeadBlock.x(current,b)
                         && IndexingHeadBlock.z(original,a)==IndexingHeadBlock.z(current,b)) mask|=1<<b;
         return mask;
+    }
+
+    private static int readySeats(ServerLevel level,BlockPos pos,int rack,Direction main) {
+        int free=0;
+        for(int i=0;i<IndexingHeadBlock.size(rack);i++){
+            BlockPos above=pos.offset(IndexingHeadBlock.x(rack,i),1,IndexingHeadBlock.z(rack,i));
+            var face=i==0?main:ToolRackBlock.offset(rack,i).getOpposite();
+            if(!blocked(level,above,face,PowerCableBlock.loaded(level,above)))free|=1<<i;
+        }
+        return free;
+    }
+    public static boolean blocked(Level world,BlockPos above,Direction facing,@Nullable BlockState roof) {
+        return roof==null || !roof.isAir() && Shapes.joinIsNotEmpty(roof.getCollisionShape(world,above),
+                HobTravel.OVERHEAD.get(facing),BooleanOp.AND);
+    }
+    private static int takeSeats(int mask,int count){
+        int result=0;
+        while(count-->0 && mask!=0){int next=Integer.lowestOneBit(mask);result|=next;mask^=next;}
+        return result;
     }
 
     private static void show(ServerLevel level, BlockPos pos, MachinePorts ports, int mode, int rack,
@@ -103,7 +125,8 @@ public final class GearLatheBlock extends MineralMillBlock {
         int width = IndexingHeadBlock.size(rack);
         int before = drive.joules();
         int count=drive.latheWidth;
-        int mask=occupied(drive.hobRack,count,rack);
+        int eligibility=readySeats(level,pos,rack,state.getValue(FACING));
+        int mask=occupied(drive.hobRack,drive.hobSlots,rack);
         var inlet=pos.relative(ports.side(FEED));
         var outlet=pos.relative(ports.side(PRODUCT));
         if (SignalLanes.held(level,pos)) {
@@ -111,11 +134,26 @@ public final class GearLatheBlock extends MineralMillBlock {
             show(level,pos,ports,PAUSED,rack,count,mask,progress,progress,false,null);
             return;
         }
+        // No orphaned arbor can machine a blank. Release exactly the affected
+        // unfinished stock once at its former mandrel. Already paid work stays
+        // attached to its share; the other mandrels resume at the same fraction.
+        if(count>0 && !drive.hobCut && Integer.bitCount(mask)<count) {
+            int prior=count,selected=drive.hobSlots,oldRack=drive.hobRack;
+            int remaining=occupied(rack,mask,oldRack);
+            count=Integer.bitCount(remaining); drive.hobSlots=remaining;drive.latheWidth=count;
+            if(count==0)drive.hobRack=0;
+            int spent=(int)((long)before*(prior-count)/prior);
+            if(spent>0)GridWork.spend(level,pos,state,spent);
+            before=drive.joules();drive.setChanged();
+            for(int i=0;i<IndexingHeadBlock.size(oldRack);i++)if(((selected&~remaining)&1<<i)!=0)
+                Block.popResource(level,pos.offset(IndexingHeadBlock.x(oldRack,i),0,IndexingHeadBlock.z(oldRack,i)),new ItemStack(ContentRegistry.STEEL_PLATE.get()));
+        }
         if (count==0) {
+            if(eligibility==0){show(level,pos,ports,PAUSED,rack,0,0,0,0,false,null);return;}
             if (!ComparatorOutput.canNotify(level,inlet)) return;
             var source=WorkshopHatch.input(level,pos,FEED,inlet);
             Batch take=null;
-            for (int n=width;source!=null&&n>0;n--) {
+            for (int n=Integer.bitCount(eligibility);source!=null&&n>0;n--) {
                 var plan=new Batch(level);
                 if (reserve(plan,source,n)) {take=plan;count=n;break;}
             }
@@ -126,8 +164,8 @@ public final class GearLatheBlock extends MineralMillBlock {
                 show(level,pos,ports,UNPOWERED,rack,0,0,0,0,false,POWER);return;
             }
             // The jaws take custody before notifying the incoming inventory.
-            drive.latheWidth=count;drive.hobRack=rack;drive.hobCut=false;drive.setChanged();
-            mask=(1<<count)-1;
+            mask=takeSeats(eligibility,count);
+            drive.latheWidth=count;drive.hobRack=rack;drive.hobSlots=mask;drive.hobCut=false;drive.setChanged();
             take.release();
             if (drive.isRemoved()||!ports.holds(level,pos,state)) return;
         }
@@ -135,7 +173,7 @@ public final class GearLatheBlock extends MineralMillBlock {
         if (!drive.hobCut) {
             // A rearrangement may change traversal order. Never move a
             // loaded blank to a different coordinate, even after save/load.
-            if (Integer.bitCount(mask)<count) {
+            if ((eligibility&mask)!=mask || Integer.bitCount(mask)<count) {
                 show(level,pos,ports,PAUSED,rack,count,mask,before,before,false,null);return;
             }
             var work=GridWork.advance(level,pos,state,cost,CYCLE);
@@ -158,7 +196,7 @@ public final class GearLatheBlock extends MineralMillBlock {
         if (!gears(release,pos,outlet,count)) {
             show(level,pos,ports,JAMMED,rack,count,mask,cost,cost,false,PRODUCT);return;
         }
-        drive.latheWidth=0;drive.hobRack=0;drive.hobCut=false;drive.setChanged();
+        drive.latheWidth=0;drive.hobRack=0;drive.hobSlots=0;drive.hobCut=false;drive.setChanged();
         release.release();
         if (drive.isRemoved()||!ports.holds(level,pos,state))return;
         WorkshopMeter.observe(drive,level.getGameTime(),ContentRegistry.STEEL_GEAR.get(),count*PAIR,true);
@@ -168,13 +206,28 @@ public final class GearLatheBlock extends MineralMillBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer actor) MachinePortsMenu.open(actor, pos);
+        if (player instanceof ServerPlayer actor) {
+            var server=actor.level();int rack=IndexingHeadBlock.rack(server,pos);
+            int seats=readySeats(server,pos,rack,state.getValue(FACING)), n=Integer.numberOfTrailingZeros(~seats);
+            if(n<IndexingHeadBlock.size(rack))
+                WorkshopClearanceMark.show(actor,pos.offset(IndexingHeadBlock.x(rack,n),1,IndexingHeadBlock.z(rack,n)));
+            MachinePortsMenu.open(actor,pos);
+        }
         return InteractionResult.SUCCESS;
     }
 
     static Component status(ServerLevel level, BlockPos pos) {
         var unit = ProcessBuffer.get(level, pos, false);
-        int width = IndexingHeadBlock.size(IndexingHeadBlock.rack(level, pos));
+        int rack=IndexingHeadBlock.rack(level,pos),width=IndexingHeadBlock.size(rack);
+        var hub=PowerCableBlock.loaded(level,pos);
+        if(hub!=null && hub.getBlock() instanceof GearLatheBlock){
+            int eligible=readySeats(level,pos,rack,hub.getValue(FACING));
+            if(Integer.bitCount(eligible)<width){
+                int seat=Integer.numberOfTrailingZeros(~eligible);
+                var roof=pos.offset(IndexingHeadBlock.x(rack,seat),1,IndexingHeadBlock.z(rack,seat));
+                return Component.translatable(KEY+"clearance",Integer.bitCount(eligible),width,roof.toShortString());
+            }
+        }
         int active = unit == null ? 0 : Math.min(width, active(unit.recipe()));
         int done = unit == null ? 0 : unit.assemblyTicks();
         return Component.translatable(KEY + "read", active, width, done);

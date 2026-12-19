@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.client.AssemblyGeometry.*;
 import io.github.tki_sor.veilmatics.simulation.SteamTrainCycle;
+import io.github.tki_sor.veilmatics.server.SteamTrainFootprint;
 import java.util.*;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.Direction;
@@ -68,12 +69,24 @@ public final class CompoundTurbineModel {
         // Cast only the outer ends. A field extends the enclosed winding
         // barrel, never the coupling or the castings on the turbine side.
         var activeLamp=new Builder();
-        TurbineFoundry.alternator(build,activeLamp,axis,basis,cross,fields);
-        TurbineFoundry.casing(build,axis,basis,cross,stages);
-        endJournal(build,counterpart,axis,basis,cross);
-        widenDiffusers(build,axis,direction,stages);
-        TurbineFoundry.foundation(build,axis,basis,cross,stages,fields);
-        inletChest(build,motion,at(axis,bands),inlet,axis);
+        boolean foundry=SteamTrainFootprint.foundry(stages,direction);
+        if(foundry){
+            HorizontalTurbineFoundry.staticGeometry(build,activeLamp,direction,axis,stages,fields);
+            var at=at(axis,bands);
+            var riser=inlet.tube.isEmpty()?inlet.p:inlet.tube.getFirst();
+            var step=riser.minus(at);
+            var facing=Direction.getNearest((int)step.x(),(int)step.y(),(int)step.z(),inlet.outside);
+            HorizontalTurbineFoundry.raisedAdmission(build,motion,at,riser,
+                    inlet.tube.isEmpty()?inlet.outside:facing,riser);
+            if(!inlet.tube.isEmpty())service(build,"live-admission-feed-to-high-chest",at(axis,bands),inlet,OXIDE);
+        }else{
+            TurbineFoundry.alternator(build,activeLamp,axis,basis,cross,fields);
+            TurbineFoundry.casing(build,axis,basis,cross,stages);
+            endJournal(build,counterpart,axis,basis,cross);
+            widenDiffusers(build,axis,direction,stages);
+            TurbineFoundry.foundation(build,axis,basis,cross,stages,fields);
+            inletChest(build,motion,at(axis,bands),inlet,axis);
+        }
         if(exhaust!=null){
             var lastDisc=at(axis,1);
             // The outlet is a broad casting at the final pressure wheel, not
@@ -104,9 +117,17 @@ public final class CompoundTurbineModel {
             coupling.tube(EDGE,at(axis,.363).plus(off),at(axis,.535).plus(off),.020,0,6,true,true);
         }
         var edge=basis.times(.165);
-        coupling.beam(PIN,at(axis,.391).plus(edge),at(axis,.515).plus(edge),.054,.021).finish();
+        coupling.beam(PIN,at(axis,.391).plus(edge),at(axis,.515).plus(edge),.054,.021);
+        if(foundry){
+            coupling.tube(EDGE,at(axis,.282),at(axis,.655),.107,0,12,true,true);
+            coupling.tube(IRON,at(axis,.369),at(axis,.535),.215,.108,12,true,true);
+            coupling.tube(PIN,at(axis,.420),at(axis,.468),.216,.11,12,true,true);
+        }
+        coupling.finish();
         for(int i=1;i<=bands;i++){
-            int grade=stages[bands-i]&1;boolean hp=grade==0;
+            int section=stages[bands-i];
+            if((section&SteamTrainFootprint.PASSIVE)!=0)continue;
+            int grade=section&1;boolean hp=grade==0;
             var center=at(axis,i);
             double wheel=hp?.262:.334;
             shaft.tube(EDGE_BLADE,center.minus(axis.times(.13)),center.plus(axis.times(.16)),.135,.058,12,true,true);
@@ -224,7 +245,7 @@ public final class CompoundTurbineModel {
         route.finish();
     }
     private static Point at(Point axis,double s){return HUB.plus(axis.times(s));}
-    private static Point vector(Direction d){return new Point(d.getStepX(),d.getStepY(),d.getStepZ());}
+    static Point vector(Direction d){return new Point(d.getStepX(),d.getStepY(),d.getStepZ());}
     private static Point perpendicular(Direction side){return side.getAxis().isVertical()?new Point(1,0,0):new Point(0,1,0);}
     private static Point right(Point a,Point b){return new Point(a.y()*b.z()-a.z()*b.y(),a.z()*b.x()-a.x()*b.z(),a.x()*b.y()-a.y()*b.x());}
 

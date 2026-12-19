@@ -3,6 +3,9 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.client.processscene.BenchRenderer;
 import io.github.tki_sor.veilmatics.client.processscene.BenchStand;
 import io.github.tki_sor.veilmatics.server.LunariumLayouts;
+import io.github.tki_sor.veilmatics.server.LunarAssembly;
+import io.github.tki_sor.veilmatics.server.LunarCrownFit;
+import io.github.tki_sor.veilmatics.server.VoxelPlant;
 import io.github.tki_sor.veilmatics.server.LunariumPart;
 import io.github.tki_sor.veilmatics.server.LunarTemperBlock;
 import io.github.tki_sor.veilmatics.server.LunarGridTapBlock;
@@ -17,13 +20,10 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.Blocks;
 
 /// A rotating view of two actual legal collector arrangements.
 final class LunariumExhibit {
-    private static final BooleanProperty[] SIDES={BlockStateProperties.DOWN,BlockStateProperties.UP,
-            BlockStateProperties.NORTH,BlockStateProperties.SOUTH,BlockStateProperties.WEST,BlockStateProperties.EAST};
     private record Piece(BlockPos pos,BlockState block) {}
     private final List<Piece> shapes;
     private final boolean high, heating, engraving, charging;
@@ -48,21 +48,20 @@ final class LunariumExhibit {
         this.charging=!forging&&!electrical&&!heating&&!engraving;
         var cells=folded?LunariumLayouts.foldedEngraving(high)
                 :engraving?LunariumLayouts.engraving(high):LunariumLayouts.cells(high,high,forging,electrical,heating);
+        var survey=VoxelPlant.preview(BlockPos.ZERO,p->cells.getOrDefault(p,Blocks.AIR.defaultBlockState()));
+        var assembly=LunarAssembly.of(survey);
         var view=new ArrayList<Piece>();
-        cells.forEach((p,state)-> {
-            var body=state.setValue(VoxelPlantBlock.FORMED,true);
-            for (var dir : Direction.values())
-                body=body.setValue(SIDES[dir.get3DDataValue()],cells.containsKey(p.relative(dir)));
-            view.add(new Piece(p,io.github.tki_sor.veilmatics.server.MillGantryFrame.dressed(body,"lunarium")));
+        cells.forEach((p,state)->{
+            var part=survey.parts().get(p);
+            view.add(new Piece(p,part==null?state:VoxelPlant.projected(survey,part,state)));
         });
         shapes=List.copyOf(view);
-        var banks=view.stream().filter(p->p.block.getBlock() instanceof LunariumPart.Bank).map(Piece::pos)
+        var banks=assembly.banks().stream()
                 .sorted(java.util.Comparator.comparingInt((BlockPos b)->b.getY()).thenComparingLong(b->b.asLong())).toList();
         var bands=new java.util.HashMap<BlockPos,Integer>();
         for(int n=0;n<banks.size();n++)bands.put(banks.get(n),n);
         bankOrder=java.util.Map.copyOf(bands);
-        clearWindows=(int)view.stream().filter(p->p.block.getBlock() instanceof LunariumPart.Aperture
-                && !cells.containsKey(p.pos.above())).count();
+        clearWindows=assembly.roofs().size();
         capacity=(clearWindows+4*banks.size())*io.github.tki_sor.veilmatics.simulation.MoonCycle.CAPACITY;
     }
 
@@ -86,9 +85,9 @@ final class LunariumExhibit {
         int amount=night?Math.min(capacity,(int)sim/step*clearWindows):Math.max(0,capacity-Math.min(jobs,job+1)*dose);
         for (var p : shapes) {
             var state=p.block;
-            if (state.getBlock() instanceof LunariumPart.Aperture)
+            if (state.getBlock() instanceof LunariumPart.Aperture&&state.getValue(VoxelPlantBlock.FORMED))
                 state=state.setValue(LunariumPart.Aperture.EXPOSED,charging?night:(tick%90)<60);
-            if(charging&&state.getBlock() instanceof LunariumPart.Bank)
+            if(charging&&bankOrder.containsKey(p.pos))
                 state=state.setValue(LunariumPart.Bank.BAND,Math.clamp(Math.ceilDiv(amount-bankOrder.get(p.pos)*4*dose,dose),0,4));
             if(state.getBlock() instanceof LunarTemperBlock)
                 state=state.setValue(LunarTemperBlock.HEAT,Math.min(4,(int)(tick%100)/14));
@@ -101,12 +100,12 @@ final class LunariumExhibit {
             float cx=p.pos.getX()+x,cy=p.pos.getY()+y+.5f;
             float cz=p.pos.getZ()-(engraving?(high?2:1):(high?1.5f:.5f));
             canvas.block(state,cx,cy,cz,1);
-            if(state.getBlock() instanceof LunariumPart.Aperture){
-                var pose=canvas.pose();pose.pushPose();pose.translate(cx,cy+.184,cz);
+            if(state.getBlock() instanceof LunariumPart.Aperture&&state.getValue(VoxelPlantBlock.FORMED)){
+                var pose=canvas.pose();pose.pushPose();pose.translate(cx,cy+LunarCrownFit.pivot(false)-.5,cz);
                 float loop=tick%90;float opening=charging?(night?Math.clamp(sim/8,0,1):Math.clamp(1-(sim-nightTicks)/8,0,1))
                         :loop<8?loop/8:loop<54?1:Math.clamp((62-loop)/8,0,1);
                 LunarChargingDisplay.crown(pose,canvas.out(),opening,net.minecraft.util.LightCoordsUtil.FULL_BRIGHT);pose.popPose();
-            }else if(charging&&state.getBlock() instanceof LunariumPart.Socket){
+            }else if(charging&&state.getBlock() instanceof LunariumPart.Socket&&state.getValue(VoxelPlantBlock.FORMED)){
                 boolean inlet=state.is(ContentRegistry.LUNAR_FEED.get());
                 boolean show=cycle&&(inlet?phase<8:phase>=8&&phase<15);
                 socket.facing=state.getValue(LunariumPart.Socket.FACING);socket.vent=inlet;

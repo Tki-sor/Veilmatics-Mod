@@ -38,7 +38,7 @@ public final class RollPermit {
     private static final Map<ServerPlayer, RollPermit> BOOKS = new WeakHashMap<>();
     private static long sequence;
 
-    public enum Fit { FREE, KEEP, NO_BED, TURN, HOIST, OCCUPIED }
+    public enum Fit { FREE, KEEP, NO_BED, TURN, HOIST, OCCUPIED, LIFTED }
 
     public record Seat(BlockPos at, boolean fast, Fit fit) {
         public boolean legal() { return fit == Fit.FREE || fit == Fit.KEEP; }
@@ -98,6 +98,7 @@ public final class RollPermit {
         var head = level.getBlockState(pos);
         Fit fit = TransportBlock.output(state) != forward ? Fit.TURN
                 : BeltLayout.inHoistWay(level, pos) ? Fit.HOIST
+                : head.is(ROLL_STAND.get()) && head.getValue(RollStandBlock.LIFTED) ? Fit.LIFTED
                 : head.isAir() ? Fit.FREE
                 : head.is(ROLL_STAND.get()) && head.getValue(RollStandBlock.FACING) == forward
                 && head.getValue(RollStandBlock.FINISH) == finish ? Fit.KEEP : Fit.OCCUPIED;

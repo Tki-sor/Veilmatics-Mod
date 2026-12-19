@@ -113,7 +113,7 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
             out.submitCustomGeometry(pose,layer,(m,b)->{
                 box(m,b,light,-.032f,.061f,-.080f,.032f,.275f,.080f,METAL);
                 box(m,b,light,-.115f,.248f,-.091f,.115f,.292f,.091f,DARK);
-                box(m,b,light,-.036f,.285f,-.093f,.036f,.32f,.093f,number==0?HUB:LIP);
+                box(m,b,light,-.036f,.285f,-.093f,.036f,(float)BucketCircuit.WHEEL_RADIUS,.093f,number==0?HUB:LIP);
             });
         }
         pose.popPose();
@@ -128,7 +128,7 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
     private static AssemblyGeometry.Plan scoop(){
         var b=new AssemblyGeometry.Builder();
         var shell=b.part("folded bucket",AssemblyGeometry.Layer.WORKING);
-        double[][] edge={{-.100,.116},{-.078,-.071},{-.046,-.109},{.025,-.109},{.098,.036}};
+        double[][] edge={{-.100,BucketCircuit.SCOOP_HIGH},{-.078,-.071},{-.046,BucketCircuit.SCOOP_LOW},{.025,BucketCircuit.SCOOP_LOW},{.098,.036}};
         for(int i=0;i<edge.length-1;i++){
             var a=edge[i];var c=edge[i+1];
             var l=at(a[0],a[1],-.188);var r=at(a[0],a[1],.188);
@@ -160,7 +160,7 @@ public final class BucketFlightRenderer implements BlockEntityRenderer<BucketFli
         draw(v,pose,out);
     }
     static void draw(View v,PoseStack pose,SubmitNodeCollector out){
-        if(v.h<2||v.cut<=0)return;
+        if(v.h<BucketCircuit.MIN_HEIGHT||v.cut<=0)return;
         var path=new BucketCircuit(v.h);int light=v.lightCoords;
         var layer=RenderTypes.entityCutoutCull(LiquidMesh.SPRITE);
         out.submitCustomGeometry(pose,layer,(m,b)->{

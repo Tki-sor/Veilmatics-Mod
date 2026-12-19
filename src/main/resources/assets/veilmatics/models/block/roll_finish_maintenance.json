@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/roll_stand_maintenance",
+  "textures": {
+    "metal": "veilmatics:block/cold_mill_finish"
+  }
+}

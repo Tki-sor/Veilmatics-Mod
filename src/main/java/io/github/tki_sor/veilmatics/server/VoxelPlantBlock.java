@@ -85,6 +85,10 @@ public class VoxelPlantBlock extends Block implements PowerProbeItem.LocalReadou
     /// into VoxelPlant.read here; the whole structure is already in the snapshot.
     protected boolean accepts(VoxelPlant.Snapshot snapshot) { return true; }
 
+    /// Check only the real installation and movement space for this layout.
+    /// Return the physical obstruction, or null if the mechanism can clear it.
+    protected VoxelPlant.@Nullable Obstruction clearance(VoxelPlant.Snapshot shape,VoxelPlant.Space space){return null;}
+
     /// Called after the common structural snapshot and baked shell are applied.
     /// An intact but offline/incomplete core retains its own paid work and storage.
     protected boolean observesPlant() {return isPlantCore();}

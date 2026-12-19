@@ -11,6 +11,19 @@ import net.minecraft.world.phys.Vec3;
 /// and the existing blueprint/JEI demonstration. No route owns its envelope.
 public final class EtchGantryClearance {
     public static final String CLAMP = "clamp";
+    // Axis-aligned envelope of the carried wafer and its open fork, in blocks.
+    // The clamp tie is .282 wide; this includes the side clearance at both insulators.
+    public static final double JAW_HALF=.15, BELOW=.17, ABOVE=.10;
+    static boolean liftFits(BlockPos bath) {
+        double lift=EtchGantryPlan.railCenter(bath.above()).y()-bath.getY();
+        double treatment=EtchGantryPlan.dipPoint(bath).y()-bath.getY();
+        double innerMouth=1-2*(2.4/16.0);
+        // The innermost blade edges in the two-contact electrode are 3.84 and 12.16
+        // model pixels; the unobstructed centered lane is narrower than the enamel rim.
+        double betweenContacts=(12.16-3.84)/16.0;
+        return 2*JAW_HALF<Math.min(innerMouth,betweenContacts) && lift-BELOW>EtchBathLayout.LIP
+                && treatment-BELOW>=EtchBathLayout.FLOOR && treatment<EtchBathLayout.LIP;
+    }
     private EtchGantryClearance() {}
 
     public static Vec3 pickup(BlockPos p) { return seat(p,.57); }
@@ -19,8 +32,8 @@ public final class EtchGantryClearance {
     private static Vec3 seat(BlockPos p,double y) { return new Vec3(p.getX()+.5,p.getY()+y,p.getZ()+.5); }
 
     public static PlantEnvelope.Span sweep(String id,Vec3 from,Vec3 to) {
-        var box=new AABB(Math.min(from.x,to.x)-.15,Math.min(from.y,to.y)-.17,Math.min(from.z,to.z)-.15,
-                         Math.max(from.x,to.x)+.15,Math.max(from.y,to.y)+.10,Math.max(from.z,to.z)+.15);
+        var box=new AABB(Math.min(from.x,to.x)-JAW_HALF,Math.min(from.y,to.y)-BELOW,Math.min(from.z,to.z)-JAW_HALF,
+                         Math.max(from.x,to.x)+JAW_HALF,Math.max(from.y,to.y)+ABOVE,Math.max(from.z,to.z)+JAW_HALF);
         // Do not ignore bath side walls: a truly open route must physically
         // pass above the foundation or through the exposed window.
         return new PlantEnvelope.Span(id,PlantEnvelope.Kind.MOTION,box);

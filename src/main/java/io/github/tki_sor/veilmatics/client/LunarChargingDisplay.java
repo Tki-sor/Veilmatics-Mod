@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.LunariumPart;
+import io.github.tki_sor.veilmatics.server.LunarCrownFit;
 import io.github.tki_sor.veilmatics.server.MoonCrownBearing;
 import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -24,7 +25,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class LunarChargingDisplay implements BlockEntityRenderer<MoonCrownBearing,LunarChargingDisplay.Crown>{
     private static final int CASE=0xff34505a, EDGE=0xff758e93, COPPER=0xffb47d54, SILVER=0xffa2b7ba, SHADE=0xff213239;
     private static final AssemblyGeometry.Plan LEAF=leaf(),HUB=hub(),BED=bed(),CONTACT=contact(),RAM=ram(),JAW=jaw(),DIODE=diode();
-    public static final class Crown extends BlockEntityRenderState{boolean formed;float open;}
+    public static final class Crown extends BlockEntityRenderState{boolean formed,low;float open;}
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.MOON_CROWN_BEARING.getId(),
                 ()->(BlockEntityRendererProvider<MoonCrownBearing,Crown>)(c->new LunarChargingDisplay()));
@@ -35,18 +36,22 @@ public final class LunarChargingDisplay implements BlockEntityRenderer<MoonCrown
         BlockEntityRenderer.super.extractRenderState(e,s,partial,c,overlay);
         var b=e.getBlockState();s.formed=b.getValue(VoxelPlantBlock.FORMED);
         boolean open=b.getValue(LunariumPart.Aperture.EXPOSED);
+        s.low=e.getLevel()!=null&&LunarCrownFit.low(e.getLevel(),e.getBlockPos());
         s.open=(e.getLevel()==null||WorkshopMotion.reduced())?(open?1:0):e.opening(open,e.getLevel().getGameTime(),partial);
     }
     @Override public void submit(Crown s,PoseStack p,SubmitNodeCollector o,CameraRenderState cam){
-        if(!s.formed)return;p.pushPose();p.translate(.5,.684,.5);crown(p,o,s.open,s.lightCoords);p.popPose();
+        if(!s.formed)return;p.pushPose();p.translate(.5,LunarCrownFit.pivot(s.low),.5);crown(p,o,s.open,s.lightCoords,s.low);p.popPose();
     }
     static void crown(PoseStack p,SubmitNodeCollector o,float open,int light){
+        crown(p,o,open,light,false);
+    }
+    private static void crown(PoseStack p,SubmitNodeCollector o,float open,int light,boolean low){
         emit(p,o,HUB,light);
         for(int i=0;i<4;i++){
-            p.pushPose();p.rotateDegrees(Axis.YP,45+90*i);p.translate(0,0,.164);
+            p.pushPose();p.rotateDegrees(Axis.YP,45+90*i);p.translate(0,0,LunarCrownFit.RADIAL);
             // Stowed as a steep louvred turret by day; unfold the specular
             // faces to the real zenith at night. No beam or emissive wall.
-            p.rotateDegrees(Axis.XP,-74+54*open);emit(p,o,LEAF,light);p.popPose();
+            p.rotateDegrees(Axis.XP,LunarCrownFit.tilt(open,low));emit(p,o,LEAF,light);p.popPose();
         }
     }
     static void socket(VesselRenderer.State s,PoseStack p,SubmitNodeCollector o){
@@ -88,8 +93,8 @@ public final class LunarChargingDisplay implements BlockEntityRenderer<MoonCrown
         // rather than ending in a square shutter; the opposing leaves stay disjoint.
         var leftRoot=pt(-.066,.015,.012);var rightRoot=pt(.066,.015,.012);
         var leftElbow=pt(-.146,.054,.184);var rightElbow=pt(.146,.054,.184);
-        var leftTip=pt(-.095,.069,.295);var rightTip=pt(.095,.069,.295);
-        var seam0=pt(0,.012,.012);var seam1=pt(0,.018,.184);var seam2=pt(0,.038,.306);
+        var leftTip=pt(-.095,LunarCrownFit.TIP_Y,.295);var rightTip=pt(.095,LunarCrownFit.TIP_Y,.295);
+        var seam0=pt(0,.012,.012);var seam1=pt(0,.018,.184);var seam2=pt(0,.038,LunarCrownFit.TIP);
         a.quad(0xffc2cdca,leftRoot,leftElbow,seam1,seam0).quad(0xff899fa2,seam0,seam1,rightElbow,rightRoot)
          .quad(0xffa2b3b4,leftElbow,leftTip,seam2,seam1).quad(0xffd0d8ce,seam1,seam2,rightTip,rightElbow)
          .quad(CASE,seam0,seam1,leftElbow,leftRoot).quad(CASE,rightRoot,rightElbow,seam1,seam0)

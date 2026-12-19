@@ -169,7 +169,7 @@ public final class RollDraft {
                 : sampled.issue() == CLEAR ? Status.READY
                 : sampled.issue() == STOCK && required > layout.cost() - sampled.missing() ? Status.MISSING
                 : (sampled.bad() & 1 << stage) != 0 && sampled.issue() != STOCK ? Status.BLOCKED : Status.PENDING;
-        return new Cell(seat.at(), layout.stand(stage), status);
+        return new Cell(seat.at(), layout.stand(stage).setValue(RollStandBlock.LIFTED,seat.fit()==Fit.LIFTED), status);
     }
 
     static Component title() { return label(spaced() ? "roll_spaced" : "roll_compact"); }
@@ -190,6 +190,9 @@ public final class RollDraft {
         if (!pair.fits()) {
             if (d.reserve && !pair.clear()) return label("roll_return", r);
             var bad = !pair.rough().legal() ? pair.rough().fit() : pair.finish().fit();
+            var at = (!pair.rough().legal() ? pair.rough() : pair.finish()).at();
+            if (bad == Fit.LIFTED) return Component.translatable("status.veilmatics.roll_stand.no_backup",at.toShortString());
+            if (bad == Fit.TURN) return Component.translatable("status.veilmatics.roll_stand.align_nip",at.below().toShortString(),RollStandBlock.nipDirection(pair.forward()));
             return label(switch (bad) {
                 case HOIST -> "roll_hoist";
                 case OCCUPIED -> "roll_blocked";
@@ -229,7 +232,8 @@ public final class RollDraft {
         }
         var roller=GizmoStyle.strokeAndFill(0xf0000000|ink,1.2f,0x60000000|ink);
         double work=RollWorks.WORK/16d,back=RollWorks.BACK/16d,gap=(finish?.78:1.37)/16;
-        double[] ys={-2*work-back,-work,gap+work,gap+2*work+back};
+        double lift = cell.state().getValue(RollStandBlock.LIFTED) ? io.github.tki_sor.veilmatics.simulation.MillTooling.YOKE_LIFT/16d : 0;
+        double[] ys={-2*work-back,-work,gap+work,gap+2*work+back+lift};
         for(int i=0;i<4;i++){
             double r=i==0||i==3?back:work;
             Gizmos.cuboid(box(bed.add(0,ys[i],0),cross,.34,r*.82,r*.82),roller);

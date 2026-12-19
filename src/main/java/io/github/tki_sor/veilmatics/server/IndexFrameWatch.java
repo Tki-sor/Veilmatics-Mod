@@ -13,13 +13,27 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 @EventBusSubscriber(modid="veilmatics")
 final class IndexFrameWatch {
     static final Map<ServerLevel,Map<Long,Set<BlockPos>>> grids=new WeakHashMap<>();
+    private static final Map<ServerLevel,Map<Long,Set<BlockPos>>> swept=new WeakHashMap<>();
     private static long k(int x,int z){return (long)x<<32|Integer.toUnsignedLong(z);}
     static void track(ServerLevel l,BlockPos p){
+        var corners=swept.computeIfAbsent(l,x->new HashMap<>());
+        for(int dx:new int[]{-1,1})for(int dz:new int[]{-1,1})
+            corners.computeIfAbsent(p.offset(dx,0,dz).asLong(),x->new HashSet<>()).add(p.immutable());
         grids.computeIfAbsent(l,x->new HashMap<>()).computeIfAbsent(k(p.getX()>>4,p.getZ()>>4),x->new HashSet<>()).add(p.immutable());
     }
     static void forget(ServerLevel l,BlockPos p){
+        var corners=swept.get(l);
+        if(corners!=null)for(int dx:new int[]{-1,1})for(int dz:new int[]{-1,1}){
+            long key=p.offset(dx,0,dz).asLong();var set=corners.get(key);
+            if(set!=null&&set.remove(p)&&set.isEmpty())corners.remove(key);
+        }
         var g=grids.get(l);if(g==null)return;long k=k(p.getX()>>4,p.getZ()>>4);var s=g.get(k);
         if(s!=null&&s.remove(p)&&s.isEmpty())g.remove(k);
+    }
+    static void sweptCellEdited(ServerLevel l,BlockPos pos){
+        var corners=swept.get(l);if(corners==null)return;
+        var blocked=corners.get(pos.asLong());if(blocked==null)return;
+        for(var p:blocked)if(TransportBlockEntity.present(l,p) instanceof IndexCarrier c)c.topologyChanged();
     }
     private static void wake(ServerLevel l,int cx,int cz,BlockPos edit){
         var g=grids.get(l);if(g==null)return;

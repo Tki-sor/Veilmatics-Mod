@@ -43,5 +43,56 @@ final class SteamTrainClearance {
         }
     }
     static VoxelShape foot(Direction.Axis shaft,Direction inward){return FEET[shaft.ordinal()][inward.get3DDataValue()];}
+    /// Each installed radial seat contributes only its own section of the
+    /// casing. No fill block or broad full-plant collision is needed.
+    private static final VoxelShape[][] CAST_FEET=new VoxelShape[3][6];
+    private static final VoxelShape[][] OUTER_FEET=new VoxelShape[3][6];
+    private static final VoxelShape[] ALTERNATOR=new VoxelShape[3];
+    private static final VoxelShape[] CORE=new VoxelShape[3];
+    static {
+        for(var axis:Direction.Axis.values()){
+            for(var toward:Direction.values()){
+                if(axis==toward.getAxis())continue;
+                int a=axis.ordinal(), r=toward.getAxis().ordinal(),t=3-a-r;
+                boolean low=toward.getAxisDirection()==Direction.AxisDirection.NEGATIVE;
+                if(toward.getAxis().isVertical()){
+                    CAST_FEET[a][toward.get3DDataValue()]=low
+                            ?Shapes.or(slab(a,r,t,true,.47,.46,0,.47),slab(a,r,t,true,.39,.33,.47,.78))
+                            :Shapes.or(slab(a,r,t,false,.45,.32,.0,.62),slab(a,r,t,false,.43,.43,.60,.91));
+                    OUTER_FEET[a][toward.get3DDataValue()]=low
+                            ?slab(a,r,t,true,.46,.31,.0,.59)
+                            :slab(a,r,t,false,.43,.29,.0,.72);
+                } else{
+                    CAST_FEET[a][toward.get3DDataValue()]=Shapes.or(
+                        flank(axis,low,.46,.13,.69,0,.98),
+                        flank(axis,low,.41,.69,.93,0,.61),
+                        flank(axis,low,.36,.00,.24,.15,.82));
+                    OUTER_FEET[a][toward.get3DDataValue()]=Shapes.or(
+                        flank(axis,low,.42,.25,.67,0,.62),flank(axis,low,.39,0,.27,0,.49));
+                }
+            }
+            if(axis.isHorizontal()){
+                ALTERNATOR[axis.ordinal()]=Shapes.or(
+                        along(axis,0,1,-.26,.97,-.61,1.61),
+                        along(axis,.035,.965,.97,1.65,-.41,1.42),
+                        along(axis,.065,.94,-.96,-.25,-.45,1.45));
+                CORE[axis.ordinal()]=Shapes.or(
+                        along(axis,0,1,.12,.89,-.08,1.08),
+                        along(axis,.013,.985,.88,1.32,.11,.89),
+                        along(axis,.01,.99,-.55,.26,.18,.82));
+            }
+        }
+    }
+    private static VoxelShape along(Direction.Axis axis,double a,double b,double bottom,double top,double near,double far){
+        return axis==Direction.Axis.X?Shapes.box(a,bottom,near,b,top,far):Shapes.box(near,bottom,a,far,top,b);
+    }
+    private static VoxelShape flank(Direction.Axis axis,boolean towardLow,double length,double bottom,double top,double s,double t){
+        return along(axis,.5-length,.5+length,bottom,top,towardLow?s:1-t,towardLow?t:1-s);
+    }
+    static VoxelShape castFoot(Direction.Axis axis,Direction inward,boolean outer){
+        return (outer?OUTER_FEET:CAST_FEET)[axis.ordinal()][inward.get3DDataValue()];
+    }
+    static VoxelShape castCore(Direction.Axis axis){return CORE[axis.ordinal()];}
+    static VoxelShape castAlternator(Direction.Axis axis){return ALTERNATOR[axis.ordinal()];}
     private SteamTrainClearance(){}
 }

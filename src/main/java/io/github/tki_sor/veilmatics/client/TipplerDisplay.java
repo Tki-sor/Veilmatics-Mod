@@ -114,7 +114,7 @@ public final class TipplerDisplay {
             float a=(float)Math.toRadians(i*22.5),z=end*RotaryTippler.RING_STATION;
             solid(vertices,a,-2.5f,11.15f,z-1.2f,2.5f,13.2f,z+1.2f,i%4==0?BRONZE:STEEL);
             if(!near)continue;
-            solid(vertices,a,-2.36f,10.9f,z-1.42f,2.36f,12.03f,z-1.1f,SHADOW);
+            solid(vertices,a,-2.36f,10.9f,z-RotaryTippler.RING_LIP,2.36f,12.03f,z-1.1f,SHADOW);
             if(i%2==0)solid(vertices,a,-.8f,12.9f,z-.84f,.8f,13.7f,z+.84f,LIGHT);
         }
         return vertices.toArray(V[]::new);

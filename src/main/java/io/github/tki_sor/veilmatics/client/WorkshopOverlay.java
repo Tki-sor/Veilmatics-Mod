@@ -118,7 +118,7 @@ public final class WorkshopOverlay {
                         if (frustum.isVisible(new AABB(centre, centre).inflate(.01))) surveyed++;
                     }
                 }
-                else if(path.size()!=1||!PlantPlacementPreview.draw(mc,cell))
+                else if(path.size()!=1 || !PlantPlacementPreview.draw(mc,cell) && !WorkshopMotionQuote.draw(mc,cell))
                     ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }

@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.*;
 import io.github.tki_sor.veilmatics.server.IndexCarrier;
 import io.github.tki_sor.veilmatics.simulation.IndexCarousel;
+import io.github.tki_sor.veilmatics.simulation.IndexSweptSpace;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.blockentity.*;
@@ -125,7 +126,7 @@ public final class IndexCarouselRenderer implements BlockEntityRenderer<IndexCar
                     b(e,t,v,l,sign*2.36f-.48f,7.72f,-7.72f,sign*2.36f+.48f,8.14f,-6.77f,BRONZE,DARK);
                 }
                 b(e,t,v,l,-3.57f,6.66f,-9.64f,3.57f,7.73f,-6.75f,BASE,DARK);
-                b(e,t,v,l,-3.6f,7.46f,-17.85f,3.6f,8.0f,-8.35f,BASE,DARK);
+                b(e,t,v,l,-IndexSweptSpace.PALLET_HALF,7.46f,-IndexSweptSpace.PALLET_TIP,IndexSweptSpace.PALLET_HALF,8.0f,-IndexSweptSpace.PALLET_IN,BASE,DARK);
                 b(e,t,v,l,-1.03f,5.82f,-18.85f,1.03f,6.30f,-17.38f,BASE,DARK);
                 // A single mark on pallet zero, deliberately absent from the
                 // other three identical nests and the fixed bearing ring.

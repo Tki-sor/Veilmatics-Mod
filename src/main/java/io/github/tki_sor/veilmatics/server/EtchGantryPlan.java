@@ -87,7 +87,7 @@ public final class EtchGantryPlan {
         var outputByBath=new LinkedHashMap<BlockPos,Set<BlockPos>>();
         var stockDocks=feed.stream().map(VoxelPlant.Part::pos).toList();
         for(var station:stations){
-            if(station.press()||!links.containsKey(station.bench().above()))continue;
+            if(station.press()||!links.containsKey(station.bench().above())||!EtchGantryClearance.liftFits(station.bench()))continue;
             var bath=station.bench();
             var intake=best(bath,stockDocks,links);
             var installedDownstream=transport.fromBath().get(bath);

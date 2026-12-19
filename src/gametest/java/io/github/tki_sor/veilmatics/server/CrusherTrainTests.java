@@ -84,6 +84,23 @@ public final class CrusherTrainTests {
             .thenExecute(()->{t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_COPPER),0,"recovery takes the ore exactly once");
              t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),14000,"seven genuine batches including jam recovery draw exactly 14 kJ");
              System.out.println("CRUSHER_TRAIN_PASS head=1 rolls=2 elbow=true rerouted_belt=1 ore_dust=4 stone_gravel=1 blocked_ore=1 recovered=1 work=14000J held="+credit[0]+"J");})
+            .thenExecute(()->{
+                t.assertTrue(CrusherThroat.meshFits(),"full-rotation tooth tips nest in the opposite shaft's axial gaps");
+                l.setBlockAndUpdate(b,l.getBlockState(b).setValue(CrusherRollBlock.PULLED,true));CrusherRollBlock.TRAIN.changed(l,b);
+                t.assertTrue(!CrusherRollBlock.TRAIN.read(l,b).active()&&CrusherRollBlock.TRAIN.read(l,a).active(),"one removed shaft shuts off its own station, not the intact elbow");
+                t.assertValueEqual(OreCrusherBlock.serviceAt(l,p),b,"the head identifies the specific missing roller station");
+                l.setBlockAndUpdate(b,l.getBlockState(b).setValue(CrusherRollBlock.PULLED,false));CrusherRollBlock.TRAIN.changed(l,b);
+                l.setBlockAndUpdate(b.east(),Blocks.STONE.defaultBlockState());
+                var ports=MachinePorts.resolve(l,b,l.getBlockState(b));var hit=CrusherThroat.obstruction(l,b,ports,PRODUCT);
+                t.assertTrue(hit!=null&&hit.pos().equals(b.east()),"blocked lower chute pinpoints the exact interference cell");
+                put(l,b.above(),Items.RAW_IRON,1);
+            }).thenExecuteAfter(40,()->{
+                t.assertValueEqual(initial-EnergyBuffer.storedJ(l,p.west(),l.getBlockState(p.west())),14000,"claimed discharge space blocked: no new work");
+                t.assertValueEqual(box(l,b.above()).countItem(Items.RAW_IRON),1,"blocked material remains at intake");
+                barrel(l,b.east());var ports=MachinePorts.resolve(l,b,l.getBlockState(b));
+                t.assertTrue(CrusherThroat.obstruction(l,b,ports,PRODUCT)==null,"real receiver is not a structural collision");
+            }).thenWaitUntil(()->t.assertValueEqual(box(l,b.east()).countItem(CRUSHED_IRON.get()),1,"restoring outlet completes the same batch once"))
+            .thenExecute(()->System.out.println("CRUSH_MIN_REAL parallel=true rightRollPulled=true otherStandOnline=true chuteBlockedAtOutlet=true restarted=1 faceOverlapPx="+CrusherThroat.FACE_OVERLAP))
             .thenSucceed();
     }
 }

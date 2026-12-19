@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.HobTravel;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -168,7 +170,10 @@ final class LatheWorks {
         float t=loaded?s.phase:0;
         float runup=ease(t,.16f,.29f), contact=ease(t,.25f,.37f)*(1-ease(t,.78f,.90f));
         float pass=Math.clamp((t-.36f)/.43f,0,1);
-        float x=7.35f+1.30f*pass, y=11.28f-3.51f*contact, z=3.64f+2.18f*contact;
+        float x=7.35f+HobTravel.FACE_STROKE*pass, y=11.28f-3.51f*contact, z=3.64f+2.18f*contact;
+        float counter=HobTravel.REST+(HobTravel.TOP-HobTravel.REST)*contact;
+        solid(view,p,v,light,HobTravel.X0-.33f,13.55f,HobTravel.Z0-.28f,HobTravel.X1+.33f,14.56f,HobTravel.Z1+.28f,0xff697e80,0xff42575b,0xff243942);
+        solid(view,p,v,light,HobTravel.X0,14.48f,HobTravel.Z0,HobTravel.X1,counter,HobTravel.Z1,0xffb4c4bf,0xff6a8585,0xff3b525a);
         // The dovetail saddle travels on two baked vertical ways. The trunnion
         // swivels as a whole; both bearings stay coaxial with the helical hob.
         solid(view,p,v,light,4.83f,y-.83f,2.84f,11.17f,y+1.03f,3.58f,0xff7e9192,0xff415961,0xff283e48);

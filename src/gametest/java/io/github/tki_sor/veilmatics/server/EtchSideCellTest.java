@@ -73,6 +73,19 @@ public final class EtchSideCellTest {
             h.assertTrue(grain.countItem(Items.COPPER_NUGGET)==2&&chip.countItem(ETCHED_CRYSTAL.get())==1&&in.isEmpty()
                     &&hall.water()==0&&boards.countItem(CONTROL_CIRCUIT.get())==2,"one external wafer; two dry boards; two recovered grains; no second bill");
             System.out.println("ETCH_SIDE_REFIT_LIVE wetExternal=1 dryBoards=2 copperByproducts=2 waterPaid=500mB insideCornerWalkable=true blockedByproductAndChuteRecovered=true");
-            h.succeed();});
+            var dock=p.offset(EtchSideCell.dock(full));
+            l.removeBlock(dock,false);VoxelPlant.refresh(l,p);
+            var remaining=VoxelPlant.read(l,p);
+            h.assertTrue(remaining.formed()&&EtchingGallery.formationGuide(remaining).routes().containsKey(first),"removing a dry transfer keeps the independent wet outlet");
+            var port=l.getCapability(Capabilities.Fluid.BLOCK,p.north(),NORTH);
+            try(var tx=Transaction.openRoot()){h.assertValueEqual(port.insert(0,FluidResource.of(Fluids.WATER),250,tx),250,"one new wet-only rinse");tx.commit();}
+            l.removeBlock(first.east().below(),false);
+            in.setItem(0,new ItemStack(Items.COPPER_INGOT));in.setItem(1,new ItemStack(Items.AMETHYST_SHARD));
+        }).thenWaitUntil(()->h.assertValueEqual(chip.countItem(ETCHED_CRYSTAL.get()),2,"a new wet wafer really exported without the dry transfer seat"))
+            .thenExecute(()->{
+                h.assertValueEqual(boards.countItem(CONTROL_CIRCUIT.get()),2,"no virtual transfer to dry press");
+                h.assertTrue(EtchGantryClearance.liftFits(first),"carried item fits the mouth, floor and lift clearance");
+                System.out.println("ETCH_MIN_REAL brokenDock=true newExternal=1 oldBoards=2 totalExternal=2");
+                h.succeed();});
     }
 }

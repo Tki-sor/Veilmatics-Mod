@@ -411,6 +411,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             SalvageWorks.extract(entity, state, icons, world, distance < 28 * 28);
             return;
         }
+        // In service the captive shaft lies in the lower cradle of the baked model.
+        // Don't draw either set of in-place moving rolls over the opened bearing.
+        if(block.is(ContentRegistry.CRUSHER_ROLL.get())&&block.getValue(CrusherRollBlock.PULLED))return;
         if ((block.is(ContentRegistry.CRUSHER_ROLL.get())||block.is(ContentRegistry.ORE_CRUSHER.get())) && block.getValue(OreCrusherBlock.TRAINED)) {
             if(state.blockPos.distToCenterSqr(camera)>56*56)return;
             state.kind=State.HEAVY_CRUSHER;

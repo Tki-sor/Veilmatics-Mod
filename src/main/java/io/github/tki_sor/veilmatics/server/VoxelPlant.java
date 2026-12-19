@@ -16,6 +16,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -39,6 +45,7 @@ public final class VoxelPlant {
 
     private static final class State {
         final Map<BlockPos, Snapshot> known = new HashMap<>();
+        final Map<BlockPos,Set<Snapshot>> clearance = new HashMap<>();
         final Map<ChunkPos, Set<Snapshot>> watching = new HashMap<>();
         final Set<BlockPos> pending = new LinkedHashSet<>();
         final Set<ChunkPos> pendingChunks = new LinkedHashSet<>();
@@ -59,7 +66,10 @@ public final class VoxelPlant {
     }
 
     public record Snapshot(Phase phase, @Nullable BlockPos core, @Nullable String family, Map<BlockPos, Part> parts,
-                           Bounds bounds, Set<ChunkPos> chunks) {
+                           Bounds bounds, Set<ChunkPos> chunks, Set<BlockPos> clearanceCells, @Nullable Obstruction obstruction) {
+        public Snapshot(Phase phase,@Nullable BlockPos core,@Nullable String family,Map<BlockPos,Part> parts,Bounds bounds,Set<ChunkPos> chunks) {
+            this(phase,core,family,parts,bounds,chunks,Set.of(),null);
+        }
         public boolean formed() { return phase == Phase.FORMED; }
         public int count(String role) {
             int count = 0;
@@ -69,9 +79,48 @@ public final class VoxelPlant {
 
         public Component message() {
             if (phase == Phase.TOO_LARGE) return Component.translatable(TEXT+"too_large",PART_LIMIT);
+            if (obstruction!=null) return obstruction.message();
             if (!formed()) return Component.translatable(TEXT+phase.name().toLowerCase(java.util.Locale.ROOT));
             return Component.translatable(TEXT+"formed",parts.size(),bounds.x(),bounds.y(),bounds.z());
         }
+    }
+
+    public record Obstruction(BlockPos pos,Component message){
+        public Obstruction{pos=pos.immutable();}
+    }
+    /// Coordinates and returned shapes are respectively world positions and unit-block local geometry.
+    /// A missing chunk is not air. Neighbor-dependent collision shapes record their reads too.
+    public interface Space {
+        @Nullable BlockState state(BlockPos at);
+        VoxelShape shape(BlockPos at);
+    }
+    private static final class ClearanceView implements Space,BlockGetter {
+        final SurveyWorld survey;
+        final @Nullable ServerLevel level;
+        final Set<ChunkPos> chunks;
+        final Map<BlockPos,Part> members;
+        final Set<BlockPos> touched=new LinkedHashSet<>();
+        ClearanceView(SurveyWorld survey,@Nullable ServerLevel level,Set<ChunkPos> chunks,Map<BlockPos,Part> members){
+            this.survey=survey;this.level=level;this.chunks=chunks;this.members=members;
+        }
+        @Override public @Nullable BlockState state(BlockPos at){
+            if(!members.containsKey(at)) touched.add(at.immutable());
+            return survey.sample(at,chunks);
+        }
+        @Override public VoxelShape shape(BlockPos at){
+            var block=state(at);
+            return block==null?Shapes.block():block.getCollisionShape(this,at);
+        }
+        @Override public BlockState getBlockState(BlockPos at){
+            var value=state(at);return value==null?Blocks.BARRIER.defaultBlockState():value;
+        }
+        @Override public FluidState getFluidState(BlockPos at){return getBlockState(at).getFluidState();}
+        @Override public @Nullable BlockEntity getBlockEntity(BlockPos at){
+            if(state(at)==null||level==null)return null;
+            return TransportBlockEntity.present(level,at);
+        }
+        @Override public int getMinY(){return level==null?-2032:level.getMinY();}
+        @Override public int getHeight(){return level==null?4064:level.getHeight();}
     }
 
     private VoxelPlant() {}
@@ -90,11 +139,12 @@ public final class VoxelPlant {
         var cache = state(level);
         var seen = cache.known.get(pos);
         if (seen != null) return seen;
-        var result = inspect(pos,(at,chunks)->lookup(level,at,chunks));
+        var result = inspect(pos,(at,chunks)->lookup(level,at,chunks),level);
         // Failed oversized structures aren't usable. Key their surveyed part
         // once; avoid applying a partial success or overwriting another scan.
         if (result.parts.isEmpty()) return result;
         for (var member : result.parts.keySet()) cache.known.putIfAbsent(member,result);
+        for(var at:result.clearanceCells) cache.clearance.computeIfAbsent(at,k->Collections.newSetFromMap(new IdentityHashMap<>())).add(result);
         for (var chunk : result.chunks)
             cache.watching.computeIfAbsent(chunk,key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(result);
         return result;
@@ -124,7 +174,7 @@ public final class VoxelPlant {
         return inspect(start,(at,chunks)->{
             chunks.add(ChunkPos.containing(at));
             return loaded.apply(at);
-        });
+        },null);
     }
 
     /// Apply the same skin/mask as formation without mutating a block.
@@ -139,7 +189,7 @@ public final class VoxelPlant {
         return block.projectAssembly(skin,shape,part.pos());
     }
 
-    private static Snapshot inspect(BlockPos start, SurveyWorld world) {
+    private static Snapshot inspect(BlockPos start, SurveyWorld world,@Nullable ServerLevel server) {
         var chunks = new LinkedHashSet<ChunkPos>();
         var parts = new LinkedHashMap<BlockPos, Part>();
         var state = world.sample(start,chunks);
@@ -201,8 +251,14 @@ public final class VoxelPlant {
             }
         }
         var result = new Snapshot(phase,core,family,Collections.unmodifiableMap(parts),bounds,Set.copyOf(chunks));
-        if (phase == Phase.FORMED && controller != null && !controller.accepts(result))
-            return new Snapshot(Phase.INCOMPLETE,core,family,result.parts,bounds,result.chunks);
+        if (phase==Phase.FORMED && controller!=null) {
+            var space=new ClearanceView(world,server,chunks,result.parts);
+            var obstruction=controller.clearance(result,space);
+            boolean accepted=obstruction==null && controller.accepts(result);
+            if(!space.touched.isEmpty() || !accepted)
+                return new Snapshot(!accepted?Phase.INCOMPLETE:phase,
+                        core,family,result.parts,bounds,Set.copyOf(chunks),Set.copyOf(space.touched),obstruction);
+        }
         return result;
     }
 
@@ -220,6 +276,16 @@ public final class VoxelPlant {
         for (var dir : FACES) dirty(cache,pos.relative(dir));
     }
 
+    /// Dirty only the assemblies that surveyed this exact nonmember. Unwatched edits
+    /// neither scan machines nor enqueue unrelated positions.
+    public static void spaceChanged(ServerLevel level,BlockPos pos){
+        IndexFrameWatch.sweptCellEdited(level,pos);
+        var cache=LEVELS.get(level);
+        if(cache==null||cache.clearance.isEmpty())return;
+        var affected=cache.clearance.get(pos);
+        if(affected!=null)for(var old:new ArrayList<>(affected))discard(cache,old);
+    }
+
     private static void dirty(State cache, BlockPos pos) {
         var old = cache.known.get(pos);
         if (old != null) discard(cache,old);
@@ -227,6 +293,10 @@ public final class VoxelPlant {
     }
 
     private static void discard(State cache, Snapshot old) {
+        for(var at:old.clearanceCells){
+            var heads=cache.clearance.get(at);
+            if(heads!=null && heads.remove(old) && heads.isEmpty())cache.clearance.remove(at);
+        }
         for (var chunk : old.chunks) {
             var set = cache.watching.get(chunk);
             if (set != null && set.remove(old) && set.isEmpty()) cache.watching.remove(chunk);

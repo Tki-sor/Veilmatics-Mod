@@ -207,6 +207,7 @@ public final class WorkshopHud {
                         else summary = label("belt_pins", pins);
                     } else {
                         var plant=PlantPlacementPreview.caption();
+                        if(plant==null)plant=WorkshopMotionQuote.caption(mc);
                         summary=plant==null?label("spacing",WorkshopPlan.spacing(),pins):plant;
                     }
                 } else if (!stack.is(ContentRegistry.POWER_PROBE.get())) {

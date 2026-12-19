@@ -40,7 +40,7 @@ public class SteamTrainBlock extends VoxelPlantBlock {
             // surface mask so collision, selection and blueprints share it.
             Direction.Axis axis=s.getValue(Axial.AXIS);
             int mask=0;for(var d:Direction.values())if(d.getAxis()==axis&&joined(s,d))mask|=1<<d.get3DDataValue();
-            for(var stage:plan.stages())if(stage.diffusionAxis()!=null){
+            for(var stage:plan.sections())if(stage.diffusionAxis()!=null){
                 var side=Direction.fromAxisAndDirection(stage.diffusionAxis(),Direction.AxisDirection.POSITIVE);
                 if(p.equals(stage.pos().relative(side)))mask|=1<<side.getOpposite().get3DDataValue();
                 if(p.equals(stage.pos().relative(side.getOpposite())))mask|=1<<side.get3DDataValue();
@@ -76,15 +76,35 @@ public class SteamTrainBlock extends VoxelPlantBlock {
         return fittedShape(s,l,p);
     }
     private static VoxelShape fittedShape(BlockState s,BlockGetter l,BlockPos p){
-        if(s.getValue(IN_MODEL)&&s.getBlock() instanceof Axial own&&BEARING.equals(own.role())){
-            var across=s.getValue(Axial.AXIS);
-            for(var d:Direction.values())if(d.getAxis()==across&&joined(s,d)){
-                var n=l.getBlockState(p.relative(d));
-                if(n.getBlock() instanceof Axial a&&a.blade()!=null&&n.getValue(Axial.AXIS)!=across)
-                    return SteamTrainClearance.foot(n.getValue(Axial.AXIS),d);
+        if(s.getValue(IN_MODEL)){
+            if(s.getBlock() instanceof Generator){
+                var axis=s.getValue(Port.FACE).getAxis();
+                if(axis.isHorizontal())return SteamTrainClearance.castAlternator(axis);
+            }
+            if(s.getBlock() instanceof Axial own){
+                var across=s.getValue(Axial.AXIS);
+                if(own instanceof FieldEnd&&across.isHorizontal())return SteamTrainClearance.castAlternator(across);
+                if(pressure(s)&&across.isHorizontal())return SteamTrainClearance.castCore(across);
+                if(BEARING.equals(own.role()))for(var d:Direction.values())if(d.getAxis()==across&&joined(s,d)){
+                    var n=l.getBlockState(p.relative(d));
+                    if(pressure(n)&&n.getValue(Axial.AXIS)!=across)
+                        return SteamTrainClearance.castFoot(n.getValue(Axial.AXIS),d,false);
+                    if(n.getBlock() instanceof Axial other&&BEARING.equals(other.role())&&
+                            n.getValue(IN_MODEL)&&n.getValue(Axial.AXIS)==across){
+                        var center=l.getBlockState(p.relative(d,2));
+                        if(pressure(center)&&center.getValue(Axial.AXIS)!=across)
+                            return SteamTrainClearance.castFoot(center.getValue(Axial.AXIS),d,true);
+                    }
+                }
             }
         }
         return sealedShape(s);
+    }
+    private static boolean pressure(BlockState s){
+        if(!(s.getBlock() instanceof Axial axial)||!s.getValue(IN_MODEL))return false;
+        var direction=s.getValue(Axial.AXIS);
+        return axial.blade()!=null||
+            BEARING.equals(axial.role())&&direction.isHorizontal()&&joined(s,Direction.UP)&&joined(s,Direction.DOWN);
     }
     private static VoxelShape sealedShape(BlockState s){
         if (s.getBlock() instanceof Axial) return ROUND[s.getValue(Axial.AXIS).ordinal()];
@@ -105,8 +125,8 @@ public class SteamTrainBlock extends VoxelPlantBlock {
             super(p,role,false);this.blade=blade; registerDefaultState(defaultBlockState().setValue(AXIS,Direction.Axis.X));
         }
         public static Axial bearing(Properties p){return new Axial(p.dynamicShape(),BEARING,null);}
-        public static Axial impulse(Properties p){return new Axial(p,"impulse_stage",Blade.IMPULSE);}
-        public static Axial reaction(Properties p){return new Axial(p,"expansion_stage",Blade.EXPANSION);}
+        public static Axial impulse(Properties p){return new Axial(p.dynamicShape(),"impulse_stage",Blade.IMPULSE);}
+        public static Axial reaction(Properties p){return new Axial(p.dynamicShape(),"expansion_stage",Blade.EXPANSION);}
         public static Diffuser diffuser(Properties p){return new Diffuser(p);}
         @Nullable Blade blade(){return blade;}
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(AXIS);}
@@ -177,7 +197,7 @@ public class SteamTrainBlock extends VoxelPlantBlock {
     /// The stators share one continuous jacket. Only its end plate has grid terminals.
     /// It is not a second source of steam or an independently billed shaft.
     public static final class FieldEnd extends Axial implements PowerPlant {
-        public FieldEnd(Properties p){super(p,FIELD,null);}
+        public FieldEnd(Properties p){super(p.dynamicShape(),FIELD,null);}
         static @Nullable Direction tip(BlockState s){
             if(!s.getValue(FORMED))return null;
             var f=Direction.fromAxisAndDirection(s.getValue(AXIS),Direction.AxisDirection.POSITIVE);
@@ -202,11 +222,12 @@ public class SteamTrainBlock extends VoxelPlantBlock {
         }
     }
     public static final class Generator extends Port implements PowerPlant,EnergyBuffer.Host {
-        public Generator(Properties p){super(p,"generator",true);}
+        public Generator(Properties p){super(p.dynamicShape(),"generator",true);}
         // This face may carry the through spindle; each field has its own line terminal.
         @Override protected boolean admitsJoint(BlockState state,Direction side){return true;}
         @Override public SteamTrainRotor newBlockEntity(BlockPos p,BlockState s){return new SteamTrainRotor(p,s);}
         @Override protected boolean accepts(VoxelPlant.Snapshot s){return SteamTrainLayout.read(s)!=null;}
+        @Override protected VoxelPlant.@Nullable Obstruction clearance(VoxelPlant.Snapshot s,VoxelPlant.Space available){return SteamTrainLayout.clearance(s,available);}
         @Override protected @Nullable Component layoutHint(VoxelPlant.Snapshot s){return s.formed()?null:SteamTrainLayout.problem(s);}
         @Override protected void plantChanged(ServerLevel l,BlockPos p,VoxelPlant.Snapshot s){
             if (TransportBlockEntity.present(l,p) instanceof SteamTrainRotor t) t.bind(l,s);

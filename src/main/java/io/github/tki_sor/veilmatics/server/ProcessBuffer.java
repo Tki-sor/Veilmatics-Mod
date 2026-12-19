@@ -138,7 +138,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
     int opticalSeats; // Live load for the service gauge; derived again on the next drive window.
-    int latheWidth, hobRack; // Physical blanks on the indexed mandrels, not stock in the inlet.
+    int latheWidth, hobRack, hobSlots; // Physical blanks on the indexed mandrels, not stock in the inlet.
     boolean hobCut; // These blanks have actually become two finished gears each.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
@@ -184,7 +184,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (latheWidth > 0 && state.getBlock() instanceof GearLatheBlock && level instanceof ServerLevel shop) {
             var stack = new ItemStack(hobCut ? ContentRegistry.STEEL_GEAR.get() : ContentRegistry.STEEL_PLATE.get(),
                     latheWidth * (hobCut ? GearLatheBlock.PAIR : 1));
-            latheWidth=0; hobRack=0; hobCut=false;
+            latheWidth=0; hobRack=0; hobSlots=0; hobCut=false;
             Block.popResource(shop,pos,stack);
         }
         if(toolType>0&&level instanceof ServerLevel mill)ToolExchange.drop(this,mill,pos);
@@ -1037,6 +1037,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
                 ? Math.clamp(input.getIntOr("hob_blanks", 0), 0, IndexingHeadBlock.MAX) : 0;
         hobRack = latheWidth == 0 ? 0 : input.getIntOr("hob_fixture",0) & 4095;
+        hobSlots = latheWidth == 0 ? 0 : input.getIntOr("hob_slots",(1<<latheWidth)-1) & 15;
         hobCut = latheWidth > 0 && input.getBooleanOr("hob_cut", false);
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
@@ -1117,6 +1118,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock) {
             output.putInt("hob_blanks",latheWidth);
             output.putInt("hob_fixture",hobRack);
+            output.putInt("hob_slots",hobSlots);
             output.putBoolean("hob_cut",hobCut);
         }
         if (blastCredit > 0 && (getBlockState().getBlock() instanceof BlastFoundryBlock || getBlockState().getBlock() instanceof FoundryRegenerator))

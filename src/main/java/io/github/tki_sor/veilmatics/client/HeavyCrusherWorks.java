@@ -56,15 +56,15 @@ final class HeavyCrusherWorks {
                 solid(e,q,v,s.lightCoords,-.86f,3.45f,-8,.86f,4.67f,-4.55f,COPPER,BRONZE,SH);
             }
             for(int side=0;side<2;side++){
-                float x=side==0?5.05f:10.95f;
+                float x=side==0?CrusherThroat.LEFT_AXIS:CrusherThroat.RIGHT_AXIS;
                 float spin=(side==0?-1:1)*pass*360;
-                if(near) for(int row=0;row<5;row++){
-                    float z=2.7f+2.24f*row+side*.91f;
+                if(near) for(int row=0;row<CrusherThroat.ROWS;row++){
+                    float z=CrusherThroat.FIRST_ROW+CrusherThroat.PITCH*row+side*CrusherThroat.STAGGER;
                     for(int k=0;k<6;k++){
                         float a=spin+k*60+(row%2)*17+side*30;
                         // At the top, the left drum goes east and the right goes west.
-                        var q=p.copy();q.translate(x,7.65f,z);q.rotateDegrees(Axis.ZP,a);var e=roll(eye.relativeTo(x,7.65f,z),a);
-                        solid(e,q,v,s.lightCoords,-.36f,1.57f,-.38f,.47f,3.10f,.38f,IRON,STEEL,SH);
+                        var q=p.copy();q.translate(x,CrusherThroat.AXIS_Y,z);q.rotateDegrees(Axis.ZP,a);var e=roll(eye.relativeTo(x,CrusherThroat.AXIS_Y,z),a);
+                        solid(e,q,v,s.lightCoords,-.36f,1.57f,-CrusherThroat.TOOTH_HALF_WIDTH,.47f,CrusherThroat.TOOTH_RADIUS,CrusherThroat.TOOTH_HALF_WIDTH,IRON,STEEL,SH);
                     }
                 } else {
                     solid(eye,p,v,s.lightCoords,x-.64f,9.38f,2.3f,x+.64f,10.26f,13.05f,IRON,STEEL,SH);

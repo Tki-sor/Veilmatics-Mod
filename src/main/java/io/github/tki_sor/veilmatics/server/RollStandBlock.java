@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.press.RollPass;
+import io.github.tki_sor.veilmatics.simulation.MillTooling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -39,18 +40,17 @@ import org.jspecify.annotations.Nullable;
 public final class RollStandBlock extends Block implements EnergyBuffer.Host, PowerInlet, PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FINISH = BooleanProperty.create("finish");
+    public static final BooleanProperty LIFTED = BooleanProperty.create("lifted");
     private static final String KEY = "status.veilmatics.roll_stand.";
     private static final int INDEX = 1, BITE = 2, CLEAR = 3;
-    private static final VoxelShape NS = Block.box(0, 0, 2, 16, 15, 14);
-    private static final VoxelShape EW = Block.box(2, 0, 0, 14, 15, 16);
 
     public RollStandBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FINISH, false));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(FINISH, false).setValue(LIFTED, false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, FINISH);
+        builder.add(FACING, FINISH, LIFTED);
     }
 
     @Override public Spindle newBlockEntity(BlockPos pos, BlockState state) {
@@ -58,7 +58,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(FACING).getAxis() == Direction.Axis.Z ? NS : EW;
+        return (state.getValue(LIFTED)?MillToolingShapes.LIFTED:MillToolingShapes.MILL).get(state.getValue(FACING));
     }
 
     static boolean fits(BlockState head, @Nullable BlockState bed) {
@@ -82,14 +82,14 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return fits(state, level.getBlockState(pos.below()));
+        return BeltCrown.goodBed(level.getBlockState(pos.below()));
     }
 
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
             BlockPos pos, Direction side, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
         if (side != Direction.DOWN) return state;
-        return BeltCrown.goodBed(neighbor)
-                ? state.setValue(FACING, TransportBlock.output(neighbor)) : Blocks.AIR.defaultBlockState();
+        // The billet path can be changed without rotating a bolted-down roll stand.
+        return BeltCrown.goodBed(neighbor) ? state : Blocks.AIR.defaultBlockState();
     }
 
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {
@@ -128,7 +128,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     static @Nullable Spindle index(ServerLevel level, BlockPos pos, BlockState head, BlockState bed) {
-        if (!fits(head, bed) || !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)
+        if (!fits(head, bed) || !MillTooling.fitsRolls(head.getValue(LIFTED),head.getValue(FINISH)) || !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)
                 || !(TransportBlockEntity.present(level, pos) instanceof Spindle spindle) || spindle.isRemoved()
                 || spindle.getBlockState() != head) return null;
         int paid = Math.clamp(spindle.joules(), 0, RollPass.WORK_J);
@@ -308,6 +308,13 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             if (!(TransportBlockEntity.present(server, pos) instanceof Spindle spindle)
                     || spindle.getBlockState() != state || !fits(state, PowerCableBlock.loaded(server, pos.below())))
                 return InteractionResult.FAIL;
+            if (player.isSecondaryUseActive()) {
+                var next = state.cycle(LIFTED);
+                if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
+                server.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.35F,.72F);
+                player.sendOverlayMessage(readStatus(server,pos,next));
+                return InteractionResult.CONSUME;
+            }
             if (spindle.joules() > 0) {
                 player.sendOverlayMessage(Component.translatable(KEY + "engaged"));
                 return InteractionResult.CONSUME;
@@ -322,10 +329,26 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         return InteractionResult.SUCCESS;
     }
 
+    public static Component nipDirection(Direction face) {
+        return Component.translatable("status.veilmatics.voxel_probe.direction."+face.getName());
+    }
+    private static boolean sideFeedOnly(ServerLevel level,BlockPos belt,Direction axis) {
+        var back=PowerCableBlock.loaded(level,belt.relative(axis.getOpposite()));
+        if(back==null || !back.isAir()) return false;
+        for(var side:new Direction[]{axis.getClockWise(),axis.getCounterClockWise()}) {
+            var candidate=PowerCableBlock.loaded(level,belt.relative(side));
+            if (BeltCrown.goodBed(candidate) && TransportBlock.output(candidate)==side.getOpposite()) return true;
+        }
+        return false;
+    }
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var profile = Component.translatable(KEY + (state.getValue(FINISH) ? "finish" : "rough"));
         var bed = PowerCableBlock.loaded(level, pos.below());
+        if (BeltCrown.goodBed(bed) && (!fits(state,bed) || sideFeedOnly(level,pos.below(),state.getValue(FACING)))) return Component.translatable(KEY+"align_nip",
+                pos.below().toShortString(), nipDirection(state.getValue(FACING)));
         if (!fits(state, bed)) return Component.translatable(KEY + "bed", profile);
+        if (!MillTooling.fitsRolls(state.getValue(LIFTED),state.getValue(FINISH)))
+            return Component.translatable(KEY+"no_backup",pos.toShortString());
         boolean fast = bed.getValue(TransportBlock.UPGRADED);
         int credit = Math.clamp(EnergyBuffer.storedJ(level, pos, state), 0, RollPass.WORK_J);
         boolean held = level.isAreaLoaded(pos, 1) && level.hasNeighborSignal(pos);
