@@ -131,11 +131,12 @@ final class HorizontalTurbineFoundry {
         System.arraycopy(next,0,traveled,0,n);
     }
     private static int castShade(double rise,double gain){
-        // Successive planes carry a graded cool-steel value rather than
-        // changing from a white roof to a single dark side at a height cutoff.
-        double v=Math.clamp((rise+.12)/1.12,0,1),t=v*v*(3-2*v);
-        double under=Math.clamp((-rise-.18)*1.3,0,.62);
-        double r=(65+77*t)*(1-under*.58),g=(84+74*t)*(1-under*.55),b=(90+70*t)*(1-under*.54);
+        // The lower iron seat, cool cast flank and lit bonnet have separate
+        // value ranges. The broad crown stays bluer and dimmer than a dressed
+        // steel edge. The sheet carries the casting grain, not panel seams.
+        double flank=Math.clamp((rise+.51)/.89,0,1), crown=Math.clamp((rise-.35)/.60,0,1);
+        flank=flank*flank*(3-2*flank);crown=crown*crown*(3-2*crown);
+        double r=45+32*flank+50*crown,g=62+39*flank+49*crown,b=68+39*flank+48*crown;
         return 0xff000000|((int)round(r*gain)<<16)|((int)round(g*gain)<<8)|(int)round(b*gain);
     }
     // Material IDs also select authored texels from the machinery palette.
@@ -146,16 +147,39 @@ final class HorizontalTurbineFoundry {
         double reach=shortPlate?.316:.24;
         // Cast, narrow inspection boss sits into the pressure dome; its step is
         // visible against the dome from above, without wrapping it in hoops.
-        f.box(p,WEB,x-reach-.064,x+reach+.064,hi-.079,hi+.010,-w-.071,w+.071);
-        f.box(p,BONNET_LOW,x-reach-.055,x+reach+.055,hi+.008,hi+.024,-w-.06,w+.06);
-        f.box(p,BONNET_TOP,x-reach,x+reach,hi+.018,hi+.066,-w,w);
+        f.box(p,SOLE,x-reach-.064,x+reach+.064,hi-.079,hi+.010,-w-.071,w+.071);
+        f.box(p,WEB,x-reach-.055,x+reach+.055,hi+.008,hi+.024,-w-.06,w+.06);
+        inspectionLid(p,f,x,reach,w,hi+.018,hi+.066);
         for(int s:new int[]{-1,1}){
             f.box(p,WEB,x-reach*.54,x+reach*.54,hi-.001,hi+.042,s*(w-.055),s*(w+.076));
-            f.box(p,BONNET_FLANK,x-.135,x+.063,hi+.063,hi+.12,s*(w-.160),s*(w+.005));
+            f.box(p,WEB,x-.135,x+.063,hi+.063,hi+.12,s*(w-.160),s*(w+.005));
             var ear=f.at(x-.033,hi+.17,s*(w-.078));
-            p.tube(WEB,ear.minus(f.line.times(.044)),ear.plus(f.line.times(.044)),.112,.064,12,true,true);
+            p.tube(BONNET_LOW,ear.minus(f.line.times(.044)),ear.plus(f.line.times(.044)),.112,.064,12,true,true);
         }
         p.finish();
+    }
+    // Same outer box as the service lid. Its top is partitioned rather than
+    // stamping coplanar decals over it: a one-texel machined catch on two short
+    // edges, then quieter cast metal. The highlight belongs to this lid, not to
+    // a repeating pressure-shell texture or to a fixed compass direction.
+    private static void inspectionLid(Part p,Axial f,double x,double reach,double w,double lo,double hi){
+        double a=x-reach,b=x+reach,edge=.056;
+        for(int sign:new int[]{-1,1}){
+            double z=sign*w,u=x+sign*reach;
+            face(p,BONNET_LOW,f.at(a,lo,z),f.at(b,lo,z),f.at(b,hi,z),f.at(a,hi,z),f.side.times(sign));
+            face(p,BONNET_LOW,f.at(u,lo,-w),f.at(u,lo,w),f.at(u,hi,w),f.at(u,hi,-w),f.line.times(sign));
+        }
+        face(p,WEB,f.at(a,lo,-w),f.at(b,lo,-w),f.at(b,lo,w),f.at(a,lo,w),Y.times(-1));
+        // Avoid a bright rectangle: just the portions polished by lifting and
+        // reseating the cover catch the light. All five top patches meet.
+        lidFace(p,f,BONNET_TOP,a,a+edge,-w,.20*w,hi);
+        lidFace(p,f,BONNET_FLANK,a,a+edge,.20*w,w,hi);
+        lidFace(p,f,BONNET_TOP,a+edge,x+.18*reach,-w,-w+edge,hi);
+        lidFace(p,f,BONNET_FLANK,x+.18*reach,b,-w,-w+edge,hi);
+        lidFace(p,f,BONNET_FLANK,a+edge,b,-w+edge,w,hi);
+    }
+    private static void lidFace(Part p,Axial f,int c,double x,double z,double left,double right,double y){
+        face(p,c,f.at(x,y,left),f.at(z,y,left),f.at(z,y,right),f.at(x,y,right),Y);
     }
     private static void buttress(Builder b,Axial f,int i,Section d,double x,double end){
         var p=b.part("waisted-casting-webs-"+i,COVER,TurbineCastSurface.SHEET);
@@ -176,7 +200,9 @@ final class HorizontalTurbineFoundry {
                 double rise=(yn[k-1]+yn[k])/(2*h);
                 for(int j=0;j<4;j++){
                     Point dir=f.side.times(sign).plus(Y.times(.42)).plus(f.line.times((j-1.5)*.30));
-                    int c=castShade(rise,j==0?.88:j==1?.98:j==2?1.04:.91);
+                    // Machined crest, cast middle, dark fillets where the web
+                    // returns to the skin. Do not lighten the whole casing.
+                    int c=castShade(rise,j==0?.76:j==1?1.25:j==2?1.045:.82);
                     TurbineCastSurface.face(p,c,dir,castCorner(f,low[j],arc),castCorner(f,low[j+1],arc),
                             castCorner(f,high[j+1],nextArc),castCorner(f,high[j],nextArc));
                 }
@@ -223,7 +249,16 @@ final class HorizontalTurbineFoundry {
             var p2=f.at(b,high,s*(z*.932+over));var p3=f.at(a,high,s*(w*.932+over));
             int paint=i==0?WEB:i==1?CHAR:BONNET_FLANK;
             face(p,paint,p0,p1,p2,p3,f.side.times(s));
-            face(p,i==2?BONNET_TOP:paint,p3,p2,f.at(b,high,s*z*.88),f.at(a,high,s*w*.88),Y);
+            var innerA=f.at(a,high,s*w*.88);var innerB=f.at(b,high,s*z*.88);
+            if(i==2){
+                // Only the outside of the top lip is machined. The recessed
+                // gasket, broad cast bed and short highlight keep their order
+                // where a narrower stage joins a wider one, on both flanks.
+                var rimA=f.at(a,high,s*(w*.932+over-.055));
+                var rimB=f.at(b,high,s*(z*.932+over-.055));
+                face(p,BONNET_TOP,p3,p2,rimB,rimA,Y);
+                face(p,BONNET_LOW,rimA,rimB,innerB,innerA,Y);
+            }else face(p,paint,p3,p2,innerB,innerA,Y);
             face(p,WEB,p1,p0,f.at(a,low,s*w*.88),f.at(b,low,s*z*.88),Y.times(-1));
         }
     }
@@ -304,7 +339,22 @@ final class HorizontalTurbineFoundry {
                     // Short copper end-turns behind the three teeth, never a
                     // painted stripe pretending to be an open winding window.
                     double u=x+.105+(z-x-.21)*k/2;
-                    p.beam(RUST,f.at(u-.044,-.195,s*.986*w),f.at(u+.036,.192,s*.986*w),.040,.045);
+                    // Flat faces of the bent end-turns sit behind the grille.
+                    // Their visible width increases without pushing a coil
+                    // through the ventilation bars, even on a narrow stator.
+                    double depth=s*.988*w;
+                    var normal=f.side.times(s);
+                    face(p,RUST,f.at(u-.084,-.207,depth),f.at(u+.022,-.207,depth),
+                         f.at(u+.090,.176,depth),f.at(u-.016,.176,depth),normal);
+                    face(p,COPPER,f.at(u+.022,-.207,depth),f.at(u+.041,-.207,depth),
+                         f.at(u+.109,.176,depth),f.at(u+.090,.176,depth),normal);
+                    // The raised end folds back into the winding slot.
+                    // Two short returns give the flat copper bar depth in a
+                    // side/top view rather than painting it onto the intake.
+                    face(p,RUST,f.at(u-.016,.176,depth),f.at(u+.109,.176,depth),
+                         f.at(u+.103,.207,s*.963*w),f.at(u-.022,.207,s*.963*w),Y);
+                    face(p,RUST,f.at(u-.084,-.207,depth),f.at(u-.016,.176,depth),
+                         f.at(u-.022,.207,s*.963*w),f.at(u-.088,-.188,s*.963*w),f.line.times(-1));
                     f.box(p,WEB,x+.02,z-.02,-.235+k*.155,-.173+k*.155,s*.991*w,s*1.012*w);
                 }
             }
@@ -335,12 +385,16 @@ final class HorizontalTurbineFoundry {
             p.tube(COPPER,rise,f.at(t,h+.10,.26),.084,.055,10,true,true);
             p.tube(PORCELAIN,rise.minus(Y.times(.11)),rise.plus(Y.times(.023)),.145,.084,10,true,true);
         }
-        // Vertical slit on the real junction box: the lit area scales upwards
-        // from its fixed baseline as the measured field power increases.
-        f.box(p,CHAR,t-.08,t+.10,h+.026,h+.191,.832,.855);
+        // One upward-facing lens on the outer lip of the junction box,
+        // clear of the two live terminals. Its dark dividers stay fixed.
+        f.box(p,CHAR,t-.247,t+.299,h+.245,h+.262,.701,.862);
+        for(int j=1;j<4;j++){
+            double rib=t-.224+j*.125;
+            f.box(p,WEB,rib-.008,rib+.008,h+.261,h+.272,.707,.855);
+        }
         p.finish();
         var active=lamp.part("loaded-alternator-indicator",SERVICES);
-        f.box(active,LIVE,t-.050,t+.067,h+.033,h+.178,.853,.860);active.finish();
+        f.box(active,LIVE,t-.224,t+.276,h+.261,h+.267,.722,.842);active.finish();
     }
 
     static void raisedAdmission(Builder b,Builder motion,Point spindle,Point port,Direction face,Point routeRoot){

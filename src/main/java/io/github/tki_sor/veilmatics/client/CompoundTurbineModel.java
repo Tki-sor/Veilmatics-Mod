@@ -24,7 +24,7 @@ public final class CompoundTurbineModel {
     private static final int OXIDE=0xff677b73, WARM=0xff7e5843;
     private CompoundTurbineModel(){}
 
-    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Plan operatingLamp,Direction axis,double pressureHullTop,double meterPivotY) {
+    public record Scene(Plan skin,Plan rotor,Plan coupling,Plan valve,Plan operatingLamp,Direction axis,double pressureHullTop,Direction.Axis meterAxis,Point meterZero) {
         /// An elevated service pipe is not the top of the pressure vessel itself.
         Mode view(double layer,boolean inspect) {
             return inspect?Mode.SECTION:Mode.FORMED;
@@ -123,13 +123,10 @@ public final class CompoundTurbineModel {
             // A half-block sightline with two distinct hubs and one dark
             // elastomer web. One eccentric witness key makes phase observable.
             coupling.tube(IRON,at(axis,.145),at(axis,.305),.184,.077,14,true,true);
-            coupling.tube(EDGE,at(axis,.246),at(axis,.345),.263,.076,14,true,true);
-            coupling.tube(DARK,at(axis,.339),at(axis,.503),.218,.076,14,true,true);
+            indexedCouplingFlange(coupling,axis,basis,cross);
+            coupling.tube(DARK,at(axis,.412),at(axis,.503),.218,.076,14,true,true);
             coupling.tube(IRON,at(axis,.500),at(axis,.555),.263,.078,14,true,true);
             coupling.tube(EDGE,at(axis,.554),at(axis,.745),.136,.081,12,true,true);
-            coupling.tube(HorizontalTurbineFoundry.FIN,at(axis,.245),at(axis,.287),.281,.166,14,true,true);
-            var key=basis.times(.275);
-            coupling.beam(PIN,at(axis,.256).plus(key),at(axis,.54).plus(key),.101,.089);
             for(int k=0;k<4;k++){
                 double a=k*TAU/4+.29;
                 var p=basis.times(cos(a)*.194).plus(cross.times(sin(a)*.194));
@@ -159,8 +156,33 @@ public final class CompoundTurbineModel {
         double top=skin.fragments().stream().filter(part->part.layer()==COVER)
                 .mapToDouble(part->part.bounds().max().y()).max().orElse(Double.NEGATIVE_INFINITY);
         var light=activeLamp.build();
-        var meterY=light.fragments().stream().mapToDouble(q->q.bounds().min().y()).min().orElse(.5);
-        return new Scene(skin,turn.build(),spin.build(),motion.build(),light,direction,top,meterY);
+        // Local +axis is the long dimension of the foundry window. The
+        // original compact/vertical alternator keeps its upright indicator.
+        Direction meter=foundry?direction:Direction.UP;
+        var lampBounds=light.fragments().stream().map(Fragment::bounds).reduce(Bounds::join);
+        var zero=lampBounds.map(bb->meter.getAxisDirection()==Direction.AxisDirection.NEGATIVE?bb.max():bb.min()).orElse(HUB);
+        return new Scene(skin,turn.build(),spin.build(),motion.build(),light,direction,top,meter.getAxis(),zero);
+    }
+    /// A single copper-inlaid sector on one coupling half. It wraps onto the
+    /// turned face and bevel, so its travel reads from above and axially. It
+    /// is part of the flange surface, not an extra hoop, decal or flywheel.
+    private static void indexedCouplingFlange(Part p,Point axis,Point up,Point side){
+        double[] x={.244,.244,.269,.305,.333,.415,.415};
+        double[] r={.076,.252,.281,.281,.257,.257,.076};
+        int[] steel={EDGE,HorizontalTurbineFoundry.FIN,IRON,EDGE,IRON,EDGE};
+        int sides=14;
+        for(int i=0;i<sides;i++){
+            double a=TAU*i/sides,b=TAU*(i+1)/sides;
+            var ra=side.times(cos(a)).minus(up.times(sin(a)));
+            var rb=side.times(cos(b)).minus(up.times(sin(b)));
+            boolean index=i>=9&&i<=11;
+            for(int k=0;k<steel.length;k++){
+                var u=at(axis,x[k]);var v=at(axis,x[k+1]);
+                p.quad(index?(k==0||k==5?WARM:PIN):steel[k],
+                       u.plus(ra.times(r[k])),u.plus(rb.times(r[k])),
+                       v.plus(rb.times(r[k+1])),v.plus(ra.times(r[k+1])));
+            }
+        }
     }
     /// A blade is a twisted foil with a broad root and a swept tip, rather than
     /// a rectangular wire spoke. The two pressure stages still use six quads
@@ -465,7 +487,11 @@ public final class CompoundTurbineModel {
         TurbineAlloyView.world(pose,out,shape.skin,mode,detail,ceiling,light);
         if(mode==Mode.RAW)return;
         if(output>.01f){
-            pose.pushPose();pose.translate(0,shape.meterPivotY,0);pose.scale(1,Math.clamp(output,0,1),1);pose.translate(0,-shape.meterPivotY,0);
+            var zero=shape.meterZero;
+            float fill=Math.clamp(output,0,1);
+            pose.pushPose();pose.translate(zero.x(),zero.y(),zero.z());
+            pose.scale(shape.meterAxis==Direction.Axis.X?fill:1,shape.meterAxis==Direction.Axis.Y?fill:1,shape.meterAxis==Direction.Axis.Z?fill:1);
+            pose.translate(-zero.x(),-zero.y(),-zero.z());
             TurbineAlloyView.world(pose,out,shape.operatingLamp,mode,detail,ceiling,light);pose.popPose();
         }
         pose.pushPose();pose.translate(0,.108*Math.clamp(valveLift,0,1),0);

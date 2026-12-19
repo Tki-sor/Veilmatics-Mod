@@ -198,6 +198,12 @@ public class SteamTrainBlock extends VoxelPlantBlock {
     /// It is not a second source of steam or an independently billed shaft.
     public static final class FieldEnd extends Axial implements PowerPlant {
         public FieldEnd(Properties p){super(p.dynamicShape(),FIELD,null);}
+        // Assembly updates deliberately skip neighbour-shape notifications.
+        // A cable installed before the stator forms (or when the tip moves)
+        // must gain or lose the same sleeve it would get on player placement.
+        @Override protected void shellChanged(ServerLevel l,BlockPos p,BlockState s){
+            PowerCableBlock.refreshMachinePorts(l,p,s);
+        }
         static @Nullable Direction tip(BlockState s){
             if(!s.getValue(FORMED))return null;
             var f=Direction.fromAxisAndDirection(s.getValue(AXIS),Direction.AxisDirection.POSITIVE);
