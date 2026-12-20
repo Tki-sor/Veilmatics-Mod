@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"case": "veilmatics:block/etching_enamel", "steel": "veilmatics:block/plant_shell_metal", "dark": "veilmatics:block/settler_carbon", "seal": "veilmatics:block/bridge_ceramic", "lip": "veilmatics:block/brine_works_enamel", "coupling": "veilmatics:block/workshop_copper", "water": "veilmatics:block/etching_water", "particle": "veilmatics:block/etching_enamel"},
+  "elements": [
+    {"name":"Mating seal","from":[6.185,6.185,0],"to":[9.815,6.705,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[6.185,9.295,0],"to":[9.815,9.815,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[6.185,6.705,0],"to":[6.705,9.295,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[9.295,6.705,0],"to":[9.815,9.295,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}}
+  ]
+}

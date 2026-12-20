@@ -1,51 +1,75 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.MoonMirror;
+import io.github.tki_sor.veilmatics.simulation.MoonMirror.Vertex;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-/// A petal can tip slightly above its cell while travelling on the tall
-/// hinge. Its low hinge retracts into the crown well, maintaining the same
-/// leaf shape and an optically useful opening below the upper cell.
+/// Physical clearance above the *two* hinged mirrors. The eye-to-sky query is
+/// separate: a beam need not shade the optical path to touch a moving shell.
+/// Rasterize the short portion above the roof once. The world thereafter only
+/// intersects the cached tool with the actual upper neighbour's collision.
 public final class LunarCrownFit {
-    public static final double HIGH=.714, LOW=.648, RADIAL=.164;
-    public static final double STOW=-74, OPEN=-20, LOW_OPEN=-39;
-    public static final double TIP=.306, TIP_Y=.069, SWEEP_PADDING=.016;
-    private static final net.minecraft.world.phys.shapes.VoxelShape UPPER=sweptTips();
+    private static final int GRID=48, VERTICAL=128;
+    // At two-degree steps the largest point moves < .011 block. Half a step
+    // on either side and a small casting tolerance cover the unsampled arc.
+    private static final double PAD=.006;
+    private static final VoxelShape UPPER=sweptTips();
     private LunarCrownFit(){}
-    private static net.minecraft.world.phys.shapes.VoxelShape sweptTips(){
-        var all=Shapes.empty();
-        // Only the last few hundredths at the tips can visit the next cell.
-        // Test the sweep there, not the whole voxel or the path to the sky.
-        for(int leaf=0;leaf<4;leaf++){
-            double yaw=Math.toRadians(45+90*leaf);
-            double x0=1,x1=0,z0=1,z1=0,y1=0;
-            for(int degree=(int)STOW;degree<=(int)OPEN;degree++){
-                double pitch=Math.toRadians(degree);
-                double z=RADIAL+TIP*Math.cos(pitch)+TIP_Y*Math.sin(pitch);
-                double h=HIGH+TIP_Y*Math.cos(pitch)-TIP*Math.sin(pitch)+SWEEP_PADDING-1;
-                if(h<=0)continue;
-                double x=.5+z*Math.sin(yaw),w=.5+z*Math.cos(yaw);
-                // ±.065 is the outer tip rib, the wider leaf shoulder
-                // ends far below the neighbouring cell.
-                x0=Math.min(x0,x-.067);x1=Math.max(x1,x+.067);
-                z0=Math.min(z0,w-.067);z1=Math.max(z1,w+.067);y1=Math.max(y1,h);
+    private static VoxelShape sweptTips(){
+        int[][] grid=new int[GRID][GRID];
+        int degrees=(int)MoonMirror.pitch(1,false);
+        for(int deg=0;deg<=degrees;deg+=2){
+            double a=Math.toRadians(deg),c=Math.cos(a),s=Math.sin(a);
+            for(int face=0;face<2;face++)for(int i=0;i<MoonMirror.SPANS;i++)for(int j=0;j<MoonMirror.BANDS;j++){
+                boolean lining=face==1;
+                var p=MoonMirror.posed(MoonMirror.vertex(i,j,lining),1,c,s,false);
+                var q=MoonMirror.posed(MoonMirror.vertex(i+1,j,lining),1,c,s,false);
+                var r=MoonMirror.posed(MoonMirror.vertex(i+1,j+1,lining),1,c,s,false);
+                var t=MoonMirror.posed(MoonMirror.vertex(i,j+1,lining),1,c,s,false);
+                // Only central tips ever rise this far. The y extrema of each
+                // flat skin and its thickness occur on one of its corners.
+                if(Math.max(Math.max(p.y(),q.y()),Math.max(r.y(),t.y()))+PAD<=1)continue;
+                for(int u=0;u<6;u++){
+                    Vertex l=p.lerp(q,u/6.), h=p.lerp(q,(u+1)/6.);
+                    Vertex l2=t.lerp(r,u/6.), h2=t.lerp(r,(u+1)/6.);
+                    for(int v=0;v<4;v++){
+                        Vertex ll=l.lerp(l2,v/4.), hh=h.lerp(h2,v/4.);
+                        Vertex lt=l.lerp(l2,(v+1)/4.), ht=h.lerp(h2,(v+1)/4.);
+                        double height=Math.max(Math.max(ll.y(),hh.y()),Math.max(lt.y(),ht.y()))+PAD-1;
+                        if(height<=0)continue;
+                        double z0=Math.min(Math.min(ll.z(),hh.z()),Math.min(lt.z(),ht.z()))-PAD;
+                        double z1=Math.max(Math.max(ll.z(),hh.z()),Math.max(lt.z(),ht.z()))+PAD;
+                        int n=(int)Math.ceil(height*VERTICAL);
+                        for(int x=cell(ll.x()-PAD);x<=cell(hh.x()+PAD);x++)for(int z=cell(z0);z<=cell(z1);z++){
+                            grid[x][z]=Math.max(grid[x][z],n);
+                            grid[GRID-1-x][GRID-1-z]=Math.max(grid[GRID-1-x][GRID-1-z],n);
+                        }
+                    }
+                }
             }
-            if(y1>0)all=Shapes.or(all,Shapes.box(x0,0,z0,x1,y1,z1));
         }
-        return all.optimize();
+        // Run-length merging before the shape union keeps this a small cache.
+        VoxelShape upper=Shapes.empty();
+        for(int x=0;x<GRID;x++)for(int z=0;z<GRID;){
+            int n=grid[x][z],to=z+1;while(to<GRID&&grid[x][to]==n)to++;
+            if(n>0)upper=Shapes.joinUnoptimized(upper,Shapes.box((double)x/GRID,0,(double)z/GRID,
+                    (double)(x+1)/GRID,(double)n/VERTICAL,(double)to/GRID),BooleanOp.OR);
+            z=to;
+        }
+        return upper.optimize();
     }
+    private static int cell(double v){return Math.clamp((int)Math.floor(v*GRID),0,GRID-1);}
     public static boolean low(Level world,BlockPos p){
-        var above=p.above();
-        return low(world,p,PowerCableBlock.loaded(world,above));
+        return low(world,p,PowerCableBlock.loaded(world,p.above()));
     }
     public static boolean low(Level world,BlockPos p,@org.jspecify.annotations.Nullable BlockState ceiling){
-        return ceiling==null||Shapes.joinIsNotEmpty(ceiling.getCollisionShape(world,p.above()),UPPER,BooleanOp.AND);
+        return ceiling==null||intersects(ceiling.getCollisionShape(world,p.above()));
     }
-    public static double pivot(boolean low){return low?LOW:HIGH;}
-    public static float tilt(float progress,boolean low){
-        return (float)(STOW+((low?LOW_OPEN:OPEN)-STOW)*progress);
-    }
+    static boolean intersects(VoxelShape obstruction){return !obstruction.isEmpty()&&Shapes.joinIsNotEmpty(obstruction,UPPER,BooleanOp.AND);}
+    public static double pivot(boolean low){return MoonMirror.pivot(low);}
 }

@@ -27,7 +27,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBed,EtchDryPressRenderer.View> {
     private final DeckIcons icons;
     private static final int ENAMEL=0xff344f59,SEAL=0xff25343b,COPPER=0xffbc8656,EDGE=0xff8a9998;
-    private static final AssemblyGeometry.Plan FRAME=buildFrame(), SHOE=buildShoe();
+    private static final AssemblyGeometry.Plan FRAME=buildFrame(), SHOE=buildShoe(), ROD=buildRod();
     private EtchDryPressRenderer(BlockEntityRendererProvider.Context c){icons=new DeckIcons(c.itemModelResolver());}
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.ETCHING_DRY_WORK.getId(),
@@ -57,18 +57,18 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
         float progress=e.travelJ(level.getGameTime(),partial);
         // In-feed, close, dwell under pressure, lift before release. An
         // electrical pause freezes the press at its last paid stroke.
+        s.pressure=pressure(progress)*s.approach;
+    }
+    static float pressure(float progress){
         float closing=Math.clamp((progress-.12f)/.39f,0,1);
         float rising=Math.clamp((progress-.70f)/.27f,0,1);
-        s.pressure=closing*closing*(3-2*closing)*(1-rising*rising*(3-2*rising))*s.approach;
+        return closing*closing*(3-2*closing)*(1-rising*rising*(3-2*rising));
     }
     @Override public void submit(View s,PoseStack p,SubmitNodeCollector out,CameraRenderState view){
         if(!s.formed)return;
         boolean detail=s.blockPos.distToCenterSqr(view.pos)<32*32;
         p.pushPose();p.translate(.5,0,.5);
-        p.rotateDegrees(Axis.YP,switch(s.drive){case EAST->-90;case WEST->90;case SOUTH->180;default->0;});
-        MachineAssemblyView.world(p,out,FRAME,AssemblyGeometry.Mode.FORMED,detail,2,s.lightCoords);
-        p.translate(0,-.21f*s.pressure,0);
-        MachineAssemblyView.world(p,out,SHOE,AssemblyGeometry.Mode.FORMED,detail,2,s.lightCoords);
+        drawTool(p,out,s.lightCoords,detail,s.drive,s.pressure);
         p.popPose();
         if(s.wafer!=null){
             float left=(1-s.approach)*s.reach;
@@ -76,6 +76,24 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
                     +s.entry.getStepY()*left,.5f+s.entry.getStepZ()*left);
             CarriedPart.rest(s.wafer,p,out,s.lightCoords,.32f,.029f);p.popPose();
         }
+    }
+    /// Pose origin is the centre of the platen floor. The polished piston
+    /// stays in its guide for the entire paid stroke, not just when raised.
+    static void drawTool(PoseStack p,SubmitNodeCollector out,int light,boolean detail,Direction drive,float pressure){
+        p.pushPose();
+        p.rotateDegrees(Axis.YP,switch(drive){case EAST->-90;case WEST->90;case SOUTH->180;default->0;});
+        MachineAssemblyView.world(p,out,FRAME,AssemblyGeometry.Mode.FORMED,detail,2,light);
+        float offset=.21f*pressure,rodBase=.851f-offset;
+        p.pushPose();p.translate(0,rodBase,0);p.scale(1,.924f-rodBase,1);
+        MachineAssemblyView.world(p,out,ROD,AssemblyGeometry.Mode.FORMED,detail,2,light);p.popPose();
+        p.translate(0,-offset,0);
+        MachineAssemblyView.world(p,out,SHOE,AssemblyGeometry.Mode.FORMED,detail,2,light);
+        p.popPose();
+    }
+    private static AssemblyGeometry.Plan buildRod(){
+        var b=new AssemblyGeometry.Builder();var a=b.part("guided_pressure_rod",AssemblyGeometry.Layer.WORKING);
+        a.tube(EDGE,new AssemblyGeometry.Point(0,0,.02),new AssemblyGeometry.Point(0,1,.02),.041,0,12,false,false);
+        a.finish();return b.build();
     }
     private static AssemblyGeometry.Plan buildFrame(){
         var b=new AssemblyGeometry.Builder();var a=b.part("quartz_register_and_press_arch",AssemblyGeometry.Layer.FRAME);
@@ -102,8 +120,7 @@ public final class EtchDryPressRenderer implements BlockEntityRenderer<EtchDryBe
     }
     private static AssemblyGeometry.Plan buildShoe(){
         var b=new AssemblyGeometry.Builder();var a=b.part("lamination_pressure_shoe",AssemblyGeometry.Layer.WORKING);
-        a.tube(EDGE,new AssemblyGeometry.Point(0,.843,.02),new AssemblyGeometry.Point(0,.913,.02),.046,0,12,false,false)
-         .box(ENAMEL,-.2,.826,-.164,.2,.861,.164)
+        a.box(ENAMEL,-.2,.826,-.164,.2,.861,.164)
          .box(0xffbbc3c0,-.192,.820,-.157,.192,.826,.157);
         a.finish();return b.build();
     }

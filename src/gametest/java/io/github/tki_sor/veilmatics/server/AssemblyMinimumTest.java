@@ -56,6 +56,12 @@ public final class AssemblyMinimumTest {
         t.assertTrue(shape.formed()&&LunarAssembly.of(shape).roofs().contains(t.absolutePos(roof)),"low single window on solid core");
         t.setBlock(roof.above(),Blocks.STONE);
         t.assertTrue(LunarCrownFit.low(l,t.absolutePos(roof)),"stone reaches the swept hinge tip only in the next cell");
+        var tipBeam=net.minecraft.world.phys.shapes.Shapes.box(.48,0,.70,.52,.02,.72);
+        var adjacentBeam=net.minecraft.world.phys.shapes.Shapes.box(.84,0,.70,.88,.08,.72);
+        var slitAtCenter=net.minecraft.world.phys.shapes.Shapes.box(.49,0,.49,.51,.8,.51);
+        t.assertTrue(LunarCrownFit.intersects(tipBeam),"passing half-open mirror kisses the short beam");
+        t.assertTrue(!LunarCrownFit.intersects(adjacentBeam)&&!LunarCrownFit.intersects(slitAtCenter),
+                "neighbouring rib and overhead optical centre are not a hinge obstruction");
         t.setBlock(roof.above(),Blocks.AIR);
         t.assertTrue(!LunarCrownFit.low(l,t.absolutePos(roof)),"clear optical roof uses high hinge");
         t.setBlock(base,BUCKET_BOOT.get().defaultBlockState().setValue(PalletFrameBlock.FACE,NORTH));

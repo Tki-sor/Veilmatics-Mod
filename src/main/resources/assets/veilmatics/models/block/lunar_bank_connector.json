@@ -1,0 +1,147 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/lunarium_ferrule",
+    "metal": "veilmatics:block/lunarium_ferrule"
+  },
+  "elements": [
+    {
+      "name": "Seated ferrule",
+      "from": [
+        6.84,
+        6.87,
+        2.7
+      ],
+      "to": [
+        9.16,
+        9.13,
+        3.72
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.71,
+            1.7175,
+            14.29,
+            2.2825
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            13.71,
+            1.7175,
+            14.29,
+            2.2825
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            12.675,
+            1.7175,
+            12.93,
+            2.2825
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            12.675,
+            1.7175,
+            12.93,
+            2.2825
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            13.71,
+            3.07,
+            14.29,
+            3.325
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            13.71,
+            3.07,
+            14.29,
+            3.325
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Supported copper inlet",
+      "from": [
+        7.42,
+        7.42,
+        0
+      ],
+      "to": [
+        8.58,
+        8.58,
+        2.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.855,
+            5.855,
+            10.145,
+            6.145
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            9.855,
+            5.855,
+            10.145,
+            6.145
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            8.0,
+            5.855,
+            8.675,
+            6.145
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            5.855,
+            8.675,
+            6.145
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            9.855,
+            7.325,
+            10.145,
+            8.0
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            9.855,
+            7.325,
+            10.145,
+            8.0
+          ],
+          "texture": "#metal"
+        }
+      }
+    }
+  ]
+}

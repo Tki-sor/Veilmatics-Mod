@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EtchLinkBlock;
+import io.github.tki_sor.veilmatics.server.EtchGantryClearance;
+import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.EtchLinkStore;
 import io.github.tki_sor.veilmatics.server.VoxelPlantBlock;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -28,7 +30,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class EtchTransferRenderer implements BlockEntityRenderer<EtchLinkStore,EtchTransferRenderer.State> {
     private final DeckIcons icons;
     private EtchTransferRenderer(BlockEntityRendererProvider.Context context){icons=new DeckIcons(context.itemModelResolver());}
-    public static final class State extends BlockEntityRenderState{ItemStackRenderState wafer;float x,y,z;}
+    public static final class State extends BlockEntityRenderState{ItemStackRenderState wafer;float x,y,z,tilt,span;}
     @SubscribeEvent public static void register(RegisterEvent event){
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER,ContentRegistry.ETCHING_TRANSFER_STOCK.getId(),
                 ()->(BlockEntityRendererProvider<EtchLinkStore,State>)EtchTransferRenderer::new);
@@ -46,7 +48,17 @@ public final class EtchTransferRenderer implements BlockEntityRenderer<EtchLinkS
         s.wafer=icons.icon(ContentRegistry.ETCHED_CRYSTAL.get(),level);
         float age=e.receivedAt()<0?PowerWindow.TICKS:level.getGameTime()-e.receivedAt()+partial;
         float t=Math.clamp(age/PowerWindow.TICKS,0,1);
-        float remaining=(1-t*t*(3-2*t))*(e.fromCenter()?16:8);
+        float left=1-t*t*(3-2*t);
+        s.tilt=0;s.span=4.6f;
+        // The clamp releases directly above this very seat, not over the
+        // neighbor's input mouth. Only horizontal deliveries enter from a face.
+        if(e.hoistDrop()){
+            s.x=s.z=8;
+            s.y=6.56f+((float)EtchGantryClearance.release(BlockPos.ZERO).y*16f-1.17f-6.56f)*left;
+            s.tilt=17f*left;s.span=4.6f-(4.6f-EtchingAssemblyRenderer.WAFER_SPAN*16f)*left;
+            return;
+        }
+        float remaining=left*(e.fromCenter()?16:8);
         var from=e.enteredFrom();
         s.x=8+from.getStepX()*remaining;
         s.y=6.56f+from.getStepY()*remaining;
@@ -55,6 +67,7 @@ public final class EtchTransferRenderer implements BlockEntityRenderer<EtchLinkS
     @Override public void submit(State s,PoseStack poses,SubmitNodeCollector out,CameraRenderState camera){
         if(s.wafer==null)return;
         poses.pushPose();poses.scale(.0625f,.0625f,.0625f);poses.translate(s.x,s.y,s.z);
-        CarriedPart.rest(s.wafer,poses,out,s.lightCoords,4.6f,.76f);poses.popPose();
+        if(s.tilt!=0)poses.rotateDegrees(com.mojang.math.Axis.XP,s.tilt);
+        CarriedPart.rest(s.wafer,poses,out,s.lightCoords,s.span,.76f);poses.popPose();
     }
 }

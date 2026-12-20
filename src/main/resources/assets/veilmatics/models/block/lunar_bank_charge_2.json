@@ -1,11 +1,149 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/lunar_condenser_slate",
-    "metal": "veilmatics:block/lunar_condenser_slate"
+    "particle": "veilmatics:block/lunarium_ferrule",
+    "metal": "veilmatics:block/lunarium_ferrule"
   },
-  "elements":[
-    {"name":"Moon charge","from":[3.4,0,3.46],"to":[12.55,8,4.22],"faces":{"north":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"east":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"west":{"texture":"#metal","uv":[4.15,8.15,7.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}},
-    {"name":"Surface reflection","from":[3.68,7.77,3.3200000000000003],"to":[12.21,8,3.46],"faces":{"north":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]},"up":{"texture":"#metal","uv":[8.15,8.15,11.85,11.85]}}}
+  "elements": [
+    {
+      "name": "Energised segment",
+      "from": [
+        6.57,
+        4.02,
+        2.6
+      ],
+      "to": [
+        9.35,
+        4.83,
+        2.68
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.6425,
+            10.7925,
+            10.3375,
+            10.995
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            9.6425,
+            10.7925,
+            10.3375,
+            10.995
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            8.65,
+            10.7925,
+            8.67,
+            10.995
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            8.65,
+            10.7925,
+            8.67,
+            10.995
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            9.6425,
+            11.33,
+            10.3375,
+            11.35
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            9.6425,
+            11.33,
+            10.3375,
+            11.35
+          ],
+          "texture": "#metal"
+        }
+      },
+      "light_emission": 2
+    },
+    {
+      "name": "Energised segment",
+      "from": [
+        6.57,
+        5.739999999999999,
+        2.6
+      ],
+      "to": [
+        9.35,
+        6.55,
+        2.68
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.6425,
+            10.3625,
+            14.3375,
+            10.565
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            13.6425,
+            10.3625,
+            14.3375,
+            10.565
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            12.65,
+            10.3625,
+            12.67,
+            10.565
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            12.65,
+            10.3625,
+            12.67,
+            10.565
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            13.6425,
+            11.33,
+            14.3375,
+            11.35
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            13.6425,
+            11.33,
+            14.3375,
+            11.35
+          ],
+          "texture": "#metal"
+        }
+      },
+      "light_emission": 2
+    }
   ]
 }

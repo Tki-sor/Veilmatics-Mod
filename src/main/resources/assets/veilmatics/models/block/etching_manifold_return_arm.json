@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"case": "veilmatics:block/etching_enamel", "steel": "veilmatics:block/plant_shell_metal", "dark": "veilmatics:block/settler_carbon", "seal": "veilmatics:block/bridge_ceramic", "lip": "veilmatics:block/brine_works_enamel", "coupling": "veilmatics:block/workshop_copper", "water": "veilmatics:block/etching_water", "particle": "veilmatics:block/etching_enamel"},
+  "elements": [
+    {"name":"Formed pipe","from":[6.41,6.41,0],"to":[9.59,7.05,5.2],"faces":{"north":{"texture":"#case"},"south":{"texture":"#case"},"west":{"texture":"#case"},"east":{"texture":"#case"},"up":{"texture":"#case"},"down":{"texture":"#case"}}},
+    {"name":"Formed pipe","from":[6.41,8.95,0],"to":[9.59,9.59,5.2],"faces":{"north":{"texture":"#case"},"south":{"texture":"#case"},"west":{"texture":"#case"},"east":{"texture":"#case"},"up":{"texture":"#case"},"down":{"texture":"#case"}}},
+    {"name":"Formed pipe","from":[6.41,7.05,0],"to":[7.05,8.95,5.2],"faces":{"north":{"texture":"#case"},"south":{"texture":"#case"},"west":{"texture":"#case"},"east":{"texture":"#case"},"up":{"texture":"#case"},"down":{"texture":"#case"}}},
+    {"name":"Formed pipe","from":[8.95,7.05,0],"to":[9.59,8.95,5.2],"faces":{"north":{"texture":"#case"},"south":{"texture":"#case"},"west":{"texture":"#case"},"east":{"texture":"#case"},"up":{"texture":"#case"},"down":{"texture":"#case"}}},
+    {"name":"Spool retaining collar","from":[5.79,5.79,3.18],"to":[10.21,6.43,3.82],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#steel"}}},
+    {"name":"Spool retaining collar","from":[5.79,9.57,3.18],"to":[10.21,10.21,3.82],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#steel"}}},
+    {"name":"Spool retaining collar","from":[5.79,6.43,3.18],"to":[6.43,9.57,3.82],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#steel"}}},
+    {"name":"Spool retaining collar","from":[9.57,6.43,3.18],"to":[10.21,9.57,3.82],"faces":{"north":{"texture":"#steel"},"south":{"texture":"#steel"},"west":{"texture":"#steel"},"east":{"texture":"#steel"},"up":{"texture":"#steel"},"down":{"texture":"#steel"}}}
+  ]
+}

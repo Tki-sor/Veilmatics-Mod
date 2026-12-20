@@ -113,7 +113,19 @@ public final class EtchManifoldRoutes {
     }
     private static final Comparator<BlockPos> ORDER=Comparator.comparingLong(BlockPos::asLong);
 
-    public static Plan read(VoxelPlant.Snapshot structure) {
+    private record Cached(java.lang.ref.WeakReference<VoxelPlant.Snapshot> shape,Plan plan){}
+    private static final ThreadLocal<Cached> LAST=new ThreadLocal<>();
+
+    public static Plan read(VoxelPlant.Snapshot structure){
+        if(!structure.formed())return Plan.NONE;
+        var old=LAST.get();
+        if(old!=null&&old.shape.get()==structure)return old.plan;
+        var plan=build(structure);
+        LAST.set(new Cached(new java.lang.ref.WeakReference<>(structure),plan));
+        return plan;
+    }
+
+    private static Plan build(VoxelPlant.Snapshot structure) {
         if(!structure.formed())return Plan.NONE;
         var all=structure.parts();
         var pending=new LinkedHashSet<BlockPos>();

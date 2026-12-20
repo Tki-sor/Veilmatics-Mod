@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"case": "veilmatics:block/etching_enamel", "steel": "veilmatics:block/plant_shell_metal", "dark": "veilmatics:block/settler_carbon", "seal": "veilmatics:block/bridge_ceramic", "lip": "veilmatics:block/brine_works_enamel", "coupling": "veilmatics:block/workshop_copper", "water": "veilmatics:block/etching_water", "particle": "veilmatics:block/etching_enamel"},
+  "elements": [
+    {"name":"Closed pipe end","from":[6.41,6.42,0.08],"to":[9.59,9.59,0.38],"faces":{"north":{"texture":"#dark"},"south":{"texture":"#dark"},"west":{"texture":"#dark"},"east":{"texture":"#dark"},"up":{"texture":"#dark"},"down":{"texture":"#dark"}}},
+    {"name":"Inspection mark","from":[7.61,7.74,0.04],"to":[8.39,8.22,0.08],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}}
+  ]
+}

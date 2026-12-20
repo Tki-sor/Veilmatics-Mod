@@ -102,8 +102,10 @@ final class LunariumExhibit {
             canvas.block(state,cx,cy,cz,1);
             if(state.getBlock() instanceof LunariumPart.Aperture&&state.getValue(VoxelPlantBlock.FORMED)){
                 var pose=canvas.pose();pose.pushPose();pose.translate(cx,cy+LunarCrownFit.pivot(false)-.5,cz);
-                float loop=tick%90;float opening=charging?(night?Math.clamp(sim/8,0,1):Math.clamp(1-(sim-nightTicks)/8,0,1))
-                        :loop<8?loop/8:loop<54?1:Math.clamp((62-loop)/8,0,1);
+                float travel=io.github.tki_sor.veilmatics.simulation.MoonMirror.TRAVEL_TICKS;
+                float loop=tick%90, elapsed=charging?(night?sim:sim-nightTicks):(loop<60?loop:loop-60);
+                float opening=Math.clamp(elapsed/travel,0,1);opening=opening*opening*(3-2*opening);
+                if(charging?!night:loop>=60)opening=1-opening;
                 LunarChargingDisplay.crown(pose,canvas.out(),opening,net.minecraft.util.LightCoordsUtil.FULL_BRIGHT);pose.popPose();
             }else if(charging&&state.getBlock() instanceof LunariumPart.Socket&&state.getValue(VoxelPlantBlock.FORMED)){
                 boolean inlet=state.is(ContentRegistry.LUNAR_FEED.get());

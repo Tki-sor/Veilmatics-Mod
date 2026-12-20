@@ -135,10 +135,10 @@ def check_sprite(path):
         require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong optical cadence: {path}")
-    elif path == ASSETS / "textures/block/roll_casting_iron.png":
+    elif path.name in ("roll_casting_iron.png", "lunarium_ferrule.png") and path.parent == ASSETS / "textures/block":
         # A 4x4 atlas of 16px casting swatches, not a 64px repeating block face.
         require((width, height) == (64, 64) and not path.with_suffix(".png.mcmeta").exists(),
-                "The cold mill uses sixteen static 16px swatches")
+                f"Expected a static casting atlas: {path}")
     else:
         require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
@@ -1262,7 +1262,16 @@ def check_blockstates():
                 if neighbors[side]:r.append(rotation("lock_pier_span",y=90*i))
             return r
         if formed and optic:
-            return [rotation("lunarium_truss_joint")] + [rotation("lunarium_truss_link", *bus_ports[face]) for face in plant_faces if neighbors[face]]
+            # Continuous paired risers. A horizontal saddle exists only where a
+            # real lateral member joins, not at every seam in a straight shaft.
+            h = [face for face in DIRECTIONS if neighbors[face]]
+            r = [rotation("lunarium_truss_link", *bus_ports[face]) for face in h]
+            if h or not any(neighbors.values()): r.append(rotation("lunarium_truss_joint"))
+            if neighbors["down"]: r.append(rotation("lunarium_riser_low"))
+            if neighbors["up"]:
+                r.append(rotation("lunarium_riser_high"))
+                if not neighbors["down"]: r.append(rotation("lunarium_riser_foot"))
+            return r
         if formed and etch_truss and not girder:
             return [rotation("etch_truss_hanger")]+[rotation("etch_truss_brace", *bus_ports[face]) for face in plant_faces if neighbors[face]]
         if not formed or not girder:
@@ -2023,33 +2032,23 @@ def check_blockstates():
         port=name in ("lunar_feed","lunar_discharge")
         if not formed:
             return [rotation(name,*bus_ports[facing])] if port else [rotation("lunar_bank_open" if name=="lunar_bank" else name)]
-        base=plant_shell(True, **neighbors)
+        if port:
+            return [rotation(name+"_lip",*bus_ports[facing])]
         if name=="lunar_aperture":
-            # The optical leaves sweep above a shallow saddle, not inside
-            # a full-height structural wall.
-            tall_edges=("plant_edge_up_", "plant_joint_up_", "plant_edge_north_", "plant_edge_south_")
-            base=[part for part in base if not part[0].removeprefix("veilmatics:block/").startswith(tall_edges)]
-        for face in plant_faces:
-            if neighbors[face]:
-                continue
-            native="plant_panel_roof" if face=="up" else "plant_panel_floor" if face=="down" else "plant_panel"
-            if port and face==facing:
-                base.remove(rotation(native,*bus_ports[face]))
-                base.append(rotation("plant_socket",*bus_ports[face]))
-                base.append(rotation(name+"_lip",*bus_ports[face]))
-            if name=="lunar_aperture" and face not in ("up","down"):
-                base.remove(rotation(native,*bus_ports[face]))
-                base.append(rotation("lunar_aperture_saddle",*bus_ports[face]))
-            if name=="lunar_aperture" and face=="up":
-                base.remove(rotation(native,*bus_ports[face]))
-                base.append(rotation("lunar_aperture_deck"))
-                if active:
-                    base.append(rotation("lunar_aperture_charged"))
-            if name in ("lunarium","lunar_bank") and face not in ("up","down"):
-                base.remove(rotation(native,*bus_ports[face]))
-                base.append(rotation("plant_service" if name=="lunarium" else "lunar_bank_face",*bus_ports[face]))
-                if name=="lunar_bank" and band:
-                    base.append(rotation("lunar_bank_charge_"+str(band),*bus_ports[face]))
+            return [rotation("lunar_aperture_saddle")]+[rotation("lunarium_truss_link",*bus_ports[face])
+                    for face in DIRECTIONS if neighbors[face]]
+        if name=="lunar_bank":
+            r = [rotation("lunar_bank_vessel")]+[rotation("lunar_bank_connector",*bus_ports[face]) for face in plant_faces if neighbors[face]]
+            face=next((face for face in DIRECTIONS if not neighbors[face]),None)
+            if face:
+                r.append(rotation("lunar_bank_face",*bus_ports[face]))
+                if band:r.append(rotation("lunar_bank_charge_"+str(band),*bus_ports[face]))
+            return r
+        base=plant_shell(True, **neighbors)
+        for face in DIRECTIONS:
+            if not neighbors[face]:
+                base.remove(rotation("plant_panel",*bus_ports[face]))
+                base.append(rotation("plant_service",*bus_ports[face]))
         return base
 
     for part, extra in (("lunarium",{}),("lunar_bank",{"band":range(5)}),("lunar_aperture",{"active":boolean}),
@@ -2709,15 +2708,15 @@ def check_blockstates():
                 parts.append(rotation(f"settler_water_{water_level}"))
         return parts
     manifold_dirs = ("down", "up", "north", "south", "west", "east")
-    def manifold(formed, channels, **neighbors):
+    def manifold(formed, channels, return_spool, **neighbors):
+        prefix="etching_manifold_return_" if return_spool else "etching_manifold_"
         result = [rotation("etching_manifold")]
         for i, d in enumerate(manifold_dirs):
             if channels & (1 << i):
-                result.append(rotation("etching_manifold_arm", *bus_ports[d]))
-                result.append(rotation("etching_manifold_coupled" if formed and neighbors[d]
-                                       else "etching_manifold_dry", *bus_ports[d]))
+                result.append(rotation(prefix+"arm", *bus_ports[d]))
+                result.append(rotation(prefix + ("coupled" if formed and neighbors[d] else "dry"), *bus_ports[d]))
         return result
-    compare("etching_manifold", manifold, formed=boolean, channels=range(64), **dict.fromkeys(manifold_dirs, boolean))
+    compare("etching_manifold", manifold, formed=boolean, channels=range(64), return_spool=boolean, **dict.fromkeys(manifold_dirs, boolean))
     compare("etching_settler", settling_body, formed=boolean, facing=settler_faces,
             water_level=range(5), **{side: boolean for side in settler_faces})
 

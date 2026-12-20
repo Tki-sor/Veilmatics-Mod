@@ -470,16 +470,18 @@ public final class EtchingGallery extends BlockEntity {
         var actual=shape.parts().get(route.output());
         if(actual==null)return false;
         List<ResourceHandler<ItemResource>> crystalOut;
+        EtchLinkStore overhead=null;
         if(tracks.fromBath().containsKey(station.bench())){
             var wired=tracks.local(l,station);
             if(wired==null||!wired.getBlockPos().equals(route.output()))return false;
-            crystalOut=List.of(wired);
+            crystalOut=List.of(wired);overhead=wired;
         }else crystalOut=handlers(l,List.of(actual),true);
         var waste=handlers(l,tailings,true);
         try(var tx=Transaction.openRoot()){
             if(!change(crystalOut,ItemResource.of(ContentRegistry.ETCHED_CRYSTAL.get()),1,true,tx)
                     ||!change(waste,ItemResource.of(Items.COPPER_NUGGET),1,true,tx)
                     ||isRemoved()||VoxelPlant.read(l,worldPosition)!=shape)return false;
+            if(overhead!=null)overhead.fromHoist(tx);
             tx.commit();return true;
         }
     }

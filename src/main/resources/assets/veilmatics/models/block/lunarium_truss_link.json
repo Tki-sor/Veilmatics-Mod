@@ -1,201 +1,352 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "base": "veilmatics:block/plant_shell_metal",
-    "rim": "veilmatics:block/moon_brass",
-    "glass": "veilmatics:block/moon_optic",
-    "particle": "#base"
+    "particle": "veilmatics:block/lunarium_ferrule",
+    "metal": "veilmatics:block/lunarium_ferrule"
   },
   "elements": [
     {
+      "name": "Lower cord",
       "from": [
-        5,
-        5,
+        5.18,
+        5.8,
         0
       ],
       "to": [
-        6.5,
-        11,
-        4.5
+        10.82,
+        6.6,
+        5.85
       ],
       "faces": {
         "north": {
-          "texture": "#base"
+          "uv": [
+            1.295,
+            2.35,
+            2.705,
+            2.55
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#base"
+          "uv": [
+            1.295,
+            2.35,
+            2.705,
+            2.55
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#base"
+          "uv": [
+            0.0,
+            2.35,
+            1.4625,
+            2.55
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#base"
+          "uv": [
+            0.0,
+            2.35,
+            1.4625,
+            2.55
+          ],
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#base"
+          "uv": [
+            1.295,
+            2.5375,
+            2.705,
+            4.0
+          ],
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#base"
+          "uv": [
+            1.295,
+            2.5375,
+            2.705,
+            4.0
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Front channel",
       "from": [
-        9.5,
-        5,
+        4.63,
+        6.6,
         0
       ],
       "to": [
-        11,
-        11,
-        4.5
+        5.63,
+        9,
+        6.42
       ],
       "faces": {
         "north": {
-          "texture": "#base"
+          "uv": [
+            9.1575,
+            1.75,
+            9.4075,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#base"
+          "uv": [
+            9.1575,
+            1.75,
+            9.4075,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#base"
+          "uv": [
+            8.0,
+            1.75,
+            9.605,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#base"
+          "uv": [
+            8.0,
+            1.75,
+            9.605,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#base"
+          "uv": [
+            9.1575,
+            2.395,
+            9.4075,
+            4.0
+          ],
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#base"
+          "uv": [
+            9.1575,
+            2.395,
+            9.4075,
+            4.0
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Rear channel",
       "from": [
-        6.5,
-        5,
+        10.37,
+        6.6,
         0
       ],
       "to": [
-        9.5,
-        6.5,
-        4.5
+        11.37,
+        9,
+        6.42
       ],
       "faces": {
         "north": {
-          "texture": "#base"
+          "uv": [
+            10.5925,
+            1.75,
+            10.8425,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#base"
+          "uv": [
+            10.5925,
+            1.75,
+            10.8425,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#base"
+          "uv": [
+            8.0,
+            1.75,
+            9.605,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#base"
+          "uv": [
+            8.0,
+            1.75,
+            9.605,
+            2.35
+          ],
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#base"
+          "uv": [
+            10.5925,
+            2.395,
+            10.8425,
+            4.0
+          ],
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#base"
+          "uv": [
+            10.5925,
+            2.395,
+            10.8425,
+            4.0
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Front flange",
       "from": [
-        6.5,
-        9.5,
+        4.38,
+        9,
         0
       ],
       "to": [
-        9.5,
-        11,
-        4.5
+        5.78,
+        9.38,
+        6.42
       ],
       "faces": {
         "north": {
-          "texture": "#base"
+          "uv": [
+            13.095,
+            1.655,
+            13.445,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#base"
+          "uv": [
+            13.095,
+            1.655,
+            13.445,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#base"
+          "uv": [
+            12.0,
+            1.655,
+            13.605,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#base"
+          "uv": [
+            12.0,
+            1.655,
+            13.605,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#base"
+          "uv": [
+            13.095,
+            2.395,
+            13.445,
+            4.0
+          ],
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#base"
+          "uv": [
+            13.095,
+            2.395,
+            13.445,
+            4.0
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Rear flange",
       "from": [
-        7.25,
-        7.25,
+        10.22,
+        9,
         0
       ],
       "to": [
-        8.75,
-        8.75,
-        5
+        11.62,
+        9.38,
+        6.42
       ],
       "faces": {
         "north": {
-          "texture": "#glass"
+          "uv": [
+            14.555,
+            1.655,
+            14.905,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#glass"
+          "uv": [
+            14.555,
+            1.655,
+            14.905,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#glass"
+          "uv": [
+            12.0,
+            1.655,
+            13.605,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#glass"
+          "uv": [
+            12.0,
+            1.655,
+            13.605,
+            1.75
+          ],
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#glass"
+          "uv": [
+            14.555,
+            2.395,
+            14.905,
+            4.0
+          ],
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#glass"
-        }
-      }
-    },
-    {
-      "from": [
-        4.5,
-        4.5,
-        0
-      ],
-      "to": [
-        11.5,
-        11.5,
-        1
-      ],
-      "faces": {
-        "north": {
-          "texture": "#rim"
-        },
-        "south": {
-          "texture": "#rim"
-        },
-        "west": {
-          "texture": "#rim"
-        },
-        "east": {
-          "texture": "#rim"
-        },
-        "up": {
-          "texture": "#rim"
-        },
-        "down": {
-          "texture": "#rim"
+          "uv": [
+            14.555,
+            2.395,
+            14.905,
+            4.0
+          ],
+          "texture": "#metal"
         }
       }
     }

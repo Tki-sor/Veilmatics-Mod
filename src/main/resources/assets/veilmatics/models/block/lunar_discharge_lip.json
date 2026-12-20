@@ -1,106 +1,559 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "cage": "veilmatics:block/plant_shell_enamel",
-    "gold": "veilmatics:block/moon_brass",
-    "glass": "veilmatics:block/moon_optic",
-    "lit": "veilmatics:block/moon_lit",
-    "particle": "#cage"
+    "particle": "veilmatics:block/lunarium_ferrule",
+    "metal": "veilmatics:block/lunarium_ferrule"
   },
   "elements": [
     {
+      "name": "Anchor pad",
       "from": [
-        2,
-        3,
-        0
+        1.55,
+        0.18,
+        1.5
       ],
       "to": [
-        5,
-        11,
-        2
+        14.45,
+        1.02,
+        14.6
       ],
       "faces": {
-        "down": {
-          "texture": "#gold"
-        },
-        "up": {
-          "texture": "#gold"
-        },
         "north": {
-          "texture": "#gold"
+          "uv": [
+            0.3875,
+            3.745,
+            3.6125,
+            3.955
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#gold"
+          "uv": [
+            0.3875,
+            3.745,
+            3.6125,
+            3.955
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#gold"
+          "uv": [
+            0.375,
+            3.745,
+            3.65,
+            3.955
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#gold"
+          "uv": [
+            0.375,
+            3.745,
+            3.65,
+            3.955
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            0.3875,
+            0.35,
+            3.6125,
+            3.625
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            0.3875,
+            0.35,
+            3.6125,
+            3.625
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Low cast bed",
       "from": [
-        11,
-        3,
-        0
+        2.12,
+        1.02,
+        1.88
       ],
       "to": [
-        14,
-        11,
-        2
+        13.88,
+        2.85,
+        14.1
       ],
       "faces": {
-        "down": {
-          "texture": "#gold"
-        },
-        "up": {
-          "texture": "#gold"
-        },
         "north": {
-          "texture": "#gold"
+          "uv": [
+            4.53,
+            3.2875,
+            7.47,
+            3.745
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#gold"
+          "uv": [
+            4.53,
+            3.2875,
+            7.47,
+            3.745
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#gold"
+          "uv": [
+            4.47,
+            3.2875,
+            7.525,
+            3.745
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#gold"
+          "uv": [
+            4.47,
+            3.2875,
+            7.525,
+            3.745
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            4.53,
+            0.475,
+            7.47,
+            3.53
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            4.53,
+            0.475,
+            7.47,
+            3.53
+          ],
+          "texture": "#metal"
         }
       }
     },
     {
+      "name": "Shelf under roller carriage",
       "from": [
-        4,
-        3,
-        -1
+        3.72,
+        2.85,
+        1.5
       ],
       "to": [
-        12,
-        4,
-        4
+        12.28,
+        3.38,
+        7.6
       ],
       "faces": {
-        "down": {
-          "texture": "#gold"
-        },
-        "up": {
-          "texture": "#gold"
-        },
         "north": {
-          "texture": "#gold"
+          "uv": [
+            8.93,
+            3.155,
+            11.07,
+            3.2875
+          ],
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#gold"
+          "uv": [
+            8.93,
+            3.155,
+            11.07,
+            3.2875
+          ],
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#gold"
+          "uv": [
+            8.375,
+            3.155,
+            9.9,
+            3.2875
+          ],
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#gold"
+          "uv": [
+            8.375,
+            3.155,
+            9.9,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            8.93,
+            2.1,
+            11.07,
+            3.625
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            8.93,
+            2.1,
+            11.07,
+            3.625
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Rear terminal case",
+      "from": [
+        3.92,
+        2.85,
+        9.25
+      ],
+      "to": [
+        12.08,
+        6.25,
+        13.47
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.98,
+            2.4375,
+            7.02,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            4.98,
+            2.4375,
+            7.02,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            6.3125,
+            2.4375,
+            7.3675,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            6.3125,
+            2.4375,
+            7.3675,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            4.98,
+            0.6325,
+            7.02,
+            1.6875
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            4.98,
+            0.6325,
+            7.02,
+            1.6875
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Terminal cover",
+      "from": [
+        4.29,
+        6.25,
+        9.83
+      ],
+      "to": [
+        11.71,
+        6.69,
+        13.12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0725,
+            2.3275,
+            14.9275,
+            2.4375
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            13.0725,
+            2.3275,
+            14.9275,
+            2.4375
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            14.4575,
+            2.3275,
+            15.28,
+            2.4375
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            14.4575,
+            2.3275,
+            15.28,
+            2.4375
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            13.0725,
+            0.72,
+            14.9275,
+            1.5425
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            13.0725,
+            0.72,
+            14.9275,
+            1.5425
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Guide cheek",
+      "from": [
+        2.6,
+        2.85,
+        1.7
+      ],
+      "to": [
+        3.67,
+        3.85,
+        9.3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.65,
+            3.0375,
+            12.9175,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            12.65,
+            3.0375,
+            12.9175,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            12.425,
+            3.0375,
+            14.325,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            12.425,
+            3.0375,
+            14.325,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            12.65,
+            1.675,
+            12.9175,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            12.65,
+            1.675,
+            12.9175,
+            3.575
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Guide cheek",
+      "from": [
+        11.6,
+        2.85,
+        1.7
+      ],
+      "to": [
+        12.67,
+        3.85,
+        9.3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14.9,
+            3.0375,
+            15.1675,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            14.9,
+            3.0375,
+            15.1675,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            12.425,
+            3.0375,
+            14.325,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            12.425,
+            3.0375,
+            14.325,
+            3.2875
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            14.9,
+            1.675,
+            15.1675,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            14.9,
+            1.675,
+            15.1675,
+            3.575
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Inboard pusher track",
+      "from": [
+        7.02,
+        3.02,
+        5.95
+      ],
+      "to": [
+        8.98,
+        3.56,
+        10.62
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.755,
+            11.11,
+            2.245,
+            11.245
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            1.755,
+            11.11,
+            2.245,
+            11.245
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            1.4875,
+            11.11,
+            2.655,
+            11.245
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            1.4875,
+            11.11,
+            2.655,
+            11.245
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            1.755,
+            9.345,
+            2.245,
+            10.5125
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            1.755,
+            9.345,
+            2.245,
+            10.5125
+          ],
+          "texture": "#metal"
         }
       }
     }

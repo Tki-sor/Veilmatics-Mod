@@ -465,87 +465,6 @@
     {
       "when": {
         "formed": "true",
-        "optic": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_joint"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "north": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "south": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "west": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "east": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "up": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link",
-        "x": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "optic": "true",
-        "down": "true",
-        "lock_pier": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunarium_truss_link",
-        "x": 90
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
         "lock_pier": "true"
       },
       "apply": {
@@ -733,6 +652,153 @@
       },
       "apply": {
         "model": "veilmatics:block/lathe_way_span"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_riser_low"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_riser_high"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "down": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_riser_foot"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_link",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "east": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "south": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "west": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "optic": "true",
+        "lock_pier": "false",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "up": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunarium_truss_joint"
       }
     }
   ]

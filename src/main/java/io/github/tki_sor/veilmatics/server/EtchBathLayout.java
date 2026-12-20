@@ -23,9 +23,13 @@ public final class EtchBathLayout {
     public static final float FLOOR = .194f;
     public static final float LIP = .55f;
     public static final float MAX_DEPTH = .312f;
+    // Same installed bus blades govern the scene and the loaded-jaw clearance test.
+    public static final float ELECTRODE_CENTER = .2125f;
+    public static final float RETAINER_HALF = .0375f;
+    public static final float JAW_CHANNEL = 1 - 2*(ELECTRODE_CENTER+RETAINER_HALF);
     public static final float IMMERSED = .264f;
     public static final float ABOVE_LIP = .635f;
-    public static final EtchBathLayout EMPTY = new EtchBathLayout(new Layout(List.of(), Map.of()), List.of(), List.of());
+    public static final EtchBathLayout EMPTY = new EtchBathLayout(new Layout(List.of(), Map.of()), List.of(), List.of(), List.of());
 
     private record Tile(Cell cell, int connected, int handoff) {}
 
@@ -33,17 +37,21 @@ public final class EtchBathLayout {
     public record Handoff(Cell cell, Side side) {}
 
     private final Layout bath;
+    public record Electrode(Cell cell, Side side) {}
     private final List<Handoff> doors;
+    private final List<Electrode> electrodes;
     private final List<Basin> fillOrder;
 
-    private EtchBathLayout(Layout bath,List<Handoff> doors,List<Basin> fillOrder) {
+    private EtchBathLayout(Layout bath,List<Handoff> doors,List<Electrode> electrodes,List<Basin> fillOrder) {
         this.bath = bath;
         this.doors = List.copyOf(doors);
+        this.electrodes = List.copyOf(electrodes);
         this.fillOrder = List.copyOf(fillOrder);
     }
 
     public Layout basins() { return bath; }
     public List<Handoff> handoffs() { return doors; }
+    public List<Electrode> electrodes() { return electrodes; }
 
     public static Vec3 station(BlockPos bench, boolean lifted) {
         return Vec3.atLowerCornerWithOffset(bench,.5,lifted ? ABOVE_LIP : IMMERSED,.5);
@@ -90,22 +98,26 @@ public final class EtchBathLayout {
                 .sorted(Comparator.comparingLong(p -> p.pos().asLong())).toList();
         if (baths.isEmpty()) return new int[0];
         int[] words = new int[1 + baths.size() * STRIDE];words[0]=ENVELOPE;
+        // Use the paired working station, not just any adjacent electrical port.
+        var terminals = new HashMap<BlockPos,BlockPos>();
+        for (var station : EtchingGallery.stations(snapshot)) if (!station.press()) terminals.put(station.bench(),station.terminal());
         int i = 1;
         for (var part : baths) {
             var at = part.pos();
             words[i++] = at.getX() - anchor.getX();
             words[i++] = at.getY() - anchor.getY();
             words[i++] = at.getZ() - anchor.getZ();
-            int connect = 0, take = 0;
+            int connect = 0, take = 0, terminal = 0;
             for (int n=0;n<DIRECTIONS.length;n++) {
                 var side = DIRECTIONS[n];
+                if (at.relative(side).equals(terminals.get(at))) terminal |= 1<<n;
                 if (part.exposed(side)) continue;
                 var peer = snapshot.parts().get(at.relative(side));
                 if (peer == null || peer.exposed(side.getOpposite())) continue;
                 if (peer.state().getBlock() instanceof EtchingPart.Bath) connect |= 1<<n;
                 else if (EtchLinkBlock.input(peer.state()) == side.getOpposite()) take |= 1<<n;
             }
-            words[i++] = connect | take<<4;
+            words[i++] = connect | take<<4 | terminal<<8;
         }
         return words;
     }
@@ -117,14 +129,16 @@ public final class EtchBathLayout {
         var ordered = new ArrayList<Cell>();
         var handoffs = new ArrayList<Handoff>();
         var directions = Side.values();
+        var electrodes = new ArrayList<Electrode>();
         for (int i=1;i<words.length;i+=STRIDE) {
             if (Math.abs((long)words[i]) > VoxelPlant.PART_LIMIT || Math.abs((long)words[i+1]) > VoxelPlant.PART_LIMIT
-                    || Math.abs((long)words[i+2]) > VoxelPlant.PART_LIMIT || (words[i+3]&~255)!=0) return EMPTY;
+                    || Math.abs((long)words[i+2]) > VoxelPlant.PART_LIMIT || (words[i+3]&~4095)!=0) return EMPTY;
             var c = new Cell(words[i],words[i+1],words[i+2]);
-            int connected=words[i+3]&15, take=words[i+3]>>>4;
-            if ((connected&take)!=0 || byCell.put(c,new Tile(c,connected,take))!=null) return EMPTY;
+            int connected=words[i+3]&15, take=(words[i+3]>>>4)&15, power=words[i+3]>>>8;
+            if ((connected&take)!=0 || ((connected|take)&power)!=0 || Integer.bitCount(power)>1 || byCell.put(c,new Tile(c,connected,take))!=null) return EMPTY;
             ordered.add(c);
             for (var side : directions) if ((take&(1<<side.ordinal()))!=0) handoffs.add(new Handoff(c,side));
+            for (var side : directions) if ((power&(1<<side.ordinal()))!=0) electrodes.add(new Electrode(c,side));
         }
         var layout = build(ordered,(first,second)->{
             var found=byCell.get(first);
@@ -132,7 +146,7 @@ public final class EtchBathLayout {
             for (var side : directions) if (first.step(side).equals(second)) return (found.connected&(1<<side.ordinal()))!=0;
             return false;
         });
-        return new EtchBathLayout(layout,handoffs,ordered.stream().map(layout.index()::get).toList());
+        return new EtchBathLayout(layout,handoffs,electrodes,ordered.stream().map(layout.index()::get).toList());
     }
 
     /// Preserve exactly the server's actual fill order and full capacity while

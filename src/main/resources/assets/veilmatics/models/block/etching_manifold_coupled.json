@@ -1,78 +1,10 @@
 {
   "parent": "minecraft:block/block",
-  "ambientocclusion": true,
-  "textures": {
-    "particle": "veilmatics:block/etching_enamel",
-    "body": "veilmatics:block/plant_shell_metal",
-    "dark": "veilmatics:block/plant_shell_roof",
-    "seal": "veilmatics:block/bridge_ceramic",
-    "rim": "veilmatics:block/dynamo_copper",
-    "coat": "veilmatics:block/etching_enamel"
-  },
+  "textures": {"case": "veilmatics:block/etching_enamel", "steel": "veilmatics:block/plant_shell_metal", "dark": "veilmatics:block/settler_carbon", "seal": "veilmatics:block/bridge_ceramic", "lip": "veilmatics:block/brine_works_enamel", "coupling": "veilmatics:block/workshop_copper", "water": "veilmatics:block/etching_water", "particle": "veilmatics:block/etching_enamel"},
   "elements": [
-    {
-      "from": [
-        6.35,
-        6.35,
-        0
-      ],
-      "to": [
-        9.65,
-        9.65,
-        0.18
-      ],
-      "faces": {
-        "down": {
-          "texture": "#seal"
-        },
-        "up": {
-          "texture": "#seal"
-        },
-        "north": {
-          "texture": "#seal"
-        },
-        "south": {
-          "texture": "#seal"
-        },
-        "west": {
-          "texture": "#seal"
-        },
-        "east": {
-          "texture": "#seal"
-        }
-      }
-    },
-    {
-      "from": [
-        6.74,
-        6.74,
-        0.002
-      ],
-      "to": [
-        9.26,
-        9.26,
-        0.2
-      ],
-      "faces": {
-        "down": {
-          "texture": "#dark"
-        },
-        "up": {
-          "texture": "#dark"
-        },
-        "north": {
-          "texture": "#dark"
-        },
-        "south": {
-          "texture": "#dark"
-        },
-        "west": {
-          "texture": "#dark"
-        },
-        "east": {
-          "texture": "#dark"
-        }
-      }
-    }
+    {"name":"Mating seal","from":[5.4,5.4,0],"to":[10.6,5.92,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[5.4,10.08,0],"to":[10.6,10.6,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[5.4,5.92,0],"to":[5.92,10.08,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}},
+    {"name":"Mating seal","from":[10.08,5.92,0],"to":[10.6,10.08,0.23],"faces":{"north":{"texture":"#lip"},"south":{"texture":"#lip"},"west":{"texture":"#lip"},"east":{"texture":"#lip"},"up":{"texture":"#lip"},"down":{"texture":"#lip"}}}
   ]
 }

@@ -41,6 +41,11 @@ final class EtchLiftSample {
         float t=Math.clamp(phase,0,.999999f)*length-unloaded;
         return t<0||t>=14?-1:t<7?0:1;
     }
+    /// This time belongs to the dry branch only, after the two chute transits.
+    float pressTime(float phase){
+        float t=(Math.clamp(phase,0,.999999f)*length-unloaded-14)/16f;
+        return t<0||t>=1?-1:t;
+    }
     int stroke(float phase){
         float time=Math.clamp(phase,0,.999999f)*length;
         return time<etchStart||time>etchEnd?0:Math.clamp(1+(int)((time-etchStart)*4/(etchEnd-etchStart)),1,4);

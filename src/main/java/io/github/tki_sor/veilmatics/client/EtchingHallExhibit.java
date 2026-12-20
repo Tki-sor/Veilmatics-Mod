@@ -212,13 +212,32 @@ public final class EtchingHallExhibit {
                             ||trail==2&&at.equals(EtchingLayouts.TOP_CHUTE))index=4;
                     }
                     boolean carrying=sidePress!=null&&illustrated!=null
-                            ?!circuitOut&&illustrated.sideChute(p)==(at.equals(EtchSideCell.dock(sidePress))?0:1)
+                            ?!circuitOut&&((at.equals(EtchSideCell.dock(sidePress))&&illustrated.sideChute(p)==0)
+                              ||(at.equals(EtchSideCell.dock(sidePress).west())&&illustrated.sideChute(p)==1))
                             :index==step;
                     s=s.setValue(EtchLinkBlock.LOADED,carrying);
                 }
             }
             float raised=exploded&&s.getBlock() instanceof EtchingPart.Electrode?.38f:0;
             c.block(s,screenX(at),screenY(at)+raised,screenZ(at),1);
+            if(!original&&!exploded&&s.getBlock() instanceof EtchingPart.Platen){
+                // Use the same fitted tooling as the live world, not another
+                // pressure animation or a decorative generic machine block.
+                Direction drive=pressDrive(at);
+                if(drive!=null){
+                    float progress=demonstrate&&sidePress!=null&&illustrated!=null&&!circuitOut
+                            &&at.equals(EtchSideCell.platen(sidePress))?illustrated.pressTime(p):-1;
+                    var pose=c.pose();pose.pushPose();
+                    pose.translate(screenX(at),screenY(at)-.5f,screenZ(at));pose.rotateDegrees(Axis.YP,180);
+                    EtchDryPressRenderer.drawTool(pose,c.out(),LightCoordsUtil.FULL_BRIGHT,true,drive,
+                            progress<0?0:EtchDryPressRenderer.pressure(progress));
+                    if(progress>=0){
+                        var icon=deck.icon(ContentRegistry.ETCHED_CRYSTAL.get(),net.minecraft.client.Minecraft.getInstance().level);
+                        if(icon!=null){pose.translate(0,.585,0);CarriedPart.rest(icon,pose,c.out(),LightCoordsUtil.FULL_BRIGHT,.32f,.029f);}
+                    }
+                    pose.popPose();
+                }
+            }
             if(demonstrate&&!original&&!exploded&&(s.getBlock() instanceof EtchLinkBlock||s.getBlock() instanceof EtchDiverter)
                     &&s.getValue(EtchLinkBlock.LOADED)){
                 var icon=deck.icon(ContentRegistry.ETCHED_CRYSTAL.get(),net.minecraft.client.Minecraft.getInstance().level);
@@ -252,5 +271,12 @@ public final class EtchingHallExhibit {
                 c.belt(belt,Direction.WEST,Direction.EAST,screenX(at),screenY(at),screenZ(at));
             }
         }
+    }
+    private Direction pressDrive(BlockPos bed){
+        for(Direction dir:Direction.Plane.HORIZONTAL){
+            var tool=raw.get(bed.relative(dir));
+            if(tool!=null&&tool.getBlock() instanceof EtchingPart.Laminator&&tool.getValue(EtchingPart.Port.FACING)==dir)return dir;
+        }
+        return null;
     }
 }

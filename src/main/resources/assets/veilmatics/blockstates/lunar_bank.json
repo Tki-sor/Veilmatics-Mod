@@ -2,22 +2,77 @@
   "multipart": [
     {
       "when": {
-        "formed": "true",
-        "down": "false"
+        "formed": "false"
       },
       "apply": {
-        "model": "veilmatics:block/plant_panel_floor",
-        "x": 90
+        "model": "veilmatics:block/lunar_bank_open"
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_vessel"
       }
     },
     {
       "when": {
         "formed": "true",
-        "up": "false"
+        "north": "true"
       },
       "apply": {
-        "model": "veilmatics:block/plant_panel_roof",
+        "model": "veilmatics:block/lunar_bank_connector"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_connector",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_connector",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_connector",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_connector",
         "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_connector",
+        "x": 90
       }
     },
     {
@@ -27,252 +82,6 @@
       },
       "apply": {
         "model": "veilmatics:block/lunar_bank_face"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunar_bank_face",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunar_bank_face",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunar_bank_face",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_north"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_south"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_down_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_north"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_south"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_up_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_edge_south_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "down": "false",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_down_south_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_north_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_north_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_south_west"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "up": "false",
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/plant_joint_up_south_east"
-      }
-    },
-    {
-      "when": {
-        "formed": "false"
-      },
-      "apply": {
-        "model": "veilmatics:block/lunar_bank_open"
       }
     },
     {
@@ -318,6 +127,18 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_face",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
         "east": "false",
         "band": "1"
       },
@@ -329,6 +150,7 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
         "east": "false",
         "band": "2"
       },
@@ -340,6 +162,7 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
         "east": "false",
         "band": "3"
       },
@@ -351,6 +174,7 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
         "east": "false",
         "band": "4"
       },
@@ -362,6 +186,20 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_face",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "east": "true",
         "south": "false",
         "band": "1"
       },
@@ -373,6 +211,8 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
         "south": "false",
         "band": "2"
       },
@@ -384,6 +224,8 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
         "south": "false",
         "band": "3"
       },
@@ -395,6 +237,8 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
         "south": "false",
         "band": "4"
       },
@@ -406,6 +250,22 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/lunar_bank_face",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
         "west": "false",
         "band": "1"
       },
@@ -417,6 +277,9 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
         "west": "false",
         "band": "2"
       },
@@ -428,6 +291,9 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
         "west": "false",
         "band": "3"
       },
@@ -439,6 +305,9 @@
     {
       "when": {
         "formed": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
         "west": "false",
         "band": "4"
       },

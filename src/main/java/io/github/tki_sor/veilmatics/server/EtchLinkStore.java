@@ -23,6 +23,8 @@ public final class EtchLinkStore extends BlockEntity implements ResourceHandler<
     private long receivedAt = -1;
     private Direction enteredFrom = Direction.NORTH;
     private boolean fromCenter;
+    private boolean hoistDrop;
+    public boolean hoistDrop(){return hoistDrop;}
     public long receivedAt(){return receivedAt;}
     public Direction enteredFrom(){return enteredFrom;}
     public boolean fromCenter(){return fromCenter;}
@@ -30,16 +32,17 @@ public final class EtchLinkStore extends BlockEntity implements ResourceHandler<
     /// wafer before it has crossed the face and reached this turning table.
     boolean settled(long now){return occupied&&(receivedAt<0||now-receivedAt>=io.github.tki_sor.veilmatics.simulation.PowerWindow.TICKS);}
 
-    private final SnapshotJournal<Boolean> ledger=new SnapshotJournal<>(){
-        @Override protected Boolean createSnapshot(){return occupied;}
-        @Override protected void revertToSnapshot(Boolean old){occupied=old;}
-        @Override protected void onRootCommit(Boolean old){
-            if(old==occupied)return;
+    private record Receipt(boolean hasWafer,boolean fromHoist){}
+    private final SnapshotJournal<Receipt> ledger=new SnapshotJournal<>(){
+        @Override protected Receipt createSnapshot(){return new Receipt(occupied,hoistDrop);}
+        @Override protected void revertToSnapshot(Receipt old){occupied=old.hasWafer;hoistDrop=old.fromHoist;}
+        @Override protected void onRootCommit(Receipt old){
+            if(old.hasWafer==occupied)return;
             if (occupied && level instanceof ServerLevel server) {
                 receivedAt = server.getGameTime();
                 enteredFrom = EtchLinkBlock.input(getBlockState());
                 var from = PowerCableBlock.loaded(server, worldPosition.relative(enteredFrom));
-                fromCenter = from != null && (from.getBlock() instanceof EtchLinkBlock || from.getBlock() instanceof EtchDiverter);
+                fromCenter = !hoistDrop && from != null && (from.getBlock() instanceof EtchLinkBlock || from.getBlock() instanceof EtchDiverter);
             }
             setChanged();display();
         }
@@ -59,7 +62,12 @@ public final class EtchLinkStore extends BlockEntity implements ResourceHandler<
     }
     private int change(int slot,ItemResource item,int n,TransactionContext tx,boolean insert){
         if(n<=0||!isValid(slot,item)||occupied==insert)return 0;
-        ledger.updateSnapshots(tx);occupied=insert;return 1;
+        ledger.updateSnapshots(tx);occupied=insert;hoistDrop=false;return 1;
+    }
+    /// Same transaction as the overhead release. A failed tailings insert must
+    /// roll this receipt back along with the physical wafer.
+    void fromHoist(TransactionContext tx){
+        if(occupied){ledger.updateSnapshots(tx);hoistDrop=true;}
     }
     private void display(){
         if(level instanceof ServerLevel l){
@@ -71,18 +79,18 @@ public final class EtchLinkStore extends BlockEntity implements ResourceHandler<
     @Override public void onLoad(){super.onLoad();display();}
     @Override protected void saveAdditional(ValueOutput o){super.saveAdditional(o);if(occupied){
             o.putBoolean("crystal",true);o.putLong("arrival",receivedAt);
-            o.putString("entry",enteredFrom.getSerializedName());o.putBoolean("center",fromCenter);
+            o.putString("entry",enteredFrom.getSerializedName());o.putBoolean("center",fromCenter);o.putBoolean("hoist",hoistDrop);
         }}
     @Override protected void loadAdditional(ValueInput i){super.loadAdditional(i);occupied=i.getBooleanOr("crystal",false);
         receivedAt=i.getLongOr("arrival",-1);
         var d=Direction.byName(i.getStringOr("entry","north"));
         enteredFrom=d==null?Direction.NORTH:d;
-        fromCenter=i.getBooleanOr("center",false);}
+        fromCenter=i.getBooleanOr("center",false);hoistDrop=i.getBooleanOr("hoist",false);}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries){
         var tag=new CompoundTag();
         if(occupied){tag.putBoolean("crystal",true);tag.putLong("arrival",receivedAt);
-            tag.putString("entry",enteredFrom.getSerializedName());tag.putBoolean("center",fromCenter);}
+            tag.putString("entry",enteredFrom.getSerializedName());tag.putBoolean("center",fromCenter);tag.putBoolean("hoist",hoistDrop);}
         return tag;
     }
     @Override public void preRemoveSideEffects(BlockPos pos,BlockState state){

@@ -26,15 +26,18 @@ import org.jspecify.annotations.Nullable;
 public final class EtchManifoldBlock extends EtchingPart {
     static final String ROLE="rinse_manifold";
     public static final IntegerProperty CHANNELS=IntegerProperty.create("channels",0,63);
-    private static final VoxelShape[] SHAPES=shapes();
+    // Cosmetic only: each run is classified using the actual installed endpoint, never its height.
+    private static final net.minecraft.world.level.block.state.properties.BooleanProperty RETURN =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("return_spool");
+    private static final VoxelShape[][] SHAPES={shapes(false),shapes(true)};
 
     public EtchManifoldBlock(Properties properties){
         super(properties,ROLE,false);
-        registerDefaultState(defaultBlockState().setValue(CHANNELS,bit(Direction.WEST)|bit(Direction.EAST)));
+        registerDefaultState(defaultBlockState().setValue(CHANNELS,bit(Direction.WEST)|bit(Direction.EAST)).setValue(RETURN,false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-        super.createBlockStateDefinition(b); b.add(CHANNELS);
+        super.createBlockStateDefinition(b); b.add(CHANNELS,RETURN);
     }
 
     private static int bit(Direction side) { return 1<<side.get3DDataValue(); }
@@ -69,6 +72,16 @@ public final class EtchManifoldBlock extends EtchingPart {
         return VoxelPlantBlock.shell(s,true,wet);
     }
 
+    @Override protected BlockState projectAssembly(BlockState s,VoxelPlant.Snapshot shape,BlockPos pos){
+        var run=shape.formed()?EtchManifoldRoutes.read(shape).ducts().get(pos):null;
+        return s.setValue(RETURN,run!=null&&run.kind()==EtchManifoldRoutes.Kind.DRAIN);
+    }
+
+    @Override protected boolean shapeChanged(BlockState a,BlockState b){
+        return super.shapeChanged(a.setValue(RETURN,false),b.setValue(RETURN,false));
+    }
+    @Override protected BlockState planState(BlockState s){return super.planState(s).setValue(RETURN,false);}
+
     static boolean mayJoin(BlockState peer,Direction out){
         if(peer.getBlock() instanceof EtchManifoldBlock)return open(peer,out.getOpposite());
         if(peer.getBlock() instanceof Bath)return true;
@@ -99,12 +112,13 @@ public final class EtchManifoldBlock extends EtchingPart {
     }
 
     @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext c){
-        return SHAPES[s.getValue(CHANNELS)];
+        return SHAPES[s.getValue(RETURN)?1:0][s.getValue(CHANNELS)];
     }
 
-    private static VoxelShape[] shapes(){
-        var out=new VoxelShape[64];var collar=box(4.4,4.4,4.4,11.6,11.6,11.6);
-        var arms=Shapes.rotateAll(Shapes.or(box(5.65,5.65,0,10.35,10.35,5.25),box(4.8,4.8,.68,11.2,11.2,2.0)));
+    private static VoxelShape[] shapes(boolean slim){
+        var out=new VoxelShape[64];var collar=box(5.2,5.2,5.2,10.8,11.14,10.8);
+        double r=(slim?3.18:4.75)/2;
+        var arms=Shapes.rotateAll(Shapes.or(box(8-r,8-r,0,8+r,8+r,5.2),box(7.38-r,7.38-r,3.18,8.62+r,8.62+r,3.82)));
         for(int bits=0;bits<64;bits++){
             var hull=collar;for(var f:Direction.values())if((bits&bit(f))!=0)hull=Shapes.or(hull,arms.get(f));
             out[bits]=hull.optimize();

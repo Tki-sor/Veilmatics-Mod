@@ -16,7 +16,7 @@ import net.minecraft.world.phys.AABB;
 /// Whole gantry from the proved support graph. A straight run is swept once
 /// without a cap per slot. Real bends, branches and stops alone own join plates.
 public final class EtchGantryBody {
-    private static final int BEAM=0xff30494f, BASE=0xff22363c, RAIL=0xff536d70,
+    private static final int BEAM=0xff293e43, BASE=0xff213438, RAIL=0xff607476,
             SPUR=0xff557070, INNER=0xff172d33, COPPER=0xffad825b, DARK_COPPER=0xff775139;
     static final double RUNWAY_GAUGE=.176;
     private static final double RAIL_CROWN=.790;
@@ -60,9 +60,9 @@ public final class EtchGantryBody {
         for(var n:nodes.entrySet()){
             var start=n.getKey();int exits=n.getValue();
             for(var side:RUNS){
-                if(!has(exits,side)||has(exits,side.getOpposite()))continue;
-                var end=start;
-                while(has(nodes.get(end),side))end=end.relative(side);
+                if(!has(exits,side)||straight(exits)&&has(exits,side.getOpposite()))continue;
+                var end=start.relative(side);
+                while(straight(nodes.get(end))&&has(nodes.get(end),side))end=end.relative(side);
                 rail(b,start,end,side);
                 count++;
             }
@@ -104,7 +104,14 @@ public final class EtchGantryBody {
             }
         }else{
             var cross=new Point(first.getX()+.5,first.getY(),first.getZ()+.5);
-            runway(support,axis,cross,a,b);
+            double lo=along(first,axis)+.5+.26,hi=along(last,axis)+.5-.26;
+            runway(support,axis,cross,lo,hi);
+            // Long spans need a few ties, not a roof of crossing bars on every cell.
+            for(double tie=lo+2.5;tie<hi-.75;tie+=3.5){
+                // Place the chair below the rails but outside the hoist opening.
+                for(int sign:new int[]{-1,1})section(support,axis,cross,tie-.042,tie+.042,
+                        sign*RUNWAY_GAUGE-.036,sign*RUNWAY_GAUGE+.036,.657,.687,BASE);
+            }
 
         }
         support.finish();
@@ -129,7 +136,8 @@ public final class EtchGantryBody {
             double p=sign*RUNWAY_GAUGE;
             section(destination,axis,hub,a,b,p-.025,p+.025,.684,.698,BASE);
             section(destination,axis,hub,a,b,p-.012,p+.012,.698,.769,BEAM);
-            section(destination,axis,hub,a,b,p-.021,p+.021,.769,RAIL_CROWN,RAIL);
+            section(destination,axis,hub,a,b,p-.022,p+.022,.769,.785,SPUR);
+            section(destination,axis,hub,a,b,p-.020,p+.020,.785,RAIL_CROWN,RAIL);
         }
     }
 
@@ -141,10 +149,28 @@ public final class EtchGantryBody {
         boolean xRun=has(exits,Direction.EAST)||has(exits,Direction.WEST);
         boolean zRun=has(exits,Direction.NORTH)||has(exits,Direction.SOUTH);
         boolean lift=has(exits,Direction.UP)||has(exits,Direction.DOWN);
-        // The shoes overlap the real rail heads at the splices. A bend has
-        // both sets of heads but no independent square ring or roof panel.
-        if(xRun||!zRun&&!lift)runway(joint,Direction.Axis.X,hub,cx-.245,cx+.245);
-        if(zRun)runway(joint,Direction.Axis.Z,hub,cz-.245,cz+.245);
+        if(xRun&&zRun){
+            // Only the real approaches meet the turned wheel chair. Its hollow race
+            // carries the truck while changing direction and leaves both falls visible.
+            double half=.26;
+            for(var direction:List.of(Direction.EAST,Direction.WEST,Direction.NORTH,Direction.SOUTH)){
+                if(!has(exits,direction))continue;
+                var axis=direction.getAxis();double mid=axis==Direction.Axis.X?cx:cz;
+                boolean positive=direction==Direction.EAST||direction==Direction.SOUTH;
+                runway(joint,axis,hub,positive?mid+.090:mid-half,positive?mid+half:mid-.090);
+            }
+            joint.tube(BASE,new Point(cx,y+.655,cz),new Point(cx,y+.735,cz),.229,.197,12,true,true);
+            joint.tube(BEAM,new Point(cx,y+.735,cz),new Point(cx,y+.775,cz),.224,.195,12,false,true);
+            joint.tube(RAIL,new Point(cx,y+.775,cz),new Point(cx,y+RAIL_CROWN-.002,cz),.221,.197,12,false,true);
+        }else if(xRun||zRun||!lift){
+            var axis=zRun?Direction.Axis.Z:Direction.Axis.X;
+            double mid=zRun?cz:cx;
+            // Actual dead ends get a short wheel stop behind the socket, not another
+            // outgoing rail. Horizontal-to-lift transitions retain their clear bore.
+            double lo=has(exits,zRun?Direction.NORTH:Direction.WEST)?mid-.26:mid-.220;
+            double hi=has(exits,zRun?Direction.SOUTH:Direction.EAST)?mid+.26:mid+.220;
+            runway(joint,axis,hub,lo,hi);
+        }
         if(lift){
             // Vertical sleeves surround the path and tie to the landing's
             // wheels, rather than running a plate across the hanging piece.
@@ -164,13 +190,10 @@ public final class EtchGantryBody {
                 double u=sign*RUNWAY_GAUGE;
                 if(has(exits,positive)&&has(exits,positive.getOpposite()))continue;
                 double end=has(exits,positive)?center-.223:center+.223;
-                section(fit,axis,hub,end-.020,end+.020,u-.035,u+.035,.786,.831,DARK_COPPER);
-            }
-        }else if(xRun){
-            // Fasteners on the flange at the four intersecting running heads.
-            for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
-                double px=cx+sx*RUNWAY_GAUGE,pz=cz+sz*RUNWAY_GAUGE;
-                fit.box(COPPER,px-.016,y+.652,pz-.016,px+.016,y+.677,pz+.016);
+                if(!lift){
+                    section(fit,axis,hub,end-.021,end+.021,u-.034,u+.034,.678,.824,INNER);
+                    section(fit,axis,hub,end-.018,end+.018,u-.028,u+.028,.810,.833,DARK_COPPER);
+                }
             }
         }
         fit.finish();

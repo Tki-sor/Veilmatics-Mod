@@ -1,18 +1,993 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/lunar_condenser_slate",
-    "metal": "veilmatics:block/lunar_condenser_slate",
-    "dark": "veilmatics:block/plant_shell_metal"
+    "particle": "veilmatics:block/lunarium_ferrule",
+    "metal": "veilmatics:block/lunarium_ferrule"
   },
   "elements": [
-    {"name":"Foot moulding","from":[0.15,1.6,0.27],"to":[15.85,3.05,2.08],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Left anchored shoe","from":[0.68,2.06,0.36],"to":[2.09,6.93,1.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Right anchored shoe","from":[13.92,2.06,0.36],"to":[15.32,6.93,1.92],"faces":{"north":{"texture":"#metal","uv":[0.15,0.15,3.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Recessed mounting web","from":[2.04,3.02,1.22],"to":[13.96,5.75,2.01],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Sill carrying the upper pan","from":[0.67,6.68,0.63],"to":[15.33,8.92,2.29],"faces":{"north":{"texture":"#metal","uv":[4.15,0.15,7.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[0.15,12.15,3.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Light upper seam","from":[0.73,8.43,0.32],"to":[15.27,9.07,0.68],"faces":{"north":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#metal","uv":[4.15,12.15,7.85,15.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Two raised fixings, left","from":[2.43,6.64,0.21],"to":[3.51,7.51,0.65],"faces":{"north":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}},
-    {"name":"Two raised fixings, right","from":[12.49,6.64,0.21],"to":[13.57,7.51,0.65],"faces":{"north":{"texture":"#metal","uv":[8.15,0.15,11.85,3.85]},"east":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"south":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"west":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"up":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]},"down":{"texture":"#dark","uv":[4.15,4.15,7.85,7.85]}}}
+    {
+      "name": "Bearing crosspiece",
+      "from": [
+        4.1,
+        1.1,
+        5.1
+      ],
+      "to": [
+        11.9,
+        2.25,
+        10.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.025,
+            3.4375,
+            2.975,
+            3.725
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            1.025,
+            3.4375,
+            2.975,
+            3.725
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            1.275,
+            3.4375,
+            2.725,
+            3.725
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            1.275,
+            3.4375,
+            2.725,
+            3.725
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            1.025,
+            1.275,
+            2.975,
+            2.725
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            1.025,
+            1.275,
+            2.975,
+            2.725
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Cast spine",
+      "from": [
+        7.05,
+        2.25,
+        6.6
+      ],
+      "to": [
+        8.95,
+        7.2,
+        9.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.7625,
+            2.2,
+            6.2375,
+            3.4375
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            5.7625,
+            2.2,
+            6.2375,
+            3.4375
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            5.65,
+            2.2,
+            6.35,
+            3.4375
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            5.65,
+            2.2,
+            6.35,
+            3.4375
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            5.7625,
+            1.65,
+            6.2375,
+            2.35
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            5.7625,
+            1.65,
+            6.2375,
+            2.35
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Optical seat",
+      "from": [
+        5.65,
+        7.2,
+        5.63
+      ],
+      "to": [
+        10.35,
+        8.1,
+        10.37
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.4125,
+            1.975,
+            6.5875,
+            2.2
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            5.4125,
+            1.975,
+            6.5875,
+            2.2
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            5.4075,
+            1.975,
+            6.5925,
+            2.2
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            5.4075,
+            1.975,
+            6.5925,
+            2.2
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            5.4125,
+            1.4075,
+            6.5875,
+            2.5925
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            5.4125,
+            1.4075,
+            6.5875,
+            2.5925
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Piston guide",
+      "from": [
+        6.45,
+        8.1,
+        6.45
+      ],
+      "to": [
+        9.55,
+        9.07,
+        9.55
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.6125,
+            1.7325,
+            14.3875,
+            1.975
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            13.6125,
+            1.7325,
+            14.3875,
+            1.975
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            13.6125,
+            1.7325,
+            14.3875,
+            1.975
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            13.6125,
+            1.7325,
+            14.3875,
+            1.975
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            13.6125,
+            1.6125,
+            14.3875,
+            2.3875
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            13.6125,
+            1.6125,
+            14.3875,
+            2.3875
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "T-section upright",
+      "from": [
+        4.25,
+        0,
+        5.4399999999999995
+      ],
+      "to": [
+        5.75,
+        1.1,
+        6.5600000000000005
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0625,
+            3.725,
+            5.4375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            5.0625,
+            3.725,
+            5.4375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            5.36,
+            3.725,
+            5.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            5.36,
+            3.725,
+            5.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            5.0625,
+            2.36,
+            5.4375,
+            2.64
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            5.0625,
+            2.36,
+            5.4375,
+            2.64
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Flange on the outer face",
+      "from": [
+        4.07,
+        0,
+        5.15
+      ],
+      "to": [
+        5.93,
+        1.1,
+        5.4399999999999995
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.0175,
+            3.725,
+            9.4825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            9.0175,
+            3.725,
+            9.4825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            9.2875,
+            3.725,
+            9.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            9.2875,
+            3.725,
+            9.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            9.0175,
+            2.64,
+            9.4825,
+            2.7125
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            9.0175,
+            2.64,
+            9.4825,
+            2.7125
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "T-section upright",
+      "from": [
+        4.25,
+        0,
+        9.44
+      ],
+      "to": [
+        5.75,
+        1.1,
+        10.56
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0625,
+            3.725,
+            5.4375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            5.0625,
+            3.725,
+            5.4375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            6.36,
+            3.725,
+            6.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            6.36,
+            3.725,
+            6.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            5.0625,
+            1.36,
+            5.4375,
+            1.64
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            5.0625,
+            1.36,
+            5.4375,
+            1.64
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Flange on the outer face",
+      "from": [
+        4.07,
+        0,
+        9.15
+      ],
+      "to": [
+        5.93,
+        1.1,
+        9.44
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.0175,
+            3.725,
+            9.4825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            9.0175,
+            3.725,
+            9.4825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            10.2875,
+            3.725,
+            10.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            10.2875,
+            3.725,
+            10.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            9.0175,
+            1.64,
+            9.4825,
+            1.7125
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            9.0175,
+            1.64,
+            9.4825,
+            1.7125
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "T-section upright",
+      "from": [
+        10.25,
+        0,
+        5.4399999999999995
+      ],
+      "to": [
+        11.75,
+        1.1,
+        6.5600000000000005
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5625,
+            3.725,
+            6.9375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            6.5625,
+            3.725,
+            6.9375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            5.36,
+            3.725,
+            5.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            5.36,
+            3.725,
+            5.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            6.5625,
+            2.36,
+            6.9375,
+            2.64
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            6.5625,
+            2.36,
+            6.9375,
+            2.64
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Flange on the outer face",
+      "from": [
+        10.07,
+        0,
+        5.15
+      ],
+      "to": [
+        11.93,
+        1.1,
+        5.4399999999999995
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.5175,
+            3.725,
+            10.9825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            10.5175,
+            3.725,
+            10.9825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            9.2875,
+            3.725,
+            9.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            9.2875,
+            3.725,
+            9.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            10.5175,
+            2.64,
+            10.9825,
+            2.7125
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            10.5175,
+            2.64,
+            10.9825,
+            2.7125
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "T-section upright",
+      "from": [
+        10.25,
+        0,
+        9.44
+      ],
+      "to": [
+        11.75,
+        1.1,
+        10.56
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5625,
+            3.725,
+            6.9375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            6.5625,
+            3.725,
+            6.9375,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            6.36,
+            3.725,
+            6.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            6.36,
+            3.725,
+            6.64,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            6.5625,
+            1.36,
+            6.9375,
+            1.64
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            6.5625,
+            1.36,
+            6.9375,
+            1.64
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Flange on the outer face",
+      "from": [
+        10.07,
+        0,
+        9.15
+      ],
+      "to": [
+        11.93,
+        1.1,
+        9.44
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.5175,
+            3.725,
+            10.9825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            10.5175,
+            3.725,
+            10.9825,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            10.2875,
+            3.725,
+            10.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            10.2875,
+            3.725,
+            10.36,
+            4.0
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            10.5175,
+            1.64,
+            10.9825,
+            1.7125
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            10.5175,
+            1.64,
+            10.9825,
+            1.7125
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "Cast shoulder fork",
+      "from": [
+        5.6,
+        1.7,
+        6.88
+      ],
+      "to": [
+        6.74,
+        7.53,
+        9.12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.4,
+            2.1175,
+            13.685,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            13.4,
+            2.1175,
+            13.685,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            13.72,
+            2.1175,
+            14.28,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            13.72,
+            2.1175,
+            14.28,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            13.4,
+            1.72,
+            13.685,
+            2.28
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            13.4,
+            1.72,
+            13.685,
+            2.28
+          ],
+          "texture": "#metal"
+        }
+      },
+      "rotation": {
+        "origin": [
+          6.17,
+          2.35,
+          8
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "Cast shoulder fork",
+      "from": [
+        9.26,
+        1.7,
+        6.88
+      ],
+      "to": [
+        10.4,
+        7.53,
+        9.12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14.315,
+            2.1175,
+            14.6,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            14.315,
+            2.1175,
+            14.6,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            13.72,
+            2.1175,
+            14.28,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            13.72,
+            2.1175,
+            14.28,
+            3.575
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            14.315,
+            1.72,
+            14.6,
+            2.28
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            14.315,
+            1.72,
+            14.6,
+            2.28
+          ],
+          "texture": "#metal"
+        }
+      },
+      "rotation": {
+        "origin": [
+          9.83,
+          2.35,
+          8
+        ],
+        "axis": "z",
+        "angle": -22.5
+      }
+    }
   ]
 }

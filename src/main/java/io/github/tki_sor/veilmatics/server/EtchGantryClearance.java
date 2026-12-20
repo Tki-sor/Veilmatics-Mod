@@ -18,10 +18,8 @@ public final class EtchGantryClearance {
         double lift=EtchGantryPlan.railCenter(bath.above()).y()-bath.getY();
         double treatment=EtchGantryPlan.dipPoint(bath).y()-bath.getY();
         double innerMouth=1-2*(2.4/16.0);
-        // The innermost blade edges in the two-contact electrode are 3.84 and 12.16
-        // model pixels; the unobstructed centered lane is narrower than the enamel rim.
-        double betweenContacts=(12.16-3.84)/16.0;
-        return 2*JAW_HALF<Math.min(innerMouth,betweenContacts) && lift-BELOW>EtchBathLayout.LIP
+        // The actual retainer edges are the limiting lateral obstruction at the wet station.
+        return 2*JAW_HALF<Math.min(innerMouth,EtchBathLayout.JAW_CHANNEL) && lift-BELOW>EtchBathLayout.LIP
                 && treatment-BELOW>=EtchBathLayout.FLOOR && treatment<EtchBathLayout.LIP;
     }
     private EtchGantryClearance() {}
